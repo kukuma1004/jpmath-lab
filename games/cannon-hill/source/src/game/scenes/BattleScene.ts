@@ -126,12 +126,12 @@ export class BattleScene extends Phaser.Scene {
     const b = this.battle;
     const s = this.app.settings;
     const def = mapDef(b.cfg.mapId);
-    const W = this.scale.width;
+    const W = this.app.viewWidth;
 
     // 카메라 둘: 아래는 배경(고정), 위는 월드(확대·이동)
     this.bgCam = this.cameras.main;
-    this.bgCam.setBackgroundColor('#0d0a09');
-    this.cam = this.cameras.add(0, 0, W, VIEW_H);
+    this.bgCam.setBackgroundColor('#0d0a09').setOrigin(0, 0).setZoom(this.app.renderDensity);
+    this.cam = this.cameras.add(0, 0, this.scale.width, this.scale.height);
     this.bgLayer = this.add.layer();
     this.world = this.add.layer();
     this.cam.ignore(this.bgLayer);
@@ -195,9 +195,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private onResize(size: Phaser.Structs.Size): void {
-    this.bgCam.setSize(size.width, size.height);
+    this.bgCam.setSize(size.width, size.height).setZoom(this.app.renderDensity);
     this.cam.setSize(size.width, size.height);
-    this.bg.resize(size.width);
+    this.bg.resize(this.app.viewWidth);
+    this.applyCamera();
   }
 
   // ───────── 바닥(구름 바다·저승 강) ─────────
@@ -253,7 +254,7 @@ export class BattleScene extends Phaser.Scene {
     }
     if (this.river) {
       const g = this.river;
-      const visible = this.camY + VIEW_H / (2 * this.cam.zoom) >= 1020;
+      const visible = this.camY + this.cam.height / (2 * this.cam.zoom) >= 1020;
       g.setVisible(visible);
       if (!visible) return;
       const frame = Math.floor(this.t * 30);
@@ -279,7 +280,7 @@ export class BattleScene extends Phaser.Scene {
   // ───────── 카메라 ─────────
 
   private minZoom(): number {
-    return this.scale.width / (WORLD_W + 240);
+    return this.app.viewWidth / (WORLD_W + 240);
   }
 
   /** 살아 있는 장수가 모두 보이게 */
@@ -292,10 +293,10 @@ export class BattleScene extends Phaser.Scene {
     if (this.camMode === 'all' || map === 'windrift' || (map === 'quarry' && !this.battle.cfg.starterMatch)) {
       const ringOut = mapDef(map).ringOutY;
       const fieldBottom = Math.max(y1 + 85, ringOut ?? y1 + 180);
-      const z = Math.min(this.scale.width / (WORLD_W + 48), VIEW_H / (fieldBottom - y0 + 230));
+      const z = Math.min(this.app.viewWidth / (WORLD_W + 48), VIEW_H / (fieldBottom - y0 + 230));
       return { x: WORLD_W / 2, y: (y0 + fieldBottom - 125) / 2, z };
     }
-    const z = Phaser.Math.Clamp(Math.min(this.scale.width / (x1 - x0 + 430), VIEW_H / (y1 - y0 + 440)), this.minZoom(), 1);
+    const z = Phaser.Math.Clamp(Math.min(this.app.viewWidth / (x1 - x0 + 430), VIEW_H / (y1 - y0 + 440)), this.minZoom(), 1);
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 80, z };
   }
 
@@ -345,14 +346,15 @@ export class BattleScene extends Phaser.Scene {
   private target(): { x: number; y: number; z: number; k: number } {
     const b = this.battle;
     const f = b.cur;
-    const mobile = this.scale.width < 1100;
+    const W = this.app.viewWidth;
+    const mobile = W < 1100;
     // 세로 휴대폰처럼 화면이 좁으면 더 가까이
     const narrow = this.scale.displaySize.width < 560;
     const portrait = this.app.portraitBattle;
-    const displayScale = this.scale.displaySize.width / this.scale.width;
+    const displayScale = this.scale.displaySize.width / W;
     const zBase = portrait ? Phaser.Math.Clamp(.49 / Math.max(.1, displayScale), 1.23, 1.4)
       : narrow ? 1.18 : mobile ? 1.0 : 1.12;
-    const aimLead = Math.min(140, this.scale.width * .14);
+    const aimLead = Math.min(140, W * .14);
     if (this.camMode === 'all' && b.phase !== 'GAME_OVER') return { ...this.overview(), k: 10 };
     if (this.camMode === 'enemy' && b.isPlayerPhase()) return { x: b.enemy.x, y: b.enemy.y - 90, z: zBase, k: 4 };
     if (!portrait && b.cfg.starterMatch && this.camMode === 'auto' && this.humanTurn() &&
@@ -397,7 +399,7 @@ export class BattleScene extends Phaser.Scene {
         if (ws.length > 1) {
           const cx = ws.reduce((s, x) => s + x.x, 0) / ws.length, cy = ws.reduce((s, x) => s + x.y, 0) / ws.length;
           const spread = Math.max(...ws.map((x) => x.x)) - Math.min(...ws.map((x) => x.x));
-          return { x: cx, y: cy - 70, z: Phaser.Math.Clamp(this.scale.width / (spread + 500), this.minZoom(), 1.15), k: 2 };
+          return { x: cx, y: cy - 70, z: Phaser.Math.Clamp(W / (spread + 500), this.minZoom(), 1.15), k: 2 };
         }
         return { ...this.overview(), k: 2 };
       }
@@ -433,7 +435,7 @@ export class BattleScene extends Phaser.Scene {
       const z = Phaser.Math.Clamp(t.z * this.userZoom, this.minZoom(), 1.4);
       this.camZ += (z - this.camZ) * (1 - Math.exp(-dt * 6));
       if (this.followShot) {
-        const xRoom = this.scale.width * .34 / this.camZ;
+        const xRoom = this.app.viewWidth * .34 / this.camZ;
         const yRoom = VIEW_H * .33 / this.camZ;
         this.camX = Phaser.Math.Clamp(this.camX, this.followShot.x - xRoom, this.followShot.x + xRoom);
         this.camY = Phaser.Math.Clamp(this.camY, this.followShot.y - yRoom, this.followShot.y + yRoom);
@@ -443,7 +445,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private applyCamera(): void {
-    const W = this.scale.width;
+    const W = this.app.viewWidth;
     const z = Phaser.Math.Clamp(this.camZ, this.minZoom(), 1.5);
     const hw = W / 2 / z, hh = VIEW_H / 2 / z;
     const x0 = -120 + hw, x1 = WORLD_W + 120 - hw;
@@ -452,7 +454,7 @@ export class BattleScene extends Phaser.Scene {
     const y0 = Math.min(-300, shot ? shot.y - hh : -300) + hh;
     const y1 = Math.max(WORLD_H + 60, shot ? shot.y + hh : WORLD_H + 60) - hh;
     if (y0 < y1) this.camY = Phaser.Math.Clamp(this.camY, y0, y1);
-    this.cam.setZoom(z);
+    this.cam.setZoom(z * this.app.renderDensity);
     this.cam.centerOn(this.camX, this.camY);
     this.terrainView.setView(this.camX - hw, this.camY - hh, this.camX + hw, this.camY + hh);
     const cssScale = this.scale.displaySize.width / W * z;
@@ -486,10 +488,11 @@ export class BattleScene extends Phaser.Scene {
       }
       if (!this.drag || this.drag.id !== p.id || !p.isDown) return;
       const dx = p.x - this.drag.x, dy = p.y - this.drag.y;
-      if (!this.free && Math.hypot(dx, dy) < 8) return;
+      if (!this.free && Math.hypot(dx, dy) < 8 * this.app.renderDensity) return;
       this.free = true;
-      this.camX -= dx / this.camZ;
-      this.camY -= dy / this.camZ;
+      const zoom = this.camZ * this.app.renderDensity;
+      this.camX -= dx / zoom;
+      this.camY -= dy / zoom;
       this.drag.x = p.x;
       this.drag.y = p.y;
     });

@@ -38,14 +38,14 @@ export interface WeaponRig {
 
 export const CHAR_RIG: Record<string, CharRig> = {
   general: { height: 60, hand: [0.93, 0.713] },
-  archer: { height: 60, hand: [0.848, 0.696] },
+  archer: { height: 63, hand: [0.848, 0.696] },
   dokkaebi: { height: 56, hand: [0.917, 0.644] },
   mudang: { height: 60, hand: [0.907, 0.68] },
   turtle: { height: 58, hand: [0.76, 0.55] },
   gumiho: { height: 62, hand: [0.831, 0.645] },
   hwacha: { height: 64, hand: [0.946, 0.457] },
   alchemist: { height: 62, hand: [0.94, 0.55] },
-  driller: { height: 64, hand: [0.9, 0.43] },
+  driller: { height: 66, hand: [0.9, 0.43] },
   haewol: { height: 64, hand: [0.51, 0.65] },
   seolmae: { height: 64, hand: [0.59, 0.62] },
   yeonhwa: { height: 64, hand: [0.49, 0.62] },

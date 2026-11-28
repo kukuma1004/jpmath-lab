@@ -17,7 +17,8 @@ export class TitleScene extends Phaser.Scene {
   create(): void {
     const app = this.registry.get('app') as App;
     this.layer = this.add.layer();
-    this.bg = new BackgroundView(this, this.layer, 'sanseong', app.settings.quality, this.scale.width);
+    this.bg = new BackgroundView(this, this.layer, 'sanseong', app.settings.quality, app.viewWidth);
+    this.onResize(this.scale.gameSize);
     this.scale.on('resize', this.onResize, this);
     this.events.once('shutdown', () => {
       this.scale.off('resize', this.onResize, this);
@@ -26,12 +27,13 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private onResize(size: Phaser.Structs.Size): void {
-    this.cameras.main.setSize(size.width, size.height);
-    this.bg.resize(size.width);
+    const app = this.registry.get('app') as App;
+    this.cameras.main.setSize(size.width, size.height).setOrigin(0, 0).setZoom(app.renderDensity);
+    this.bg.resize(app.viewWidth);
   }
 
   private shot(): void {
-    const w = this.scale.width;
+    const w = (this.registry.get('app') as App).viewWidth;
     const fromLeft = Math.random() < 0.5;
     const x0 = fromLeft ? w * 0.12 : w * 0.88;
     const x1 = fromLeft ? w * (0.6 + Math.random() * 0.3) : w * (0.1 + Math.random() * 0.3);

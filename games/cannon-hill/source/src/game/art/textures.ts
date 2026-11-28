@@ -1,17 +1,21 @@
 import type Phaser from 'phaser';
 import { CHARACTERS } from '../data/characters';
 import { makeBodyCanvas, makeWeaponCanvas, type Mood } from './characters';
+import { drawArrowGlint, drawArrowWake, drawDrillBit, drawFlightArrow } from './ordnance';
 
 export const TEX = 2.5; // 캐릭터 텍스처 배율(화면에서는 1/TEX로 줄여 그린다)
+export const PROJECTILE_TEX = 3;
 
 type C = CanvasRenderingContext2D;
 
-function make(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: C) => void): void {
+function make(scene: Phaser.Scene, key: string, w: number, h: number, draw: (ctx: C) => void, density = 1): void {
   if (scene.textures.exists(key)) return;
   const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  draw(c.getContext('2d')!);
+  c.width = w * density;
+  c.height = h * density;
+  const ctx = c.getContext('2d')!;
+  ctx.scale(density, density);
+  draw(ctx);
   scene.textures.addCanvas(key, c);
 }
 
@@ -23,6 +27,8 @@ function radial(ctx: C, x: number, y: number, r: number, stops: [number, string]
 }
 
 export function makeTextures(scene: Phaser.Scene): void {
+  const projectile = (look: string, width: number, height: number, draw: (ctx: C) => void) =>
+    make(scene, `proj_${look}`, width, height, draw, PROJECTILE_TEX);
   // 캐릭터
   for (const c of CHARACTERS) {
     for (const mood of ['normal', 'hurt', 'happy'] as Mood[]) {
@@ -95,6 +101,8 @@ export function makeTextures(scene: Phaser.Scene): void {
       ctx.quadraticCurveTo(63,a+2,100,18);ctx.fill();
     }
   });
+  make(scene, 'arrow_wake', 132, 14, drawArrowWake, PROJECTILE_TEX);
+  make(scene, 'arrow_glint', 34, 20, drawArrowGlint, PROJECTILE_TEX);
   make(scene, 'cannon_wake', 128, 32, (ctx) => {
     const flame = ctx.createLinearGradient(0,0,128,0);
     flame.addColorStop(0,'rgba(222,69,22,0)');
@@ -209,21 +217,23 @@ export function makeTextures(scene: Phaser.Scene): void {
   });
 
   // 포탄
-  make(scene, 'proj_drill', 42, 20, (ctx) => {
-    const metal=ctx.createLinearGradient(0,1,0,19);metal.addColorStop(0,'#e7f6f7');metal.addColorStop(0.45,'#91adb6');metal.addColorStop(1,'#304652');
-    ctx.fillStyle=metal;ctx.strokeStyle='#172c39';ctx.lineWidth=1.6;
-    ctx.beginPath();ctx.moveTo(9,1);ctx.lineTo(41,10);ctx.lineTo(9,19);ctx.closePath();ctx.fill();ctx.stroke();
-    for(let i=0;i<5;i++){ctx.beginPath();ctx.moveTo(10+i*5,2+i*1.4);ctx.lineTo(15+i*5,17-i*1.4);ctx.stroke();}
-    ctx.fillStyle='#cc9b48';ctx.fillRect(3,4,8,12);ctx.fillStyle='#415767';ctx.fillRect(0,6,4,8);
+  projectile('drill', 46, 24, (ctx) => {
+    ctx.translate(9, 12);
+    const casing = ctx.createLinearGradient(0, -6, 0, 6);
+    casing.addColorStop(0, '#acbfc3'); casing.addColorStop(.35, '#576b79'); casing.addColorStop(1, '#2b3745');
+    ctx.beginPath(); ctx.roundRect(-8, -6, 13, 12, 2);
+    ctx.fillStyle = casing; ctx.fill();
+    ctx.strokeStyle = '#252936'; ctx.lineWidth = 1.15; ctx.stroke();
+    drawDrillBit(ctx, 35, 9.8);
   });
-  make(scene, 'proj_ball', 24, 24, (ctx) => {
+  projectile('ball', 24, 24, (ctx) => {
     // radial은 네모를 칠하므로 둥글게 잘라 둔다(안 그러면 돌 때 네모가 보인다)
     ctx.beginPath(); ctx.arc(12, 12, 11, 0, Math.PI * 2); ctx.clip();
     radial(ctx, 12, 12, 11, [[0, '#523127'], [0.53, '#73331b'], [0.77, '#de6424'], [0.9, '#ffce64'], [1, '#ffed99']]);
     ctx.fillStyle = 'rgba(255,255,255,0.6)';
     ctx.beginPath(); ctx.arc(8, 8, 3, 0, Math.PI * 2); ctx.fill();
   });
-  make(scene, 'proj_megabomb', 36, 36, (ctx) => {
+  projectile('megabomb', 36, 36, (ctx) => {
     ctx.beginPath(); ctx.arc(18, 20, 14, 0, Math.PI * 2);
     const g = ctx.createRadialGradient(13, 14, 2, 18, 20, 15);
     g.addColorStop(0, '#ffba88'); g.addColorStop(0.36, '#bd3830'); g.addColorStop(1, '#4b1722');
@@ -233,15 +243,8 @@ export function makeTextures(scene: Phaser.Scene): void {
     ctx.strokeStyle = 'rgba(232,182,74,0.8)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.arc(18, 20, 9, 0.3, 2.2); ctx.stroke();
   });
-  make(scene, 'proj_arrow', 44, 10, (ctx) => {
-    ctx.strokeStyle = '#6a4424'; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(6, 5); ctx.lineTo(36, 5); ctx.stroke();
-    ctx.fillStyle = '#e8eef6';
-    ctx.beginPath(); ctx.moveTo(44, 5); ctx.lineTo(34, 0.5); ctx.lineTo(34, 9.5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#f4ead0';
-    ctx.beginPath(); ctx.moveTo(10, 5); ctx.lineTo(2, 0); ctx.lineTo(5, 5); ctx.lineTo(2, 10); ctx.closePath(); ctx.fill();
-  });
-  make(scene, 'proj_bomb', 28, 28, (ctx) => {
+  projectile('arrow', 80, 16, drawFlightArrow);
+  projectile('bomb', 28, 28, (ctx) => {
     ctx.beginPath(); ctx.arc(14, 15, 11, 0, Math.PI * 2);
     const g = ctx.createRadialGradient(10, 10, 1, 14, 15, 12);
     g.addColorStop(0, '#7a5aa8'); g.addColorStop(1, '#2a1a40');
@@ -253,16 +256,16 @@ export function makeTextures(scene: Phaser.Scene): void {
     ctx.beginPath(); ctx.arc(14, 17, 4, 0.2, Math.PI - 0.2); ctx.stroke();
     ctx.fillStyle = '#d0a050'; ctx.fillRect(12, 2, 4, 4);
   });
-  make(scene, 'proj_goblinfire', 28, 28, (ctx) => {
+  projectile('goblinfire', 28, 28, (ctx) => {
     radial(ctx, 14, 14, 14, [[0, 'rgba(240,255,240,1)'], [0.35, 'rgba(110,255,158,0.95)'], [1, 'rgba(46,230,166,0)']]);
   });
-  make(scene, 'proj_paper', 16, 22, (ctx) => {
+  projectile('paper', 16, 22, (ctx) => {
     ctx.fillStyle = '#f7d354'; ctx.fillRect(1, 1, 14, 20);
     ctx.strokeStyle = '#a07a1a'; ctx.lineWidth = 1; ctx.strokeRect(1, 1, 14, 20);
     ctx.strokeStyle = '#c8323c'; ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(8, 3); ctx.lineTo(8, 19); ctx.moveTo(4, 7); ctx.lineTo(12, 7); ctx.moveTo(4, 12); ctx.lineTo(12, 15); ctx.moveTo(12, 11); ctx.lineTo(4, 16); ctx.stroke();
   });
-  make(scene, 'proj_fan', 34, 25, (ctx) => {
+  projectile('fan', 34, 25, (ctx) => {
     ctx.beginPath(); ctx.moveTo(3, 12.5); ctx.lineTo(24, 2);
     ctx.quadraticCurveTo(37, 12.5, 24, 23); ctx.closePath();
     const silk = ctx.createLinearGradient(0, 3, 0, 22);
@@ -273,7 +276,7 @@ export function makeTextures(scene: Phaser.Scene): void {
       ctx.beginPath(); ctx.moveTo(5, 12.5); ctx.lineTo(y === 12.5 ? 31 : 26, y); ctx.stroke();
     }
   });
-  make(scene, 'proj_iron', 28, 14, (ctx) => {
+  projectile('iron', 28, 14, (ctx) => {
     ctx.beginPath(); ctx.moveTo(2, 2); ctx.lineTo(18, 2); ctx.quadraticCurveTo(27, 7, 18, 12); ctx.lineTo(2, 12); ctx.closePath();
     const g = ctx.createLinearGradient(0, 2, 0, 12);
     g.addColorStop(0, '#b8c0c8'); g.addColorStop(1, '#3a4048');
@@ -281,16 +284,16 @@ export function makeTextures(scene: Phaser.Scene): void {
     ctx.strokeStyle = '#1a1e22'; ctx.lineWidth = 1.2; ctx.stroke();
     ctx.fillStyle = '#c89040'; ctx.fillRect(5, 2, 2, 10);
   });
-  make(scene, 'proj_fox', 28, 28, (ctx) => {
+  projectile('fox', 28, 28, (ctx) => {
     radial(ctx, 14, 14, 14, [[0, 'rgba(240,250,255,1)'], [0.35, 'rgba(127,216,255,0.95)'], [1, 'rgba(79,140,255,0)']]);
   });
-  make(scene, 'proj_rocket', 36, 14, (ctx) => {
+  projectile('rocket', 36, 14, (ctx) => {
     ctx.beginPath();ctx.moveTo(5,3);ctx.lineTo(26,3);ctx.lineTo(35,7);ctx.lineTo(26,11);ctx.lineTo(5,11);ctx.closePath();
     const g=ctx.createLinearGradient(0,3,0,11);g.addColorStop(0,'#f5d58b');g.addColorStop(0.5,'#c96e37');g.addColorStop(1,'#5d3332');ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#362126';ctx.lineWidth=1.2;ctx.stroke();
     ctx.fillStyle='#a43831';ctx.beginPath();ctx.moveTo(9,7);ctx.lineTo(0,0);ctx.lineTo(2,7);ctx.lineTo(0,14);ctx.closePath();ctx.fill();
     ctx.fillStyle='#fff1b2';ctx.fillRect(22,4,3,5);
   });
-  make(scene, 'proj_poison', 28, 28, (ctx) => {
+  projectile('poison', 28, 28, (ctx) => {
     ctx.beginPath();ctx.moveTo(9,3);ctx.lineTo(19,3);ctx.lineTo(18,8);ctx.bezierCurveTo(30,14,26,25,14,26);ctx.bezierCurveTo(2,25,-2,14,10,8);ctx.closePath();
     const g=ctx.createRadialGradient(10,11,1,14,17,15);g.addColorStop(0,'#dbef97');g.addColorStop(0.5,'#84ab4a');g.addColorStop(1,'#304f3d');ctx.fillStyle=g;ctx.fill();ctx.strokeStyle='#253629';ctx.lineWidth=1.6;ctx.stroke();
     ctx.fillStyle='#8a5c3c';ctx.fillRect(9,1,10,4);ctx.fillStyle='#e1c78e';ctx.fillRect(7,10,14,3);

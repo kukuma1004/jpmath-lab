@@ -21,6 +21,7 @@ function viewWidth(): number {
 }
 
 const PORTRAIT_BATTLE = '(orientation: portrait) and (max-width: 820px)';
+const TABLET_RENDER_AREA = 1_900_000;
 
 export class App {
   settings: Settings;
@@ -90,16 +91,23 @@ export class App {
       this.resizeFrame = requestAnimationFrame(() => {
         this.resizeFrame = 0;
         let width = viewWidth();
+        let height = window.innerHeight;
         if (this.portraitBattle) {
           const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
           document.body.style.setProperty('--visible-height', `${Math.floor(viewportHeight)}px`);
           document.body.style.setProperty('--field-top', `${stage.offsetTop}px`);
           document.body.style.setProperty('--field-height', `${stage.offsetHeight}px`);
-          if (stage.offsetHeight > 0)
+          if (stage.offsetHeight > 0) {
+            height = stage.offsetHeight;
             width = Math.round(Math.min(VIEW_W_MAX, Math.max(360, (VIEW_H * this.field.clientWidth) / stage.offsetHeight)));
+          }
         }
-        if (width !== this.game.scale.width) this.game.scale.setGameSize(width, VIEW_H);
-        else this.game.scale.refresh();
+        const density = this.tabletDensity(width, height);
+        const rasterWidth = Math.round(width * density);
+        const rasterHeight = VIEW_H * density;
+        if (rasterWidth !== this.game.scale.width || rasterHeight !== this.game.scale.height) {
+          this.game.scale.setGameSize(rasterWidth, rasterHeight);
+        } else this.game.scale.refresh();
       });
     };
     new ResizeObserver(queueResize).observe(stage);
@@ -112,6 +120,22 @@ export class App {
       if (document.hidden && !this.onlinePlaying) this.pauseOnly();
     });
   }
+
+  private tabletDensity(width: number, fieldHeight: number): number {
+    if (!document.body.classList.contains('in-battle') || !this.touchGraphics || this.settings.quality === 'low' ||
+        Math.min(window.innerWidth, window.innerHeight) < 600) return 1;
+    const cssHeight = Math.min(fieldHeight, this.field.clientWidth * VIEW_H / width);
+    const screenLimit = cssHeight * window.devicePixelRatio / VIEW_H;
+    for (const density of [1.5, 1.25]) {
+      if (screenLimit >= density && Math.round(width * density) * VIEW_H * density <= TABLET_RENDER_AREA) {
+        return density;
+      }
+    }
+    return 1;
+  }
+
+  get renderDensity(): number { return this.game.scale.height / VIEW_H; }
+  get viewWidth(): number { return this.game.scale.width / this.renderDensity; }
 
   get portraitBattle(): boolean {
     return document.body.classList.contains('in-battle') && matchMedia(PORTRAIT_BATTLE).matches;
@@ -154,6 +178,7 @@ export class App {
       bs.effects.shakeK = s.shake;
       bs.effects.quality = particleScale(s.quality, this.touchGraphics);
     }
+    this.resizeBattle();
   }
 
   /** chars는 장수 순서([1팀, 2팀] 또는 [1팀, 2팀, 1팀, 2팀]) */

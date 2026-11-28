@@ -1,3 +1,5 @@
+import { drawDrillBit } from './ordnance';
+
 /**
  * 캐릭터 그림(코드로 그린 임시 그림). 나중에 그림 파일로 바꿀 때는
  * BootScene이 만드는 텍스처 이름(char_<id>_<mood>, wpn_<id>)만 맞추면 된다.
@@ -748,13 +750,24 @@ function driller(ctx:C,mood:Mood):void {
   rr(ctx,9,-31,16,10,4);fillStroke(ctx,'#4f637a');ellipse(ctx,23,-26,5,5);fillStroke(ctx,'#926b48');
 }
 
-function drillerWeapon(ctx:C):void {
-  rr(ctx,-5,-9,25,18,4);fillStroke(ctx,vgrad(ctx,-9,9,'#829ba4','#314757'));
-  ctx.fillStyle='#c9984b';ctx.fillRect(0,-10,5,20);
-  ctx.beginPath();ctx.moveTo(18,-9);ctx.lineTo(42,0);ctx.lineTo(18,9);ctx.closePath();fillStroke(ctx,'#c4d5d6');
-  ctx.strokeStyle='#465c66';ctx.lineWidth=2;
-  for(let i=0;i<4;i++){ctx.beginPath();ctx.moveTo(19+i*5,-8+i*1.8);ctx.lineTo(23+i*5,7-i*1.8);ctx.stroke();}
-  rr(ctx,0,6,9,9,2);fillStroke(ctx,'#69482f');
+function drillerWeapon(ctx: C): void {
+  rr(ctx, -3, 3.5, 11, 9, 2);
+  fillStroke(ctx, vgrad(ctx, 4, 13, '#97633f', '#49302a'), 1.3);
+  rr(ctx, -6, -7, 23, 14, 4);
+  const housing = ctx.createLinearGradient(0, -7, 0, 7);
+  housing.addColorStop(0, '#a5b2af');
+  housing.addColorStop(.24, '#697b84');
+  housing.addColorStop(.57, '#3b485a');
+  housing.addColorStop(1, '#292d39');
+  fillStroke(ctx, housing, 1.4);
+  outline(ctx, 1.2, '#bd8e53');
+  ctx.beginPath(); ctx.moveTo(-2, -4); ctx.lineTo(9, -4); ctx.stroke();
+  outline(ctx, 1, '#171f2a');
+  ctx.beginPath(); ctx.moveTo(-2, 2); ctx.lineTo(8, 2); ctx.stroke();
+  ctx.save();
+  ctx.translate(12, 0);
+  drawDrillBit(ctx, 31, 10.4);
+  ctx.restore();
 }
 
 function tideCannon(ctx: C): void {

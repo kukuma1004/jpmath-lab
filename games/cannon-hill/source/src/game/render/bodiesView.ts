@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
+import { PROJECTILE_TEX } from '../art/textures';
 import { CELL } from '../config/constants';
 import type { Battle } from '../combat/battle';
-import { weapon } from '../data/weapons';
+import { weapon, type WeaponDef } from '../data/weapons';
 import type { TerrainPainter } from './terrainPainter';
 
 interface PView {
@@ -9,9 +10,8 @@ interface PView {
   glow: Phaser.GameObjects.Image;
   wake: Phaser.GameObjects.Image;
   /** 밝은 하늘(구름 궁궐 등)에서도 포탄이 보이도록 깔아 두는 어두운 그늘 */
-  shade: Phaser.GameObjects.Image;
+  shade?: Phaser.GameObjects.Image;
   trail: Phaser.GameObjects.Particles.ParticleEmitter;
-  look: string;
   seen: boolean;
 }
 
@@ -31,7 +31,7 @@ export class BodiesView {
     layer.add(this.cloudFx);
   }
 
-  private trailFor(look: string, follow: Phaser.GameObjects.Image): Phaser.GameObjects.Particles.ParticleEmitter {
+  private trailFor(look: WeaponDef['look'], follow: Phaser.GameObjects.Image): Phaser.GameObjects.Particles.ParticleEmitter {
     const q = this.quality;
     let cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig;
     let tex = 'smoke';
@@ -44,8 +44,9 @@ export class BodiesView {
         cfg = { lifespan: 650, speed: { min: 3, max: 22 }, scale: { start: 0.14, end: 0.5 }, alpha: { start: 0.5, end: 0 }, tint: [0x99d85a, 0x6f9746, 0xd0e395], frequency: 24 / q, gravityY: -18 };
         break;
       case 'arrow':
-        tex = 'glow';
-        cfg = { lifespan: 220, scale: { start: 0.18, end: 0 }, alpha: { start: 0.7, end: 0 }, blendMode: 'ADD', tint: 0xcfe8ff, frequency: 12 / q };
+        tex = 'dot';
+        cfg = { lifespan: 175, speed: { min: 2, max: 9 }, scale: { start: 0.23, end: 0 },
+          alpha: { start: 0.72, end: 0 }, blendMode: 'ADD', tint: 0xcfe8ff, frequency: 35 / q };
         break;
       case 'fox':
         tex = 'glow';
@@ -111,28 +112,52 @@ export class BodiesView {
       let v = this.proj.get(p.id);
       const w = weapon(p.weaponId);
       const look = p.child === 'frag' ? 'ball' : w.look;
+      const arrow = look === 'arrow';
       if (!v) {
         const img = this.scene.add.image(p.x, p.y, `proj_${look}`).setDepth(31);
-        img.setScale((p.child ? look === 'ball' ? 0.45 : 0.7 : 1) * (w.renderScale ?? 1));
-        const glow = this.scene.add.image(p.x, p.y, 'glow').setBlendMode(Phaser.BlendModes.ADD).setTint(w.glow).setScale(p.child ? 0.35 : 0.6).setAlpha(0.65).setDepth(30);
-        const shade = this.scene.add.image(p.x, p.y, 'glow').setTint(0x0c1020).setScale(p.child ? 0.34 : 0.58).setAlpha(0.62).setDepth(29);
-        const wake = this.scene.add.image(p.x,p.y,look === 'ball' || look === 'megabomb' ? 'cannon_wake' : 'ember_wake').setOrigin(1,0.5)
-          .setTint(look === 'ball' || look === 'megabomb' ? 0xffffff : w.glow).setDepth(30)
-          .setBlendMode(Phaser.BlendModes.ADD);
-        this.layer.add([shade, glow, wake, img]);
-        v = { img, glow, shade, wake, trail: this.trailFor(look, img), look, seen: true };
+        img.setScale((p.child ? look === 'ball' ? 0.45 : 0.7 : 1) * (w.renderScale ?? 1) / PROJECTILE_TEX);
+        const glow = this.scene.add.image(p.x, p.y, arrow ? 'arrow_glint' : 'glow')
+          .setBlendMode(Phaser.BlendModes.ADD).setDepth(arrow ? 32 : 30)
+          .setTint(arrow ? 0xffffff : w.glow).setAlpha(arrow ? .72 : .65);
+        let shade: PView['shade'];
+        if (arrow) {
+          glow.setScale(.72 * img.scaleX);
+        } else {
+          glow.setScale(p.child ? 0.35 : 0.6);
+          shade = this.scene.add.image(p.x, p.y, 'glow').setTint(0x0c1020)
+            .setScale(p.child ? 0.34 : 0.58).setAlpha(0.62).setDepth(29);
+          this.layer.add(shade);
+        }
+        const cannon = look === 'ball' || look === 'megabomb';
+        const wakeKey = arrow ? 'arrow_wake' : cannon ? 'cannon_wake' : 'ember_wake';
+        const wake = this.scene.add.image(p.x, p.y, wakeKey).setOrigin(1, 0.5)
+          .setTint(arrow || cannon ? 0xffffff : w.glow).setDepth(30)
+          .setBlendMode(arrow ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD);
+        this.layer.add([glow, wake, img]);
+        v = { img, glow, shade, wake, trail: this.trailFor(look, arrow ? wake : img), seen: true };
         this.proj.set(p.id, v);
       }
       v.seen = true;
       v.img.setPosition(p.x, p.y);
-      v.glow.setPosition(p.x, p.y);
-      v.shade.setPosition(p.x + 2.5, p.y + 3);
-      const heading = Math.atan2(p.vy,p.vx);
-      const speed = Math.hypot(p.vx,p.vy);
+      v.shade?.setPosition(p.x + 2.5, p.y + 3);
+      const heading = Math.atan2(p.vy, p.vx);
+      const speed = Math.hypot(p.vx, p.vy);
       const size = p.child ? 0.48 : 1;
-      v.wake.setPosition(p.x,p.y).setRotation(heading).setVisible(!p.stuck && speed > 38)
-        .setScale(size * Math.min(1.35, speed / 510), size * (look === 'arrow' ? 0.2 : 0.66 + 0.11*Math.sin(t*30)))
-        .setAlpha(look === 'paper' ? 0.52 : 0.96);
+      const wakeLength = size * Math.min(1.35, speed / 510);
+      v.wake.setRotation(heading).setVisible(!p.stuck && speed > 38);
+      if (arrow) {
+        const dx = Math.cos(heading), dy = Math.sin(heading);
+        const tail = v.img.displayWidth * .45;
+        const bevel = v.img.displayWidth * .33;
+        const rise = v.img.displayHeight * .21;
+        v.wake.setPosition(p.x - dx * tail, p.y - dy * tail)
+          .setScale(wakeLength / PROJECTILE_TEX, size * .82 / PROJECTILE_TEX).setAlpha(.94);
+        v.glow.setPosition(p.x + dx * bevel + dy * rise, p.y + dy * bevel - dx * rise).setRotation(heading);
+      } else {
+        v.wake.setPosition(p.x, p.y).setScale(wakeLength, size * (0.66 + 0.11 * Math.sin(t * 30)))
+          .setAlpha(look === 'paper' ? 0.52 : 0.96);
+        v.glow.setPosition(p.x, p.y);
+      }
       if (look === 'arrow' || look === 'iron' || look === 'rocket' || look === 'drill' || look === 'fan') v.img.setRotation(heading);
       else if (look === 'paper') v.img.setRotation((p.seekTarget ?? -1)>=0 ? heading+Math.PI/2 : t * 12);
       else if (look === 'bomb' || look === 'megabomb' || look === 'ball' || look === 'poison') v.img.setRotation(t * 3);
@@ -175,7 +200,7 @@ export class BodiesView {
       if (v.seen) continue;
       v.img.destroy();
       v.glow.destroy();
-      v.shade.destroy(); v.wake.destroy();
+      v.shade?.destroy(); v.wake.destroy();
       v.trail.stop();
       this.scene.time.delayedCall(1200, () => v.trail.destroy());
       this.proj.delete(id);
@@ -234,7 +259,7 @@ export class BodiesView {
     this.cloudFx.destroy();
     for (const label of this.cloudLabels.values()) label.destroy();
     this.cloudLabels.clear();
-    for (const v of this.proj.values()) { v.img.destroy(); v.glow.destroy(); v.shade.destroy(); v.wake.destroy(); v.trail.destroy(); }
+    for (const v of this.proj.values()) { v.img.destroy(); v.glow.destroy(); v.shade?.destroy(); v.wake.destroy(); v.trail.destroy(); }
     for (const v of this.chunks.values()) { v.img.destroy(); this.scene.textures.remove(v.key); }
     for (const v of this.boulders.values()) v.img.destroy();
     this.proj.clear();

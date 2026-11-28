@@ -398,12 +398,20 @@ test('게임 끝 → 결과 화면 → 재대전', async ({ page }) => {
   await waitAim(page);
 });
 
-for (const vp of [{ name: '가로', width: 844, height: 390 }, { name: '세로', width: 390, height: 630 }, { name: '태블릿 가로', width: 1024, height: 768 }, { name: '큰 태블릿 가로', width: 1194, height: 834 }]) {
+for (const vp of [
+  { name: '가로', width: 844, height: 390, canvasHeight: '720' },
+  { name: '세로', width: 390, height: 630, canvasHeight: '720' },
+  { name: '태블릿 가로', width: 1024, height: 768, canvasHeight: '1080' },
+  { name: '태블릿 세로', width: 768, height: 1024, canvasHeight: '1080' },
+  { name: '큰 태블릿 가로', width: 1194, height: 834, canvasHeight: '1080' },
+]) {
   test(`모바일 ${vp.name} 화면: 조작 단추가 손가락 크기로 화면 안에 있고 누르면 쏜다`, async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, hasTouch: true, isMobile: true, baseURL: 'http://127.0.0.1:5213/' });
+    const ctx = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, baseURL: 'http://127.0.0.1:5213/' });
+    await ctx.addInitScript(() => localStorage.setItem('jpml.warureu.settings.v1', JSON.stringify({ quality: 'medium' })));
     const page = await ctx.newPage();
     await openBattle(page, 'local', ['mudang', 'turtle'], 'forest');
     await waitAim(page);
+    await expect(page.locator('#game canvas')).toHaveAttribute('height', vp.canvasHeight);
     await expect(page.locator('[data-s=hud] .angle-hint')).toBeVisible();
     await expect(page.locator('[data-s=hud] .power')).toBeVisible();
     const ids = ['[data-hold=left]', '[data-hold=right]', '[data-hold=aimUp]', '[data-hold=aimDown]', '[data-act=flip]', '[data-act=fire]', '[data-w="0"]', '[data-w="1"]', '[data-w="2"]', '.pausebtn'];

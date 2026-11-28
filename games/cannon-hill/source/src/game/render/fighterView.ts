@@ -6,12 +6,14 @@ import type { Battle } from '../combat/battle';
 import type { Fighter } from '../combat/types';
 
 const DEG = Math.PI / 180;
-const FIGURE_SCALE = 1.42;
+const FIGURE_SCALE = 1.47;
+const BATTLE_BODY_TEXTURE_SIZE = 256;
+const BATTLE_WEAPON_TEXTURE_SIZE = 200;
 
 // Upper light, sky fill, ground bounce and projected shadow for each battlefield.
 type FieldLight = readonly [number, number, number, number, number];
 const FIELD_LIGHT: Record<string, FieldLight> = {
-  meadow: [0xfff4dc, 0xedf4ff, 0xd7c393, 0x493318, 0.61],
+  meadow: [0xfffaf0, 0xf3f7ff, 0xe1d1b1, 0x493318, 0.61],
   baekdu: [0xffe6d2, 0xe4e3ec, 0xe5a48c, 0x332935, 0.42],
   sanseong: [0xffedd0, 0xe5eef5, 0xc6c5a7, 0x393a32, 0.52],
   forest: [0xf2f4c9, 0xd9ede5, 0xaab692, 0x24342a, 0.34],
@@ -22,13 +24,11 @@ const FIELD_LIGHT: Record<string, FieldLight> = {
   windrift: [0xffebce, 0xe3edf7, 0xd2af92, 0x49392e, 0.49],
 };
 
-// Prefilter high-resolution illustrations once so small battlefield sprites retain
-// broad paint strokes without shimmering embroidery and broken dark outlines.
+// Prefilter painted art once so the ink and small trim hold at battlefield scale.
 function fitBattleTexture(scene: Phaser.Scene, sprite: Phaser.GameObjects.Image, size: number): number {
   const key = sprite.texture.key + '_field';
-  const src = sprite.texture.getSourceImage() as HTMLImageElement;
+  const src = sprite.texture.getSourceImage() as HTMLImageElement | HTMLCanvasElement;
   const ratio = Math.min(1, size / Math.max(src.width, src.height));
-  if (ratio === 1) return 1;
   const w = Math.max(1, Math.round(src.width * ratio));
   const h = Math.max(1, Math.round(src.height * ratio));
   if (!scene.textures.exists(key)) {
@@ -37,21 +37,36 @@ function fitBattleTexture(scene: Phaser.Scene, sprite: Phaser.GameObjects.Image,
     texture.context.imageSmoothingEnabled = true;
     texture.context.imageSmoothingQuality = 'high';
     texture.context.drawImage(src, 0, 0, w, h);
-    // Catch the daylight along exposed upper contours, preserving the dark
-    // ink below and the original colours of cloth, wood, metal and skin.
     const pixels = texture.context.getImageData(0, 0, w, h);
     const rgba = pixels.data;
-    const reach = Math.max(1, Math.round(h / 88));
+    const stride = w * 4;
+    const luma = new Float32Array(w * h);
+    for (let j = 0; j < luma.length; j++) {
+      const i = j * 4;
+      luma[j] = .24 * rgba[i]! + .68 * rgba[i + 1]! + .08 * rgba[i + 2]!;
+    }
+    const reach = Math.max(1, Math.round(h / 135));
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
+        const j = y * w + x;
+        const i = j * 4;
         const alpha = rgba[i + 3]!;
         if (alpha < 40) continue;
-        const above = y < reach ? 0 : rgba[i - reach * w * 4 + 3]!;
-        const light = Math.max(0, alpha - above) / 255 * .48;
-        rgba[i] = rgba[i]! + (255 - rgba[i]!) * light;
-        rgba[i + 1] = rgba[i + 1]! + (242 - rgba[i + 1]!) * light;
-        rgba[i + 2] = rgba[i + 2]! + (209 - rgba[i + 2]!) * light;
+        const value = luma[j]!;
+        let detail = 0;
+        // Stay inside the painted silhouette so thin strokes gain definition
+        // without introducing a dark fringe against the sky.
+        if (x > 0 && x < w - 1 && y > 0 && y < h - 1 &&
+            Math.min(alpha, rgba[i - 1]!, rgba[i + 7]!, rgba[i - stride + 3]!, rgba[i + stride + 3]!) >= 235) {
+          const surrounding = .25 * (luma[j - 1]! + luma[j + 1]! + luma[j - w]! + luma[j + w]!);
+          detail = Math.max(-24, Math.min(24, (value - surrounding) * .64));
+        }
+        const above = y < reach ? 0 : rgba[i - reach * stride + 3]!;
+        const rim = Math.max(0, alpha - above) / 255 * (.09 + .19 * value / 255);
+        const tone = (value - 116) * .075 + detail;
+        rgba[i] = rgba[i]! + tone + .10 * (rgba[i]! - value) + (255 - rgba[i]!) * rim;
+        rgba[i + 1] = rgba[i + 1]! + tone + .10 * (rgba[i + 1]! - value) + (244 - rgba[i + 1]!) * rim;
+        rgba[i + 2] = rgba[i + 2]! + tone + .10 * (rgba[i + 2]! - value) + (217 - rgba[i + 2]!) * rim;
       }
     }
     texture.context.putImageData(pixels, 0, 0);
@@ -133,12 +148,12 @@ export class FighterView {
       ? scene.add.image(0, 0, this.wart.key).setOrigin(this.wart.originX, this.wart.originY).setScale(this.wart.scale)
       : scene.add.image(0, 0, `wpn_${id}`).setOrigin(WEAPON_BOX.pivotX / WEAPON_BOX.w, WEAPON_BOX.pivotY / WEAPON_BOX.h).setScale(1 / TEX);
     if (this.art) {
-      this.art.scale /= fitBattleTexture(scene, this.body, 152);
+      this.art.scale /= fitBattleTexture(scene, this.body, BATTLE_BODY_TEXTURE_SIZE);
       this.body.setScale(this.art.scale);
       this.castKeys = [fieldShadow(scene, this.body, 1), fieldShadow(scene, this.body, -1)];
     }
-    if (this.wart) {
-      this.wart.scale /= fitBattleTexture(scene, this.wpn, 120);
+    if (this.wart && this.wart.key.startsWith('art_wpn_')) {
+      this.wart.scale /= fitBattleTexture(scene, this.wpn, BATTLE_WEAPON_TEXTURE_SIZE);
       this.wpn.setScale(this.wart.scale);
     }
     this.rig.add([this.aura, this.body, this.wpn]);
