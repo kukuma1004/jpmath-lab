@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=21">
-  <script type="module" src="./game.js?v=22"></script>
+  <link rel="stylesheet" href="./style.css?v=23">
+  <script type="module" src="./game.js?v=23"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -22,8 +22,11 @@
     <a class="room-link" href="../" aria-label="JP Math Lab 게임룸"><span aria-hidden="true">←</span> JP Math Lab <span class="room-label">게임룸</span></a>
     <div class="top-actions">
       <button type="button" id="garage-help" class="tool-button" aria-haspopup="dialog">조작법</button>
-      <button type="button" id="sound" class="tool-button" aria-label="게임 소리" aria-pressed="false">
+      <button type="button" id="sound" class="tool-button" aria-label="효과음" aria-pressed="false">
         <span class="sound-icon" aria-hidden="true"></span><span class="sound-label" aria-hidden="true"></span>
+      </button>
+      <button type="button" id="music" class="tool-button" aria-label="배경음악" aria-pressed="false">
+        <span class="music-icon" aria-hidden="true">♪</span><span class="music-label" aria-hidden="true"></span>
       </button>
       <button type="button" id="pause" class="tool-button" aria-label="일시정지">
         <span class="pause-icon" aria-hidden="true"></span>

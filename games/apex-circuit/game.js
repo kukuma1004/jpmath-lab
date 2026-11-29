@@ -2,10 +2,10 @@ import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=19';
 import { createRace, vehicleSpecs } from './race.js?v=19';
-import { buildWorld } from './world.js?v=22';
+import { buildWorld } from './world.js?v=23';
 import { buildCars, driveCar, selectVehicle } from './cars.js?v=22';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
-import { createAudio } from './audio.js?v=22';
+import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=22';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=19';
@@ -15,6 +15,7 @@ import { bindOfficialRanking } from './official-ranking.js?v=19';
 const byId = id => document.getElementById(id);
 const recordKey = 'jp-apex-circuit-lap';
 const soundKey = 'jp-apex-circuit-sound';
+const musicKey = 'jp-apex-circuit-music';
 const courseKey = 'jp-apex-circuit-course';
 const vehicleKey = 'jp-apex-circuit-vehicle';
 const roadRoster = vehicleSpecs.filter(spec => spec.cosmetic);
@@ -401,7 +402,9 @@ function setup() {
   garageKey.position.set(45, 54, 40);
   carLayer.add(garageKey);
   const view = createCamera();
-  const audio = createAudio(read(soundKey) !== 'off');
+  const soundEnabled = read(soundKey) !== 'off';
+  const savedMusic = read(musicKey);
+  const audio = createAudio(soundEnabled, savedMusic === null ? soundEnabled : savedMusic === 'on');
   let track = tracks.find(course => course.id === read(courseKey)) || tracks[0];
   let vehicle = vehicleSpecs.find(spec => spec.id === read(vehicleKey)) || vehicleSpecs[0];
   let race, map, activeWorld;
@@ -536,6 +539,7 @@ function setup() {
 
   function updateSound() {
     nodes.sound.setAttribute('aria-pressed', String(audio.enabled));
+    byId('music').setAttribute('aria-pressed', String(audio.music.enabled));
   }
   function resize() {
     const width = world.clientWidth;
@@ -591,10 +595,11 @@ function setup() {
     feedbackPriority = 0;
     setText(nodes.feedback, '');
   }
-  function change(next) {
+  function change(next, restartMusic = false) {
     state = next;
     document.body.dataset.state = next;
     document.body.classList.toggle('is-boosting', next === 'racing' && race.boosting);
+    audio.music.setScene(next, restartMusic);
     if (!['countdown', 'racing'].includes(next)) audio.drive();
   }
   function showMenu() {
@@ -622,7 +627,7 @@ function setup() {
     startFlash = 0;
     signalTime = 0;
     lastMapUpdate = -1;
-    change('countdown');
+    change('countdown', true);
     showCountdown(3);
     snap = true;
     focusDriving();
@@ -847,6 +852,13 @@ function setup() {
     save(soundKey, audio.enabled ? 'on' : 'off');
     updateSound();
   });
+  byId('music').addEventListener('click', () => {
+    audio.music.setEnabled(!audio.music.enabled);
+    audio.unlock();
+    save(musicKey, audio.music.enabled ? 'on' : 'off');
+    updateSound();
+  });
+  document.addEventListener('click', () => audio.unlock(), { once: true, capture: true });
   for (const button of controls) {
     button.addEventListener('pointerdown', event => {
       if (!['racing', 'countdown'].includes(state) || event.button !== 0) return;
@@ -915,6 +927,7 @@ function setup() {
   window.addEventListener('resize', () => { resizePending = true; });
   new ResizeObserver(() => { resizePending = true; }).observe(world);
   document.addEventListener('visibilitychange', () => {
+    audio.music.setHidden(document.hidden);
     if (document.hidden) pause();
   });
   world.addEventListener('webglcontextlost', event => {

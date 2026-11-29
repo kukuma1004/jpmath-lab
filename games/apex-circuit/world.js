@@ -1,3 +1,4 @@
+import { portTerminal } from './port-terminal.js?v=23';
 import { frontier } from './world-frontiers.js?v=18';
 import { buildJunctions } from './junctions.js?v=18';
 import * as T from './vendor/three.module.min.js';
@@ -398,16 +399,16 @@ function gantry(scene, course, label) {
   return lights;
 }
 
-function paddock(scene) {
+function paddock(scene, siding) {
   const group = new T.Group();
   group.position.set(-22, -1.70, 20);
   group.rotation.y = .02;
   block(group, stone, 0, -.4, 0, 50, 1.2, 10);
   block(group, trim, 0, .2, 0, 49.8, .45, 9.9);
   for (const x of [-16.5, -8.25, 0, 8.25, 16.5]) {
-    block(group, white, x, 1.9, 0, 8, 3.8, 6.5);
-    block(group, ink, x, 1.47, 3.26, 6.1, 2.4, .12);
-    for (let y = .55; y < 2.6; y += .5) block(group, glass, x, y, 3.34, 5.7, .22, .13);
+    block(group, siding, x, 1.9, 0, 8, 3.8, 6.5);
+    block(group, steel, x, 2.39, 3.48, 6.4, .14, .55);
+    block(group, ink, x - 3.85, 1.9, 3.3, .13, 3.8, .15);
     block(group, red, x, 4.0, 0, 8.13, .45, 7.05);
     block(group, white, x, 4.25, 0, 8.1, .12, 7.01);
     block(group, ink, x, 4.36, -.3, 6.7, .11, 4.6);
@@ -466,9 +467,9 @@ function harbor(scene) {
   scene.add(boat);
 }
 
-function lighthouse(scene) {
+function lighthouse(scene, x = -44, y = 4.1, z = -88) {
   const light = new T.Group();
-  light.position.set(-44, 4.1, -88);
+  light.position.set(x, y, z);
   function drum(material, rt, rb, y, height) {
     const mesh = new T.Mesh(new T.CylinderGeometry(rt, rb, height, 12), material);
     mesh.position.y = y;
@@ -591,11 +592,11 @@ function shoreFoam(scene, coast, waves) {
   scene.add(foam);
 }
 
-function water(scene) {
+function water(scene, official = false) {
   const material = new T.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uSun: { value: sunDirection }, uInk: { value: new T.Color(0x04445b) },
-      uWave: { value: new T.Color(0x269e9e) }, uGold: { value: new T.Color(0xecbe85) },
-      uHorizon: { value: new T.Color(0xe69783) } },
+    uniforms: { uTime: { value: 0 }, uSun: { value: sunDirection }, uInk: { value: new T.Color(official ? 0x253952 : 0x04445b) },
+      uWave: { value: new T.Color(official ? 0x59657a : 0x269e9e) }, uGold: { value: new T.Color(0xecbe85) },
+      uHorizon: { value: new T.Color(official ? 0xb58992 : 0xe69783) } },
     vertexShader: `
       varying vec3 vWorld;
       void main() {
@@ -626,7 +627,7 @@ function water(scene) {
         float beam = pow(gloss, 18.0) * .56 + pow(gloss, 85.0) * (.46 + .48 * chop);
         float wash = .38 + cos(crossSwell * .28 + cos(mainSwell * .35)) * .12 + .047 * sin(mainSwell);
         vec3 col = mix(uInk, uWave, wash);
-        col = mix(col, uGold * .75 + uInk * .15, reflectionFalloff * .78);
+        col = mix(col, uGold * .75 + uInk * .15, reflectionFalloff * ${official ? ".32" : ".78"});
         float crest = smoothstep(.69, .98, chop) * smoothstep(.16, .8, sin(run * .1 + crossSwell * .4));
         col += uGold * beam * .69 + vec3(.23, .33, .23) * crest * distanceFade;
         float horizonGlow = pow(max(0.0, dot(view, uSun)), 16.0);
@@ -714,10 +715,10 @@ export function buildWorld(scene, course = track) {
   // New kits deliberately share existing photographic skies; no unprovided assets.
   const horizon = theme === 'windway' ? 'sunset' : theme === 'foundry' ? 'redrock' : theme;
   sky(scene, night, mountain, horizon);
-  const waves = extra || night || mountain || theme === 'foundry' ? {value: 0} : water(scene);
+  const waves = extra || night || mountain || theme === 'foundry' ? {value: 0} : water(scene, course.official);
   scene.userData.worldTime = waves;
-  scene.add(new T.HemisphereLight(night ? 0x97c2ff : extra ? 0xd4e8ff : 0xffe8ca, night ? 0x71628b : 0x639aaf, 1.05));
-  const sun = new T.DirectionalLight(night ? 0xb3dcff : theme === 'frost' ? 0xf9f2df : theme === 'redrock' ? 0xffdfb8 : mountain ? 0xffe3bf : 0xffcb8d, night ? 1.7 : 3.4);
+  scene.add(new T.HemisphereLight(night ? 0x97c2ff : extra ? 0xd4e8ff : 0xffe8ca, night ? 0x71628b : 0x639aaf, course.official ? 1.16 : 1.05));
+  const sun = new T.DirectionalLight(night ? 0xb3dcff : theme === 'frost' ? 0xf9f2df : theme === 'redrock' ? 0xffdfb8 : mountain ? 0xffe3bf : course.official ? 0xffdabe : 0xffcb8d, night ? 1.7 : course.official ? 2.55 : 3.4);
   sun.target.position.set(-21, 0, -18);
   sun.position.copy(sun.target.position).addScaledVector(sunDirection, 115);
   sun.position.y = 99;
@@ -738,11 +739,12 @@ export function buildWorld(scene, course = track) {
   else if (night) metropolis(scene, course);
   else if (course.official) {
     const coast = { positions: [], uvs: [] };
-    island(scene, -9, 6, 169, 94, -.6, 332, coast);
+    const workshopSiding = portTerminal(scene, {block, grain, surface});
     island(scene, -44, -88, 7.3, 5.3, 4.1, 70, coast);
     shoreFoam(scene, coast, waves);
-    paddock(scene);
+    paddock(scene, workshopSiding);
     lighthouse(scene);
+    lighthouse(scene, 108, -.62, 117);
     harbor(scene);
   }
   else {

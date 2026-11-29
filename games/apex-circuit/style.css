@@ -92,9 +92,16 @@ body[data-state="racing"], body[data-state="countdown"] { touch-action: none; ov
 }
 .tool-button:hover { border-color: var(--cream); }
 .sound-icon { width: 15px; height: 14px; background: currentColor; clip-path: polygon(0 33%,30% 33%,67% 0,67% 100%,30% 67%,0 67%); }
-.sound-label::before { content: "소리 끔"; }
-#sound[aria-pressed="true"] { color: var(--cyan); }
-#sound[aria-pressed="true"] .sound-label::before { content: "소리 켬"; }
+.sound-label::before { content: "효과음 끔"; }
+.music-icon { font: 800 19px/1 system-ui, sans-serif; }
+.music-label::before { content: "음악 끔"; }
+:is(#sound, #music)[aria-pressed="true"] { color: var(--cyan); }
+#sound[aria-pressed="true"] .sound-label::before { content: "효과음 켬"; }
+#music[aria-pressed="true"] .music-label::before { content: "음악 켬"; }
+@media (max-width: 620px) {
+  .sound-label, .music-label { display: none; }
+  .top-actions { gap: 5px; }
+}
 .pause-icon { width: 11px; height: 15px; border-left: 3px solid; border-right: 3px solid; }
 #pause, .start-screen, .race-hud, .touch-controls, .overlay { display: none; }
 [data-state="racing"] #pause, [data-state="countdown"] #pause { display: inline-flex; }

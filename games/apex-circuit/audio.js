@@ -1,4 +1,7 @@
-export function createAudio(enabled) {
+import { createMusic } from './music.js?v=23';
+
+export function createAudio(enabled, musicEnabled = false) {
+  const music = createMusic(musicEnabled);
   let context, master, bus, noiseBuffer, engine, motor, road, tires, boostEngine, boostExhaust;
   let electric = 0, nextMix = 0, previousState = '';
   let boostStarted = null;
@@ -26,7 +29,7 @@ export function createAudio(enabled) {
   }
 
   function unlock() {
-    if (!enabled) return;
+    if (!enabled && !music.enabled) return;
     try {
       if (!context) {
         const Audio = window.AudioContext || window.webkitAudioContext;
@@ -41,7 +44,9 @@ export function createAudio(enabled) {
         limiter.attack.value = .005;
         limiter.release.value = .19;
         bus = context.createGain();
-        bus.connect(limiter).connect(master).connect(context.destination);
+        const output = context.createGain();
+        bus.connect(limiter).connect(master).connect(output).connect(context.destination);
+        music.attach(context, output);
 
         engine = tone([1, .49, .36, .21, .17, .12, .08], 'lowpass', 405);
         motor = tone([1, .15, .20, .08, .14], 'lowpass', 1700);
@@ -73,6 +78,7 @@ export function createAudio(enabled) {
     if (!engine) return;
     const now = context.currentTime;
     const active = enabled && running;
+    music.setDuck(active && boosting ? .55 : active && drifting ? .70 : 1);
     const state = `${active}/${boosting}/${drifting}/${airborne}`;
     if (state === previousState && (!active || now < nextMix)) return;
     previousState = state;
@@ -177,7 +183,7 @@ export function createAudio(enabled) {
   }
 
   return {
-    unlock, drive, signal,
+    unlock, drive, signal, music,
     select(vehicle) { electric = vehicle.brand === 'tesla' || vehicle.brand === 'hyundai' || vehicle.brand === 'audi' ? 1 : 0; },
     get enabled() { return enabled; },
     setEnabled(value) {
