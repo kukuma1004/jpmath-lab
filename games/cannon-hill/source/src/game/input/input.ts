@@ -6,6 +6,9 @@ import type { WeaponSlot } from '../combat/types';
  * I/J/K/L 화면 이동(둘러보기).
  */
 export type Hold = 'left' | 'right' | 'aimL' | 'aimR' | 'aimUp' | 'aimDown' | 'camU' | 'camD' | 'camL' | 'camR';
+export const AIM_KEYS: Readonly<Partial<Record<string, Hold>>> = {
+  ArrowLeft: 'aimL', ArrowRight: 'aimR', ArrowUp: 'aimUp', ArrowDown: 'aimDown', KeyW: 'aimUp', KeyS: 'aimDown',
+};
 
 export class InputState {
   held: Record<Hold, boolean> = { left: false, right: false, aimL: false, aimR: false, aimUp: false, aimDown: false, camU: false, camD: false, camL: false, camR: false };
@@ -15,9 +18,8 @@ export class InputState {
 
   attach(): void {
     if (this.onKey) return;
-    const map: Record<string, Hold> = {
-      KeyA: 'left', KeyD: 'right', ArrowLeft: 'aimL', ArrowRight: 'aimR', ArrowUp: 'aimUp', ArrowDown: 'aimDown',
-      KeyW: 'aimUp', KeyS: 'aimDown',
+    const map: Partial<Record<string, Hold>> = {
+      KeyA: 'left', KeyD: 'right', ...AIM_KEYS,
       KeyI: 'camU', KeyK: 'camD', KeyJ: 'camL', KeyL: 'camR',
     };
     this.onKey = (e: KeyboardEvent) => {

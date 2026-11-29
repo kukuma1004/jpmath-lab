@@ -1,7 +1,8 @@
 import {audio} from '../audio/audio';
-import {PLAYER_CHARGE_TIME} from '../config/constants';
+import {ANGLE_SPEED, DT, PLAYER_CHARGE_TIME} from '../config/constants';
+import {AIM_KEYS} from '../input/input';
 import {WindStreaks, traceWind} from '../render/windStreaks';
-import {BANDS, COURSE_LENGTH, FAR_DISTANCE, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, scoreShot, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
+import {BANDS, COURSE_LENGTH, FAR_DISTANCE, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, scoreShot, slopeForDegrees, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
 import {deleteScore, loadBoard, publishScore, type BoardCourse, type RecordRow} from './ranking';
 import {drawCliff, drawBarricade} from './rangeArt';
 import './range.css';
@@ -12,12 +13,13 @@ const MUZZLE_X = 87;
 const LINE_Y = 380;
 const NEAR_TARGET_X = 840;
 const FAR_TARGET_X = 1010;
-const SCALE_Y = 0.38;
+const SCALE_Y = 0.32;
 const CHARGE_MS = PLAYER_CHARGE_TIME * 1000;
 const WALL_HINT = '가운데 돌벽을 넘겨 표적을 맞히세요';
-const BEST_KEY = 'jpml.warureu.target.best.v5';
+const BEST_KEY = 'jpml.warureu.target.best.v6';
 const NICKNAME_KEY = 'jpml.warureu.target.nickname.v1';
 const OWNER_KEYS: Record<BoardCourse, string> = {
+  long: 'jpml.warureu.target.owner.v6',
   rampart: 'jpml.warureu.target.owner.v5',
   arc: 'jpml.warureu.target.owner.v4',
   random: 'jpml.warureu.target.owner.v3',
@@ -101,10 +103,13 @@ export class TargetRange {
   private seed = 0;
   private targets = courseFromSeed(1);
   private aim: TargetAim = {power:0, slope:100};
+  private aimDegrees = 45;
+  private aimInputs = new Map<string, -1 | 1>();
+  private aimButtons: HTMLButtonElement[];
   private hold: {start: number; previousPower: number} | null = null;
   private trajectory: RenderShot | null = null;
   private result: TargetResult | null = null;
-  private onlineOwner = readLocal(OWNER_KEYS.rampart);
+  private onlineOwner = readLocal(OWNER_KEYS.long);
 
   constructor(container: HTMLElement, portrait: string, close: () => void) {
     this.root.className = 'target-mode';
@@ -139,11 +144,10 @@ export class TargetRange {
         <div class="target-control">
           <ol class="target-shots" aria-label="10발 득점" data-shots></ol>
           <div class="target-aim-controls">
-            <div class="target-adjust">
-              <label for="target-slope">각도 <output data-slope></output></label>
-              <button class="btn ghost" type="button" data-nudge="-1" aria-label="각도 낮추기">−</button>
-              <input id="target-slope" type="range" min="${MIN_SLOPE}" max="${MAX_SLOPE}" step="1" aria-label="발사 각도">
-              <button class="btn ghost" type="button" data-nudge="1" aria-label="각도 높이기">+</button>
+            <div class="target-adjust target-angle">
+              <button class="kbtn" type="button" data-angle="-1" aria-label="포신 내리기">▼<small>↓</small></button>
+              <div class="angle-read"><output data-slope aria-label="발사 각도" aria-live="off"></output><small>각도</small></div>
+              <button class="kbtn" type="button" data-angle="1" aria-label="포신 올리기">▲<small>↑</small></button>
             </div>
             <div class="target-adjust target-charge">
               <label for="target-power">힘 <span data-power aria-hidden="true"></span></label>
@@ -156,7 +160,7 @@ export class TargetRange {
       </div>
       <dialog class="target-dialog" aria-labelledby="target-rank-title">
         <header><div><h2 id="target-rank-title">누적 순위</h2><p>브라우저별 최고 기록</p></div><button class="btn ghost" type="button" data-action="dismiss">닫기</button></header>
-        <label class="target-board-choice">코스 <select aria-label="순위 코스"><option value="rampart">돌벽 포격 코스</option><option value="arc">이전 낙하 포격 코스</option><option value="random">이전 랜덤 코스</option><option value="legacy">이전 고정 코스</option></select></label>
+        <label class="target-board-choice">코스 <select aria-label="순위 코스"><option value="long">장거리 포격 코스</option><option value="rampart">이전 돌벽 포격 코스</option><option value="arc">이전 낙하 포격 코스</option><option value="random">이전 랜덤 코스</option><option value="legacy">이전 고정 코스</option></select></label>
         <form class="target-submit" hidden>
           <label for="target-nickname">공개 별명</label>
           <input id="target-nickname" name="nickname" maxlength="12" required autocomplete="off" spellcheck="false" placeholder="별명 1~12자">
@@ -214,6 +218,7 @@ export class TargetRange {
     this.canvasSize.observe(windCanvas);
     this.board = this.select('dialog');
     const { signal } = this.controls;
+    this.board.addEventListener('close', () => this.syncAimButtons(), {signal});
     this.portrait.addEventListener('load', () => { this.needsPaint = true; }, { signal });
     this.rockTexture.addEventListener('load', () => {
       this.sceneryKey = -1;
@@ -221,9 +226,26 @@ export class TargetRange {
     }, {signal});
     this.rockTexture.src = new URL('art/bg_quarry.webp', document.baseURI).href;
     if (portrait) this.portrait.src = portrait;
-    const angle = this.select<HTMLInputElement>('#target-slope');
+    this.aimButtons = Array.from(this.root.querySelectorAll<HTMLButtonElement>('[data-angle]'));
     const fire = this.select<HTMLButtonElement>('.target-fire');
-    angle.addEventListener('input', () => this.adjustAngle(angle.valueAsNumber), {signal});
+    for (const button of this.aimButtons) {
+      const dir = Number(button.dataset.angle) as -1 | 1;
+      button.addEventListener('pointerdown', event => {
+        if (event.button !== 0 || !this.canAim()) return;
+        event.preventDefault();
+        try { button.setPointerCapture(event.pointerId); } catch { /* 일부 브라우저의 합성 입력 */ }
+        this.startAim(`pointer:${event.pointerId}`, dir);
+        button.classList.add('held');
+      }, {signal});
+      const end = (event: PointerEvent) => {
+        this.aimInputs.delete(`pointer:${event.pointerId}`);
+        button.classList.remove('held');
+      };
+      for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) button.addEventListener(type, end, {signal});
+      button.addEventListener('click', event => {
+        if (event.detail === 0 && this.canAim()) this.adjustAngle(ANGLE_SPEED * DT * dir);
+      }, {signal});
+    }
     window.addEventListener('keydown', event => {
       if (this.board.open) return;
       const focusedButton = event.target instanceof Element ? event.target.closest('button') : null;
@@ -232,24 +254,22 @@ export class TargetRange {
         if (focusedButton && focusedButton !== fire) return;
         event.preventDefault();
         if (!event.repeat) this.pressFire();
-      } else if (event.target !== angle && (event.code === 'ArrowUp' || event.code === 'ArrowDown')) {
+      } else {
+        const key = AIM_KEYS[event.code];
+        if (!key) return;
         event.preventDefault();
-        const step = (event.code === 'ArrowUp' ? 1 : -1) * (event.shiftKey ? 10 : 1);
-        this.adjustAngle(this.aim.slope + step);
+        if (!event.repeat) this.startAim(event.code, key === 'aimUp' || key === 'aimL' ? 1 : -1);
       }
     }, {signal});
-    window.addEventListener('blur', () => this.endCharge(false), {signal});
+    window.addEventListener('keyup', event => this.aimInputs.delete(event.code), {signal});
+    const suspendInput = () => { this.clearAim(); this.endCharge(false); };
+    window.addEventListener('blur', suspendInput, {signal});
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.endCharge(false);
+      if (document.hidden) suspendInput();
     }, {signal});
     this.root.addEventListener('click', event => {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
       const action = button?.dataset.action;
-      const nudge = button?.dataset.nudge;
-      if (nudge) {
-        this.adjustAngle(this.aim.slope + Number(nudge));
-        if (event.detail > 0) fire.focus({preventScroll:true});
-      }
       if (button === fire) this.pressFire();
       if (action === 'close') close();
       if (action === 'retry') this.reset();
@@ -289,6 +309,8 @@ export class TargetRange {
     this.targets = courseFromSeed(this.seed);
     this.sceneryKey = -1;
     this.phase = 'ready';
+    this.clearAim();
+    this.aimDegrees = 45;
     this.aim = {power:0, slope:100};
     this.aims = [];
     this.recent = [];
@@ -308,8 +330,8 @@ export class TargetRange {
     this.select('[data-distance]').textContent = `${this.target.distance} · ${height > 0 ? '+' : ''}${height}`;
     this.select('[data-wind]').textContent = this.target.wind === 0 ? '잔잔' : `${this.target.wind > 0 ? '밀어줌 →' : '맞바람 ←'} ${Math.abs(this.target.wind)}`;
     this.select('[data-score]').textContent = `${formatTenths(this.score)}점`;
-    this.root.querySelectorAll<HTMLButtonElement | HTMLInputElement>('.target-fire, .target-adjust button, .target-adjust input')
-      .forEach(control => { control.disabled = this.phase !== 'ready'; });
+    this.syncAimButtons();
+    this.select<HTMLButtonElement>('.target-fire').disabled = this.phase !== 'ready';
     this.paintAngle();
     this.paintPower();
     this.select('[data-shots]').replaceChildren(...Array.from({length:COURSE_LENGTH}, (_, index) => {
@@ -325,19 +347,36 @@ export class TargetRange {
     }));
   }
 
-  private adjustAngle(value: number): void {
-    if (this.phase !== 'ready' || !Number.isFinite(value)) return;
-    this.aim.slope = Math.round(Math.max(MIN_SLOPE, Math.min(MAX_SLOPE, value)));
+  private canAim(): boolean {
+    return this.phase === 'ready' && !this.hold && !this.board.open;
+  }
+
+  private startAim(id: string, dir: -1 | 1): void {
+    if (!this.canAim() || this.aimInputs.has(id)) return;
+    this.aimInputs.set(id, dir);
+    this.adjustAngle(ANGLE_SPEED * DT * dir);
+  }
+
+  private clearAim(): void {
+    this.aimInputs.clear();
+    for (const button of this.aimButtons) button.classList.remove('held');
+  }
+
+  private syncAimButtons(): void {
+    for (const button of this.aimButtons) button.disabled = !this.canAim();
+  }
+
+  private adjustAngle(delta: number): void {
+    this.aimDegrees = Math.max(angleDegrees(MIN_SLOPE), Math.min(angleDegrees(MAX_SLOPE), this.aimDegrees + delta));
+    const next = slopeForDegrees(this.aimDegrees);
+    if (next === this.aim.slope) return;
+    this.aim.slope = next;
     this.paintAngle();
     this.needsPaint = true;
   }
 
   private paintAngle(): void {
-    const angle = `${angleDegrees(this.aim.slope).toFixed(1)}°`;
-    this.select('[data-slope]').textContent = angle;
-    const slider = this.select<HTMLInputElement>('#target-slope');
-    slider.valueAsNumber = this.aim.slope;
-    slider.setAttribute('aria-valuetext', angle);
+    this.select('[data-slope]').textContent = `${Math.round(angleDegrees(this.aim.slope))}°`;
   }
 
   private paintPower(): void {
@@ -353,6 +392,8 @@ export class TargetRange {
       return;
     }
     this.hold = {start: performance.now(), previousPower: this.aim.power};
+    this.clearAim();
+    this.syncAimButtons();
     this.aim.power = 0;
     this.paintPower();
     this.root.classList.add('target-charging');
@@ -376,7 +417,10 @@ export class TargetRange {
     audio.charge(null);
     this.select('.target-fire span').textContent = '힘 시작';
     if (release) this.fire();
-    else this.select('[data-feedback]').textContent = WALL_HINT;
+    else {
+      this.select('[data-feedback]').textContent = WALL_HINT;
+      this.syncAimButtons();
+    }
   }
 
   private fire(): void {
@@ -418,6 +462,11 @@ export class TargetRange {
     if (this.destroyed) return;
     const dt = this.lastFrame ? Math.min(.1, (now - this.lastFrame) / 1000) : 0;
     this.lastFrame = now;
+    if (this.aimInputs.size && this.canAim()) {
+      let direction = 0;
+      for (const held of this.aimInputs.values()) direction += held;
+      if (direction) this.adjustAngle(Math.sign(direction) * ANGLE_SPEED * dt);
+    }
     if (this.hold) {
       this.aim.power = this.chargePower(now, this.hold.start);
       this.paintPower();
@@ -469,7 +518,7 @@ export class TargetRange {
     const muzzle = MUZZLE_X + (this.objectAspect - 1) * 64;
     const distanceRatio = (target.distance - NEAR_DISTANCE) / (FAR_DISTANCE - NEAR_DISTANCE);
     const nearX = NEAR_TARGET_X + (this.objectAspect - 1) * 48;
-    const targetLine = nearX + (FAR_TARGET_X - nearX) * distanceRatio;
+    const targetLine = Math.min(WIDTH - BANDS[2] * SCALE_Y * this.objectAspect - 26, nearX + (FAR_TARGET_X - nearX) * distanceRatio);
     const scaleX = (targetLine - muzzle) / target.distance;
     const targetX = (distance: number) => muzzle + distance * scaleX;
     const targetY = (height: number) => LINE_Y - height * SCALE_Y;
@@ -684,8 +733,9 @@ export class TargetRange {
   }
 
   private openBoard(submit: boolean): void {
+    this.clearAim();
     this.endCharge(false);
-    this.select<HTMLSelectElement>('.target-board-choice select').value = 'rampart';
+    this.select<HTMLSelectElement>('.target-board-choice select').value = 'long';
     this.select('.target-submit').hidden = !submit || !this.result;
     this.select<HTMLInputElement>('#target-nickname').value = readLocal(NICKNAME_KEY);
     if (!this.board.open) this.board.showModal();
@@ -709,7 +759,7 @@ export class TargetRange {
 
   private renderBoard(rows: RecordRow[]): void {
     const course = this.boardCourse;
-    const onlineOwner = course === 'rampart' ? this.onlineOwner : readLocal(OWNER_KEYS[course]);
+    const onlineOwner = course === 'long' ? this.onlineOwner : readLocal(OWNER_KEYS[course]);
     let place = 0;
     const entries = rows.map((row, index) => {
       if (!index || row.rank !== rows[index-1]!.rank) place = index+1;
@@ -732,14 +782,14 @@ export class TargetRange {
   }
 
   private async submitOnline(): Promise<void> {
-    if (this.busy || !this.result || this.boardCourse !== 'rampart') return;
+    if (this.busy || !this.result || this.boardCourse !== 'long') return;
     this.setBusy(true);
     const result = this.result;
     const nickname = this.select<HTMLInputElement>('#target-nickname').value.trim();
     this.select('[data-online]').textContent = '별명과 기록을 등록하는 중…';
     try {
       const response = await publishScore(result,nickname);
-      writeLocal(OWNER_KEYS.rampart, response.uid);
+      writeLocal(OWNER_KEYS.long, response.uid);
       writeLocal(NICKNAME_KEY,nickname);
       if (this.destroyed) return;
       this.onlineOwner = response.uid;
@@ -758,7 +808,7 @@ export class TargetRange {
       await deleteScore(course);
       if (this.destroyed) return;
       writeLocal(OWNER_KEYS[course], '');
-      if (course === 'rampart') this.onlineOwner = '';
+      if (course === 'long') this.onlineOwner = '';
       await this.refreshBoard('등록한 기록을 삭제했어요.');
     } catch (err) { if (!this.destroyed) this.onlineError(err); }
     finally { if (!this.destroyed) this.setBusy(false); }

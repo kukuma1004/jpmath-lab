@@ -1,14 +1,20 @@
 import { expect, test, type Page } from '@playwright/test';
-import { MAX_COURSE_SEED } from '../src/game/target/course';
+import { BASE_RANGE, MAX_COURSE_SEED, MAX_POWER, SLOPE_SCALE, WIND_RANGE, courseFromSeed, type Target } from '../src/game/target/course';
+
+const powerToCenter = (target: Target, slope: number) => {
+  const tangent = slope / SLOPE_SCALE;
+  return Math.round(MAX_POWER * target.distance * Math.sqrt((1 + tangent ** 2) /
+    (2 * (BASE_RANGE + WIND_RANGE * target.wind) * (target.distance * tangent - target.height))));
+};
 
 async function openRange(page: Page, seed?: number) {
   if (seed !== undefined) {
     await page.addInitScript(value => { Math.random = () => value; }, (seed - 0.5) / MAX_COURSE_SEED);
   }
   await page.goto('./');
+  await page.clock.install();
   await page.getByRole('button', { name: /표적 10발/ }).click();
   await expect(page.locator('.target-fire')).toBeEnabled();
-  await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 250));
 }
 
@@ -21,10 +27,32 @@ test('울트라와이드와 낮은 창에서 포대와 표적이 하단 조작�
     const canvas = (await page.locator('.target-field canvas[aria-label]').boundingBox())!;
     const controls = (await page.locator('.target-control').boundingBox())!;
     expect(canvas).toEqual(field);
-    // The bottom edge of the lowest target is 70% down the field.
-    expect(canvas.y + canvas.height * .7).toBeLessThan(controls.y);
+    // The bottom edge of the lowest target is within 71% of the field.
+    expect(canvas.y + canvas.height * .71).toBeLessThan(controls.y);
     expect(controls.y + controls.height).toBeLessThanOrEqual(height);
   }
+});
+
+test('전투처럼 방향키를 누른 동안 포신을 돌리고 힘을 모으면 조준이 멈춘다', async ({ page }) => {
+  await openRange(page);
+  const angle = page.locator('[data-slope]');
+  await expect(angle).toHaveText('45°');
+  await page.keyboard.press('ArrowUp');
+  await expect(angle).toHaveText('46°');
+  await page.keyboard.down('s');
+  await page.clock.runFor(300);
+  await page.keyboard.up('s');
+  const settled = await angle.textContent();
+  expect(Number.parseInt(settled!)).toBeGreaterThanOrEqual(31);
+  expect(Number.parseInt(settled!)).toBeLessThanOrEqual(34);
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: '포신 올리기' })).toBeDisabled();
+  await page.keyboard.down('ArrowDown');
+  await page.clock.runFor(450);
+  await page.keyboard.up('ArrowDown');
+  await expect(angle).toHaveText(settled!);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.getByRole('button', { name: '포신 올리기' })).toBeEnabled();
 });
 
 test('스페이스바 두 번째 입력의 왕복 게이지 힘으로 1발만 쏜다', async ({ page }) => {
@@ -73,6 +101,8 @@ test('모바일 발사 버튼은 두 번째 터치에서 1발만 쏜다', async 
   try {
     await openRange(page);
     const fire = page.locator('.target-fire');
+    await page.getByRole('button', { name: '포신 내리기' }).tap();
+    await expect(page.locator('[data-slope]')).toHaveText('44°');
     await fire.tap();
     await page.clock.runFor(1200);
     await expect(page.locator('[data-feedback]')).toHaveText('원하는 힘에서 다시 눌러 발사');
@@ -89,29 +119,33 @@ test('모바일 발사 버튼은 두 번째 터치에서 1발만 쏜다', async 
 
 test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 득점한다', async ({ page }) => {
   await openRange(page, 2);
-  const slope = page.locator('#target-slope');
+  const targets = courseFromSeed(2);
+  const slope = () => page.evaluate(() => (window as any).__app.target.aim.slope as number);
   const feedback = page.locator('[data-feedback]');
   const shots = page.locator('[data-shots] [data-hit]');
   await expect(feedback).toHaveText('가운데 돌벽을 넘겨 표적을 맞히세요');
-  await expect(page.locator('[data-distance]')).toHaveText('800 · -19');
+  await expect(page.locator('[data-distance]')).toContainText(String(targets[0]!.distance));
 
-  await slope.fill('28');
+  for (let i = 0; i < 22; i++) await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-slope]')).toHaveText('30°');
+  const lowPower = powerToCenter(targets[0]!, await slope());
   await page.keyboard.press('Space');
-  await page.clock.runFor(1877); // 78.2 matches the first target's center on a shallow path.
+  await page.clock.runFor(Math.round(lowPower * 2.4)); // Would reach the center without the wall.
   await page.keyboard.press('Space');
   await page.clock.runFor(2600);
   await expect(shots.nth(0)).toHaveText('0.0');
   await expect(feedback).toContainText('돌벽에 맞았어요');
   await expect(feedback).toHaveAttribute('data-impact', 'wall');
 
-  await expect(page.locator('[data-distance]')).toHaveText('871 · -13');
-  await slope.fill('100');
+  await expect(page.locator('[data-distance]')).toContainText(String(targets[1]!.distance));
+  for (let i = 0; i < 22; i++) await page.keyboard.press('ArrowUp');
+  const highPower = powerToCenter(targets[1]!, await slope());
   await page.keyboard.press('Space');
-  await page.clock.runFor(1502); // 62.6 clears the wall and descends onto the target.
+  await page.clock.runFor(Math.round(highPower * 2.4));
   await page.keyboard.press('Space');
   await page.clock.runFor(2600);
   await expect(shots.nth(1)).toHaveAttribute('data-hit', 'center');
-  await expect(shots.nth(1)).toHaveText('98.8');
+  expect(Number(await shots.nth(1).textContent())).toBeGreaterThan(98);
   await expect(feedback).toHaveAttribute('data-impact', 'center');
 });
 
@@ -133,6 +167,6 @@ test('열 발을 마치고 다시 도전하면 새 코스가 열리고 순위 �
   await expect(target).not.toHaveText(first!);
   await page.getByRole('button', { name: '누적 순위' }).click();
   const boardCourse = page.getByLabel('순위 코스');
-  await expect(boardCourse).toHaveValue('rampart');
-  await expect(boardCourse.locator('option')).toHaveText(['돌벽 포격 코스', '이전 낙하 포격 코스', '이전 랜덤 코스', '이전 고정 코스']);
+  await expect(boardCourse).toHaveValue('long');
+  await expect(boardCourse.locator('option')).toHaveText(['장거리 포격 코스', '이전 돌벽 포격 코스', '이전 낙하 포격 코스', '이전 랜덤 코스', '이전 고정 코스']);
 });

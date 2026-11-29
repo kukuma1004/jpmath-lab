@@ -1,26 +1,32 @@
 // Authoritative inputs and scores use integers. Power 735 means 73.5.
 export const MAX_POWER = 1000;
-export const MIN_SLOPE = 28;
-export const MAX_SLOPE = 270;
+export const MIN_SLOPE = 0;
+export const MAX_SLOPE = 1143;
 export const SLOPE_SCALE = 100;
 export const MAX_SHOT_SCORE = 1000;
 export const MAX_SCORE = 10000;
 export const BASE_RANGE = 2160;
 export const WIND_RANGE = 27;
-export const FLOOR_HEIGHT = -92;
+export const FLOOR_HEIGHT = -225;
 export const WALL_SPAN = 52;
 export const WALL_POSITION_PERCENT = 45;
 export const WALL_POSITION_SPREAD = 45;
 export const WALL_HEIGHT_RANGE_PERCENT = 15;
-export const WALL_HEIGHT_TARGET_PERCENT = 80;
-export const TARGET_RANK_BRANCH = 'warureuTargetV5';
-export const BANDS = [20, 50, 100] as const;
-export const CENTER_SCORE = MAX_SHOT_SCORE - BANDS[0] * 10;
+export const WALL_HEIGHT_TARGET_PERCENT = 26;
+export const TARGET_RANK_BRANCH = 'warureuTargetV6';
+export const BANDS = [27, 70, 160] as const;
+export const CENTER_SCORE = MAX_SHOT_SCORE - Math.round(BANDS[0] * MAX_SHOT_SCORE / BANDS[2]);
 export const COURSE_LENGTH = 10;
 export const MAX_COURSE_SEED = 2147483646;
-export const NEAR_DISTANCE = 490;
-export const FAR_DISTANCE = 1660;
-export const COURSE_STRIDES = [1, 3, 7, 9] as const;
+export const NEAR_DISTANCE = 1050;
+export const DISTANCE_STEP = 70;
+export const DISTANCE_VARIATION = 160;
+export const FAR_DISTANCE = NEAR_DISTANCE + (COURSE_LENGTH - 1) * DISTANCE_STEP + DISTANCE_VARIATION - 1;
+export const TUTORIAL_ROUNDS = 3;
+export const START_ELEVATION = [-40, 40] as const;
+export const FIELD_ELEVATION = [-55, 95] as const;
+export const START_WIND = 2;
+export const FIELD_WIND = 6;
 export const COURSE_ROLLS = [48271, 62039, 79259, 98081, 112997, 134339, 154873, 176989, 199403, 221223] as const;
 
 // Distances and elevations from the muzzle. A wall has a distance and a top height.
@@ -71,15 +77,16 @@ export function validCourseSeed(seed: unknown): seed is number {
 }
 
 export function courseFromSeed(seed: number): Target[] {
-  const stride = COURSE_STRIDES[Math.floor(seed / 10) % COURSE_STRIDES.length]!;
   return COURSE_ROLLS.map((multiplier, index) => {
-    const tier = (seed % 10 + index * stride) % COURSE_LENGTH;
     const roll = (seed * multiplier + (index + 1) * 104729) % (MAX_COURSE_SEED + 1);
-    const distance = NEAR_DISTANCE + tier * 120 + roll % 91;
-    const height = Math.floor(roll / 91) % 181 - 58;
-    const wind = Math.floor(roll / 16471) % 13 - 6;
-    // At this position, a shallow trajectory in the scoring rings rises at most
-    // 80% of its height at the target plus 15% of the distance to it.
+    const start = index < TUTORIAL_ROUNDS;
+    const [low, high] = start ? START_ELEVATION : FIELD_ELEVATION;
+    const windLimit = start ? START_WIND : FIELD_WIND;
+    const distance = NEAR_DISTANCE + index * DISTANCE_STEP + roll % DISTANCE_VARIATION;
+    const height = Math.floor(roll / 91) % (high - low + 1) + low;
+    const wind = Math.floor(roll / 16471) % (windLimit * 2 + 1) - windLimit;
+    // Before halfway, a shot at 30° or less stays below this wall even
+    // when its height at the target is at the top of the scoring ring.
     const wall = {
       distance: Math.floor(distance * WALL_POSITION_PERCENT / 100) + Math.floor(roll / 214123) % WALL_POSITION_SPREAD,
       height: Math.ceil(((height + BANDS[2]) * WALL_HEIGHT_TARGET_PERCENT + distance * WALL_HEIGHT_RANGE_PERCENT) / 100),
@@ -90,6 +97,10 @@ export function courseFromSeed(seed: number): Target[] {
 
 export function angleDegrees(slope: number): number {
   return Math.atan(slope / SLOPE_SCALE) * 180 / Math.PI;
+}
+
+export function slopeForDegrees(degrees: number): number {
+  return Math.max(MIN_SLOPE, Math.min(MAX_SLOPE, Math.round(Math.tan(degrees * Math.PI / 180) * SLOPE_SCALE)));
 }
 
 function curvature({power, slope}: TargetAim, wind: number): number {
@@ -119,7 +130,7 @@ export function scoreShot(target: Target, aim: TargetAim): TargetShot {
   const offset = height - target.height;
   const distanceTenths = Math.round(Math.abs(offset) * 10);
   const stop = wallX <= floorX ? 'wall' : aim.power === 0 || height < FLOOR_HEIGHT ? 'floor' : 'target';
-  const points = stop === 'target' ? Math.max(0, MAX_SHOT_SCORE - distanceTenths) : 0;
+  const points = stop === 'target' ? Math.max(0, MAX_SHOT_SCORE - Math.round(Math.abs(offset) * MAX_SHOT_SCORE / BANDS[2])) : 0;
   return {
     ...aim, points, offset, distanceTenths, stop,
     impactX: stop === 'floor' ? floorX : stop === 'wall' ? wallX : target.distance,
