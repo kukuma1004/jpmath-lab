@@ -36,10 +36,28 @@ function start(c:Ctx,index:number):void { const tactic=STAGE_TACTICS[index];anno
 
 /** Every delayed source attack checks its source again; dead or escaped sources cannot fire. */
 function sourceSalvos(c:Ctx,e:Enemy,count:number,period:number,fire:SourceFire,delay:number=ENCOUNTER_LIMITS.sourceLead):void {
+  const first=c.time+delay;e.nextSalvoAt=first;
   for(let i=0;i<count;i++)c.later(delay+i*period,()=>{
+    e.nextSalvoAt=i+1<count?first+(i+1)*period:undefined;
     if(e.hp<=0||e.x<=120||e.x>=c.W-40||e.y<30||e.y>c.H-30)return;
     fire(e,c,i);
   });
+}
+/** Two small outrider flights peel across the upper and lower approaches. */
+function escortFlight(c:Ctx,kind:EnemyKind,side:number):void {
+  const lane=side<0?.25:.76;
+  // Stagger each hull along the flight path so its wings remain visible.
+  for(let slot=0;slot<5;slot++){
+    const bend=Math.sin(slot*Math.PI/4);
+    c.later(slot*.54,()=>{
+      const startY=c.H*(lane+side*(.063+.06*bend));
+      c.enemy(kind,c.W+65,startY,{
+        type:'arc',speed:0,sx:c.W+65,sy:startY,
+        cx:c.W*.54,cy:c.H*(lane-side*(.17+.07*bend)),
+        ex:-110,ey:c.H*(lane+side*(.06+.06*bend)),duration:6.4,
+      },{scale:slot===0?1:.88,hp:ENEMIES[kind].hp*.8,fire:NONE});
+    });
+  }
 }
 function source(c:Ctx,x:number,y:number,o:SourceOptions={}):Enemy {
   return c.enemy(o.kind??'turret',c.W+120,y,
@@ -164,14 +182,15 @@ function valley():Wave[] {return timeline(at=>{
   at(1.8,c=>train(c,'drone',4,c.H*.47,{speed:260}));
   at(6.5,c=>train(c,'drone',5,c.H*.25,{speed:300,fire:{type:'aim',every:2.5,delay:1.3,speed:215,color:RED}}));
   at(11,c=>arc(c,'wing',4,false,.48));
+  at(14.2,c=>{escortFlight(c,'drone',-1);escortFlight(c,'drone',1);});
   at(16,c=>{
     announce(c,'표식 적을 노려라','차지를 모아 방패병을 격파하면 주변 탄막이 사라져요.');
     const e=source(c,c.W*.73,c.H*.5,{kind:'brute',hp:500,hold:8,drop:'power'});
-    sourceSalvos(c,e,3,2.7,(unit,ctx)=>aimed(ctx,unit,3,210,RED));
+    sourceSalvos(c,e,3,2.7,(unit,ctx)=>aimed(ctx,unit,3,210,RED,.19,{owner:unit}),1.3);
   });
   at(25,c=>train(c,'drone',5,c.H*.62,{speed:290,sine:35}));
   at(29,c=>{
-    announce(c,'위아래를 번갈아','사격선을 비켜서 다가가세요. 근접 공격도 탄을 지워요.');
+    announce(c,'위아래를 번갈아','사격선을 비켜서 다가가세요. 표식 적을 쓰러뜨리면 주변 탄이 사라져요.');
     for(const side of [-1,1]){
       const e=source(c,c.W*.76,c.H*(side<0?.25:.75),{hp:350,hold:8});
       sourceSalvos(c,e,3,2.3,(unit,ctx)=>aimed(ctx,unit,3,230,ORANGE),2+(side>0?1:0));
@@ -421,5 +440,12 @@ function palace():Wave[] {return timeline(at=>{
 export function authoredChapter(index:number):Wave[] {
   const builders=[valley,clouds,bamboo,forge,night,snow,underworld,palace];
   if(!Number.isInteger(index)||index<0||index>=builders.length)throw new RangeError('Unknown authored chapter.');
-  return builders[index]();
+  const waves=builders[index]();
+  const escorts:EnemyKind[]=['drone','kite','wing','ember','kite','frost','storm','wing'];
+  const startTimes=[3,18,34,53,69,84];
+  for(const [i,t] of startTimes.entries()){
+    if(index===0&&t===18)continue;
+    waves.push({t,run:c=>escortFlight(c,escorts[index],i%2?1:-1)});
+  }
+  return waves.sort((a,b)=>a.t-b.t);
 }

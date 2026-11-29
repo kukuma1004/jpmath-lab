@@ -12,6 +12,13 @@ function segDist2(px:number,py:number,ax:number,ay:number,bx:number,by:number) {
   const sx=bx-ax,sy=by-ay,len=sx*sx+sy*sy,t=len?clamp(((px-ax)*sx+(py-ay)*sy)/len,0,1):0;
   return d2(px,py,ax+t*sx,ay+t*sy);
 }
+function segmentCircleEntry(ax:number,ay:number,bx:number,by:number,cx:number,cy:number,r:number):number {
+  const dx=bx-ax,dy=by-ay,rx=ax-cx,ry=ay-cy,c=rx*rx+ry*ry-r*r;
+  if(c<=0)return 0;
+  const a=dx*dx+dy*dy,b=rx*dx+ry*dy,d=b*b-a*c;
+  if(a<=0||d<0)return Infinity;
+  const t=(-b-Math.sqrt(d))/a;return t>=0&&t<=1?t:Infinity;
+}
 const NO_INPUT:InputIntent={x:0,y:0,focus:false,charge:false,ultimate:false,dash:false};
 const EXTENDS=[200000,600000,1200000,2000000,3000000];
 export const DASH_MAX=2, DASH_RECHARGE=2.2, DASH_TIME=.13, DASH_SPEED=1650, DASH_IFRAMES=.3;
@@ -21,15 +28,33 @@ export const BOSS_DPS=250;
 /** Automatic melee rewards close-range damage; it does not cancel bullets or grant invulnerability. */
 export const MELEE_REACH:{[k in HeroId]:number}={rin:150,golem:150,ryu:190,hanui:150,arang:175};
 
+/** Screen-space banking follows the actual flight tangent. */
+export function enemyBank(e:Enemy):number {
+  const p=e.path;
+  if(e.boss)return Math.sin(e.age*.9)*.018;
+  if(p.type==='chase'&&e.attack)return e.spin-Math.PI;
+  if(p.type==='arc'){
+    const u=clamp(e.age/(p.duration??2.8),0,1);
+    const dx=(1-u)*(p.cx!-p.sx!)+u*(p.ex!-p.cx!),dy=(1-u)*(p.cy!-p.sy!)+u*(p.ey!-p.cy!);
+    return clamp(-Math.atan2(dy,Math.max(1,-dx)),-.44,.44);
+  }
+  if(p.type==='line')return clamp(-Math.cos(e.age*(p.sineFreq??3))*(p.sineAmp??0)*(p.sineFreq??3)/Math.max(1,p.speed),-.32,.32);
+  return Math.sin(e.age*2+e.seed)*(e.mid?.028:.055);
+}
 /** World-space hit circles [x,y,r] of an enemy, derived from the drawn sprite. */
 export function hitCircles(e:Enemy):[number,number,number][] {
   const def=ENEMIES[e.kind],w=def.w*e.scale,h=w*def.aspect;
-  return def.hit.map(([fx,fy,fr])=>[e.x+(fx-.5)*w,e.y+(fy-.5)*h,fr*w]);
+  const angle=enemyBank(e),cs=Math.cos(angle),sn=Math.sin(angle);
+  return def.hit.map(([fx,fy,fr])=>{
+    const dx=(fx-.5)*w,dy=(fy-.5)*h;
+    return [e.x+dx*cs-dy*sn,e.y+dx*sn+dy*cs,fr*w];
+  });
 }
 /** Where the hero's shots leave, relative to the hit core. */
-export function muzzleOffset(hero:HeroId):[number,number] {
+export function muzzleOffset(hero:HeroId,bank=0):[number,number] {
   const d=heroDef(hero),w=d.spriteH*(d.aspect??.955);
-  return [(d.muzzle[0]-d.core[0])*w,(d.muzzle[1]-d.core[1])*d.spriteH*.5];
+  const x=(d.muzzle[0]-d.core[0])*w,y=(d.muzzle[1]-d.core[1])*d.spriteH;
+  return [x*Math.cos(bank)-y*Math.sin(bank),x*Math.sin(bank)+y*Math.cos(bank)];
 }
 
 /** Pure, seeded simulation. Coordinates are pixels, y points down, world height HEIGHT. No browser dependencies. */
@@ -80,7 +105,7 @@ export class Engine {
     const hp=difficulty==='story'?5:3;
     return {phase:'playing',hero,difficulty,time:0,score:0,combo:0,comboTimer:0,graze:0,stage,stageTime:0,startStage:stage,
       bossActive:false,bossDefeated:false,clearTimer:0,transition:0,attackName:'',attackTime:0,bossName:'',bossTitle:'',bossPhases:0,
-      player:{x:260,y:HEIGHT/2,hp,maxHp:hp,invulnerable:2.4,charge:0,power:1,shotTimer:.1,gauge:difficulty==='story'?200:100,ultimateTimer:0,nearTimer:0,
+      player:{x:260,y:HEIGHT/2,bank:0,hp,maxHp:hp,invulnerable:2.4,charge:0,power:1,shotTimer:.1,gauge:difficulty==='story'?200:100,ultimateTimer:0,nearTimer:0,
         dashCharges:DASH_MAX,dashRecharge:0,dashTime:0,dashVX:0,dashVY:0,dashIframes:0,perfectThisDash:false,faceX:0,faceY:-1,moving:0,missileTimer:.5,
         awakening:Math.min(AWAKENING_MAX,stage+1),supportTimer:.4,signatureTimer:1.4},
       enemies:[],shots:[],bullets:[],lasers:[],pickups:[],events:[],slow:0,hitstop:0,worldW:this.worldW,nextExtend:0,
@@ -294,7 +319,7 @@ export class Engine {
     this.state.shots.push(s);return s;
   }
   private autoShoot():void {
-    const s=this.state,p=s.player,pw=p.power,[ox,oy]=muzzleOffset(s.hero),mx=p.x+ox,my=p.y+oy;
+    const s=this.state,p=s.player,pw=p.power,[ox,oy]=muzzleOffset(s.hero,p.bank),mx=p.x+ox,my=p.y+oy;
     if(s.hero==='rin') {
       // Focusing gathers the fan into a narrow, boss-killing stream.
       const n=[3,5,7,7][pw-1],spread=this.focusing?.022:pw>=4?.1:.085;
@@ -323,7 +348,7 @@ export class Engine {
     s.stats.shots++;this.event({kind:'shot',x:mx,y:my});
   }
   private chargeShot():void {
-    const s=this.state,p=s.player,f=p.charge/1.2,[ox,oy]=muzzleOffset(s.hero),mx=p.x+ox,my=p.y+oy;
+    const s=this.state,p=s.player,f=p.charge/1.2,[ox,oy]=muzzleOffset(s.hero,p.bank),mx=p.x+ox,my=p.y+oy;
     const awakened=p.awakening>=4,apex=p.awakening>=8;
     if(s.hero==='rin')for(let i=-4;i<=4;i++)this.shot('charge',mx,my,i*.1,1050,20,16+22*f,1.4,true);
     else if(s.hero==='golem'){
@@ -372,7 +397,7 @@ export class Engine {
   private signatureAttack():void {
     const s=this.state,p=s.player,target=this.nearestEnemy(p.x,p.y);
     if(!target)return;
-    const tier=Math.max(0,p.awakening-4),[ox,oy]=muzzleOffset(s.hero),mx=p.x+ox,my=p.y+oy;
+    const tier=Math.max(0,p.awakening-4),[ox,oy]=muzzleOffset(s.hero,p.bank),mx=p.x+ox,my=p.y+oy;
     if(s.hero==='rin') {
       const n=3+(p.awakening>=6?1:0)+(p.awakening>=8?1:0);
       for(let i=0;i<n;i++) {
@@ -491,6 +516,8 @@ export class Engine {
     }
     p.x=clamp(p.x,40,W-90);p.y=clamp(p.y,34,HEIGHT-34);
     p.moving=Math.hypot(p.x-ox,p.y-oy)/Math.max(dt,1e-4);
+    const bank=clamp((p.y-oy)/Math.max(pd,1e-4)/2200,-.22,.22)+Math.sin(s.time*4)*.018;
+    p.bank+=(bank-p.bank)*Math.min(1,dt*10);
     if(input.charge)p.charge=Math.min(1.2,p.charge+g*getAwakening(s.hero,p.awakening,p.power).chargeRate);
     else if(this.wasCharge){if(p.charge>=.45)this.chargeShot();p.charge=0;}
     this.wasCharge=input.charge;
@@ -591,7 +618,7 @@ export class Engine {
     }
     s.enemies=s.enemies.filter(e=>e.hp>0&&!(e.x<-9000||(e.age>1&&(e.x<-280||e.x>W+460||e.y<-340||e.y>HEIGHT+340))));
   }
-  private updateBullets(g:number):void {
+  private updateBullets(g:number,playerStartX=this.state.player.x,playerStartY=this.state.player.y):void {
     const s=this.state,p=s.player,W=this.W;
     const canHit=p.invulnerable<=0&&p.dashIframes<=0&&p.ultimateTimer<=0&&s.clearTimer<=0&&s.transition<=0;
     const canGraze=p.invulnerable<=0&&p.ultimateTimer<=0;
@@ -607,9 +634,10 @@ export class Engine {
       if(b.accel){b.v+=b.accel*g;if(b.v<0)b.v=0;if(b.maxSpeed&&b.v>b.maxSpeed)b.v=b.maxSpeed;}
       if(b.turn)b.a+=b.turn*g;
       if(b.gravity)b.gy+=b.gravity*g;
+      const fromX=b.x-playerStartX,fromY=b.y-playerStartY;
       b.x+=Math.cos(b.a)*b.v*g;b.y+=Math.sin(b.a)*b.v*g+b.gy*g;
       if(b.x<-90||b.x>W+160||b.y>HEIGHT+90||b.y<(b.gravity?-700:-140)||b.age>16)continue;
-      const dd=d2(b.x,b.y,p.x,p.y);
+      const dd=segDist2(0,0,fromX,fromY,b.x-p.x,b.y-p.y);
       if(dd<(b.r+44)**2) {
         if(canHit&&dd<(b.r+PLAYER_R)**2){this.hurt();continue;}
         if(p.dashIframes>0&&!p.perfectThisDash&&dd<(b.r+22)**2){this.perfect();}
@@ -654,19 +682,20 @@ export class Engine {
       }
       sh.x+=sh.vx*g;sh.y+=sh.vy*g;
       if(sh.age>sh.life||sh.x>W+120||sh.x<-80||sh.y<-80||sh.y>HEIGHT+80){this.pierceHits.delete(sh.id);this.shotEffects.delete(sh.id);continue;}
-      let alive=true,hits=this.pierceHits.get(sh.id);
+      let alive=true,hits=this.pierceHits.get(sh.id),first:Enemy|undefined,firstAt=Infinity;
       for(const e of s.enemies) {
         if(e.hp<=0||hits?.has(e.id))continue;
-        const reach=ENEMIES[e.kind].w*e.scale*.75+sh.r+Math.abs(sh.vx*g);
+        const reach=ENEMIES[e.kind].w*e.scale*.75+sh.r+Math.hypot(sh.vx*g,sh.vy*g);
         if(Math.abs(e.x-sh.x)>reach||Math.abs(e.y-sh.y)>reach)continue;
-        let hit=false;
-        for(const [cx,cy,r] of hitCircles(e))if(segDist2(cx,cy,ox,oy,sh.x,sh.y)<(r+sh.r)**2){hit=true;break;}
-        if(!hit)continue;
+        let contact=Infinity;
+        for(const [cx,cy,r] of hitCircles(e))contact=Math.min(contact,segmentCircleEntry(ox,oy,sh.x,sh.y,cx,cy,r+sh.r));
+        if(contact===Infinity)continue;
+        if(!sh.pierce){if(contact<firstAt){first=e;firstAt=contact;}continue;}
         if(sh.pierce){if(!hits){hits=new Set();this.pierceHits.set(sh.id,hits);}hits.add(e.id);}
         this.damageEnemy(e,sh.damage,false,sh.x,sh.y);
         this.signatureImpact(sh,e);
-        if(!sh.pierce){alive=false;break;}
       }
+      if(first){sh.x=ox+(sh.x-ox)*firstAt;sh.y=oy+(sh.y-oy)*firstAt;this.damageEnemy(first,sh.damage,false,sh.x,sh.y);this.signatureImpact(sh,first);alive=false;}
       if(alive)keep.push(sh);else {this.pierceHits.delete(sh.id);this.shotEffects.delete(sh.id);}
     }
     s.shots=keep;
@@ -699,13 +728,14 @@ export class Engine {
     s.time+=dt;
     const pg=dt*(s.slow>0?.33:1),g=pg*TEMPO;s.slow=Math.max(0,s.slow-dt);
     s.comboTimer=Math.max(0,s.comboTimer-pg);if(s.comboTimer===0)s.combo=0;
+    const playerStartX=s.player.x,playerStartY=s.player.y;
     this.updatePlayer(dt,pg,input);
     if(s.phase!=='playing')return;
     this.updateStage(g,dt);
     if(s.phase!=='playing')return;
     this.updateEnemies(g);
     if(s.phase!=='playing')return;
-    this.updateBullets(g);
+    this.updateBullets(g,playerStartX,playerStartY);
     this.updateLasers(g);
     this.updateShots(pg);
     this.updatePickups(pg);

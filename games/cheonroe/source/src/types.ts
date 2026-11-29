@@ -11,7 +11,7 @@ export interface InputIntent { x:number; y:number; focus:boolean; charge:boolean
 export interface Player {
   /** Run-long growth, preserved on damage; temporary weapon power remains separate. */
   awakening:number; supportTimer:number; signatureTimer:number;
-  x:number; y:number; hp:number; maxHp:number; invulnerable:number; charge:number; power:number; shotTimer:number;
+  x:number; y:number; bank:number; hp:number; maxHp:number; invulnerable:number; charge:number; power:number; shotTimer:number;
   gauge:number; ultimateTimer:number; nearTimer:number;
   dashCharges:number; dashRecharge:number; dashTime:number; dashVX:number; dashVY:number; dashIframes:number; perfectThisDash:boolean;
   faceX:number; faceY:number; moving:number; missileTimer:number;
@@ -30,6 +30,7 @@ export interface Enemy {
   id:number; kind:EnemyKind; x:number; y:number; vx:number; vy:number; hp:number; maxHp:number; age:number;
   shotTimer:number; flash:number; seed:number; tint:string; boss:boolean; mid:boolean; scale:number;
   path:EnemyPath; fire?:FirePattern; fireCount:number; drop?:'power'|'life'|'gauge';
+  nextSalvoAt?:number;
   // Boss bookkeeping (unused on small enemies).
   phase:number; attack:number; attackTime:number; tx:number; ty:number; shield:number; spin:number;
 }
@@ -78,19 +79,19 @@ export interface HeroDefinition {
 export const HEROES:HeroDefinition[]=[
  {id:'rin',name:'린',epithet:'홍련의 무녀',english:'홍련 무녀',role:'광역 · 기동형',weapon:'홍련 부채',ultimate:'홍련만개',ultimateEn:'붉은 연꽃이 하늘을 덮는다',
   description:'흩날리는 꽃잎처럼, 피할 틈 없이.',ability:'넓게 퍼지는 부채탄 · 따라가는 꽃잎 · 전장을 뒤덮는 꽃잎 폭풍',color:'#ff7d72',glow:'#ffb3a6',asset:'rin.webp',speed:430,
-  spriteH:140,core:[.47,.27],muzzle:[.86,.13],aspect:1},
+  spriteH:162,core:[.47,.27],muzzle:[.86,.13],aspect:1},
  {id:'golem',name:'철귀',epithet:'깨어난 전쟁 병기',english:'철갑 장수',role:'관통 · 중장갑형',weapon:'천공 광선포',ultimate:'천공멸살포',ultimateEn:'하늘을 가르는 한 줄기 빛',
   description:'천 년의 침묵을 깨는 한 발.',ability:'적을 꿰뚫는 직선탄 · 유도 미사일 · 화면을 가르는 거대 광선',color:'#6fe3ee',glow:'#c4fbff',asset:'golem.webp',speed:370,
-  spriteH:150,core:[.45,.28],muzzle:[.94,.22],aspect:1},
+  spriteH:169,core:[.45,.28],muzzle:[.94,.22],aspect:1},
  {id:'ryu',name:'무진',epithet:'폭뢰의 권왕',english:'벼락 권사',role:'근접 · 폭발형',weapon:'폭뢰 권갑',ultimate:'패왕뇌격',ultimateEn:'적마다 벼락이 내리꽂힌다',
   description:'길이 없다면, 주먹으로 연다.',ability:'묵직한 파동탄 · 강력한 근접 연타 · 적마다 내리꽂는 낙뢰',color:'#f5bd62',glow:'#fff0b8',asset:'ryu.webp',speed:400,
-  spriteH:146,core:[.43,.27],muzzle:[.9,.2],aspect:1},
+  spriteH:164,core:[.43,.27],muzzle:[.9,.2],aspect:1},
  {id:'hanui',name:'하늬',epithet:'바람의 신궁',english:'바람 궁수',role:'관통 · 저격형',weapon:'각궁',ultimate:'천궁 화살비',ultimateEn:'하늘이 화살로 덮인다',
   description:'바람을 읽고, 한 발로 꿰뚫는다.',ability:'적을 꿰뚫는 화살 · 집중하면 한 줄로 모이는 화살 · 차지하면 쏟아지는 화살비',color:'#9ad86a',glow:'#e4ffc8',asset:'hanui.webp',speed:450,
-  spriteH:146,core:[.52,.34],muzzle:[.94,.29],aspect:.99},
+  spriteH:164,core:[.52,.34],muzzle:[.94,.29],aspect:.99},
  {id:'arang',name:'아랑',epithet:'원혼의 처녀',english:'처녀귀신',role:'유도 · 원혼형',weapon:'도깨비불',ultimate:'한의 곡성',ultimateEn:'원한의 울음이 탄막을 삼킨다',
   description:'억울함이 불꽃이 되어, 끝까지 쫓아간다.',ability:'적을 쫓아가는 도깨비불 · 머리카락 채찍 근접 · 앞을 휩쓰는 머리카락 차지',color:'#9db4ff',glow:'#e8eeff',asset:'arang.webp',speed:420,
-  spriteH:158,core:[.56,.33],muzzle:[.9,.2],aspect:1.04}
+  spriteH:176,core:[.56,.33],muzzle:[.9,.2],aspect:1.04}
 ];
 export const heroDef=(id:HeroId)=>HEROES.find(h=>h.id===id)!;
 

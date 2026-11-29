@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { ENEMIES, HEIGHT, HEROES, PLAYER_R, GRAZE_R, heroDef, type EnemyKind, type GameEvent, type GameState, type HeroId, type Enemy } from './types';
 import { STAGES, type StageDef } from './stages';
-import { hitCircles, muzzleOffset, ULT_TIME } from './engine';
+import { enemyBank, hitCircles, muzzleOffset, ULT_TIME } from './engine';
 import { getAwakening, supportPositions } from './progression';
 
 const H=HEIGHT, TAU=Math.PI*2, S=HEIGHT/900;
@@ -18,6 +18,30 @@ function canvasTexture(w:number,h:number,draw:(c:CanvasRenderingContext2D)=>void
   const t=new THREE.CanvasTexture(canvas);t.colorSpace=THREE.SRGBColorSpace;
   if(repeat){t.wrapS=THREE.RepeatWrapping;}
   return t;
+}
+// Backlight follows the painted alpha silhouette, including the gaps in sleeves and wings.
+function inkedSprite(original:THREE.Texture,rim:string) {
+  const img=original.image as HTMLImageElement;
+  const width=img.naturalWidth,height=img.naturalHeight;
+  const tex=canvasTexture(width,height,c=>{
+    const edge=Math.max(2,Math.round(height*.009));
+    c.drawImage(img,0,0);
+    c.globalCompositeOperation='source-in';
+    c.fillStyle=rim;
+    c.fillRect(0,0,width,height);
+    c.globalCompositeOperation='source-over';
+    const mask=document.createElement('canvas');
+    mask.width=width;mask.height=height;
+    mask.getContext('2d')!.drawImage(c.canvas,0,0);
+    c.clearRect(0,0,width,height);
+    c.shadowColor='#182031';c.shadowBlur=edge*1.4;
+    c.drawImage(mask,-edge,-edge*.7);
+    c.shadowBlur=0;
+    c.drawImage(img,0,0);
+  });
+  tex.anisotropy=original.anisotropy;
+  original.dispose();
+  return tex;
 }
 function ellipse(c:CanvasRenderingContext2D,x:number,y:number,rx:number,ry:number,fill:string|CanvasGradient,stroke?:string,width=2) {
   c.beginPath();c.ellipse(x,y,rx,ry,0,0,TAU);c.fillStyle=fill;c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke();}
@@ -182,18 +206,49 @@ export class GameRenderer {
     const smoke=canvasTexture(64,64,c=>{c.fillStyle=radial(c,32,32,32,[[0,'#ffffffaa'],[.6,'#ffffff44'],[1,'#ffffff00']]);c.fillRect(0,0,64,64);});
     const ring=canvasTexture(128,128,c=>{c.strokeStyle='#ffffff';c.lineWidth=5;c.beginPath();c.arc(64,64,56,0,TAU);c.stroke();c.strokeStyle='#ffffff55';c.lineWidth=14;c.stroke();});
     // Bullet cores: the white disc plus its dark outline ends at 28/32 of the half size, which the renderer maps to the hit radius.
-    const coreRound=canvasTexture(64,64,c=>{ellipse(c,32,32,26,26,'#ffffff','#1b0f1c',4);});
-    const coreRice=canvasTexture(128,64,c=>{ellipse(c,64,32,56,26,'#ffffff','#1b0f1c',4);});
-    const coreNeedle=canvasTexture(128,32,c=>{ellipse(c,64,16,60,12,'#ffffff','#1b0f1c',3);});
+    const coreRound=canvasTexture(64,64,c=>{
+      ellipse(c,32,32,26,26,'#b82046','#291427',4);
+      ellipse(c,32,32,19,19,'#ff6655');
+      ellipse(c,29,29,11,11,'#fff5ca');
+    });
+    const coreRice=canvasTexture(96,48,c=>{
+      poly(c,[[1,24],[47,1],[95,24],[47,47]],'#47142b');
+      poly(c,[[10,24],[47,7],[86,24],[47,40]],'#ff395f');
+      poly(c,[[22,24],[47,14],[73,24],[47,33]],'#fff4d5');
+    });
+    const coreNeedle=canvasTexture(128,40,c=>{
+      poly(c,[[1,20],[85,1],[127,20],[85,39]],'#35172b');
+      poly(c,[[14,20],[85,6],[115,20],[85,33]],'#ff7248');
+      ellipse(c,68,20,9,9,'#fff1cb');
+    });
     const glowRound=canvasTexture(64,64,c=>{c.fillStyle=radial(c,32,32,32,[[0,'#ffffff'],[.42,'#ffffffee'],[.6,'#ffffff77'],[1,'#ffffff00']]);c.fillRect(0,0,64,64);});
     const glowLong=canvasTexture(128,64,c=>{c.scale(2,1);c.fillStyle=radial(c,32,32,32,[[0,'#ffffff'],[.42,'#ffffffee'],[.62,'#ffffff66'],[1,'#ffffff00']]);c.fillRect(0,0,64,64);});
     const streak=canvasTexture(128,16,c=>{const gr=c.createLinearGradient(0,0,128,0);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.7,'#ffffffaa');gr.addColorStop(1,'#ffffff');c.fillStyle=gr;c.fillRect(0,5,128,6);});
+    const sight=canvasTexture(32,32,c=>{
+      poly(c,[[3,1],[14,1],[29,16],[14,31],[3,31],[17,16]],'#342033');
+      poly(c,[[7,4],[13,4],[25,16],[13,28],[7,28],[20,16]],'#ffefab');
+    });
     const beamGlow=canvasTexture(16,128,c=>{const gr=c.createLinearGradient(0,0,0,128);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.3,'#ffffff55');gr.addColorStop(.5,'#ffffffff');gr.addColorStop(.7,'#ffffff55');gr.addColorStop(1,'#ffffff00');c.fillStyle=gr;c.fillRect(0,0,16,128);});
     const beamCore=canvasTexture(16,64,c=>{const gr=c.createLinearGradient(0,0,0,64);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.12,'#ffffffff');gr.addColorStop(.88,'#ffffffff');gr.addColorStop(1,'#ffffff00');c.fillStyle=gr;c.fillRect(0,0,16,64);});
     const petal=canvasTexture(64,64,c=>{poly(c,[[4,34],[16,13],[38,9],[60,30],[39,53],[18,50]],'#ffffff');c.strokeStyle='#ffd9e0';c.beginPath();c.moveTo(7,34);c.quadraticCurveTo(32,25,57,29);c.stroke();});
-    const petalShot=canvasTexture(96,48,c=>{c.fillStyle=radial(c,40,24,40,[[0,'#ffffff'],[.4,'#ffffffaa'],[1,'#ffffff00']]);c.fillRect(0,0,96,48);poly(c,[[10,24],[40,8],[90,24],[40,40]],'#ffffff');});
-    const boltShot=canvasTexture(128,32,c=>{const gr=c.createLinearGradient(0,0,128,0);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.4,'#ffffffaa');gr.addColorStop(1,'#ffffff');c.fillStyle=gr;c.fillRect(0,8,128,16);c.fillStyle='#ffffff';c.fillRect(40,13,88,6);});
-    const wave=canvasTexture(96,96,c=>{c.strokeStyle='#ffffff';c.lineCap='round';c.lineWidth=12;c.beginPath();c.arc(20,48,46,-1.05,1.05);c.stroke();c.strokeStyle='#ffffff66';c.lineWidth=26;c.stroke();});
+    const petalShot=canvasTexture(120,48,c=>{
+      poly(c,[[1,37],[32,23],[18,16],[66,11],[116,3],[88,30],[38,39],[50,29]],'#10313d');
+      poly(c,[[12,33],[52,21],[35,17],[105,8],[84,25],[45,33],[59,23]],'#55e4f2');
+      poly(c,[[44,19],[98,11],[78,21],[52,24],[62,18]],'#f4ffff');
+    });
+    const boltShot=canvasTexture(128,40,c=>{
+      poly(c,[[2,20],[31,12],[24,8],[98,6],[125,20],[98,34],[24,32],[32,26]],'#142e39');
+      poly(c,[[13,20],[51,14],[38,11],[95,10],[116,20],[95,29],[38,28],[51,24]],'#54dbeb');
+      poly(c,[[42,20],[97,15],[110,20],[95,23]],'#f3ffff');
+    });
+    const spiritShot=canvasTexture(80,64,c=>{
+      c.beginPath();c.moveTo(3,49);c.quadraticCurveTo(20,50,25,25);c.quadraticCurveTo(30,12,46,23);c.quadraticCurveTo(57,25,60,8);c.bezierCurveTo(88,26,68,52,48,53);c.quadraticCurveTo(31,50,3,49);c.fillStyle='#1a2659';c.fill();c.strokeStyle='#9af5ff';c.lineWidth=3;c.stroke();
+      ellipse(c,51,36,12,9,'#aeafff');ellipse(c,55,34,5,4,'#fff');
+    });
+    const wave=canvasTexture(96,96,c=>{
+      c.beginPath();c.moveTo(15,2);c.quadraticCurveTo(124,43,14,94);c.quadraticCurveTo(77,45,15,2);c.fillStyle='#adf9fc';c.fill();c.strokeStyle='#163a49';c.lineWidth=4;c.stroke();
+      c.beginPath();c.moveTo(40,20);c.quadraticCurveTo(82,46,40,75);c.strokeStyle='#fff';c.lineWidth=3;c.stroke();
+    });
     const coin=canvasTexture(64,64,c=>{ellipse(c,32,32,24,24,'#f2c35a','#5a3d1c',4);ellipse(c,32,32,15,15,'#ffe39a');poly(c,[[32,20],[44,32],[32,44],[20,32]],'#b77b2d');});
     const power=canvasTexture(96,96,c=>{poly(c,[[48,5],[85,26],[85,68],[48,91],[11,68],[11,26]],'#ff8a57');poly(c,[[48,14],[77,30],[77,64],[48,82],[19,64],[19,30]],'#ffe1a0');c.font='bold 40px sans-serif';c.textAlign='center';c.fillStyle='#7a2d1c';c.fillText('힘',48,62);});
     const gauge=canvasTexture(96,96,c=>{ellipse(c,48,48,40,40,radial(c,48,48,42,[[0,'#ffffff'],[.4,'#8fe9ff'],[1,'#2a6fd6']]),'#e6fbff',4);c.font='bold 38px sans-serif';c.textAlign='center';c.fillStyle='#103a6b';c.fillText('필',48,61);});
@@ -203,7 +258,10 @@ export class GameRenderer {
     const coreDot=canvasTexture(64,64,c=>{ellipse(c,32,32,26,26,'#ffffff','#10131c',5);});
     const coreRing=canvasTexture(128,128,c=>{c.strokeStyle='#ffffff';c.lineWidth=6;for(let i=0;i<4;i++){c.beginPath();c.arc(64,64,52,i*TAU/4+.25,i*TAU/4+TAU/4-.25);c.stroke();}});
     const hitRing=canvasTexture(128,128,c=>{c.strokeStyle='#ffffff';c.lineWidth=3;c.beginPath();c.arc(64,64,61,0,TAU);c.stroke();});
-    const arrow=canvasTexture(128,16,c=>{c.fillStyle='#ffffff';c.fillRect(14,7,96,2);poly(c,[[128,8],[106,2],[111,8],[106,14]],'#ffffff');poly(c,[[1,3],[20,7],[20,9],[1,13],[8,8]],'#ffffffcc');});
+    const arrow=canvasTexture(128,24,c=>{
+      poly(c,[[1,1],[23,8],[91,8],[84,1],[126,12],[84,23],[91,16],[23,16],[1,23],[9,12]],'#123744');
+      poly(c,[[6,4],[24,10],[98,10],[93,6],[117,12],[93,18],[98,14],[24,14],[6,20],[14,12]],'#8af1ef');
+    });
     // Melee swing: a crescent that opens to the right.
     const slash=canvasTexture(256,256,c=>{c.beginPath();c.arc(70,128,118,-1.2,1.2);c.arc(36,128,104,1.02,-1.02,true);c.closePath();const gr=c.createLinearGradient(0,0,256,0);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.5,'#ffffff88');gr.addColorStop(1,'#ffffff');c.fillStyle=gr;c.fill();});
     this.b={
@@ -212,8 +270,8 @@ export class GameRenderer {
       petalW:new Batch(s,g,petal,120,-3,false),
       pickups:new Batch(s,g,coin,320,5,false),power:new Batch(s,g,power,40,5,false),gauge:new Batch(s,g,gauge,40,5,false),life:new Batch(s,g,life,20,5,false),
       smoke:new Batch(s,g,smoke,240,7,false),
-      shotPetal:new Batch(s,g,petalShot,600,10,true),shotBolt:new Batch(s,g,boltShot,400,10,true),shotWave:new Batch(s,g,wave,300,10,true),shotGlow:new Batch(s,g,glow,400,10,true),
-      laserGlow:new Batch(s,g,beamGlow,60,13,true),laserCore:new Batch(s,g,beamCore,60,14,false),
+      spiritShot:new Batch(s,g,spiritShot,700,10,false),shotPetal:new Batch(s,g,petalShot,600,10,false),shotBolt:new Batch(s,g,boltShot,400,10,false),shotWave:new Batch(s,g,wave,300,10,false),shotGlow:new Batch(s,g,glow,400,10,true),
+      laserSight:new Batch(s,g,sight,320,14,false),laserGlow:new Batch(s,g,beamGlow,60,13,true),laserCore:new Batch(s,g,beamCore,60,14,false),
       bGlowRound:new Batch(s,g,glowRound,1500,15,false),bGlowLong:new Batch(s,g,glowLong,1500,15,false),
       bRound:new Batch(s,g,coreRound,1500,16,false),bRice:new Batch(s,g,coreRice,1500,16,false),bNeedle:new Batch(s,g,coreNeedle,1500,16,false),
       spark:new Batch(s,g,glow,900,18,true),flash:new Batch(s,g,glow,120,18,true),ring:new Batch(s,g,ring,90,19,true),petal:new Batch(s,g,petal,400,20,true),
@@ -221,7 +279,7 @@ export class GameRenderer {
       ultBeamGlow:new Batch(s,g,beamGlow,6,20,true),ultBeamCore:new Batch(s,g,beamCore,4,20,true),
       coreGlow:new Batch(s,g,soft,2,23,true),coreRing:new Batch(s,g,coreRing,2,24,true),coreDot:new Batch(s,g,coreDot,2,25,false),grazeRing:new Batch(s,g,hitRing,2,23,true),
       debug:new Batch(s,g,hitRing,900,40,false),
-      slash:new Batch(s,g,slash,40,21,true),slashCore:new Batch(s,g,slash,40,22,true),shotArrow:new Batch(s,g,arrow,700,10,true),
+      slash:new Batch(s,g,slash,40,21,true),slashCore:new Batch(s,g,slash,40,22,true),shotArrow:new Batch(s,g,arrow,700,10,false),
     };
     for(const hero of HEROES){
       const support=canvasTexture(128,128,c=>{
@@ -250,6 +308,8 @@ export class GameRenderer {
     const marker=canvasTexture(160,48,c=>{poly(c,[[0,10],[12,0],[148,0],[160,10],[160,38],[148,48],[12,48],[0,38]],'#17202bed');c.strokeStyle='#ffd996';c.lineWidth=3;c.strokeRect(3,3,154,42);c.fillStyle='#ffe6ae';c.font='bold 25px sans-serif';c.textAlign='center';c.fillText('발사원',80,33);});
     const bar=canvasTexture(8,8,c=>{c.fillStyle='#ffffff';c.fillRect(0,0,8,8);});
     this.b.sourceMarker=new Batch(s,g,marker,40,17,false);this.b.sourceHealth=new Batch(s,g,bar,80,17,false);
+    this.b.muzzleIris=new Batch(s,g,coreRing,64,10,false);
+    this.b.muzzleLight=new Batch(s,g,glow,64,11,true);
     this.b.awakeningHalo=new Batch(s,g,coreRing,4,8,true);
     this.sky=this.mesh(null,-20);
     this.bg=this.mesh(null,-18);
@@ -273,9 +333,9 @@ export class GameRenderer {
     const total=HEROES.length+kinds.length+backgrounds.length;let done=0;
     const tick=()=>onProgress(++done/total);
     const get=async(file:string)=>{const t=await loader.loadAsync(base+file);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;this.texturePaths.push(base+file);return t;};
-    const required=HEROES.map(async h=>{this.heroTex.set(h.id,await get(h.asset));tick();});
+    const required=HEROES.map(async h=>{this.heroTex.set(h.id,inkedSprite(await get(h.asset),'#ffdda5'));tick();});
     const optional=[
-      ...kinds.map(async k=>{try{this.enemyTex.set(k,{tex:await get(ENEMIES[k].asset),tint:'#ffffff'});}catch{/* filled by fallback below */}tick();}),
+      ...kinds.map(async k=>{try{this.enemyTex.set(k,{tex:inkedSprite(await get(ENEMIES[k].asset),'#dfb780'),tint:'#ffffff'});}catch{/* filled by fallback below */}tick();}),
       ...backgrounds.map(async f=>{try{const t=await get(f);t.wrapS=THREE.MirroredRepeatWrapping;this.bgTex.set(f,t);}catch{/* procedural layers carry the stage */}tick();}),
     ];
     await Promise.all([...required,...optional]);
@@ -456,10 +516,20 @@ export class GameRenderer {
       if(!m){m=this.mesh(tex.tex,e.boss?5:6);this.enemyMeshes.set(e.id,m);}
       const def=ENEMIES[e.kind],w=def.w*e.scale,h=w*def.aspect;
       m.position.set(e.x,Y(e.y),0);m.scale.set(w,h,1);
-      m.rotation.z=e.boss?Math.sin(t*.9)*.02:e.path.type==='chase'&&e.attack?-(e.spin-Math.PI):Math.sin(e.age*3+e.seed)*.06;
+      m.rotation.z=-enemyBank(e);
       const c=tmpColor.copy(col(e.tint)).multiply(col(tex.tint));
-      if(e.flash>0)c.multiplyScalar(2.2);
+      if(e.flash>0)c.multiplyScalar(1.55);
       m.material.color.copy(c);m.material.opacity=e.boss&&e.shield>0?.75+Math.sin(t*30)*.2:1;
+      const remaining=e.nextSalvoAt===undefined?e.shotTimer:e.nextSalvoAt-state.stageTime;
+      if((e.nextSalvoAt!==undefined||(e.fire&&e.fire.type!=='none'))&&!e.boss&&remaining>=0&&remaining<.42&&
+        e.x>70&&e.x<W-30&&e.y>20&&e.y<H-20&&Math.hypot(e.x-p.x,e.y-p.y)>=160){
+        const windup=1-remaining/.42;
+        const radial=e.fire?.type==='ring'||e.fire?.type==='spiral';
+        const mx=e.nextSalvoAt!==undefined?e.x-60:radial?e.x:e.x-w*.28;
+        const aperture=38-25*windup;
+        this.b.muzzleIris.push(mx,e.y,aperture,aperture,windup*.8,col('#ffcb85'),.45+.5*windup);
+        this.b.muzzleLight.push(mx,e.y,12+25*windup,12+25*windup,0,col('#ff835a'),windup);
+      }
       if(e.mid&&!e.boss&&e.x>30&&e.x<W-25){
         const y=Math.max(145,e.y-h*.5-23);
         this.b.sourceMarker.push(e.x,y,66,20,0,WHITE,1);
@@ -467,25 +537,30 @@ export class GameRenderer {
         const hp=Math.max(0,e.hp/e.maxHp);this.b.sourceHealth.push(e.x-32+32*hp,y+15,64*hp,4,0,col('#ffda92'),1);
       }
     }
-    this.b.sourceMarker.end();this.b.sourceHealth.end();
+    this.b.sourceMarker.end();this.b.sourceHealth.end();this.b.muzzleIris.end();this.b.muzzleLight.end();
     for(const [id,m] of this.enemyMeshes)if(!live.has(id)){this.scene.remove(m);m.material.dispose();this.enemyMeshes.delete(id);}
 
     // Player shots
     const bright=col(hero.glow);
     for(const s of state.shots){
       const a=Math.atan2(s.vy,s.vx);
-      if(state.hero==='arang'){const big=s.kind==='charge';this.b.shotGlow.push(s.x,s.y,big?64:40,big?64:40,0,hc,.85);this.b.shotGlow.push(s.x,s.y,big?22:15,big?22:15,0,WHITE,1);}
-      else if(state.hero==='hanui'&&s.kind!=='homing')this.b.shotArrow.push(s.x-24,s.y,s.kind==='charge'?150:96,s.kind==='charge'?22:14,a,s.kind==='charge'?bright:hc,1);
-      else if(s.kind==='homing')this.b.shotGlow.push(s.x,s.y,26,26,0,hc,.9);
-      else if(state.hero==='rin')this.b.shotPetal.push(s.x,s.y,s.kind==='charge'?84:46,s.kind==='charge'?42:22,a,s.kind==='charge'?bright:hc,1);
-      else if(state.hero==='golem')this.b.shotBolt.push(s.x-30,s.y,s.kind==='charge'?220:110,s.kind==='charge'?s.r*2.2:22,a,s.kind==='charge'?bright:hc,1);
-      else this.b.shotWave.push(s.x,s.y,s.kind==='charge'?110:62,s.kind==='charge'?150:78,a,s.kind==='charge'?bright:hc,1);
+      const charged=s.kind==='charge';
+      const wake=charged?46:21;
+      this.b.shotGlow.push(s.x-Math.cos(a)*wake*.7,s.y-Math.sin(a)*wake*.7,wake*2,charged?13:7,a,bright,charged?.38:.25);
+      if(state.hero==='arang'||s.kind==='homing'){
+        const flutter=Math.sin(s.age*19+s.id*2.4);
+        this.b.spiritShot.push(s.x,s.y,s.r*(2.85+.17*flutter),s.r*(2.35-.12*flutter),a+.1*flutter,WHITE);
+      }
+      else if(state.hero==='hanui')this.b.shotArrow.push(s.x-12*Math.cos(a),s.y-12*Math.sin(a),charged?104:65,charged?24:17,a,WHITE);
+      else if(state.hero==='rin')this.b.shotPetal.push(s.x,s.y,charged?68:39,charged?25:16,a,WHITE);
+      else if(state.hero==='golem')this.b.shotBolt.push(s.x,s.y,charged?116:55,charged?s.r*1.6:18,a,WHITE);
+      else this.b.shotWave.push(s.x,s.y,s.r*2.7,s.r*3.2,a,WHITE);
     }
     // Hanui's ultimate: a sky full of arrows falling across the screen.
     if(active&&p.ultimateTimer>0&&state.hero==='hanui'){const fall=1.08,fade=Math.min(1,p.ultimateTimer*2);
       for(let i=0;i<110;i++){const k=((i*7919)%997)/997,d=(t*(1600+k*900)+i*331)%(H*1.5+300),x0=l-260+((i*173)%(cw+360));
         this.b.shotArrow.push(x0+Math.cos(fall)*d,-120+Math.sin(fall)*d,110+k*50,14,fall,i%4?hc:bright,fade);}}
-    for(const k of ['shotPetal','shotBolt','shotWave','shotGlow','shotArrow'])this.b[k].end();
+    for(const k of ['spiritShot','shotPetal','shotBolt','shotWave','shotGlow','shotArrow'])this.b[k].end();
     // These are the actual firing sockets used by the simulation, with five different weapon silhouettes.
     const growth=getAwakening(state.hero,p.awakening,p.power);
     for(const h of HEROES){
@@ -505,21 +580,27 @@ export class GameRenderer {
     // Lasers: warning line, then a beam whose white core width equals the collision core.
     for(const ls of state.lasers){
       const c=col(ls.color),dx=Math.cos(ls.angle),dy=Math.sin(ls.angle),mx=ls.x+dx*ls.length/2,my=ls.y+dy*ls.length/2;
-      if(ls.age<ls.warn){const blink=.35+.45*(Math.sin(ls.age*30)*.5+.5)*(ls.age/ls.warn);this.b.laserGlow.push(mx,my,ls.length,10+ls.width*.25*(ls.age/ls.warn),ls.angle,c,blink);this.b.laserCore.push(mx,my,ls.length,2,ls.angle,c,blink);}
+      if(ls.age<ls.warn){
+        const progress=ls.age/ls.warn;
+        const spacing=155;
+        for(let distance=40+(progress*spacing)%spacing;distance<ls.length;distance+=spacing){
+          this.b.laserSight.push(ls.x+dx*distance,ls.y+dy*distance,14,15,ls.angle,WHITE,.55+.4*progress);
+        }
+        const blink=.35+.45*(Math.sin(ls.age*30)*.5+.5)*(ls.age/ls.warn);this.b.laserGlow.push(mx,my,ls.length,10+ls.width*.25*(ls.age/ls.warn),ls.angle,c,blink);this.b.laserCore.push(mx,my,ls.length,2,ls.angle,c,blink);}
       else{const open=Math.min(1,(ls.age-ls.warn)/.12,(ls.warn+ls.life-ls.age)/.15);
         this.b.laserGlow.push(mx,my,ls.length,ls.width*1.7*open,ls.angle,c,1);
         this.b.laserCore.push(mx,my,ls.length,ls.width*.6*open/.76,ls.angle,WHITE,1);
         this.add('spark',{x:ls.x,y:ls.y,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,life:.15,size:30,color:c});}
     }
-    this.b.laserGlow.end();this.b.laserCore.end();
+    this.b.laserSight.end();this.b.laserGlow.end();this.b.laserCore.end();
 
     // Enemy bullets: coloured glow behind, white core in front whose edge is the hit radius.
     for(const bl of state.bullets){
       const c=col(bl.color),s=bl.r*2/.875;
-      if(bl.style==='orb'||bl.style==='big'){this.b.bGlowRound.push(bl.x,bl.y,bl.r*4.6,bl.r*4.6,0,c,.95);this.b.bRound.push(bl.x,bl.y,s,s,0,WHITE);}
+      if(bl.style==='orb'||bl.style==='big'){this.b.bGlowRound.push(bl.x,bl.y,bl.r*4,bl.r*4,0,c,.76);this.b.bRound.push(bl.x,bl.y,s,s,0,WHITE);}
       else{const a=Math.atan2(Math.sin(bl.a)*bl.v+bl.gy,Math.cos(bl.a)*bl.v);
-        if(bl.style==='rice'){this.b.bGlowLong.push(bl.x,bl.y,bl.r*7.4,bl.r*3.8,a,c,.95);this.b.bRice.push(bl.x,bl.y,s*2,s,a,WHITE);}
-        else{this.b.bGlowLong.push(bl.x,bl.y,bl.r*10,bl.r*3.6,a,c,.95);this.b.bNeedle.push(bl.x,bl.y,s*4,s,a,WHITE);}}
+        if(bl.style==='rice'){this.b.bGlowLong.push(bl.x,bl.y,bl.r*6.6,bl.r*3.4,a,c,.48);this.b.bRice.push(bl.x,bl.y,s*2,s,a,WHITE);}
+        else{this.b.bGlowLong.push(bl.x,bl.y,bl.r*8,bl.r*3.1,a,c,.5);this.b.bNeedle.push(bl.x,bl.y,s*3,s,a,WHITE);}}
     }
     for(const k of ['bGlowRound','bGlowLong','bRound','bRice','bNeedle'])this.b[k].end();
 
@@ -531,9 +612,11 @@ export class GameRenderer {
       const img=ht.image as HTMLImageElement,hh=hero.spriteH,ww=hh*img.width/img.height;
       const vy=dt>0?(p.y-this.lastPlayer.y)/dt:0;this.lastPlayer.vy+=(vy-this.lastPlayer.vy)*Math.min(1,dt*10);
       this.lunge=Math.max(0,this.lunge-raw*7);
-      const sx=p.x+(.5-hero.core[0])*ww+Math.sin(this.lunge*Math.PI)*16,sy=p.y+(.5-hero.core[1])*hh+Math.sin(t*5)*2;
-      this.hero.position.set(sx,Y(sy),0);this.hero.scale.set(ww,hh,1);this.hero.rotation.z=-Math.max(-.18,Math.min(.18,this.lastPlayer.vy/2600));
-      this.hero.material.opacity=p.invulnerable>0&&p.ultimateTimer<=0&&state.clearTimer<=0&&state.transition<=0?(Math.sin(t*30)>0?.35:.9):1;
+      const bank=p.bank;
+      const dx=(.5-hero.core[0])*ww,dy=(.5-hero.core[1])*hh;
+      const sx=p.x+dx*Math.cos(bank)-dy*Math.sin(bank),sy=p.y+dx*Math.sin(bank)+dy*Math.cos(bank);
+      this.hero.position.set(sx,Y(sy),0);this.hero.scale.set(ww,hh,1);this.hero.rotation.z=-bank;
+      this.hero.material.opacity=p.invulnerable>0&&p.ultimateTimer<=0&&state.clearTimer<=0&&state.transition<=0?(.91+.09*Math.sin(t*18)):1;
       this.hero.material.color.set(p.dashIframes>0?'#ffffff':'#ffffff').multiplyScalar(p.dashIframes>0?1.6:1);
       // Dash afterimages
       if(p.dashTime>0&&Math.floor(t*60)%2===0)this.ghostData.push({x:sx,y:sy,life:.22});
@@ -543,10 +626,11 @@ export class GameRenderer {
     }else this.ghosts.forEach(g=>g.visible=false);
     // Hit core: always visible. The white disc is exactly the hit radius.
     if(active){
-      const ringA=focus?1:.8,ringS=focus?34:26;
+      const ringA=focus?1:.78,ringS=focus?32:22;
       this.b.coreGlow.push(p.x,p.y,ringS*1.2,ringS*1.2,0,col('#7ff6ff'),focus?.55:.3);
       this.b.coreRing.push(p.x,p.y,ringS,ringS,t*3,col('#e9fdff'),ringA);
       this.b.coreDot.push(p.x,p.y,PLAYER_R*2/.8125,PLAYER_R*2/.8125,0,WHITE);
+      if(p.invulnerable>0&&p.ultimateTimer<=0)this.b.ring.push(p.x,p.y,42+6*Math.sin(t*9),42+6*Math.sin(t*9),0,col('#9ffaff'),.55);
       if(focus)this.b.grazeRing.push(p.x,p.y,GRAZE_R*2*1.05,GRAZE_R*2*1.05,0,col('#9ffcff'),.35);
     }
     this.b.coreGlow.end();this.b.coreRing.end();this.b.coreDot.end();this.b.grazeRing.end();
@@ -559,7 +643,7 @@ export class GameRenderer {
     this.mandala.visible=active&&p.ultimateTimer>0&&state.hero==='rin';
     if(this.mandala.visible){const k=ULT_TIME-p.ultimateTimer,size=500+k*420;this.quad(this.mandala,W*.55,H/2,size,size);this.mandala.rotation.z=t*.4;this.mandala.material.color.set('#ff8fa3');this.mandala.material.opacity=Math.min(1,p.ultimateTimer)*.7;}
     if(active&&p.ultimateTimer>0&&state.hero==='golem'){
-      const [ox,oy]=muzzleOffset('golem'),bx=p.x+ox,by=p.y+oy,len=r-bx+200,k=ULT_TIME-p.ultimateTimer,charge=Math.min(1,k/.25),fade=Math.min(1,p.ultimateTimer/.3);
+      const [ox,oy]=muzzleOffset('golem',p.bank),bx=p.x+ox,by=p.y+oy,len=r-bx+200,k=ULT_TIME-p.ultimateTimer,charge=Math.min(1,k/.25),fade=Math.min(1,p.ultimateTimer/.3);
       const flick=1+Math.sin(t*60)*.08;
       this.b.ultBeamGlow.push(bx+len/2,by,len,380*charge*fade*flick,0,hc,.9);
       this.b.ultBeamGlow.push(bx+len/2,by,len,190*charge*fade*flick,0,hc,1);

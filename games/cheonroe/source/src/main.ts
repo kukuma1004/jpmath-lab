@@ -317,7 +317,7 @@ void init();
 if(qaMode){
   const win=window as unknown as Record<string,unknown>;
   win.__CHEONROE_VIEW__=view;
-  win.__THREE_GAME_DIAGNOSTICS__={get renderer(){return view.renderer.info;},get state(){return view.diagnostics(engine.state).state;},get performance(){return view.diagnostics(engine.state).performance;}};
+  win.__THREE_GAME_DIAGNOSTICS__={get renderer(){return {...view.renderer.info,...view.renderer.info.render,...view.renderer.info.memory};},get state(){return view.diagnostics(engine.state).state;},get performance(){return view.diagnostics(engine.state).performance;}};
   const advance=(seconds:number,intent:Partial<InputIntent>={},invulnerable=false)=>{
     const empty:InputIntent={x:0,y:0,focus:false,charge:false,ultimate:false,dash:false,...intent};
     for(let t=0;t<seconds;t+=1/120){if(invulnerable)engine.state.player.invulnerable=Math.max(engine.state.player.invulnerable,.5);engine.step(1/120,empty);if(engine.state.events.length>400)engine.state.events.splice(0,300);}
