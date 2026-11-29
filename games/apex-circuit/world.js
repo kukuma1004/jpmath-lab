@@ -1,10 +1,11 @@
-import { portTerminal } from './port-terminal.js?v=23';
-import { frontier } from './world-frontiers.js?v=18';
+import { courseScenery } from './course-scenery.js?v=24';
+import { portTerminal } from './port-terminal.js?v=24';
+import { frontier } from './world-frontiers.js?v=24';
 import { buildJunctions } from './junctions.js?v=18';
 import * as T from './vendor/three.module.min.js';
-import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=18';
-import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=19';
-import { expansion } from './world-expansion.js?v=18';
+import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=24';
+import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=24';
+import { expansion } from './world-expansion.js?v=24';
 import { courseFrame, coursePoint, track } from './track.js?v=19';
 
 const box = new T.BoxGeometry();
@@ -129,7 +130,7 @@ function road(scene, track, theme) {
     const mirror = scene.userData.wetMirror = {
       wetView: {value:null}, wetProjection: {value:new T.Matrix4()}, wetStrength:{value:0}
     };
-    asphalt.customProgramCacheKey = () => 'metro-rain-film-v3';
+    asphalt.customProgramCacheKey = () => 'metro-rain-film-v4';
     asphalt.onBeforeCompile = shader => {
       Object.assign(shader.uniforms,mirror);
       shader.vertexShader = 'uniform mat4 wetProjection; varying vec4 wetCoord;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nwetCoord = wetProjection * modelMatrix * vec4(transformed,1.);');
@@ -139,17 +140,18 @@ function road(scene, track, theme) {
         float distanceM = vMapUv.y * 7.;
         float grit = texture2D(map,vMapUv*4.8).r;
         float puddleNoise = texture2D(map, vMapUv*.41+vec2(.17,.53)).g;
-        float pools = puddleNoise * .75 + .085 * sin(lane*.8+distanceM*.18);
+        float pools = puddleNoise * .92 + .085 * sin(lane*.8+distanceM*.18);
         float film = smoothstep(.06,.34,pools);
         float aggregate = texture2D(map,vMapUv*3.8).g;
         diffuseColor.rgb = vec3(.008,.013,.020) + diffuseColor.rgb * (.49+.42*grit) + vec3(.031,.033,.037)*aggregate;
         float lampZ = mod(distanceM-5.+9.,18.)-9.;
         float lateral = abs(lane-${width.toFixed(2)});
         float lampX = lateral-(${width.toFixed(2)}-1.65);
-        float spread = .28 + .085*abs(lampZ);
-        float shine = exp(-lampX*lampX/(spread*spread)) * exp(-abs(lampZ)*.33);
-        float ripples = sin(distanceM * 21. + lane * 9.);
-        float streak = .76 + .24 * ripples * (1. - smoothstep(.4, 2.5, fwidth(distanceM * 21. + lane * 9.)));
+        float spread = .40 + .14*abs(lampZ);
+        float shine = exp(-lampX*lampX/(spread*spread)) * exp(-abs(lampZ)*.20);
+        float ripples = distanceM * 15. + lane * 6. + grit * 7.;
+        float streak = (.83 + .17 * sin(ripples) * (1. - smoothstep(.4, 2.5, fwidth(ripples))))
+          * (.58 + .42 * smoothstep(.09, .32, aggregate));
         vec3 lampColor = lane < ${width.toFixed(2)} ? vec3(.98,.63,.28) : vec3(1.,.49,.16);
         // Street and quay lights leave long glints in the wet shoulders.
         float glow = exp(-abs(lampZ) * .23) * (1. - smoothstep(0., 2.8, lampX * lampX));
@@ -160,7 +162,7 @@ function road(scene, track, theme) {
       `).replace('#include <opaque_fragment>', `
         // Emitted light from the waterfront windows remains visible in shade.
         float gritFlash = smoothstep(.08,.37,grit);
-        outgoingLight += lampColor * (.14*shine+.055*glow) * streak * (.22+.78*gritFlash);
+        outgoingLight += lampColor * (.77*shine+.18*glow) * streak * (.34+.66*gritFlash);
         if(wetStrength>0. && wetCoord.w>0.){
           vec2 wetUv=wetCoord.xy/wetCoord.w*.5+.5;
           vec2 edge = min(wetUv, 1. - wetUv);
@@ -171,7 +173,7 @@ function road(scene, track, theme) {
             +texture2D(wetView,wetUv+ripple+smear).rgb*.25
             +texture2D(wetView,wetUv+ripple-smear).rgb*.25;
           float grazing=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),2.);
-          outgoingLight=mix(outgoingLight,echo,coverage*wetStrength*(.025+.25*film+.20*grazing));
+          outgoingLight=mix(outgoingLight,echo,coverage*wetStrength*(.055+.37*film+.20*grazing));
         }
         #include <opaque_fragment>
       `);
@@ -592,10 +594,10 @@ function shoreFoam(scene, coast, waves) {
   scene.add(foam);
 }
 
-function water(scene, official = false) {
+function water(scene, official = false, offshore = false) {
   const material = new T.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uSun: { value: sunDirection }, uInk: { value: new T.Color(official ? 0x253952 : 0x04445b) },
-      uWave: { value: new T.Color(official ? 0x59657a : 0x269e9e) }, uGold: { value: new T.Color(0xecbe85) },
+    uniforms: { uTime: { value: 0 }, uSun: { value: sunDirection }, uInk: { value: new T.Color(offshore ? 0x123b52 : official ? 0x253952 : 0x04445b) },
+      uWave: { value: new T.Color(offshore ? 0x40778c : official ? 0x59657a : 0x269e9e) }, uGold: { value: new T.Color(0xecbe85) },
       uHorizon: { value: new T.Color(official ? 0xb58992 : 0xe69783) } },
     vertexShader: `
       varying vec3 vWorld;
@@ -627,12 +629,17 @@ function water(scene, official = false) {
         float beam = pow(gloss, 18.0) * .56 + pow(gloss, 85.0) * (.46 + .48 * chop);
         float wash = .38 + cos(crossSwell * .28 + cos(mainSwell * .35)) * .12 + .047 * sin(mainSwell);
         vec3 col = mix(uInk, uWave, wash);
-        col = mix(col, uGold * .75 + uInk * .15, reflectionFalloff * ${official ? ".32" : ".78"});
-        float crest = smoothstep(.69, .98, chop) * smoothstep(.16, .8, sin(run * .1 + crossSwell * .4));
-        col += uGold * beam * .69 + vec3(.23, .33, .23) * crest * distanceFade;
+        col = mix(col, uGold * .75 + uInk * .15, reflectionFalloff * ${official ? ".18" : ".29"});
+        float crest = smoothstep(.46, .94, chop) * smoothstep(.16, .8, sin(run * .1 + crossSwell * .4));
+        col += uGold * beam * .69 + vec3(.46, .64, .72) * crest * (.17+.83*distanceFade);
+        ${offshore ? `
+        float breaker = smoothstep(.69, .96, facets) * smoothstep(.42, .74,
+          sin(mainSwell * .63 + cos(crossSwell * .78) * 1.2) * .5 + .5);
+        col = mix(col, vec3(.64, .81, .89), breaker * distanceFade * .52);
+        ` : ''}
         float horizonGlow = pow(max(0.0, dot(view, uSun)), 16.0);
         vec3 haze = mix(uHorizon, uGold, horizonGlow * .7);
-        col = mix(haze + uGold * beam * .26, col, smoothstep(0.0, .063, -view.y));
+        col = mix(haze + uGold * beam * .26, col, smoothstep(0.0, .027, -view.y));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -715,7 +722,7 @@ export function buildWorld(scene, course = track) {
   // New kits deliberately share existing photographic skies; no unprovided assets.
   const horizon = theme === 'windway' ? 'sunset' : theme === 'foundry' ? 'redrock' : theme;
   sky(scene, night, mountain, horizon);
-  const waves = extra || night || mountain || theme === 'foundry' ? {value: 0} : water(scene, course.official);
+  const waves = extra || night || mountain || theme === 'foundry' ? {value: 0} : water(scene, course.official, theme === 'windway');
   scene.userData.worldTime = waves;
   scene.add(new T.HemisphereLight(night ? 0x97c2ff : extra ? 0xd4e8ff : 0xffe8ca, night ? 0x71628b : 0x639aaf, course.official ? 1.16 : 1.05));
   const sun = new T.DirectionalLight(night ? 0xb3dcff : theme === 'frost' ? 0xf9f2df : theme === 'redrock' ? 0xffdfb8 : mountain ? 0xffe3bf : course.official ? 0xffdabe : 0xffcb8d, night ? 1.7 : course.official ? 2.55 : 3.4);
@@ -760,6 +767,7 @@ export function buildWorld(scene, course = track) {
     .then(loaded => loaded.some(Boolean));
   roadFurniture(scene, course, theme);
   const lights = gantry(scene, course, course.official ? 'PORT GRAND PRIX' : theme === 'windway' ? 'TURBINE CAUSEWAY' : theme === 'foundry' ? 'IRONWORKS DROP' : theme === 'frost' ? 'FROST PASS' : theme === 'redrock' ? 'RED ROCK CANYON' : mountain ? 'SKYLINE DROP' : night ? 'MIDNIGHT RING' : 'SUNSET PIER');
+  courseScenery(scene,course);
   combineStaticBoxes(scene);
   scene.traverse(object => {
     if (night && (object.isLight || object.userData.reflectOnRoad)) object.layers.enable(1);

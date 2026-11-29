@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { instances, matrix, nearest, noise, pathSamples } from './world-landmarks.js?v=18';
+import { instances, matrix, nearest, noise, pathSamples } from './world-landmarks.js?v=24';
 
 const UP = new T.Vector3(0, 1, 0);
 const cube = new T.BoxGeometry();
@@ -43,7 +43,7 @@ function turbineCoast(scene, course, kit, time) {
   const concrete = surface(0x969c94); concrete.map = grain('concrete-grain');
   const towers = [], bases = [], rotors = [], hubs = [], braces = [], rings = [];
   const placements = [[-80, -25, 39], [-26, -18, 44], [30, -12, 42], [79, 6, 36],
-    [-174, -78, 45], [-100, -128, 50], [13, -139, 46], [152, -104, 54]];
+    [-174, -78, 45], [-100, -128, 50], [13, -139, 46], [152, -104, 54], [268,-107,47], [294,-139,43], [315,-89,38]];
   const yaw = -.52;
   for (const [x, z, height] of placements) {
     bases.push(matrix(x, -6.4, z, 4.5, 3.1, 4.5));

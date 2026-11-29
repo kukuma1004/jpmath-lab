@@ -133,21 +133,34 @@ function distantAlps(scene,compact) {
     let height=-14;
     for(const [cx,cz,h,span] of crags){
       const dx=x-cx,dz=z-cz;
-      height=Math.max(height,h*(1-Math.hypot(dx+dz*.29,dz*1.14)/span));
+      const angle=Math.atan2(dz,dx);
+      const flutes=1+.095*Math.sin(angle*5+cx)+.065*Math.sin(angle*9+cz);
+      height=Math.max(height,h*(1-Math.hypot(dx+dz*.29,dz*1.14)*flutes/span));
     }
-    pos.setXYZ(i,x,height+foldedRock(x*.67,z*.67)*2.3+9*noise(x*.038,z*.046),z);
+    const fold=foldedRock(x*.67,z*.67)*2.8+13*noise(x*.038,z*.046);
+    pos.setXYZ(i,x,height+fold,z);
+    geo.attributes.uv.setXY(i,(x*.56+z*.82)/21,(height*.83+z*.24)/21);
   }
   geo.computeVertexNormals();
   const normal=geo.attributes.normal;
   const tint=new T.Color();
   for(let i=0;i<pos.count;i++){
     const pocket=noise(pos.getX(i)*.08,pos.getZ(i)*.095);
-    const snow=T.MathUtils.smoothstep(normal.getY(i)*1.28+normal.getZ(i)*.14+pos.getY(i)*.004+pocket*.19,.99,1.25);
+    const snow=T.MathUtils.smoothstep(normal.getY(i)*.86+normal.getZ(i)*.11+pos.getY(i)*.0012+pocket*.19,.56,.82);
     tint.copy(shadow).lerp(granite,pocket).lerp(ice,snow);
     colors.push(tint.r,tint.g,tint.b);
   }
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  scene.add(new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.98})));
+  const stone=new T.MeshStandardMaterial({vertexColors:true,roughness:.98,map:grain('alpine-schist')});
+  stone.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `
+      float folds=texture2D(map,vMapUv).g;
+      float ravine=texture2D(map,vMapUv*vec2(.32,.92)).r;
+      float snow=smoothstep(.22,.62,vColor.r+(folds-.30)*.78+(ravine-.35)*.42);
+      diffuseColor.rgb=mix(vec3(.13,.17,.22)*(.72+folds),vec3(.84,.92,1.)*(.83+.25*folds),snow);
+    `);
+  };
+  const peaks=new T.Mesh(geo,stone);peaks.userData.distant=true;scene.add(peaks);
 }
 // The old gallery curves around the south wall beside the jump.
 function alpineGallery(scene) {
@@ -571,7 +584,7 @@ export function roadFurniture(scene,course,theme){
     }
   }
   instances(scene,cube,mat(night?0x324259:0x61676b),poles);
-  instances(scene,cube,glow(night?0xc5ebff:0xffc077),lenses);
+  instances(scene,cube,glow(night?0xffda8c:0xffc077),lenses);
   instances(scene,cube,mat(0x392e2a),brackets);
   instances(scene,cube,glow(0xffb044),pads);
   instances(scene,cube,mat(0xffb335),stripes);

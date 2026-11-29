@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { instances, matrix, nearest, noise, pathSamples, spruceGrove, random } from './world-landmarks.js?v=18';
+import { instances, matrix, nearest, noise, pathSamples, spruceGrove, random } from './world-landmarks.js?v=24';
 
 // The road carries its own banks. Fit the adjoining landscape below its lowest edge.
 function landscape(scene, course, frost, grain, road) {
@@ -29,6 +29,10 @@ function landscape(scene, course, frost, grain, road) {
       // A drainage valley beyond the east approach opens a layered view of the reservoir and far ridges.
       const valley=T.MathUtils.smoothstep(x,26,128)*(1-T.MathUtils.smoothstep(Math.abs(z-61),19,92));
       height=T.MathUtils.lerp(height,frost?-8+wave*.36:5+ripple*5,valley*.96);
+      if(!frost){
+        const yard=Math.max(Math.abs(x-55)/13,Math.abs(z-70)/8);
+        height=T.MathUtils.lerp(7.25,height,T.MathUtils.smoothstep(yard,.96,1.55));
+      }
       const shoulder = verge.height - 2.9 + (ripple-.5)*.58;
       height = T.MathUtils.lerp(shoulder, height, T.MathUtils.smoothstep(verge.distance,bank+3,39));
       if (frost && z > 66 && z < 127 && Math.abs(x)<58) height = Math.min(height,-8);
@@ -82,11 +86,11 @@ function frontierStone(frost, grain) {
       float erosion=texture2D(rockTile,p.xz*.061).g;
       vec3 bedding = texture2D(outcropTile,p.zy*vec2(.13,.13)).rgb*w.x
         + texture2D(outcropTile,p.xz*.13).rgb*w.y + texture2D(outcropTile,p.xy*.13).rgb*w.z;
-      float seam=p.y*1.34+p.x*.021-p.z*.038+erosion*1.2;
+      float seam=p.y*1.34+p.x*.021-p.z*.038+erosion*2.6+sin(p.x*.11+p.z*.08)*.55;
       ${frost ? 'float drift=smoothstep(.43,.82,abs(n.y)+erosion*.23); diffuseColor.rgb=mix(vec3(.19,.25,.29)*(.68+grain),diffuseColor.rgb*(.81+.64*grain),drift);' :
-      'float band=smoothstep(.25,.9,sin(seam))*(1.-abs(n.y)*.66); diffuseColor.rgb*=mix(vec3(1.02,.96,.89),vec3(.63,.49,.41),band)*(.72+.80*grain);'}
+      'float band=smoothstep(.25,.9,sin(seam))*(1.-abs(n.y)*.66); diffuseColor.rgb*=mix(vec3(1.02,.96,.89),vec3(.69,.46,.34),band)*(.72+.80*grain);'}
       float exposed=1.-smoothstep(.54,.96,abs(n.y));
-      diffuseColor.rgb=mix(diffuseColor.rgb,bedding*(.84+.42*grain), ${frost ? '.86*exposed' : '.41+.49*exposed'});
+      diffuseColor.rgb=mix(diffuseColor.rgb,bedding*(.84+.42*grain), ${frost ? '.86*exposed' : '.36+.46*exposed'});
     `);
   };
   return rock;
@@ -209,7 +213,7 @@ function escarpments(scene,frost,ground,grain){
   function stack(x,z,rx,rz,h,y){
     const sides=frost?7:13,angle=rng()*6.28;
     const radii=Array.from({length:sides},()=>.84+rng()*.27);
-    const levels=frost?[[0,1.22],[.42,1],[.91,.89],[1,.70]]:[[0,1.35],[.24,1.02],[.29,.92],[.53,.86],[.56,.77],[.86,.74],[.90,.65],[1,.61]];
+    const levels=frost?[[0,1.22],[.42,1],[.91,.89],[1,.70]]:Array.from({length:28},(_,i)=>{ const t=i/27;return [t,1.35-.62*Math.sqrt(t)-.12*t+.038*Math.sin(i*2.2)]; });
     const topSlope=(rng()-.5)*.19;
     for(let k=1;k<levels.length;k++){
       for(let j=0;j<sides;j++){
@@ -217,14 +221,14 @@ function escarpments(scene,frost,ground,grain){
         for(const [layer,i] of [[k-1,j],[k,j],[k,(j+1)%sides],[k-1,(j+1)%sides]]){
           const [e,r]=levels[layer],a=i*Math.PI*2/sides+angle;
           const dx=Math.cos(a)*radii[i],dz=Math.sin(a)*radii[i];
-          corners.push([x+dx*rx*r+e*rx*.09,y+h*(e+e*topSlope*dx),z+dz*rz*r]);
+          corners.push([x+dx*rx*r+e*rx*.09,y+h*(e+e*topSlope*dx+(frost?0:.013*Math.sin(i*2.8+e*4))),z+dz*rz*r]);
         }
         const base=positions.length/3;
         const tone=palette[frost?Math.min(k-1,2):(k-1)%4].clone().multiplyScalar(.9+.13*Math.cos(j*1.77));
         const ax=corners[3][0]-corners[0][0],az=corners[3][2]-corners[0][2],length=Math.hypot(ax,az);
         for(const [i,v] of corners.entries()){
           positions.push(...v);colors.push(tone.r,tone.g,tone.b);
-          uv.push((j+i/4+(i>1?length:0))*.18,v[1]*.19);
+          uv.push((v[0]*.67+v[2]*.71)*.11,v[1]*.14);
         }
         indices.push(base,base+1,base+2,base,base+2,base+3);
         if(k===levels.length-1){
@@ -256,7 +260,7 @@ function escarpments(scene,frost,ground,grain){
   material.onBeforeCompile=shader=>{
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
       vec3 vein=texture2D(map,vMapUv).rgb;
-      diffuseColor.rgb*=.79+dot(vein,vec3(.25,.5,.25))*.69;
+      diffuseColor.rgb*=.59+dot(vein,vec3(.25,.5,.25))*1.34;
     `);
   };
   const formation=new T.Mesh(geometry,material);formation.userData.distant=true;scene.add(formation);
@@ -273,13 +277,15 @@ export function frontier(scene,course,{block,surface,placard,grain}) {
   body.map = grain('concrete-grain');
   const paint = surface(frost ? 0xe6a74f : 0xd8a446);
   if(frost) {
-    const ice=surface(0x77adb9,.47);
+    const ice=surface(0x538b9d,.31);
     ice.map=grain('slate-rock');
     ice.onBeforeCompile = shader => {
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `
         float frost=texture2D(map,vMapUv*vec2(11.,6.)).r;
         float cloud=texture2D(map,vMapUv*vec2(3.,2.)).g;
-        diffuseColor.rgb*=.68+frost*.59+cloud*.48;
+        float glint=sin(vMapUv.y*620.+cloud*15.+frost*6.)*.5+.5;
+        diffuseColor.rgb*=.78+frost*.59+cloud*.48;
+        diffuseColor.rgb+=vec3(.10,.18,.22)*pow(glint,7.)*(.45+cloud);
       `);
     };
     block(scene,ice,0,-6.8,100,115,.6,62);

@@ -107,6 +107,7 @@ export function portTerminal(scene, {block, grain, surface}) {
   function crane(x,z,paint,height) {
     const terminal = new T.Group();
     terminal.position.set(x,-.55,z);
+    terminal.rotation.y = -.84;
     scene.add(terminal);
     const beam=(a,b,size,mat=paint)=>{
       const start=new T.Vector3(...a),end=new T.Vector3(...b);
@@ -147,7 +148,8 @@ export function portTerminal(scene, {block, grain, surface}) {
     cargo(x,z,-.60,paint);
   workshop(-54,32,1,3);
   workshop(-58,86,-1,4);
-  crane(51,118,teal,23);
+  workshop(-30,33,1,3);
+  crane(51,118,teal,29);
   crane(85,121,ochre,17);
   crane(-98,-83,teal,20);
   for(const [x,z,h] of [[-52,45,8],[-40,73,8],[-18,43,7],[38,113,7],[93,114,7],[158,-25,8],[-75,-74,8]])
