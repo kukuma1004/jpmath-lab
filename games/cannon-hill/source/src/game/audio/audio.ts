@@ -247,6 +247,46 @@ export class AudioEngine {
     this.tone(note(10), .45, 'sine', .13, { delay: .17 });
   }
 
+  /** Short signatures share the SFX bus, mute and suspended-context handling. */
+  characterRelease(id: string): void {
+    if (!this.cue(`signature-${id}`, .32)) return;
+    const voices: Record<string, readonly [number, number, Wave, number]> = {
+      general: [85, 43, 'triangle', .24], archer: [740, 330, 'triangle', .14],
+      dokkaebi: [190, 430, 'square', .08], mudang: [660, 990, 'sine', .18],
+      turtle: [120, 65, 'triangle', .22], gumiho: [890, 1320, 'sine', .15],
+      hwacha: [240, 610, 'sawtooth', .08], alchemist: [360, 145, 'sine', .17],
+      driller: [95, 280, 'sawtooth', .09], haewol: [280, 125, 'sine', .20],
+      seolmae: [1320, 880, 'triangle', .12], yeonhwa: [540, 1080, 'triangle', .13],
+      dolbi: [72, 36, 'triangle', .25], mukyeong: [480, 165, 'sine', .12],
+      cheongyeon: [587, 880, 'sine', .16],
+    };
+    const v = voices[id];
+    if (!v) return;
+    this.tone(v[0], .28, v[2], v[3], { to: v[1], delay: .025, filter: 1900 });
+    if (['mudang', 'gumiho', 'seolmae', 'cheongyeon'].includes(id))
+      this.tone(v[1] * 1.5, .38, 'sine', .065, { delay: .105 });
+  }
+
+  /** Sparse stage punctuation, triggered by turns rather than a permanent loop. */
+  stage(id: string): void {
+    if (!this.cue('stage-air', 4)) return;
+    const stages: Record<string, readonly [number, number, number]> = {
+      meadow: [2400, 3900, 740], baekdu: [5600, 2400, 1174],
+      sanseong: [620, 290, 196], forest: [3200, 1300, 523],
+      cloud: [1800, 4400, 988], underworld: [320, 100, 146],
+      bridge: [1700, 420, 294], quarry: [980, 270, 165],
+      windrift: [650, 2700, 392],
+    };
+    const v = stages[id];
+    if (!v) return;
+    this.noise(1.6, .045, 'bandpass', v[0], v[1], { attack: .2, q: .7 });
+    this.tone(v[2], 1.2, 'sine', .024, { attack: .12, to: v[2] * .99 });
+    if (id === 'meadow' || id === 'forest')
+      this.tone(v[2] * 2, .16, 'sine', .032, { delay: .58, to: v[2] * 2.4 });
+    if (id === 'quarry' || id === 'sanseong' || id === 'bridge')
+      this.tone(v[2] * 3, .32, 'triangle', .032, { delay: .34, to: v[2] * 2.9 });
+  }
+
   fire(look: Look): void {
     if (!this.cue(`fire-${look}`, .055)) return;
     switch (look) {

@@ -63,6 +63,8 @@ export class BattleScene extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Graphics;
   private guideKey = '';
   private bottomFx: Phaser.GameObjects.GameObject[] = [];
+  private readonly sceneryMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  private bottomTime = 0;
   private river: Phaser.GameObjects.Graphics | null = null;
   private riverFrame = -1;
   private actors: (AIActor | null)[] = [];
@@ -113,6 +115,7 @@ export class BattleScene extends Phaser.Scene {
     this.userZoom = 1;
     this.fighters = [];
     this.bottomFx = [];
+    this.bottomTime = 0;
     this.river = null;
     this.riverFrame = -1;
     this.guideKey = '';
@@ -137,7 +140,7 @@ export class BattleScene extends Phaser.Scene {
     this.cam.ignore(this.bgLayer);
     this.bgCam.ignore(this.world);
 
-    this.bg = new BackgroundView(this, this.bgLayer, def.id, s.quality, W, true);
+    this.bg = new BackgroundView(this, this.bgLayer, def.id, s.quality, W, true, this.app.touchGraphics);
     this.makeBottom(def.id);
     if (def.ringOutY !== undefined) {
       const line = this.add.graphics().setDepth(8);
@@ -206,8 +209,11 @@ export class BattleScene extends Phaser.Scene {
 
   private makeBottom(mapId: string): void {
     if (mapId === 'cloud') {
-      for (let i = 0; i < 16; i++) {
-        const img = this.add.image(i * 170 - 100, 1150 + (i % 3) * 26, 'puff').setScale(2.4 + (i % 2) * 0.6).setAlpha(0.95).setDepth(46);
+      const count = this.app.touchGraphics ? 10 : 16;
+      for (let i = 0; i < count; i++) {
+        const img = this.add.image(i * 2720 / count - 120, 1150 + (i % 3) * 26, 'puff')
+          .setScale((this.app.touchGraphics ? 2.9 : 2.4) + (i % 2) * .6)
+          .setTint(i % 2 ? 0xd6e5fd : 0xfff5d7).setAlpha(.9).setDepth(46);
         this.world.add(img);
         this.bottomFx.push(img);
       }
@@ -246,7 +252,10 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private drawBottom(dt: number): void {
-    if (this.bottomFx.length) {
+    const reduced = this.sceneryMotion.matches;
+    const motion = !reduced && !this.paused;
+    if (motion) this.bottomTime += dt;
+    if (motion && this.bottomFx.length) {
       for (const [i, o] of this.bottomFx.entries()) {
         const img = o as Phaser.GameObjects.Image;
         img.x += dt * (8 + (i % 3) * 4);
@@ -258,22 +267,26 @@ export class BattleScene extends Phaser.Scene {
       const visible = this.camY + this.cam.height / (2 * this.cam.zoom) >= 1020;
       g.setVisible(visible);
       if (!visible) return;
-      const frame = Math.floor(this.t * 30);
+      const frame = reduced ? 0 : Math.floor(this.bottomTime * (this.app.touchGraphics ? 12 : 20));
       if (frame === this.riverFrame) return;
       this.riverFrame = frame;
       g.clear();
-      g.fillGradientStyle(0x1a1030, 0x1a1030, 0x05030a, 0x05030a, 0.92);
+      g.fillGradientStyle(0x392047, 0x392047, 0x090714, 0x090714, .88);
       g.fillRect(-400, 1140, WORLD_W + 800, 260);
-      g.lineStyle(2, 0x8a6aff, 0.35);
-      for (let k = 0; k < 6; k++) {
-        const y = 1150 + k * 12;
-        g.beginPath();
-        for (let x = -400; x <= WORLD_W + 400; x += 40) {
-          const yy = y + Math.sin(x * 0.01 + (frame / 30) * (1 + k * 0.3)) * 3;
-          if (x === -400) g.moveTo(x, yy);
-          else g.lineTo(x, yy);
-        }
-        g.strokePath();
+      // Short broken reflections leave open water between the warm and cool streaks.
+      const count = this.app.touchGraphics ? 27 : 46;
+      const t = reduced ? 0 : this.bottomTime;
+      for (let i = 0; i < count; i++) {
+        const u = (i * 43 % count) / count;
+        const wave = Math.sin(t * (1.2 + i % 3 * .26) + i * 2.8);
+        const x = -400 + u * (WORLD_W + 800) + wave * 14;
+        const y = 1148 + (i % 8) * 12 + wave * 4;
+        const length = 21 + i % 5 * 17;
+        const warm = i % 4 === 0;
+        g.fillStyle(warm ? 0xe3a170 : 0xa78cdb, .18 + wave * .08);
+        g.fillEllipse(x, y, length, 2.3, 8);
+        g.fillStyle(warm ? 0xffc986 : 0xcbc2ec, .20 + wave * .09);
+        g.fillEllipse(x + length * .12, y, length * .37, 1, 8);
       }
     }
   }
@@ -653,6 +666,7 @@ export class BattleScene extends Phaser.Scene {
           }
           break;
         case 'turn': {
+          audio.stage(b.cfg.mapId);
           input.newTurn();
           this.firePresses = 0;
           const w = e.wind === 0 ? '바람 잔잔' : `바람 ${e.wind > 0 ? '→' : '←'} ${Math.abs(e.wind)}`;
@@ -667,6 +681,7 @@ export class BattleScene extends Phaser.Scene {
           const look = weapon(e.weaponId).look;
           this.effects.muzzle(e.x, e.y, e.angle, look);
           audio.fire(look);
+          audio.characterRelease(b.fighters[e.owner]!.charId);
           break;
         }
         case 'ultimate': {

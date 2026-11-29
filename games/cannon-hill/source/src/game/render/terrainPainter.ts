@@ -1,4 +1,5 @@
 import { CliffRelief } from './cliffRelief';
+import { paintGroundCover, paintRockPlanes, paintRimBevel } from './terrainDetails';
 import { CELL, COLS, ROWS, WORLD_H, WORLD_W } from '../config/constants';
 import type { MapDef } from '../data/maps';
 import { Mat, MAT_COUNT, type Terrain } from '../terrain/terrain';
@@ -26,7 +27,7 @@ const SURFACE_LIGHT: Record<string, SurfaceLight> = {
   forest: { top: [154, 155, 86], side: [58, 69, 77], reach: 5, joint: 26 },
   meadow: { top: [183, 188, 108], side: [104, 90, 72], reach: 4, joint: 20 },
   cloud: { top: [240, 222, 178], side: [116, 128, 159], reach: 6, joint: 22 },
-  underworld: { top: [190, 126, 160], side: [74, 59, 92], reach: 6, joint: 14 },
+  underworld: { top: [163, 110, 149], side: [86, 76, 121], reach: 5, joint: 19 },
 };
 
 /** 겉흙을 판단할 때 위로 살펴보는 깊이(셀) */
@@ -569,6 +570,8 @@ export class TerrainPainter {
     const autumn = this.def.id === 'sanseong';
     ctx.save();
     ctx.translate(-x0, -y0);
+    paintRockPlanes(ctx, this.terrain, this.def.id, this.seed, x0, y0, size);
+    paintRimBevel(ctx, this.terrain, this.def.id, x0, y0, size, CELL);
     for (let x = Math.max(0, Math.floor((x0-22)/8)*8); x < Math.min(WORLD_W, x0+size+22); x += 8) {
       const cx = x / CELL;
       for (let cy = Math.max(1, (y0-32)/CELL); cy < Math.min(ROWS,(y0+size+24)/CELL); cy++) {
@@ -576,6 +579,7 @@ export class TerrainPainter {
         if (cells[i] !== Mat.Dirt || cells[i-COLS] !== Mat.Empty) continue;
         const y = cy*CELL;
         const n = hash2(cx,cy,this.seed);
+        if (paintGroundCover(ctx, this.def.id, x, y, n)) continue;
         if (this.def.id === 'windrift') {
           // Tufts gather at broken ends of a shelf, where the bare slabs give way to soil.
           const edge = this.terrain.matAt(x - 19, y + 4) === Mat.Empty

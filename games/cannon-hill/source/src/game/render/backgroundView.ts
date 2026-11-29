@@ -3,6 +3,7 @@ import { VIEW_H, WORLD_W } from '../config/constants';
 import { LAYER_W, ambientFor, backgroundFor, type BgLayers } from '../art/backgrounds';
 import { artKey } from '../art/artAssets';
 import type { Quality } from '../settings';
+import { LandscapeAtmosphere } from './landscapeAtmosphere';
 import { WindStreaks, traceWind } from './windStreaks';
 
 let uid = 0;
@@ -16,13 +17,15 @@ export class BackgroundView {
   /** 그려 받은 배경 한 장(있으면 겹 배경 대신 쓴다) */
   private painted: Phaser.GameObjects.Image | null = null;
   private valleyMist: Phaser.GameObjects.Image | null = null;
+  private atmosphere: LandscapeAtmosphere | null = null;
   private ambient: Phaser.GameObjects.Particles.ParticleEmitter | null = null;
+  private readonly motion = matchMedia('(prefers-reduced-motion: reduce)');
   private keys: string[] = [];
   private t = 0;
   private breeze: Phaser.GameObjects.Graphics | null = null;
   private wind: WindStreaks | null = null;
 
-  constructor(private scene: Phaser.Scene, private layer: Phaser.GameObjects.Layer, mapId: string, quality: Quality, private viewW: number, battle = false) {
+  constructor(private scene: Phaser.Scene, private layer: Phaser.GameObjects.Layer, mapId: string, quality: Quality, private viewW: number, battle = false, touch = false) {
     const id = ++uid;
     const add = (name: string, c: HTMLCanvasElement) => {
       const key = `bg_${mapId}_${name}_${id}`;
@@ -62,6 +65,7 @@ export class BackgroundView {
       }
       this.painted = scene.add.image(0, 0, key).setOrigin(0, 0);
       layer.add(this.painted);
+      if (battle) this.atmosphere = new LandscapeAtmosphere(scene, layer, mapId, touch || quality === 'low');
       {
         const banks: Record<string, [string, number]> = {
           bridge: ['224,199,224', .15], windrift: ['183,197,229', .14],
@@ -122,21 +126,21 @@ export class BackgroundView {
         traceWind(breeze, x, y, length, bend, thickness);
         breeze.strokePath();
         breeze.fillPath();
-      }, quality === 'low');
+      }, touch || quality === 'low');
     }
-    this.makeAmbient(quality, mapId);
+    this.makeAmbient(quality, mapId, touch);
     this.resize(viewW);
   }
 
-  private makeAmbient(q: Quality, mapId: string): void {
-    const k = q === 'low' ? 0.35 : q === 'high' ? 1.4 : 1;
+  private makeAmbient(q: Quality, mapId: string, touch: boolean): void {
+    const k = q === 'low' ? .35 : touch ? .55 : q === 'high' ? 1.4 : 1;
     const w = this.viewW;
     let cfg: Phaser.Types.GameObjects.Particles.ParticleEmitterConfig;
     let tex = 'dot';
     const mood = ambientFor(mapId);
     switch (mood) {
       case 'embers':
-        cfg = { x: { min: 0, max: w }, y: VIEW_H + 10, speedY: { min: -90, max: -40 }, speedX: { min: -20, max: 20 }, lifespan: 6000, scale: { start: 0.5, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xffb04a, 0xff6a2a, 0xffe08a], blendMode: 'ADD', frequency: 160 / k };
+        cfg = { x: { min: 0, max: w }, y: { min: 280, max: VIEW_H + 10 }, speedY: { min: -90, max: -40 }, speedX: { min: -20, max: 20 }, lifespan: 6000, scale: { start: 0.5, end: 0 }, alpha: { start: 0.9, end: 0 }, tint: [0xffb04a, 0xff6a2a, 0xffe08a], blendMode: 'ADD', frequency: 160 / k };
         break;
       case 'leaves':
         tex = 'leaf';
@@ -149,14 +153,20 @@ export class BackgroundView {
         tex = 'puff';
         cfg = { x: -160, y: { min: 120, max: VIEW_H - 40 }, speedX: { min: 18, max: 38 }, lifespan: 60000, scaleX: { min: 1.5, max: 2.9 }, scaleY: { min: 0.12, max: 0.27 }, tint: 0xc8deec, alpha: { min: 0.045, max: 0.12 }, frequency: 4500 / k };
         break;
+      case 'pollen':
+        cfg = { x: { min: -30, max: w }, y: { min: 320, max: VIEW_H }, speedX: { min: 17, max: 52 }, speedY: { min: -24, max: 6 }, lifespan: 4500, scale: { start: .24, end: 0 }, alpha: { start: .58, end: 0 }, tint: [0xfff9be, 0xe8ecad, 0xffd58f], frequency: 190 / k };
+        break;
+      case 'dust':
+        cfg = { x: { min: 0, max: w }, y: { min: 310, max: VIEW_H }, speedX: { min: 18, max: 38 }, speedY: { min: -12, max: 8 }, lifespan: 4000, scale: { start: .20, end: 0 }, alpha: { start: .48, end: 0 }, tint: [0xffdd9d, 0xd8eef4, 0xe0ded0], frequency: 240 / k };
+        break;
       case 'souls':
       default:
-        cfg = { x: { min: 0, max: w }, y: VIEW_H + 10, speedY: { min: -40, max: -18 }, speedX: { min: -10, max: 10 }, lifespan: 9000, scale: { start: 0.6, end: 0.2 }, alpha: { start: 0.7, end: 0 }, tint: [0xa8c8ff, 0xd0b0ff, 0xffffff], blendMode: 'ADD', frequency: 400 / k };
+        cfg = { x: { min: 0, max: w }, y: { min: 410, max: VIEW_H }, speedY: { min: -25, max: -8 }, speedX: { min: 8, max: 42 }, lifespan: 6000, scaleX: { start: .42, end: .05 }, scaleY: { start: .2, end: .025 }, rotate: -19, alpha: { start: .68, end: 0 }, tint: [0xffaa65, 0xff9b7e, 0xffcf8f, 0xb8d2ff], blendMode: 'ADD', frequency: 260 / k };
     }
     this.ambient = this.scene.add.particles(0, 0, tex, cfg);
     this.layer.add(this.ambient);
     // 처음부터 화면에 조금 깔려 있게
-    this.ambient.fastForward(mood === 'clouds' ? 30000 : 4000);
+    if (!this.motion.matches) this.ambient.fastForward(mood === 'clouds' ? 18000 : 4000);
   }
 
   resize(w: number): void {
@@ -167,7 +177,12 @@ export class BackgroundView {
 
   /** camX/camY는 월드 카메라가 보는 가운데 */
   update(camX: number, camY: number, zoom: number, dt: number, wind = 0, freezeWind = false): void {
-    this.t += dt;
+    const reduced = this.motion.matches;
+    if (!reduced && !freezeWind) this.t += dt;
+    if (this.ambient) {
+      this.ambient.setVisible(!reduced);
+      this.ambient.setActive(!reduced && !freezeWind);
+    }
     const p = this.painted;
     if (p) {
       // 화면보다 조금 크게 깔고, 카메라를 따라 남는 폭 안에서만 천천히 밀린다(가장자리가 드러나지 않게)
@@ -179,8 +194,9 @@ export class BackgroundView {
       const uy = Phaser.Math.Clamp((camY - 760) / 500, -1, 1);
       p.x = this.viewW / 2 - w / 2 - ux * slackX * 0.9;
       p.y = -slackY * (0.55 + uy * 0.4);
+      this.atmosphere?.update(p.x, p.y, w, h, reduced ? 0 : this.t);
       if (this.valleyMist) {
-        this.valleyMist.setPosition(this.viewW * (.5 - .045 * ux) + Math.sin(this.t * .055) * 9, -uy * 11);
+        this.valleyMist.setPosition(this.viewW * (.5 - .045 * ux) + Math.sin((reduced ? 0 : this.t) * .055) * 9, -uy * 11);
       }
     }
     for (const { img, f, fy } of this.layers) {
@@ -197,6 +213,7 @@ export class BackgroundView {
     this.sky?.destroy();
     this.painted?.destroy();
     this.valleyMist?.destroy();
+    this.atmosphere?.destroy();
     for (const l of this.layers) l.img.destroy();
     this.ambient?.destroy();
     this.breeze?.destroy();

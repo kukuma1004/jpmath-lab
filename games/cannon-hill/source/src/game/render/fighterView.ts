@@ -6,6 +6,17 @@ import type { Battle } from '../combat/battle';
 import type { Fighter } from '../combat/types';
 import { character } from '../data/characters';
 
+// Presentation-only choreography: weight, release and cadence differ by silhouette.
+const GESTURE: Record<string, readonly [cadence: number, sway: number, weight: number, lift: number]> = {
+  general: [2.2, .035, 5, 0], archer: [3.1, .055, 2, 1],
+  dokkaebi: [4.8, .12, 4, 5], mudang: [2.4, .09, 1, 4],
+  turtle: [1.6, .025, 6, 0], gumiho: [3.6, .075, 2, 5],
+  hwacha: [5.2, .04, 4, 1], alchemist: [2.9, .07, 2, 2],
+  driller: [6.2, .035, 5, 0], haewol: [2.1, .07, 4, 1],
+  seolmae: [2.7, .035, 2, 0], yeonhwa: [4.3, .065, 3, 3],
+  dolbi: [1.5, .025, 7, 0], mukyeong: [3.8, .085, 1, 2],
+  cheongyeon: [3.3, .11, 2, 4],
+};
 const DEG = Math.PI / 180;
 const FIGURE_SCALE = 1.47;
 const BATTLE_BODY_TEXTURE_SIZE = 256;
@@ -123,6 +134,7 @@ export class FighterView {
   private arrow: Phaser.GameObjects.Image;
   private stars: Phaser.GameObjects.Image[] = [];
   private facing: 1 | -1;
+  private readonly motion = matchMedia('(prefers-reduced-motion: reduce)');
   private t = Math.random() * 10;
   private flash = 0;
   private stride = 0;
@@ -190,11 +202,12 @@ export class FighterView {
     const groundRise = this.c.y - f.y;
     const walking = f.alive && f.onGround && isCurrent && b.isPlayerPhase() && Math.abs(travel) > .01;
     this.stepOffset *= Math.exp(-dt * 15);
+    const animate = !this.motion.matches;
     if (walking) {
       this.stepOffset = Phaser.Math.Clamp(this.stepOffset + groundRise * .65, -7, 6);
       const lastStep = Math.floor(this.stride / Math.PI);
       this.stride += Math.hypot(travel, Math.min(8, Math.abs(groundRise))) * Math.PI / 10;
-      if (Math.floor(this.stride / Math.PI) !== lastStep)
+      if (animate && Math.floor(this.stride / Math.PI) !== lastStep)
         this.stepDust.explode(2, f.x - Math.sign(travel) * 9, f.y - 1);
     }
     this.c.setPosition(f.x, f.y);
@@ -216,7 +229,7 @@ export class FighterView {
     // 무기
     const pv = this.art ? { x: this.art.handX, y: this.art.handY } : PIVOT[f.charId]!;
     let recoil = 0;
-    if (f.anim === 'fire') recoil = Math.max(0, 1 - f.animT / 0.25) * 6;
+    if (animate && f.anim === 'fire') recoil = Math.max(0, 1 - f.animT / 0.25) * 6;
     const a = b.launchAngle(f) * DEG;
     this.wpn.setPosition(fc * pv.x - Math.cos(a) * recoil, pv.y + Math.sin(a) * recoil);
     if (this.wart) this.wpn.setScale(this.wart.scale, fc * this.wart.scale);
@@ -234,7 +247,7 @@ export class FighterView {
         ox = Math.sin(t * 60) * (0.4 + p * 1.2);
         sy = 1 - p * 0.06;
         sx = 1 + p * 0.04;
-        this.aura.setAlpha(0.35 + p * 0.5).setScale(0.7 + p * 0.9 + Math.sin(t * 20) * 0.05);
+        this.aura.setAlpha(0.35 + p * 0.5).setScale(0.7 + p * 0.9 + (animate ? Math.sin(t * 20) * 0.05 : 0));
         break;
       }
       case 'fire':
@@ -251,7 +264,7 @@ export class FighterView {
       case 'victory':
         bob = -Math.abs(Math.sin(t * 5)) * 12;
         sy = 1 + Math.sin(t * 10) * 0.03;
-        this.aura.setAlpha(0.35).setTint(0xffd36a).setScale(1.3 + Math.sin(t * 4) * 0.1);
+        this.aura.setAlpha(0.35).setTint(0xffd36a).setScale(1.3 + (animate ? Math.sin(t * 4) * 0.1 : 0));
         break;
       case 'defeat':
         rot = -fc * Math.min(1, f.animT * 3) * 1.45;
@@ -260,10 +273,27 @@ export class FighterView {
       default:
         break;
     }
+    const [cadence, sway, weight, lift] = GESTURE[f.charId] ?? GESTURE.general!;
+    if (f.alive && f.onGround) {
+      if (f.anim === 'idle' || f.anim === 'aim') {
+        rot += Math.sin(t * cadence) * sway * .15;
+        bob -= (1 + Math.sin(t * cadence)) * lift * .16;
+      } else if (f.anim === 'charge') {
+        rot -= fc * sway * (f.power / 100);
+        bob += weight * f.power / 140;
+      } else if (f.anim === 'fire') {
+        const release = Math.sin(Math.min(1, f.animT / .34) * Math.PI);
+        rot += fc * sway * release;
+        ox -= fc * weight * release;
+        bob -= lift * release;
+      } else if (f.anim === 'victory') {
+        rot += Math.sin(t * cadence) * sway;
+      }
+    }
     if (f.anim !== 'victory') this.aura.setTint(PLAYER_COLORS[f.team]!);
     // 화포장군이 자리를 잡고 있으면 둘레가 금빛으로 은은하게
     if (isCurrent && b.isPlayerPhase() && f.anim !== 'charge' && b.steadyReady(f)) {
-      this.aura.setTint(0xffc94a).setAlpha(0.28 + Math.sin(t * 4) * 0.08).setScale(1.25);
+      this.aura.setTint(0xffc94a).setAlpha(0.28 + (animate ? Math.sin(t * 4) * 0.08 : 0)).setScale(1.25);
     }
     const lean = f.onGround && f.alive ? f.slope * DEG * 0.55 : 0;
     if (walking) {
@@ -277,6 +307,13 @@ export class FighterView {
       bob += Math.min(0, this.stepOffset);
       sy *= 1 - Math.max(0, this.stepOffset) * .015;
       sx *= 1 + Math.max(0, this.stepOffset) * .009;
+    }
+    if (!animate) {
+      bob = 0;
+      rot = f.anim === 'defeat' ? -fc * 1.45 : 0;
+      ox = 0;
+      sx = 1;
+      sy = 1;
     }
     this.wpn.setRotation(-a - lean);
     this.rig.setPosition(ox, bob);
@@ -315,7 +352,7 @@ export class FighterView {
 
     // 맞으면 번쩍
     if (this.flash > 0) {
-      const on = Math.floor(this.flash * 30) % 2 === 0;
+      const on = !animate || Math.floor(this.flash * 30) % 2 === 0;
       this.body.setTint(on ? 0xff6a6a : 0xffffff);
       this.wpn.setTint(on ? 0xff6a6a : 0xffffff);
     } else if (!f.alive) {
@@ -331,7 +368,7 @@ export class FighterView {
     this.stars.forEach((s, i) => {
       s.setVisible(dizzy);
       if (dizzy) {
-        const aa = t * 3 + (i * Math.PI * 2) / 3;
+        const aa = (animate ? t * 3 : 0) + (i * Math.PI * 2) / 3;
         s.setPosition(Math.cos(aa) * 14 - fc * 12, -22 + Math.sin(aa) * 4);
       }
     });
@@ -346,7 +383,7 @@ export class FighterView {
     this.hpFill.setVisible(show);
     this.tag.setAlpha(isCurrent || this.overviewIdentity ? 1 : 0.8);
     this.arrow.setVisible(showArrow && f.alive);
-    if (showArrow) this.arrow.y = this.tag.y - this.tag.displayHeight - 9 + Math.sin(t * 6) * 4;
+    if (showArrow) this.arrow.y = this.tag.y - this.tag.displayHeight - 9 + (animate ? Math.sin(t * 6) * 4 : 0);
   }
 
   setMarkerScale(scale: number, showIdentity: boolean): void {

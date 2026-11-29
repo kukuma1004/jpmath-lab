@@ -150,7 +150,7 @@ test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 
   await expect(feedback).toHaveAttribute('data-impact', 'center');
 });
 
-test('열 발을 마치고 다시 도전하면 새 코스가 열리고 순위 선택에 기존 코스가 있다', async ({ page }) => {
+test('열 발을 마치고 다시 도전하면 새 코스가 열리고 현재 누적 순위를 바로 볼 수 있다', async ({ page }) => {
   await openRange(page);
   const target = page.locator('[data-distance]');
   const first = await target.textContent();
@@ -166,8 +166,9 @@ test('열 발을 마치고 다시 도전하면 새 코스가 열리고 순위 �
   await expect(page.locator('[data-hit]')).toHaveCount(0);
   await expect(page.locator('[data-round]')).toHaveText('1 / 10');
   await expect(target).not.toHaveText(first!);
+  const request = page.waitForRequest(url => url.url().includes('/warureuTargetV7/board.json'));
   await page.getByRole('button', { name: '누적 순위' }).click();
-  const boardCourse = page.getByLabel('순위 코스');
-  await expect(boardCourse).toHaveValue('long');
-  await expect(boardCourse.locator('option')).toHaveText(['장거리 포격 코스', '이전 장거리 포격 코스', '이전 돌벽 포격 코스', '이전 낙하 포격 코스', '이전 랜덤 코스', '이전 고정 코스']);
+  await expect(page.getByRole('dialog', { name: '누적 순위' })).toBeVisible();
+  await expect(page.getByLabel('순위 코스')).toHaveCount(0);
+  await request;
 });

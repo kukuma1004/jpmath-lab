@@ -122,6 +122,11 @@ export class BodiesView {
         let shade: PView['shade'];
         if (arrow) {
           glow.setScale(.72 * img.scaleX);
+          // A narrow cool contour keeps the shaft readable over pale skies,
+          // without turning the arrow into another glowing fireball.
+          shade = this.scene.add.image(p.x, p.y, 'glow').setTint(0x142339)
+            .setAlpha(.72).setDepth(30);
+          this.layer.add(shade);
         } else {
           glow.setScale(p.child ? 0.35 : 0.6);
           shade = this.scene.add.image(p.x, p.y, 'glow').setTint(0x0c1020)
@@ -150,6 +155,8 @@ export class BodiesView {
         const tail = v.img.displayWidth * .45;
         const bevel = v.img.displayWidth * .33;
         const rise = v.img.displayHeight * .21;
+        v.shade?.setPosition(p.x, p.y + .7).setRotation(heading)
+          .setDisplaySize(v.img.displayWidth * 1.12, v.img.displayHeight * .80);
         v.wake.setPosition(p.x - dx * tail, p.y - dy * tail)
           .setScale(wakeLength / PROJECTILE_TEX, size * .82 / PROJECTILE_TEX).setAlpha(.94);
         v.glow.setPosition(p.x + dx * bevel + dy * rise, p.y + dy * bevel - dx * rise).setRotation(heading);

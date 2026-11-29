@@ -14,6 +14,10 @@ const WEAPON_TINTS: Record<string, number[]> = {
   fox: [0xe6f6ff, 0x7fd8ff, 0x4f8cff, 0xff7ad9],
   goblinfire: [0xe6ffe6, 0x6dff9e, 0x2ee6a6],
   paper: [0xfff4b0, 0xffd36a, 0xff5a5a],
+  ball: [0xfff4c9, 0xffc470, 0xef8548, 0x9d5945],
+  iron: [0xf2f5ff, 0xb8cce4, 0x7c9bad, 0x536779],
+  megabomb: [0xffefba, 0xffab66, 0xef6046, 0xa84242],
+  bomb: [0xf5ffd2, 0xc2e781, 0x95bc65, 0x648350],
   default: [0xfff2c0, 0xffb04a, 0xff6a2a, 0xe0402a],
 };
 
@@ -59,15 +63,35 @@ export class Effects {
     return Math.max(1, Math.round(k * this.quality));
   }
 
-  private flash(x: number, y: number, scale: number, tint: number, dur: number, tex = 'glow', alpha = 1, depth = 44): void {
+  private flash(x: number, y: number, scale: number, tint: number, dur: number, tex = 'glow', alpha = 1, depth = 44, angle = 0, aspect = 1, ink = false): void {
     let img = this.flashes.find((f) => !f.active);
     if (!img) {
       img = this.scene.add.image(0, 0, tex);
       this.layer.add(img);
       this.flashes.push(img);
     }
-    img.setTexture(tex).setActive(true).setVisible(true).setPosition(x, y).setTint(tint).setAlpha(alpha).setScale(scale * 0.25).setDepth(depth).setBlendMode(Phaser.BlendModes.ADD);
-    this.scene.tweens.add({ targets: img, scale, alpha: { value: 0, ease: 'Quad.easeIn' }, duration: dur, ease: 'Cubic.easeOut', onComplete: () => img!.setActive(false).setVisible(false) });
+    const start = this.reducedMotion ? .90 : .25;
+    img.setTexture(tex).setActive(true).setVisible(true).setPosition(x, y).setTint(tint).setAlpha(alpha)
+      .setAngle(angle).setScale(scale * start, scale * start * aspect).setDepth(depth)
+      .setBlendMode(ink ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD);
+    this.scene.tweens.add({ targets: img, scaleX: scale, scaleY: scale * aspect, alpha: { value: 0, ease: 'Quad.easeIn' }, duration: this.reducedMotion ? Math.min(dur, 220) : dur, ease: 'Cubic.easeOut', onComplete: () => img!.setActive(false).setVisible(false) });
+  }
+
+  /** Shared pooled marks give each weapon family a silhouette as well as a tint. */
+  private familyMark(x: number, y: number, scale: number, look: string, angle = 0): void {
+    const tints = WEAPON_TINTS[look] ?? WEAPON_TINTS.default!;
+    const soft = look === 'poison' || look === 'fox' || look === 'goblinfire';
+    const tex = look === 'paper' ? 'shard' : look === 'fan' ? 'leaf'
+      : look === 'drill' || look === 'arrow' || look === 'iron' ? 'star' : 'ring';
+    const aspect = look === 'fan' ? .52 : look === 'arrow' || look === 'iron' ? .35 : soft ? .62 : 1;
+    const size = scale * (tex === 'star' ? 2.1 : tex === 'leaf' || tex === 'shard' ? 2.7 : .62);
+    // A subdued normal-blend silhouette survives daylight plates; the fine lit
+    // copy above it stays legible against the moonlit and forest plates.
+    this.flash(x, y + 1.2, size * 1.13, 0x263044, 220, tex, .44, 40, angle, aspect, true);
+    this.flash(x, y, size, tints[1]!, soft ? 420 : 270, tex, .80, 44, angle, aspect);
+    if (soft && !this.reducedMotion) {
+      this.flash(x, y - scale * 11, size * .67, tints[tints.length - 1]!, 480, 'ring', .48, 43, -angle, .72);
+    }
   }
 
   shake(power: number): void {
@@ -106,6 +130,7 @@ export class Effects {
     const fine = look === 'arrow' || look === 'fan' || look === 'paper';
     const chemical = look === 'poison';
     const base = r / 50;
+    this.familyMark(x, y, base * (this.reducedMotion ? .74 : 1), look, look === 'paper' ? 35 : -18);
     if (fine || chemical) {
       this.flash(x, y, base * 1.17, tints[1]!, 300, 'ring', .65, 36);
     } else {
@@ -141,6 +166,7 @@ export class Effects {
 
   muzzle(x: number, y: number, angleDeg: number, look: string): void {
     const tints = WEAPON_TINTS[look] ?? WEAPON_TINTS.default!;
+    this.familyMark(x, y, look === 'arrow' ? .38 : .57, look, -angleDeg);
     this.flash(x, y, look === 'arrow' ? .47 : .95, tints[1]!, look === 'arrow' ? 95 : 160, 'glow', .72);
     this.glowEm.setConfig({ speed: { min: 80, max: 260 }, angle: { min: -angleDeg - 20, max: -angleDeg + 20 }, lifespan: { min: 120, max: 320 }, scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0 }, blendMode: 'ADD', tint: tints, emitting: false });
     this.glowEm.explode(this.n(look === 'arrow' ? 4 : 8), x, y);

@@ -16,10 +16,10 @@ export interface BgLayers {
   near: HTMLCanvasElement;
 }
 
-type Ambient = 'embers' | 'leaves' | 'fireflies' | 'clouds' | 'souls';
+type Ambient = 'embers' | 'leaves' | 'fireflies' | 'clouds' | 'souls' | 'pollen' | 'dust';
 const AMBIENT: Record<string, Ambient> = {
   baekdu: 'embers', forest: 'fireflies', underworld: 'souls',
-  cloud: 'clouds', windrift: 'clouds', meadow: 'clouds',
+  cloud: 'clouds', windrift: 'clouds', meadow: 'pollen', quarry: 'dust',
 };
 
 export function ambientFor(mapId: string): Ambient {

@@ -2,8 +2,8 @@ import {audio} from '../audio/audio';
 import {ANGLE_SPEED, DT, PLAYER_CHARGE_TIME} from '../config/constants';
 import {AIM_KEYS} from '../input/input';
 import {WindStreaks, traceWind} from '../render/windStreaks';
-import {BANDS, COURSE_LENGTH, FAR_DISTANCE, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, scoreShot, slopeForDegrees, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
-import {deleteScore, loadBoard, publishScore, type BoardCourse, type RecordRow} from './ranking';
+import {BANDS, CENTER_SCORE, COURSE_LENGTH, FAR_DISTANCE, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, scoreShot, slopeForDegrees, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
+import {deleteScore, loadBoard, publishScore, type RecordRow} from './ranking';
 import {drawCliff, drawBarricade} from './rangeArt';
 import './range.css';
 
@@ -18,14 +18,7 @@ const CHARGE_MS = PLAYER_CHARGE_TIME * 1000;
 const WALL_HINT = '가운데 돌벽을 넘겨 표적을 맞히세요';
 const BEST_KEY = 'jpml.warureu.target.best.v7';
 const NICKNAME_KEY = 'jpml.warureu.target.nickname.v1';
-const OWNER_KEYS: Record<BoardCourse, string> = {
-  long: 'jpml.warureu.target.owner.v7',
-  longHigh: 'jpml.warureu.target.owner.v6',
-  rampart: 'jpml.warureu.target.owner.v5',
-  arc: 'jpml.warureu.target.owner.v4',
-  random: 'jpml.warureu.target.owner.v3',
-  legacy: 'jpml.warureu.target.owner.v2',
-};
+const OWNER_KEY = 'jpml.warureu.target.owner.v7';
 
 function readLocal(key: string): string {
   try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
@@ -110,7 +103,7 @@ export class TargetRange {
   private hold: {start: number; previousPower: number} | null = null;
   private trajectory: RenderShot | null = null;
   private result: TargetResult | null = null;
-  private onlineOwner = readLocal(OWNER_KEYS.long);
+  private onlineOwner = readLocal(OWNER_KEY);
 
   constructor(container: HTMLElement, portrait: string, close: () => void) {
     this.root.className = 'target-mode';
@@ -161,13 +154,12 @@ export class TargetRange {
       </div>
       <dialog class="target-dialog" aria-labelledby="target-rank-title">
         <header><div><h2 id="target-rank-title">누적 순위</h2><p>브라우저별 최고 기록</p></div><button class="btn ghost" type="button" data-action="dismiss">닫기</button></header>
-        <label class="target-board-choice">코스 <select aria-label="순위 코스"><option value="long">장거리 포격 코스</option><option value="longHigh">이전 장거리 포격 코스</option><option value="rampart">이전 돌벽 포격 코스</option><option value="arc">이전 낙하 포격 코스</option><option value="random">이전 랜덤 코스</option><option value="legacy">이전 고정 코스</option></select></label>
         <form class="target-submit" hidden>
           <label for="target-nickname">공개 별명</label>
           <input id="target-nickname" name="nickname" maxlength="12" required autocomplete="off" spellcheck="false" placeholder="별명 1~12자">
           <button class="btn primary" type="submit">기록 등록</button>
         </form>
-        <p class="target-online-status">합계 점수순 · 동점이면 중앙 명중(80.0점 이상) 횟수순 · 둘 다 같으면 공동 순위</p>
+        <p class="target-online-status">합계 점수순 · 동점이면 중앙 명중(${formatTenths(CENTER_SCORE)}점 이상) 횟수순 · 둘 다 같으면 공동 순위</p>
         <p class="target-online-status" data-online role="status" aria-live="polite"></p>
         <ol class="target-ranking" data-ranking aria-label="상위 50위"></ol>
         <div class="target-board-actions"><button class="btn ghost" type="button" data-action="reload">새로고침</button><button class="btn ghost" type="button" data-action="remove" hidden>내 등록 삭제</button></div>
@@ -280,10 +272,6 @@ export class TargetRange {
       if (action === 'remove') void this.removeOnline();
     }, {signal});
     this.select('form').addEventListener('submit', event => { event.preventDefault(); void this.submitOnline(); }, {signal});
-    this.select('.target-board-choice select').addEventListener('change', () => {
-      this.select('.target-submit').hidden = true;
-      void this.refreshBoard();
-    }, {signal});
     this.reset();
     this.animation = requestAnimationFrame(this.update);
   }
@@ -736,7 +724,6 @@ export class TargetRange {
   private openBoard(submit: boolean): void {
     this.clearAim();
     this.endCharge(false);
-    this.select<HTMLSelectElement>('.target-board-choice select').value = 'long';
     this.select('.target-submit').hidden = !submit || !this.result;
     this.select<HTMLInputElement>('#target-nickname').value = readLocal(NICKNAME_KEY);
     if (!this.board.open) this.board.showModal();
@@ -749,7 +736,7 @@ export class TargetRange {
     this.select('[data-action=remove]').hidden = true;
     this.select('[data-online]').textContent = message ?? '순위를 불러오는 중…';
     try {
-      const rows = await loadBoard(this.boardCourse);
+      const rows = await loadBoard();
       if (this.destroyed || request !== this.boardRequest) return;
       this.renderBoard(rows);
       this.select('[data-online]').textContent = message ?? (rows.length ? '' : '아직 등록된 기록이 없어요. 첫 기록에 도전해 보세요!');
@@ -759,8 +746,7 @@ export class TargetRange {
   }
 
   private renderBoard(rows: RecordRow[]): void {
-    const course = this.boardCourse;
-    const onlineOwner = course === 'long' ? this.onlineOwner : readLocal(OWNER_KEYS[course]);
+    const onlineOwner = this.onlineOwner;
     let place = 0;
     const entries = rows.map((row, index) => {
       if (!index || row.rank !== rows[index-1]!.rank) place = index+1;
@@ -778,19 +764,15 @@ export class TargetRange {
     this.select('[data-action=remove]').hidden = !onlineOwner;
   }
 
-  private get boardCourse(): BoardCourse {
-    return this.select<HTMLSelectElement>('.target-board-choice select').value as BoardCourse;
-  }
-
   private async submitOnline(): Promise<void> {
-    if (this.busy || !this.result || this.boardCourse !== 'long') return;
+    if (this.busy || !this.result) return;
     this.setBusy(true);
     const result = this.result;
     const nickname = this.select<HTMLInputElement>('#target-nickname').value.trim();
     this.select('[data-online]').textContent = '별명과 기록을 등록하는 중…';
     try {
       const response = await publishScore(result,nickname);
-      writeLocal(OWNER_KEYS.long, response.uid);
+      writeLocal(OWNER_KEY, response.uid);
       writeLocal(NICKNAME_KEY,nickname);
       if (this.destroyed) return;
       this.onlineOwner = response.uid;
@@ -805,11 +787,10 @@ export class TargetRange {
     if (this.busy) return;
     this.setBusy(true);
     try {
-      const course = this.boardCourse;
-      await deleteScore(course);
+      await deleteScore();
       if (this.destroyed) return;
-      writeLocal(OWNER_KEYS[course], '');
-      if (course === 'long') this.onlineOwner = '';
+      writeLocal(OWNER_KEY, '');
+      this.onlineOwner = '';
       await this.refreshBoard('등록한 기록을 삭제했어요.');
     } catch (err) { if (!this.destroyed) this.onlineError(err); }
     finally { if (!this.destroyed) this.setBusy(false); }
@@ -818,7 +799,6 @@ export class TargetRange {
   private setBusy(busy: boolean): void {
     this.busy = busy;
     this.board.setAttribute('aria-busy', String(busy));
-    this.select<HTMLSelectElement>('.target-board-choice select').disabled = busy;
     for (const selector of ['button[type=submit]','[data-action=remove]','[data-action=reload]']) this.select<HTMLButtonElement>(selector).disabled = busy;
   }
 
