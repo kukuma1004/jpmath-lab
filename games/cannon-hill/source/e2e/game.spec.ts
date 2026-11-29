@@ -433,6 +433,13 @@ for (const vp of [
       const overlap = a.x < c.x + c.width - 1 && c.x < a.x + a.width - 1 && a.y < c.y + c.height - 1 && c.y < a.y + a.height - 1;
       expect(overlap, `${a.sel} / ${c.sel} 겹침`).toBe(false);
     }
+    const pause = boxes.find(box => box.sel === '.pausebtn')!;
+    for (const card of await page.locator('[data-s=hud] .pcard').all()) {
+      const hp = (await card.boundingBox())!;
+      const overlap = pause.x < hp.x + hp.width && hp.x < pause.x + pause.width &&
+        pause.y < hp.y + hp.height && hp.y < pause.y + pause.height;
+      expect(overlap, '일시정지 단추와 장수 체력판').toBe(false);
+    }
     // 발사 단추의 두 번째 터치에서만 쏜다
     const s0 = await state(page);
     const fire = page.locator('[data-s=hud] [data-act=fire]');
@@ -505,6 +512,7 @@ test('짧은 모바일 세로 화면에서 전체 보기와 포탄 따라가기�
   await overview.tap();
   await expect(page.getByRole('button', {name:'따라가기'})).toHaveAttribute('aria-pressed','true');
   await expect.poll(() => wr(page, '__wr.scene.cam.worldView.left <= 35 && __wr.scene.cam.worldView.right >= 2365')).toBe(true);
+  expect(await wr(page, '__wr.scene.fighters.map(f=>f.tag.text)')).toEqual(['화포장군', '신궁']);
   await page.getByRole('button',{name:'따라가기'}).tap();
   await expect.poll(() => wr(page, '__wr.scene.cam.zoom')).toBeGreaterThan(1.05);
   const frames = await wr(page, `(() => {

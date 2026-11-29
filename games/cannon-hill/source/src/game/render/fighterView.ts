@@ -4,6 +4,7 @@ import { TEX } from '../art/textures';
 import { bodyArt, weaponArt, type BodyArt, type WeaponArt } from '../art/artAssets';
 import type { Battle } from '../combat/battle';
 import type { Fighter } from '../combat/types';
+import { character } from '../data/characters';
 
 const DEG = Math.PI / 180;
 const FIGURE_SCALE = 1.47;
@@ -115,6 +116,8 @@ export class FighterView {
   private contact: Phaser.GameObjects.Image;
   private aura: Phaser.GameObjects.Image;
   private tag: Phaser.GameObjects.Text;
+  private name: string;
+  private overviewIdentity = false;
   private hpBg: Phaser.GameObjects.Rectangle;
   private hpFill: Phaser.GameObjects.Rectangle;
   private arrow: Phaser.GameObjects.Image;
@@ -130,10 +133,11 @@ export class FighterView {
   private art: BodyArt | null;
   private wart: WeaponArt | null;
 
-  constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer, private f: Fighter, label: string) {
+  constructor(scene: Phaser.Scene, layer: Phaser.GameObjects.Layer, private f: Fighter, private label: string) {
     this.facing = f.angle <= 90 ? 1 : -1;
     this.lastHp = f.hp;
     const id = f.charId;
+    this.name = character(id).name;
     this.c = scene.add.container(f.x, f.y).setDepth(20);
     this.shadow = scene.add.image(0, 0, 'glow').setAlpha(.84);
     this.contact = scene.add.image(0, 0, 'glow').setTint(0x281e19).setDisplaySize(31, 6).setAlpha(.95);
@@ -340,12 +344,16 @@ export class FighterView {
     this.tag.setVisible(show);
     this.hpBg.setVisible(show);
     this.hpFill.setVisible(show);
-    this.tag.setAlpha(isCurrent ? 1 : 0.8);
+    this.tag.setAlpha(isCurrent || this.overviewIdentity ? 1 : 0.8);
     this.arrow.setVisible(showArrow && f.alive);
     if (showArrow) this.arrow.y = this.tag.y - this.tag.displayHeight - 9 + Math.sin(t * 6) * 4;
   }
 
-  setMarkerScale(scale: number): void {
+  setMarkerScale(scale: number, showIdentity: boolean): void {
+    if (this.overviewIdentity !== showIdentity) {
+      this.overviewIdentity = showIdentity;
+      this.tag.setText(showIdentity ? this.name : this.label);
+    }
     this.tag.setScale(scale);
     this.arrow.setScale(.7 * Math.sqrt(scale));
     this.hpBg.setScale(scale, Math.sqrt(scale));

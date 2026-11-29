@@ -1,7 +1,8 @@
+import { audio } from '../audio/audio';
 import { CHARACTERS } from '../data/characters';
 import { MAPS } from '../data/maps';
 import type { OnlineClient } from './client';
-import { FRIEND_MODES, matchLabel, type PublicRoom, type RankMode, type RoomPreview } from './protocol';
+import { FRIEND_MODES, matchLabel, type OnlineRoom, type PublicRoom, type RankMode, type RoomPreview } from './protocol';
 import { RANKS, rankBadge } from './rank';
 import './online.css';
 
@@ -23,6 +24,7 @@ export class OnlineLobby {
   private busy = false;
   private message = '';
   private renderedRooms = '';
+  private renderedWait = '';
   private char = CHARACTERS[0]!.id;
   private map = 'random';
   private picker: 'char'|'map' = 'char';
@@ -72,7 +74,13 @@ export class OnlineLobby {
             </section>
           </div>
           <section class="online-wait" hidden>
-            <strong class="online-kind" data-wait-kind></strong><p data-wait></p><p data-wait-map></p><div class="online-teams" data-wait-players hidden></div><strong data-code></strong>
+            <div class="online-wait-header">
+              <img class="online-wait-map" alt="" hidden>
+              <strong class="online-kind" data-wait-kind></strong>
+              <p data-wait role="status"></p><p data-wait-map></p>
+              <div data-wait-slots aria-hidden="true"></div>
+            </div>
+            <div class="online-teams" data-wait-players hidden></div><strong data-code></strong>
             <div class="online-actions"><button class="btn jade" data-act="copy-link" hidden>초대 링크 복사</button><button class="btn ghost" data-act="copy" hidden>코드 복사</button><button class="btn" data-act="leave">대기 취소</button></div>
           </section>
         </div>
@@ -148,6 +156,7 @@ export class OnlineLobby {
         this.paintPicks();
         this.select<HTMLDialogElement>('.online-picker').close();
         this.select(`[data-act=pick-${this.picker}]`).focus();
+        audio.select();
       }else if(action==='dismiss'){
         button!.closest('dialog')!.close();
       }else if(action==='inspect-link'){
@@ -304,6 +313,46 @@ export class OnlineLobby {
     }));
   }
 
+  private renderWait(room: OnlineRoom | null | undefined, queued: boolean): void {
+    const roomMode = room?.mode ? FRIEND_MODES[room.mode] : null;
+    const slots = roomMode?.seats ?? 2;
+    const occupied = room?.names.length ?? (queued ? 1 : 0);
+    const key = JSON.stringify([queued, room?.code, room?.kind, room?.map, room?.names, room?.seats, room?.rankInvite, slots]);
+    if (key === this.renderedWait) return;
+    this.renderedWait = key;
+    const kind = this.select('[data-wait-kind]');
+    kind.textContent = room ? matchLabel(room.kind, room.mode) : queued ? '1:1 랭크전' : '';
+    kind.dataset.kind = room?.kind ?? (queued ? 'ranked' : '');
+    this.select('[data-wait]').textContent = queued ? '랭킹전 상대를 기다리는 중' : `참가 ${occupied}/${slots}명`;
+    this.select('[data-wait-map]').textContent = queued || room?.kind === 'ranked'
+      ? '랜덤 전장 · 경기 시작 때 공개' : mapNames.get(room?.map ?? '') ?? '';
+    const preview = this.select<HTMLImageElement>('.online-wait-map');
+    const src = room?.kind === 'friendly' && room.map ? this.art.mapThumbs[room.map] : this.art.mapThumbs.sanseong;
+    preview.hidden = !src;
+    if (src) preview.src = src;
+    this.select('[data-wait-slots]').replaceChildren(...Array.from({length: slots}, (_, index) => {
+      const slot = document.createElement('i');
+      slot.dataset.joined = String(index < occupied);
+      return slot;
+    }));
+    const players = this.select('[data-wait-players]');
+    players.hidden = !(room?.mode === 'teams' && room.seats);
+    if (!players.hidden) players.replaceChildren(...teams.map((team, side) => {
+      const panel = document.createElement('div');
+      panel.dataset.side = String(side);
+      const heading = document.createElement('b');
+      heading.textContent = team;
+      const members = document.createElement('span');
+      members.textContent = room!.seats!.filter((_, i) => i % 2 === side).map(name => name ?? '빈 자리').join(' · ');
+      panel.append(heading, members);
+      return panel;
+    }));
+    const share = room && (room.kind === 'friendly' || room.rankInvite);
+    this.select('[data-code]').textContent = share ? room.code : '';
+    this.select('[data-act=copy]').hidden = !share || !navigator.clipboard;
+    this.select('[data-act=copy-link]').hidden = !share || !navigator.clipboard || !this.client.groups;
+  }
+
   render(): void {
     const state=this.client.state;
     const waiting=!!(state?.queued || state?.room);
@@ -326,30 +375,8 @@ export class OnlineLobby {
     }
     this.select('.online-options').hidden=waiting;
     this.select('.online-wait').hidden=!waiting;
-    const room=state?.room;
-    const mode=room?.mode?FRIEND_MODES[room.mode]:null;
-    const kind=this.select('[data-wait-kind]');
-    kind.textContent=room?matchLabel(room.kind,room.mode):'';
-    kind.dataset.kind=room?.kind??'';
-    this.select('[data-wait]').textContent=state?.queued?'랭킹전 상대를 기다리는 중':room&&mode?
-      `참가 ${room.names.length}/${mode.seats}명`:'친구가 방 코드를 입력할 때까지 기다리는 중';
-    this.select('[data-wait-map]').textContent=room?.kind==='ranked'?'랜덤 전장 · 경기 시작 때 공개':mapNames.get(room?.map??'')??'';
-    const players=this.select('[data-wait-players]');
-    players.hidden=!(room?.mode==='teams'&&room.seats);
-    if(!players.hidden)players.replaceChildren(...teams.map((team,side)=>{
-      const panel=document.createElement('div');
-      panel.dataset.side=String(side);
-      const heading=document.createElement('b');
-      heading.textContent=team;
-      const members=document.createElement('span');
-      members.textContent=room!.seats!.filter((_,i)=>i%2===side).map(name=>name??'빈 자리').join(' · ');
-      panel.append(heading,members);
-      return panel;
-    }));
-    const share=room&&(room.kind==='friendly'||room.rankInvite);
-    this.select('[data-code]').textContent=share?room.code:'';
-    this.select('[data-act=copy]').hidden=!share||!navigator.clipboard;
-    this.select('[data-act=copy-link]').hidden=!share||!navigator.clipboard||!this.client.groups;
+    if (waiting) this.renderWait(state?.room, !!state?.queued);
+    else this.renderedWait = '';
     const joinDialog=this.select<HTMLDialogElement>('.online-join-dialog');
     if(joinDialog.open)this.select('.online-join-message').textContent=this.message;
     this.renderRooms(state?.rooms??[]);
@@ -359,10 +386,11 @@ export class OnlineLobby {
   private async run(action:()=>Promise<void>):Promise<void> {
     if(this.busy)return;
     this.busy=true;
+    this.root.setAttribute('aria-busy', 'true');
     this.message='';
     this.render();
     try {await action();}
     catch(error){this.message=error instanceof Error?error.message:'처리하지 못했어요. 다시 시도해 주세요.';}
-    finally{this.busy=false;this.render();}
+    finally{this.busy=false;this.root.removeAttribute('aria-busy');this.render();}
   }
 }

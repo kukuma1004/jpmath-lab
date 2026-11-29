@@ -86,8 +86,9 @@ export class UI {
     window.addEventListener('pointerdown', unlock, { passive: true });
     window.addEventListener('keydown', unlock);
     root.addEventListener('click', (e) => {
-      const b = (e.target as HTMLElement).closest('button');
-      if (b && !b.dataset.hold) audio.click();
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('button');
+      if (!b || b.disabled || b.matches('.card, [data-hold], [data-act=random], [data-act=pick-option], [data-act=fire], .target-fire')) return;
+      audio.click();
     });
   }
 
@@ -131,7 +132,7 @@ export class UI {
         <div class="title-wrap">
           <div class="logo" aria-label="${GAME_TITLE}">${letters}<i class="seal">한판</i></div>
           <div class="subtitle">${GAME_SUBTITLE}</div>
-          <div class="menu">
+          <div class="menu" data-online="${!!this.hooks.online}">
             <button class="btn primary quick" data-act="quick">바로 한 판<small>쉬운 AI · 내가 먼저 발사</small></button>
             <button class="btn jade target-entry" data-act="target">표적 10발<small>각도와 힘으로 누적 순위 도전</small></button>
             ${this.hooks.online ? `<button class="btn jade online-entry" data-act="online">1:1 랭크전<small>${this.hooks.onlineGroups?'온라인 대전':'온라인 1:1'} · 친선전</small></button>` : ''}
@@ -396,10 +397,10 @@ export class UI {
           <div class="team t2"></div>
         </div>
         <div class="battle-window">
-          <button class="pausebtn" data-act="pause" aria-label="일시정지">Ⅱ</button>
           <div class="camtools">
             <button class="cambtn" data-act="camera" aria-pressed="false">전체 보기</button>
             <button class="cambtn home" data-act="recenter" aria-label="내 장수로 돌아가기">내 장수로</button>
+            <button class="pausebtn" data-act="pause" aria-label="일시정지">Ⅱ</button>
           </div>
           <div class="banner" role="status"><b></b><div class="map-matchup" hidden></div><span></span></div>
           <div class="toast"></div>
@@ -770,6 +771,7 @@ export class UI {
         ${online?'':'<button class="btn" data-act="rechar">장수 다시 고르기</button>'}
         <button class="btn ghost" data-act="home">처음 화면으로</button>
       </div>`;
+    (el as HTMLElement).dataset.outcome = w === -1 || w === null ? 'draw' : cls ? 'loss' : 'win';
     this.show('result');
     this.updateRankResult(online);
   }
@@ -788,6 +790,7 @@ export class UI {
     if(!rating||row.dataset.score===String(rating.after))return;
     const delta=rating.after-rating.before;
     row.dataset.score=String(rating.after);
+    row.dataset.delta=delta>0?'up':delta<0?'down':'even';
     row.innerHTML=`${rankBadge(rating.after,true)} ${rating.before} → ${rating.after}점 (${delta>0?'+':''}${delta})`;
   }
 

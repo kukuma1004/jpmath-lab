@@ -102,6 +102,7 @@ test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 
   await page.clock.runFor(2600);
   await expect(shots.nth(0)).toHaveText('0.0');
   await expect(feedback).toContainText('돌벽에 맞았어요');
+  await expect(feedback).toHaveAttribute('data-impact', 'wall');
 
   await expect(page.locator('[data-distance]')).toHaveText('871 · -13');
   await slope.fill('100');
@@ -111,6 +112,7 @@ test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 
   await page.clock.runFor(2600);
   await expect(shots.nth(1)).toHaveAttribute('data-hit', 'center');
   await expect(shots.nth(1)).toHaveText('98.8');
+  await expect(feedback).toHaveAttribute('data-impact', 'center');
 });
 
 test('열 발을 마치고 다시 도전하면 새 코스가 열리고 순위 선택에 기존 코스가 있다', async ({ page }) => {

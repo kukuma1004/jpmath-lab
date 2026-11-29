@@ -256,6 +256,20 @@
 .target-scoreboard strong,.target-title h1 { color:#fff0cc; text-shadow:0 2px 1px #171e27; }
 .target-scoreboard>span:last-child strong { color:#ffd379; }
 .target-note { border:1px solid #dcb36d; padding:5px 15px; color:#fff0cd; }
+.target-note[data-impact=center] { border-color:#ffde83; background:#4c3a21ed; color:#fff4bb; }
+.target-note[data-impact=hit] { border-color:#b8deca; background:#243e37eb; color:#e0fff0; }
+.target-note:is([data-impact=wall],[data-impact=floor],[data-impact=miss]) {
+  border-color:#aab8ca; background:#2c3442ed; color:#e5edf3;
+}
+.target-finish[data-record=true] .target-result-card {
+  border-color:#ffe0a0; box-shadow:0 10px 35px #1425369d,inset 0 0 0 2px #c69b55;
+}
+.target-finish[data-record=true] [data-course-result] { color:#ffe0a0; }
+@media (prefers-reduced-motion:no-preference) {
+  .target-mode .target-scoreboard, .target-finish:not([hidden]) .target-result-card,
+  .target-mode dialog[open] { animation:panel-arrive .25s var(--settle) both; }
+  .target-shots .resolved { animation:score-settle .24s var(--settle) both; }
+}
 .target-finish {
   background:radial-gradient(ellipse at center,#17273465,#172734b3);
 }

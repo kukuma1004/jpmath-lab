@@ -7,6 +7,8 @@ type Emitter = Phaser.GameObjects.Particles.ParticleEmitter;
 
 const WEAPON_TINTS: Record<string, number[]> = {
   drill: [0xfff6c9, 0xffcd7b, 0xd39556, 0x92847a],
+  arrow: [0xf5fbff, 0xbaddff, 0x668de1, 0x6a80aa],
+  fan: [0xffedbf, 0xa1f1cf, 0x5fc4aa, 0x519f91],
   poison: [0xe0f3b1, 0xb6df6b, 0x7bac4b, 0x58823d],
   rocket: [0xfff4cf, 0xffc264, 0xff894d, 0xd85334],
   fox: [0xe6f6ff, 0x7fd8ff, 0x4f8cff, 0xff7ad9],
@@ -28,6 +30,8 @@ export class Effects {
   private glowEm: Emitter;
   private texts: Phaser.GameObjects.Text[] = [];
   private flashes: Phaser.GameObjects.Image[] = [];
+  private smokePatches: Phaser.GameObjects.Image[] = [];
+  private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private matColor: (m: number) => number;
 
   constructor(private scene: Phaser.Scene, private layer: Phaser.GameObjects.Layer, def: MapDef, public quality: number, public shakeK: number, private cam: () => Phaser.Cameras.Scene2D.Camera, touch: boolean) {
@@ -67,44 +71,57 @@ export class Effects {
   }
 
   shake(power: number): void {
-    if (this.shakeK <= 0) return;
-    this.cam().shake(Math.min(600, 140 + power * 4), Math.min(0.022, power * 0.00018) * this.shakeK);
+    if (this.shakeK <= 0 || this.reducedMotion) return;
+    this.cam().shake(Math.min(380, 110 + power * 3), Math.min(0.016, power * 0.00016) * this.shakeK);
   }
 
   /** Pressure pushes a rolling bank of smoke away from the contact point. */
   private smokeBank(x: number, y: number, radius: number, direction: number): void {
-    const count = this.n(8);
+    const count = this.n(this.reducedMotion ? 3 : 6);
     for (let i = 0; i < count; i++) {
       const t = (i + 1) / count;
       const spread = radius * (0.25 + t * 1.55);
       const height = radius * (0.16 + t * .67);
-      const cloud = this.scene.add.image(x + direction * spread * .48, y - height * .35, 'blast_cloud')
-        .setDepth(18).setAngle(direction * (i % 3 - 1) * 18)
+      let cloud = this.smokePatches.find(patch => !patch.active);
+      if (!cloud) {
+        cloud = this.scene.add.image(0, 0, 'blast_cloud').setDepth(18);
+        this.layer.add(cloud);
+        this.smokePatches.push(cloud);
+      }
+      cloud.setActive(true).setVisible(true).setPosition(x + direction * spread * .48, y - height * .35)
+        .setAngle(direction * (i % 3 - 1) * 18)
         .setTint(0xffe4bb, 0xf0ceb1, 0xa6a4aa, 0x93949c)
         .setScale(radius / 68 * (.52 + .36 * t)).setAlpha(.80);
-      this.layer.add(cloud);
       this.scene.tweens.add({
         targets: cloud, x: x + direction * spread * 1.55, y: y - height * (1 + i % 2 * .55),
         scale: radius / 68 * (.82 + .8 * t), duration: 1000 + 390 * t,
         alpha: { value: 0, ease: 'Quad.easeIn' }, ease: 'Cubic.easeOut',
-        onComplete: () => cloud.destroy(),
+        onComplete: () => cloud!.setActive(false).setVisible(false),
       });
     }
   }
 
   explosion(x: number, y: number, r: number, look: string, big: boolean, mat: number): void {
     const tints = WEAPON_TINTS[look] ?? WEAPON_TINTS.default!;
-    this.flash(x - r * .12, y - r * .55, r / 52, tints[1]!, 480, 'shock_crescent', 0.94);
+    const fine = look === 'arrow' || look === 'fan' || look === 'paper';
+    const chemical = look === 'poison';
+    const base = r / 50;
+    if (fine || chemical) {
+      this.flash(x, y, base * 1.17, tints[1]!, 300, 'ring', .65, 36);
+    } else {
+      this.flash(x - r * .12, y - r * .55, base, tints[1]!, 410, 'shock_crescent', .82);
+    }
     const plumeDirection = this.cam().midPoint.x < x ? 1 : -1;
     this.smokeBank(x, y, r, plumeDirection);
-    if (big || look === 'drill') {
+    if ((big || look === 'drill') && !this.reducedMotion) {
       this.smokeBank(x, y, r * .58, -plumeDirection);
     }
-    this.flash(x, y, r / 48, tints[1]!, 155, 'glow', .75);
-    this.flash(x, y, r / 48, 0xffefc9, 95);
-    if (this.quality >= 0.6) this.flash(x, y, r / 46, 0xfff4e0, 350, 'ring', 0.42, 36);
-    this.flash(x, y, r / 48, tints[1]!, 330, 'blast_fan', .88, 43);
-    this.flash(x, y, r / 60, 0xffcc81, 570, 'impact_streaks', 1, 42);
+    this.flash(x, y, base, tints[0]!, 140, 'glow', this.reducedMotion ? .34 : .68);
+    if (big && !this.reducedMotion) this.flash(x, y, base * 1.35, tints[0]!, 355, 'ring', .48, 36);
+    if (!chemical) {
+      this.flash(x, y, base, tints[1]!, fine ? 190 : 300, fine ? 'impact_streaks' : 'blast_fan', .80, 43);
+    }
+    this.flash(x, y, base * .84, tints[1]!, 460, 'impact_streaks', chemical ? .34 : .68, 42);
     this.dust.explode(this.n(5 + r * 0.14), x, y);
     this.fire.particleTint = 0xffffff;
     this.fire.setConfig({ speed: { min: 60, max: 120 + r * 3.2 }, lifespan: { min: 240, max: 520 + r * 3 }, scale: { start: 0.11 + r / 350, end: 0 }, alpha: { start: 1, end: 0 }, blendMode: 'ADD', tint: tints, emitting: false });
@@ -113,11 +130,10 @@ export class Effects {
       this.smoke.explode(this.n(2 + r * .05), x + side * r * .38, y - 5);
     }
     this.smoke.explode(this.n(3), x, y - 12);
-    this.spark.explode(this.n(6 + r * 0.12), x, y);
+    if (!chemical) this.spark.explode(this.n(5 + r * .1), x, y);
     this.debris.particleTint = this.matColor(mat);
     this.debris.explode(this.n(6 + r * 0.25), x, y);
-    if (big) {
-      this.flash(x, y, r / 32, 0xffb552, 300, 'glow', 0.4);
+    if (big && !this.reducedMotion) {
       this.smoke.explode(this.n(10), x, y - 20);
     }
     this.shake(r * (big ? 1.6 : 1));
@@ -125,9 +141,9 @@ export class Effects {
 
   muzzle(x: number, y: number, angleDeg: number, look: string): void {
     const tints = WEAPON_TINTS[look] ?? WEAPON_TINTS.default!;
-    this.flash(x, y, 1.1, tints[1]!, 180);
+    this.flash(x, y, look === 'arrow' ? .47 : .95, tints[1]!, look === 'arrow' ? 95 : 160, 'glow', .72);
     this.glowEm.setConfig({ speed: { min: 80, max: 260 }, angle: { min: -angleDeg - 20, max: -angleDeg + 20 }, lifespan: { min: 120, max: 320 }, scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0 }, blendMode: 'ADD', tint: tints, emitting: false });
-    this.glowEm.explode(this.n(10), x, y);
+    this.glowEm.explode(this.n(look === 'arrow' ? 4 : 8), x, y);
     if (look === 'ball' || look === 'iron' || look === 'megabomb') {
       const angle = Phaser.Math.DegToRad(angleDeg);
       const dx = Math.cos(angle), dy = -Math.sin(angle);
@@ -219,6 +235,7 @@ export class Effects {
   }
 
   damage(x: number, y: number, amount: number, crit: boolean, cause: DamageCause): void {
+    if (crit) this.flash(x, y, 1.18, 0xffd77d, 290, 'ring', .76);
     let t = this.texts.find((x2) => !x2.active);
     if (!t) {
       t = this.scene.add.text(0, 0, '', { fontFamily: 'Black Han Sans, sans-serif', fontSize: '26px', color: '#fff', stroke: '#1a1210', strokeThickness: 6 }).setOrigin(0.5).setResolution(2).setDepth(50);
@@ -229,9 +246,9 @@ export class Effects {
     t.setText(`${crit ? '치명타! ' : prefix}-${amount}`);
     t.setColor(crit ? '#ffd36a' : cause === 'poison' ? '#c7ed91' : cause === 'blast' ? '#ffffff' : '#ffd0c0');
     t.setFontSize(crit ? 34 : amount >= 120 ? 30 : 24);
-    t.setActive(true).setVisible(true).setPosition(x + (Math.random() - 0.5) * 16, y - 30).setAlpha(1).setScale(0.6);
-    this.scene.tweens.add({ targets: t, scale: 1, duration: 160, ease: 'Back.easeOut' });
-    this.scene.tweens.add({ targets: t, y: y - 90, alpha: 0, duration: 1300, delay: 450, ease: 'Sine.easeIn', onComplete: () => t!.setActive(false).setVisible(false) });
+    t.setActive(true).setVisible(true).setPosition(x + (Math.random() - 0.5) * 16, y - 36).setAlpha(1).setScale(this.reducedMotion ? 1 : .82);
+    if (!this.reducedMotion) this.scene.tweens.add({ targets: t, scale: 1, duration: 155, ease: 'Cubic.easeOut' });
+    this.scene.tweens.add({ targets: t, y: this.reducedMotion ? y - 36 : y - 86, alpha: 0, duration: 830, delay: 430, ease: 'Sine.easeIn', onComplete: () => t!.setActive(false).setVisible(false) });
   }
 
   label(x: number, y: number, text: string, color = '#ffffff'): void {

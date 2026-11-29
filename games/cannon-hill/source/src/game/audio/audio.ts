@@ -3,7 +3,13 @@
  * 배경음은 우리 장단(굿거리·자진모리)을 단순하게 옮긴 순서기로 돈다.
  * 브라우저 자동 재생 제한 때문에 첫 터치·클릭에서 unlock()을 부른다.
  */
+import type { DamageCause } from '../combat/types';
+import type { WeaponDef } from '../data/weapons';
+
 type Wave = OscillatorType;
+type Music = 'title' | 'lobby' | 'battle' | 'range';
+type Surface = 'soil' | 'stone' | 'wood' | 'ice';
+type Look = WeaponDef['look'];
 
 const SCALE = [43, 45, 48, 50, 52, 55, 57, 60, 62, 64, 67, 69, 72, 74, 76]; // 평조(솔라도레미)
 const mtof = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -48,25 +54,50 @@ const BATTLE: Song = {
     [36, 10, 3], [39, 9, 2], [41, 7, 1], [42, 9, 6],
   ],
   pluck: [[0, 5], [2, 7], [4, 9], [6, 7], [8, 9], [10, 10]],
-  leadWave: 'sawtooth',
-  leadVol: 0.05,
+  leadWave: 'triangle',
+  leadVol: 0.075,
 };
+
+const LOBBY: Song = {
+  bpm: 48, bars: 4,
+  drums: ['K........T..', '....T.K.....', 'K.......T...', '......K.....'],
+  bass: [[0, 0], [8, 2]],
+  lead: [[3, 7, 2], [8, 9, 4], [16, 8, 2], [21, 7, 2], [26, 10, 3], [32, 9, 3], [39, 8, 2], [43, 5, 5]],
+  pluck: [[0, 5], [3, 7], [6, 6], [10, 8]],
+  leadWave: 'sine', leadVol: .08,
+};
+
+const RANGE: Song = {
+  bpm: 74, bars: 4,
+  drums: ['K..T..K..g..', 'K.....T..T..', 'K..T..K..g..', 'K..g..T..K..'],
+  bass: [[0, 2], [6, 3]],
+  lead: [[0, 7, 2], [4, 8, 2], [9, 11, 3], [15, 9, 3], [21, 8, 2], [25, 9, 3], [30, 12, 3], [36, 10, 2], [40, 8, 2], [44, 7, 4]],
+  pluck: [[0, 5], [3, 7], [7, 9], [10, 7]],
+  leadWave: 'sine', leadVol: .076,
+};
+
+const SONGS: Record<Music, Song> = { title: TITLE, lobby: LOBBY, battle: BATTLE, range: RANGE };
 
 export class AudioEngine {
   ctx: AudioContext | null = null;
   private master!: GainNode;
   private bgmGain!: GainNode;
   private sfxGain!: GainNode;
+  private duckGain!: GainNode;
+  private flightGain!: GainNode;
+  private flightPaused = false;
+  private songBus: GainNode | null = null;
   private noiseBuf!: AudioBuffer;
   private bgmVol = 0.45;
   private sfxVol = 0.8;
   private song: Song | null = null;
-  private wanted: 'title' | 'battle' | null = null;
+  private wanted: Music | null = null;
   private timer: number | null = null;
   private nextStep = 0;
   private stepIdx = 0;
-  private whistles = new Map<number, { osc: OscillatorNode; g: GainNode }>();
-  private chargeOsc: { osc: OscillatorNode; g: GainNode } | null = null;
+  private whistles = new Map<number, { osc: OscillatorNode; g: GainNode; base: number; pitch: number }>();
+  private chargeOsc: { osc: OscillatorNode; g: GainNode; pitch: number } | null = null;
+  private lastCue = new Map<string, number>();
 
   unlock(): void {
     try {
@@ -82,7 +113,11 @@ export class AudioEngine {
         this.master.connect(comp).connect(this.ctx.destination);
         this.bgmGain = this.ctx.createGain();
         this.sfxGain = this.ctx.createGain();
-        this.bgmGain.connect(this.master);
+        this.duckGain = this.ctx.createGain();
+        this.flightGain = this.ctx.createGain();
+        this.flightGain.gain.value = this.flightPaused ? 0 : 1;
+        this.flightGain.connect(this.sfxGain);
+        this.bgmGain.connect(this.duckGain).connect(this.master);
         this.sfxGain.connect(this.master);
         this.setVolumes(this.bgmVol, this.sfxVol);
         const len = this.ctx.sampleRate * 1.5;
@@ -90,12 +125,12 @@ export class AudioEngine {
         const d = this.noiseBuf.getChannelData(0);
         let seed = 12345;
         for (let i = 0; i < len; i++) {
-          seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+          seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
           d[i] = (seed / 0x7fffffff) * 2 - 1;
         }
         if (this.wanted) this.playBgm(this.wanted);
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume();
+      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => {});
     } catch {
       this.ctx = null;
     }
@@ -113,15 +148,15 @@ export class AudioEngine {
   /** 탭이 가려지면 멈추고 돌아오면 다시 낸다 */
   suspend(on: boolean): void {
     if (!this.ctx) return;
-    if (on) void this.ctx.suspend();
-    else void this.ctx.resume();
+    const transition = on ? this.ctx.suspend() : this.ctx.resume();
+    void transition.catch(() => {});
   }
 
   // ───────── 기본 소리 조각 ─────────
 
   private tone(freq: number, dur: number, wave: Wave, vol: number, opts: { attack?: number; to?: number; delay?: number; dest?: AudioNode; vib?: number; filter?: number } = {}): void {
     const c = this.ctx;
-    if (!c) return;
+    if (!c || (opts.dest ? this.bgmVol : this.sfxVol) <= 0) return;
     const t0 = c.currentTime + (opts.delay ?? 0);
     const o = c.createOscillator();
     const g = c.createGain();
@@ -157,7 +192,7 @@ export class AudioEngine {
 
   private noise(dur: number, vol: number, type: BiquadFilterType, f0: number, f1: number, opts: { q?: number; delay?: number; dest?: AudioNode; attack?: number } = {}): void {
     const c = this.ctx;
-    if (!c) return;
+    if (!c || (opts.dest ? this.bgmVol : this.sfxVol) <= 0) return;
     const t0 = c.currentTime + (opts.delay ?? 0);
     const s = c.createBufferSource();
     s.buffer = this.noiseBuf;
@@ -178,39 +213,77 @@ export class AudioEngine {
 
   // ───────── 효과음 ─────────
 
-  click(): void {
-    this.tone(980, 0.06, 'triangle', 0.18, { to: 720 });
+  private cue(key: string, gap: number): boolean {
+    const c = this.ctx;
+    if (!c || this.sfxVol <= 0 || document.hidden) return false;
+    const now = c.currentTime;
+    if (now - (this.lastCue.get(key) ?? -Infinity) < gap) return false;
+    this.lastCue.set(key, now);
+    return true;
   }
 
-  hover(): void {
-    this.tone(1400, 0.03, 'sine', 0.05);
+  private duck(level: number, hold: number): void {
+    if (!this.ctx || !this.song) return;
+    const now = this.ctx.currentTime;
+    const gain = this.duckGain.gain;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(level, now, .025);
+    gain.setTargetAtTime(1, now + hold, .17);
+  }
+
+  click(): void {
+    this.tone(510, .08, 'triangle', .11, { to: 360 });
+    this.noise(.035, .06, 'bandpass', 1440, 740, { q: 2 });
   }
 
   select(): void {
-    this.tone(note(7), 0.25, 'triangle', 0.2);
-    this.tone(note(9), 0.35, 'triangle', 0.16, { delay: 0.07 });
+    this.tone(note(7), .19, 'triangle', .17);
+    this.tone(note(9), .3, 'sine', .14, { delay: .05 });
   }
 
-  fire(weaponLook: string): void {
-    if (weaponLook === 'arrow') {
-      this.tone(320, 0.18, 'triangle', 0.32, { to: 150 });
-      this.noise(0.25, 0.22, 'highpass', 3000, 6000);
-      return;
-    }
-    if (weaponLook === 'paper' || weaponLook === 'fox' || weaponLook === 'goblinfire') {
-      this.noise(0.35, 0.25, 'bandpass', 800, 3000, { q: 2 });
-      this.tone(note(9), 0.3, 'sine', 0.16, { to: note(12) });
-      return;
-    }
-    this.noise(0.45, 0.6, 'lowpass', 2400, 180);
-    this.tone(140, 0.32, 'sine', 0.55, { to: 38 });
+  ready(): void {
+    this.tone(130, .23, 'sine', .26, { to: 67 });
+    this.tone(note(7), .29, 'triangle', .14, { delay: .07 });
+    this.tone(note(10), .45, 'sine', .13, { delay: .17 });
   }
 
-  explode(size: number): void {
-    const big = size >= 60;
-    this.noise(big ? 1.4 : 0.8, big ? 0.9 : 0.6, 'lowpass', big ? 2600 : 3200, 120);
-    this.tone(big ? 80 : 110, big ? 0.9 : 0.5, 'sine', big ? 0.8 : 0.5, { to: 28 });
-    this.noise(0.12, 0.4, 'highpass', 2000, 4000, { delay: 0.02 });
+  fire(look: Look): void {
+    if (!this.cue(`fire-${look}`, .055)) return;
+    switch (look) {
+      case 'arrow':
+        this.tone(370, .12, 'triangle', .26, { to: 156 });
+        this.noise(.14, .24, 'bandpass', 4300, 1750, { q: 1.1, delay: .012 });
+        break;
+      case 'drill':
+        this.tone(112, .32, 'sawtooth', .21, { to: 245, filter: 820 });
+        this.noise(.24, .20, 'bandpass', 1350, 720);
+        break;
+      case 'rocket':
+        this.noise(.42, .35, 'lowpass', 2900, 470, { attack: .038 });
+        this.tone(172, .31, 'triangle', .20, { to: 88 });
+        break;
+      case 'paper': case 'fox': case 'goblinfire': case 'fan':
+        this.noise(.26, .17, 'bandpass', 800, 3000, { q: 2 });
+        this.tone(note(9), .31, 'sine', .17, { to: note(12) });
+        break;
+      case 'poison':
+        this.noise(.26, .20, 'bandpass', 1950, 480, { q: 3 });
+        this.tone(226, .21, 'triangle', .12, { to: 105 });
+        break;
+      default:
+        this.noise(.31, .48, 'lowpass', 2800, 190);
+        this.tone(148, .26, 'sine', .47, { to: 44 });
+    }
+  }
+
+  explode(size: number, surface: Surface = 'soil', big = size >= 60): void {
+    if (!this.cue('explosion', big ? .04 : .075)) return;
+    const weight = Math.min(1, .24 + size / 100);
+    const tone = surface === 'wood' ? 980 : surface === 'ice' ? 3550 : surface === 'stone' ? 2170 : 570;
+    this.noise(big ? .94 : .42, weight * .66, 'lowpass', 2200, 120);
+    this.tone(big ? 94 : 122, big ? .62 : .29, 'sine', weight * .58, { to: 37 });
+    this.noise(.18, weight * .34, 'bandpass', tone, tone * .51, { delay: .018, q: surface === 'ice' ? 3 : 1.25 });
+    if (big) this.duck(.43, .37);
   }
 
   thunder(): void {
@@ -243,9 +316,47 @@ export class AudioEngine {
     this.noise(1.2, v, 'lowpass', 500, 60, { attack: 0.06 });
   }
 
-  hit(): void {
-    this.tone(200, 0.16, 'square', 0.16, { to: 90, filter: 1800 });
-    this.noise(0.1, 0.25, 'bandpass', 1500, 800);
+  hit(critical: boolean, cause: DamageCause): void {
+    if (!this.cue(critical ? 'critical' : 'hit', .065)) return;
+    if (cause === 'poison') {
+      this.noise(.23, .27, 'bandpass', 1480, 510, { q: 2.4, attack: .012 });
+      this.tone(380, .20, 'sine', .15, { to: 159, attack: .014 });
+      return;
+    }
+    this.tone(265, .16, 'triangle', .18, { to: 102 });
+    this.noise(.08, .23, 'bandpass', 1800, 850);
+    if (critical) {
+      this.tone(note(12), .27, 'triangle', .19, { delay: .022 });
+      this.tone(note(14), .39, 'sine', .16, { delay: .06 });
+      this.duck(.55, .26);
+    }
+  }
+
+  ultimate(): void {
+    if (!this.cue('ultimate', .18)) return;
+    this.duck(.39, .57);
+    this.tone(122, .43, 'sine', .28, { to: 68 });
+    for (const [i, n] of [5, 9, 12].entries()) this.tone(note(n), .41, 'triangle', .16, { delay: .07 * i });
+  }
+
+  fall(): void {
+    this.tone(460, .38, 'sine', .21, { to: 62 });
+    this.noise(.31, .19, 'bandpass', 1070, 220);
+  }
+
+  targetContact(outcome: 'wall' | 'floor' | 'center' | 'hit' | 'miss'): void {
+    if (outcome === 'wall' || outcome === 'floor') {
+      this.explode(outcome === 'wall' ? 35 : 19, outcome === 'wall' ? 'stone' : 'soil');
+      return;
+    }
+    this.tone(244, .19, 'triangle', .23, { to: 120 });
+    if (outcome === 'miss') return;
+    this.tone(note(9), .30, 'sine', .16, { delay: .025 });
+    if (outcome === 'center') {
+      this.tone(note(12), .36, 'triangle', .19, { delay: .075 });
+      this.tone(note(14), .68, 'sine', .20, { delay: .14, vib: .009 });
+      this.duck(.52, .36);
+    }
   }
 
   land(speed: number): void {
@@ -253,9 +364,9 @@ export class AudioEngine {
     this.noise(0.14, Math.min(0.45, speed / 1500), 'lowpass', 600, 120);
   }
 
-  turn(): void {
-    this.tone(note(9), 0.5, 'triangle', 0.16);
-    this.tone(note(12), 0.7, 'triangle', 0.13, { delay: 0.12 });
+  turn(active: boolean): void {
+    this.tone(note(active ? 8 : 5), .29, 'triangle', .16);
+    if (active) this.tone(note(11), .39, 'sine', .14, { delay: .09 });
   }
 
   tick(): void {
@@ -267,34 +378,44 @@ export class AudioEngine {
   }
 
   victory(): void {
+    this.duck(.28, 1);
     [5, 7, 9, 10, 12, 14].forEach((n, i) => this.tone(note(n), 0.55, 'triangle', 0.2, { delay: i * 0.1 }));
     this.tone(note(14), 1.4, 'sine', 0.12, { delay: 0.6, vib: 0.01 });
-    this.drum('D', 0);
-    this.drum('D', 0.6);
+    this.tone(112, .39, 'sine', .32, { to: 53 });
   }
 
   defeat(): void {
+    this.duck(.37, .8);
     [9, 7, 5, 4, 2].forEach((n, i) => this.tone(note(n), 0.5, 'sine', 0.16, { delay: i * 0.16 }));
   }
 
-  whistleStart(id: number): void {
+  draw(): void {
+    this.tone(note(6), .39, 'triangle', .15);
+    this.tone(note(7), .53, 'sine', .14, { delay: .15 });
+  }
+
+  whistleStart(id: number, look: Look): void {
     const c = this.ctx;
-    if (!c || this.whistles.size > 3) return;
+    if (!c || !this.sfxVol || this.whistles.size >= 4 || this.whistles.has(id)) return;
     const o = c.createOscillator();
     const g = c.createGain();
+    const base = look === 'arrow' ? 1520 : look === 'drill' ? 380 : look === 'paper' ? 980 : 1120;
     o.type = 'sine';
-    o.frequency.value = 1300;
+    o.frequency.value = base;
     g.gain.value = 0.0001;
-    g.gain.exponentialRampToValueAtTime(0.035, c.currentTime + 0.2);
-    o.connect(g).connect(this.sfxGain);
+    g.gain.exponentialRampToValueAtTime(look === 'arrow' ? .018 : .029, c.currentTime + .14);
+    o.connect(g).connect(this.flightGain);
     o.start();
-    this.whistles.set(id, { osc: o, g });
+    this.whistles.set(id, { osc: o, g, base, pitch: base });
   }
 
   whistleUpdate(id: number, vy: number): void {
     const w = this.whistles.get(id);
     if (!w || !this.ctx) return;
-    w.osc.frequency.setTargetAtTime(Math.max(380, 1100 - vy * 0.8), this.ctx.currentTime, 0.05);
+    const pitch = Math.max(190, Math.round((w.base - vy * .57) / 16) * 16);
+    if (pitch === w.pitch) return;
+    w.pitch = pitch;
+    w.osc.frequency.setTargetAtTime(pitch, this.ctx.currentTime, .045);
   }
 
   whistleStop(id: number): void {
@@ -309,10 +430,16 @@ export class AudioEngine {
     for (const id of [...this.whistles.keys()]) this.whistleStop(id);
   }
 
+  pauseFlight(on: boolean): void {
+    if (this.flightPaused === on) return;
+    this.flightPaused = on;
+    if (this.ctx) this.flightGain.gain.setTargetAtTime(on ? 0 : 1, this.ctx.currentTime, .034);
+  }
+
   charge(power: number | null): void {
     const c = this.ctx;
     if (!c) return;
-    if (power === null) {
+    if (power === null || this.sfxVol === 0) {
       if (this.chargeOsc) {
         this.chargeOsc.g.gain.setTargetAtTime(0.0001, c.currentTime, 0.02);
         this.chargeOsc.osc.stop(c.currentTime + 0.1);
@@ -321,37 +448,52 @@ export class AudioEngine {
       return;
     }
     if (!this.chargeOsc) {
+      this.tone(246, .12, 'sine', .12, { to: 415 });
       const o = c.createOscillator();
       const g = c.createGain();
       o.type = 'triangle';
       g.gain.value = 0.0001;
-      g.gain.exponentialRampToValueAtTime(0.07, c.currentTime + 0.05);
+      g.gain.exponentialRampToValueAtTime(.043, c.currentTime + .065);
       o.connect(g).connect(this.sfxGain);
       o.start();
-      this.chargeOsc = { osc: o, g };
+      this.chargeOsc = { osc: o, g, pitch: -1 };
     }
-    this.chargeOsc.osc.frequency.setTargetAtTime(220 + power * 6, c.currentTime, 0.02);
+    const pitch = Math.round((168 + power * 4.2) / 8) * 8;
+    if (pitch === this.chargeOsc.pitch) return;
+    this.chargeOsc.pitch = pitch;
+    this.chargeOsc.osc.frequency.setTargetAtTime(pitch, c.currentTime, .035);
   }
 
   // ───────── 배경음 ─────────
 
-  playBgm(which: 'title' | 'battle' | null): void {
+  playBgm(which: Music | null): void {
     this.wanted = which;
-    const song = which === 'title' ? TITLE : which === 'battle' ? BATTLE : null;
+    const song = which ? SONGS[which] : null;
     if (song === this.song && this.timer !== null) return;
     this.song = song;
     if (this.timer !== null) {
       clearInterval(this.timer);
       this.timer = null;
     }
-    if (!song || !this.ctx) return;
+    const c = this.ctx;
+    if (!c) return;
+    const old = this.songBus;
+    if (old) {
+      old.gain.setTargetAtTime(0, c.currentTime, .075);
+      window.setTimeout(() => old.disconnect(), 460);
+      this.songBus = null;
+    }
+    if (!song) return;
+    const bus = this.songBus = c.createGain();
+    bus.gain.value = 0;
+    bus.connect(this.bgmGain);
+    bus.gain.setTargetAtTime(1, c.currentTime, .14);
     this.stepIdx = 0;
-    this.nextStep = this.ctx.currentTime + 0.12;
+    this.nextStep = c.currentTime + 0.12;
     this.timer = window.setInterval(() => this.schedule(), 30);
   }
 
-  private drum(k: string, delay: number): void {
-    const dest = this.bgmGain;
+  private drum(k: string, delay: number, dest: GainNode): void {
     switch (k) {
       case 'D': // 덩: 북편+채편
         this.tone(95, 0.35, 'sine', 0.42, { to: 52, delay, dest });
@@ -376,22 +518,27 @@ export class AudioEngine {
   private schedule(): void {
     const c = this.ctx;
     const s = this.song;
-    if (!c || !s) return;
+    const dest = this.songBus;
+    if (!c || c.state !== 'running' || !s || !dest) return;
     const stepDur = 60 / s.bpm / 3;
     const total = s.bars * 12;
+    if (this.nextStep < c.currentTime - .5) this.nextStep = c.currentTime + .035;
     while (this.nextStep < c.currentTime + 0.15) {
       const delay = Math.max(0, this.nextStep - c.currentTime);
       const i = this.stepIdx % total;
       const bar = Math.floor(i / 12);
       const st = i % 12;
       const d = s.drums[bar % s.drums.length]![st]!;
-      if (d !== '.') this.drum(d, delay);
-      for (const [k, n] of s.bass) if (k === st) this.tone(note(n!) / 2, stepDur * 2.6, 'triangle', 0.16, { delay, dest: this.bgmGain });
+      if (d !== '.') this.drum(d, delay, dest);
+      for (const [k, n] of s.bass) if (k === st) this.tone(note(n!) / 2, stepDur * 2.6, 'triangle', 0.13, { delay, dest });
       for (const [k, n] of s.pluck) {
-        if (k === st && (bar % 2 === 0 || st % 4 === 0)) this.tone(note(n! + (bar === 3 ? 1 : 0)), stepDur * 3, 'triangle', 0.06, { delay, dest: this.bgmGain });
+        if (k !== st || (bar % 2 !== 0 && st % 4 !== 0)) continue;
+        const f = note(n! + (bar === 3 ? 1 : 0));
+        this.tone(f, stepDur * 2.15, 'triangle', .09, { delay, dest });
+        this.tone(f * 2.01, stepDur * .62, 'sine', .032, { delay, dest });
       }
       for (const [k, n, len] of s.lead) {
-        if (k === i) this.tone(note(n!), stepDur * len! * 1.05, s.leadWave, s.leadVol, { delay, dest: this.bgmGain, attack: 0.04, vib: 0.012, filter: 2200 });
+        if (k === i) this.tone(note(n!), stepDur * len! * 1.05, s.leadWave, s.leadVol, { delay, dest, attack: 0.04, vib: 0.012, filter: 2200 });
       }
       this.nextStep += stepDur;
       this.stepIdx++;

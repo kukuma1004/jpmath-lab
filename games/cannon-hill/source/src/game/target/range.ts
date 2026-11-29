@@ -1,7 +1,7 @@
 import {audio} from '../audio/audio';
 import {PLAYER_CHARGE_TIME} from '../config/constants';
 import {WindStreaks, traceWind} from '../render/windStreaks';
-import {BANDS, COURSE_LENGTH, FAR_DISTANCE, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SHOT_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, scoreShot, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
+import {BANDS, COURSE_LENGTH, FAR_DISTANCE, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, scoreShot, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
 import {deleteScore, loadBoard, publishScore, type BoardCourse, type RecordRow} from './ranking';
 import {drawCliff, drawBarricade} from './rangeArt';
 import './range.css';
@@ -128,7 +128,7 @@ export class TargetRange {
           <div class="target-note" data-feedback role="status" aria-live="polite"></div>
           <section class="target-finish" hidden aria-label="도전 결과">
             <div class="target-result-card">
-              <p>10발 완료</p><strong data-total></strong><p data-best></p>
+              <p data-course-result>10발 완료</p><strong data-total></strong><p data-best></p>
               <div class="target-result-actions">
                 <button class="btn primary" type="button" data-action="submit">순위에 등록</button>
                 <button class="btn" type="button" data-action="retry">다시 도전</button>
@@ -296,6 +296,7 @@ export class TargetRange {
     this.trajectory = null;
     this.needsPaint = true;
     this.select('.target-finish').hidden = true;
+    delete this.select('[data-feedback]').dataset.impact;
     this.select('[data-feedback]').textContent = WALL_HINT;
     this.refreshHud();
     this.select<HTMLButtonElement>('.target-fire').focus({preventScroll:true});
@@ -386,6 +387,7 @@ export class TargetRange {
     const flightMs = 260 + (shot.impactX / this.target.distance) * (550 + shot.power);
     this.trajectory = {shot, start:now, wind:this.target.wind, flightMs};
     this.phase = 'flight';
+    delete this.select('[data-feedback]').dataset.impact;
     this.select('[data-feedback]').textContent = '비행 중';
     this.refreshHud();
     audio.fire('ball');
@@ -394,15 +396,21 @@ export class TargetRange {
   private finish(): void {
     this.phase = 'result';
     this.result = summarize(this.aims, this.seed)!;
-    let best = personalBest();
-    if (!best || this.result.rank > best.rank) {
-      best = this.result;
+    const saved = personalBest();
+    const record = !saved || this.result.rank > saved.rank;
+    if (record) {
       writeLocal(BEST_KEY, JSON.stringify({seed: this.seed, aims: this.aims}));
     }
+    const showsRecord = record && this.result.score > 0;
+    const finish = this.select('.target-finish');
+    finish.dataset.record = String(showsRecord);
+    this.select('[data-course-result]').textContent = showsRecord ? '내 최고 기록 경신!' : '10발 완료';
     this.select('[data-total]').textContent = `${formatTenths(this.result.score)} / ${formatTenths(MAX_SCORE)}점`;
-    this.select('[data-best]').textContent = `중앙 명중 ${this.result.centers}발 · 내 최고 ${formatTenths(best.score)}점`;
+    this.select('[data-best]').textContent = `중앙 명중 ${this.result.centers}발 · 내 최고 ${formatTenths((record ? this.result : saved).score)}점`;
     this.select<HTMLButtonElement>('[data-action=submit]').disabled = this.result.score === 0;
-    this.select('.target-finish').hidden = false;
+    finish.hidden = false;
+    if (showsRecord) audio.victory();
+    else audio.draw();
     this.select<HTMLButtonElement>('[data-action=retry]').focus({preventScroll:true});
   }
 
@@ -423,8 +431,12 @@ export class TargetRange {
       this.select('[data-score]').textContent = `${formatTenths(this.score)}점`;
       const token = this.select('[data-shots]').children[this.recent.length - 1]! as HTMLElement;
       showShot(token, throwInfo.shot, this.recent.length - 1);
-      this.select('[data-feedback]').textContent = token.title;
-      audio.explode(24 + points / MAX_SHOT_SCORE * 24);
+      token.classList.add('resolved');
+      const note = this.select('[data-feedback]');
+      note.textContent = token.title;
+      const outcome = throwInfo.shot.stop !== 'target' ? throwInfo.shot.stop : isCenter(throwInfo.shot) ? 'center' : points ? 'hit' : 'miss';
+      note.dataset.impact = outcome;
+      audio.targetContact(outcome);
     }
     if (throwInfo && this.phase === 'feedback' && now >= throwInfo.start + throwInfo.flightMs + 680) {
       this.trajectory = null;
@@ -606,7 +618,7 @@ export class TargetRange {
       const landingY = Math.max(12, targetY(shot.impactHeight));
       const fade = Math.max(0, 1 - (now - start - flightMs) / 680);
       const center = isCenter(shot);
-      const spread = this.reducedMotion ? 12 : 12 + (1-fade)*30;
+      const spread = this.reducedMotion ? 14 : 14 + (1-fade)*(center ? 42 : 30);
       g.save();
       g.translate(landingX, landingY);
       g.scale(this.objectAspect,1);
@@ -623,12 +635,12 @@ export class TargetRange {
       } else if (shot.stop === 'wall' || shot.points > 0) {
         g.globalAlpha = fade;
         g.lineWidth = 3;
-        g.strokeStyle = center ? '#ffe89a' : '#f1d1a6';
+        g.strokeStyle = center ? '#ffe89a' : shot.stop === 'wall' ? '#bcd4ea' : '#f1d1a6';
         g.beginPath(); g.ellipse(0, 0, spread, spread*.32, 0, 0, Math.PI*2); g.stroke();
         if (!this.reducedMotion) {
           const flash=g.createRadialGradient(0,0,1,0,0,spread);
-          flash.addColorStop(0,'#fff4cc');
-          flash.addColorStop(.2,'rgba(255,188,77,.87)');
+          flash.addColorStop(0,shot.stop === 'wall' ? '#c5d8e3' : '#fff4cc');
+          flash.addColorStop(.2,shot.stop === 'wall' ? 'rgba(112,136,160,.65)' : 'rgba(255,188,77,.87)');
           flash.addColorStop(1,'rgba(255,164,67,0)');
           g.fillStyle=flash;
           g.fillRect(-spread,-spread,spread*2,spread*2);
@@ -640,10 +652,23 @@ export class TargetRange {
             g.lineTo(Math.cos(angle)*reach, Math.sin(angle)*reach);
             g.stroke();
             const chipX=Math.cos(angle)*reach*1.2, chipY=Math.sin(angle)*reach*1.2+(1-fade)**2*19;
-            g.fillStyle=i%2?'#d9a866':'#6a5247';
+            g.fillStyle=shot.stop === 'wall' ? (i%2?'#abc4da':'#576d89') : (i%2?'#d9a866':'#6a5247');
             g.beginPath(); g.moveTo(chipX-3,chipY); g.lineTo(chipX+1,chipY-3);
             g.lineTo(chipX+4,chipY+1); g.lineTo(chipX,chipY+2); g.fill();
           }
+        }
+      }
+      if (center) {
+        g.globalAlpha = fade;
+        g.lineWidth = 2;
+        g.strokeStyle = '#fff5bf';
+        const reticle = this.reducedMotion ? 20 : 18 + (1 - fade) * 16;
+        for (let i = 0; i < 4; i++) {
+          const angle = Math.PI * (i * .5 + .25);
+          g.beginPath();
+          g.moveTo(Math.cos(angle) * reticle, Math.sin(angle) * reticle);
+          g.lineTo(Math.cos(angle) * (reticle + 7), Math.sin(angle) * (reticle + 7));
+          g.stroke();
         }
       }
       g.restore();
@@ -719,6 +744,7 @@ export class TargetRange {
       if (this.destroyed) return;
       this.onlineOwner = response.uid;
       this.select('.target-submit').hidden = true;
+      audio.select();
       await this.refreshBoard(response.kept ? '등록한 최고 기록을 유지했어요.' : '누적 순위에 등록됐어요.');
     } catch (err) { if (!this.destroyed) this.onlineError(err); }
     finally { if (!this.destroyed) this.setBusy(false); }
@@ -740,6 +766,7 @@ export class TargetRange {
 
   private setBusy(busy: boolean): void {
     this.busy = busy;
+    this.board.setAttribute('aria-busy', String(busy));
     this.select<HTMLSelectElement>('.target-board-choice select').disabled = busy;
     for (const selector of ['button[type=submit]','[data-action=remove]','[data-action=reload]']) this.select<HTMLButtonElement>(selector).disabled = busy;
   }

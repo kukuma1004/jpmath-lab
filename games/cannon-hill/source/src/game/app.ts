@@ -161,13 +161,13 @@ export class App {
         get bustFlip() { return bustFlip ??= makeArtPortrait(tex, c.id, 128, { bust: true, flip: true }) ?? this.flip; },
       };
     }
-    // Seed-1 battlefield previews are rendered ahead of time so opening a match does not compete with their generation.
-    for (const map of MAPS) this.ui.mapThumbs[map.id] = `art/map_${map.id}.webp`;
+    // Seed-1 previews use the battle renderer and are loaded only when a picker needs them.
+    for (const map of MAPS) this.ui.mapThumbs[map.id] = `art/map_${map.id}-battle.webp`;
     this.ui.hideLoading();
     this.ui.showTitle();
+    audio.playBgm('title');
     const invite=new URLSearchParams(location.search).get('room')?.toUpperCase()??'';
     if(this.online?.groups&&/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/.test(invite))this.openOnline();
-    audio.playBgm('title');
   }
 
   private applySettings(s: Settings): void {
@@ -224,13 +224,14 @@ export class App {
       this.toTitle();
       this.ui.root.querySelector<HTMLButtonElement>('.target-entry')?.focus();
     });
-    audio.playBgm('battle');
+    audio.playBgm('range');
   }
 
   private openOnline(): void {
     if (!this.online || this.lobby) return;
     this.ui.only();
     this.lobby = new OnlineLobby(this.ui.root,this.online,this.ui,() => this.showTitleScreen());
+    audio.playBgm('lobby');
     this.online.start();
   }
 
@@ -310,6 +311,7 @@ export class App {
     const bs = this.battleScene();
     if (!bs || this.ui.isOn('result')) return;
     bs.paused = true;
+    audio.pauseFlight(true);
     bs.cancelFire();
     this.ui.show('pause');
   }
@@ -319,6 +321,9 @@ export class App {
     this.ui.show('pause', false);
     this.ui.show('settings', false);
     this.ui.show('howto', false);
-    if (bs) bs.paused = false;
+    if (bs) {
+      bs.paused = false;
+      audio.pauseFlight(false);
+    }
   }
 }

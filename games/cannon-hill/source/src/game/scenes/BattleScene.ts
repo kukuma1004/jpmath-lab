@@ -149,6 +149,7 @@ export class BattleScene extends Phaser.Scene {
     this.terrainView = new TerrainView(this, this.world, b.terrain, def, b.cfg.seed);
     const density = particleScale(s.quality, this.app.touchGraphics);
     this.bodies = new BodiesView(this, this.world, this.terrainView.painter, density);
+    audio.pauseFlight(false);
     this.bodies.onProjectileGone = (id) => audio.whistleStop(id);
     this.effects = new Effects(this, this.world, def, density, s.shake, () => this.cam, this.app.touchGraphics);
     this.guide = this.add.graphics().setDepth(25);
@@ -459,8 +460,9 @@ export class BattleScene extends Phaser.Scene {
     this.terrainView.setView(this.camX - hw, this.camY - hh, this.camX + hw, this.camY + hh);
     const cssScale = this.scale.displaySize.width / W * z;
     if (cssScale > 0) {
-      const markerScale = Phaser.Math.Clamp(.72 / cssScale, 1, 3.6);
-      for (const fighter of this.fighters) fighter.setMarkerScale(markerScale);
+      const showIdentity = this.camMode === 'all' || cssScale < .4;
+      const markerScale = showIdentity ? Phaser.Math.Clamp(.88 / cssScale, 1, 6) : Phaser.Math.Clamp(.72 / cssScale, 1, 3.6);
+      for (const fighter of this.fighters) fighter.setMarkerScale(markerScale, showIdentity);
       this.ringOutLabel?.setScale(Phaser.Math.Clamp(.55 / cssScale, 1, 4));
     }
   }
@@ -644,6 +646,7 @@ export class BattleScene extends Phaser.Scene {
       switch (e.type) {
         case 'battleStart':
           ui.battleIntro(b, this.names, e.first);
+          audio.ready();
           if (b.fighters.length > 2) {
             this.time.delayedCall(2700, () => ui.toast(b.cfg.freeForAll ? '개인전 · 마지막 한 명이 이겨요'
               : this.mode === 'ai' ? '2:2 · 내 편 장수 둘을 번갈아 조종해요' : '2:2 · 편마다 장수 둘이 번갈아 쏩니다'));
@@ -656,7 +659,7 @@ export class BattleScene extends Phaser.Scene {
           const pf = b.fighters[e.player]!;
           const who = b.fighters.length > 2 ? `${this.names[e.player]} · ${character(pf.charId).name}` : this.names[e.player]!;
           if (e.turnNo > 1) ui.banner(`${who} 차례`, w, `p${pf.team + 1}`);
-          audio.turn();
+          if (e.turnNo > 1) audio.turn(this.humanTurn());
           if (e.wind !== e.prevWind && Math.abs(e.wind - e.prevWind) >= 3) audio.wind();
           break;
         }
@@ -713,7 +716,7 @@ export class BattleScene extends Phaser.Scene {
           this.tweens.add({targets: marks, y: e.y - 14, scale: 1.18, alpha: 0, delay: 180, duration: 450, onComplete: () => marks.destroy()});
           const seal = this.add.circle(e.x, e.y + 26, 36, w.glow, 0.10).setStrokeStyle(2, w.glow, 0.95).setDepth(25);
           this.tweens.add({targets: seal, scaleX: 2.6, scaleY: 2.6, alpha: 0, duration: 390, onComplete: () => seal.destroy()});
-          audio.split();
+          audio.ultimate();
           break;
         }
         case 'shadow': {
@@ -727,11 +730,11 @@ export class BattleScene extends Phaser.Scene {
           break;
         }
         case 'launch':
-          audio.whistleStart(e.id);
+          audio.whistleStart(e.id, weapon(e.weaponId).look);
           break;
         case 'explode': {
           this.lastBlast = { x: e.x, y: e.y };
-          const m = b.terrain.matAt(e.x, e.y + e.radius * 0.8) || Mat.Dirt;
+          const m = b.terrain.matAt(e.x, e.y) || b.terrain.matAt(e.x, e.y + e.radius * .78) || Mat.Dirt;
           const look = weapon(e.weaponId).look;
           this.effects.explosion(e.x, e.y, e.radius, look, e.big, m);
           if (look === 'fan') {
@@ -739,18 +742,22 @@ export class BattleScene extends Phaser.Scene {
               .setStrokeStyle(2, 0xffdf9a, 0.9).setDepth(28);
             this.tweens.add({ targets: ring, scaleX: 2, scaleY: 2, alpha: 0, duration: 330, onComplete: () => ring.destroy() });
           }
-          audio.explode(e.radius);
+          const stone = m === Mat.Rock || m === Mat.Core || m === Mat.Bedrock || m === Mat.Wall;
+          audio.explode(e.radius, m === Mat.Wood ? 'wood' : stone ? 'stone'
+            : b.cfg.mapId === 'baekdu' ? 'ice' : 'soil', e.big || e.radius >= 60);
           break;
         }
         case 'damage':
           this.effects.damage(e.x, e.y, e.amount, e.crit, e.cause);
-          audio.hit();
+          audio.hit(e.crit, e.cause);
           break;
         case 'drillBreak':
           this.effects.label(e.x, e.y - 36, e.kind === 'exit' ? '관통 폭발!' : '발판 절단!', '#ffdf91');
+          audio.rock(210);
           break;
         case 'seekLock':
           this.effects.label(e.x, e.y - 64, '표적 포착!', '#ffdf91');
+          audio.select();
           break;
         case 'bounce':
           this.effects.bounce(e.x, e.y, weapon(e.weaponId).look);
@@ -788,6 +795,7 @@ export class BattleScene extends Phaser.Scene {
           const f = b.fighters[e.target]!;
           this.effects.soul(f.x, Math.min(f.y, WORLD_H));
           this.effects.label(f.x, Math.min(f.y, WORLD_H - 40) - 70, e.cause === 'fall' ? '낙사!' : '쓰러짐!', '#ffd0c0');
+          if (e.cause === 'fall') audio.fall();
           break;
         }
         case 'timeout':
@@ -807,7 +815,7 @@ export class BattleScene extends Phaser.Scene {
           for (const f of b.fighters) if (f.team === w && f.alive) this.effects.confetti(f.x, f.y - 40);
           const you = this.online?.room?.you;
           const iWon = you !== undefined ? w===b.fighters[you]?.team : this.mode === 'local' ? w !== -1 : w === 0;
-          this.time.delayedCall(220, () => (iWon ? audio.victory() : audio.defeat()));
+          this.time.delayedCall(220, () => (w === -1 ? audio.draw() : iWon ? audio.victory() : audio.defeat()));
           this.resultTimer = this.time.delayedCall(900, () => this.app.ui.showResult(b, this.names, this.online?.room??undefined));
           break;
         }
