@@ -11,9 +11,9 @@ export const FLOOR_HEIGHT = -225;
 export const WALL_SPAN = 52;
 export const WALL_POSITION_PERCENT = 45;
 export const WALL_POSITION_SPREAD = 45;
-export const WALL_HEIGHT_RANGE_PERCENT = 15;
+export const WALL_HEIGHT_RANGE_PERCENT = 12;
 export const WALL_HEIGHT_TARGET_PERCENT = 26;
-export const TARGET_RANK_BRANCH = 'warureuTargetV6';
+export const TARGET_RANK_BRANCH = 'warureuTargetV7';
 export const BANDS = [27, 70, 160] as const;
 export const CENTER_SCORE = MAX_SHOT_SCORE - Math.round(BANDS[0] * MAX_SHOT_SCORE / BANDS[2]);
 export const COURSE_LENGTH = 10;
@@ -85,7 +85,7 @@ export function courseFromSeed(seed: number): Target[] {
     const distance = NEAR_DISTANCE + index * DISTANCE_STEP + roll % DISTANCE_VARIATION;
     const height = Math.floor(roll / 91) % (high - low + 1) + low;
     const wind = Math.floor(roll / 16471) % (windLimit * 2 + 1) - windLimit;
-    // Before halfway, a shot at 30° or less stays below this wall even
+    // Before halfway, a shot at 25° or less stays below this wall even
     // when its height at the target is at the top of the scoring ring.
     const wall = {
       distance: Math.floor(distance * WALL_POSITION_PERCENT / 100) + Math.floor(roll / 214123) % WALL_POSITION_SPREAD,

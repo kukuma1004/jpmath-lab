@@ -126,8 +126,8 @@ test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 
   await expect(feedback).toHaveText('가운데 돌벽을 넘겨 표적을 맞히세요');
   await expect(page.locator('[data-distance]')).toContainText(String(targets[0]!.distance));
 
-  for (let i = 0; i < 22; i++) await page.keyboard.press('ArrowDown');
-  await expect(page.locator('[data-slope]')).toHaveText('30°');
+  for (let i = 0; i < 29; i++) await page.keyboard.press('ArrowDown');
+  await expect(page.locator('[data-slope]')).toHaveText('25°');
   const lowPower = powerToCenter(targets[0]!, await slope());
   await page.keyboard.press('Space');
   await page.clock.runFor(Math.round(lowPower * 2.4)); // Would reach the center without the wall.
@@ -138,7 +138,8 @@ test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 
   await expect(feedback).toHaveAttribute('data-impact', 'wall');
 
   await expect(page.locator('[data-distance]')).toContainText(String(targets[1]!.distance));
-  for (let i = 0; i < 22; i++) await page.keyboard.press('ArrowUp');
+  for (let i = 0; i < 14; i++) await page.keyboard.press('ArrowUp');
+  await expect(page.locator('[data-slope]')).toHaveText('35°');
   const highPower = powerToCenter(targets[1]!, await slope());
   await page.keyboard.press('Space');
   await page.clock.runFor(Math.round(highPower * 2.4));
@@ -168,5 +169,5 @@ test('열 발을 마치고 다시 도전하면 새 코스가 열리고 순위 �
   await page.getByRole('button', { name: '누적 순위' }).click();
   const boardCourse = page.getByLabel('순위 코스');
   await expect(boardCourse).toHaveValue('long');
-  await expect(boardCourse.locator('option')).toHaveText(['장거리 포격 코스', '이전 돌벽 포격 코스', '이전 낙하 포격 코스', '이전 랜덤 코스', '이전 고정 코스']);
+  await expect(boardCourse.locator('option')).toHaveText(['장거리 포격 코스', '이전 장거리 포격 코스', '이전 돌벽 포격 코스', '이전 낙하 포격 코스', '이전 랜덤 코스', '이전 고정 코스']);
 });

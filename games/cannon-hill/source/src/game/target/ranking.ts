@@ -1,7 +1,7 @@
 import { COURSE_LENGTH, MAX_SCORE, TARGET_RANK_BRANCH, courseFromSeed, isCenter, summarize, validNickname, type TargetResult } from './course';
 import { firebaseProject } from '../online/firebaseConfig';
 
-const BOARD_BRANCHES = {long: TARGET_RANK_BRANCH, rampart:'warureuTargetV5', arc:'warureuTargetV4', random:'warureuTargetV3', legacy:'warureuTargetV2'} as const;
+const BOARD_BRANCHES = {long: TARGET_RANK_BRANCH, longHigh:'warureuTargetV6', rampart:'warureuTargetV5', arc:'warureuTargetV4', random:'warureuTargetV3', legacy:'warureuTargetV2'} as const;
 export type BoardCourse = keyof typeof BOARD_BRANCHES;
 const boardBase = (course: BoardCourse) => `${firebaseProject.databaseURL}/${BOARD_BRANCHES[course]}`;
 const SDK = 'https://www.gstatic.com/firebasejs/12.16.0';

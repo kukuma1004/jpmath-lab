@@ -16,10 +16,11 @@ const FAR_TARGET_X = 1010;
 const SCALE_Y = 0.32;
 const CHARGE_MS = PLAYER_CHARGE_TIME * 1000;
 const WALL_HINT = '가운데 돌벽을 넘겨 표적을 맞히세요';
-const BEST_KEY = 'jpml.warureu.target.best.v6';
+const BEST_KEY = 'jpml.warureu.target.best.v7';
 const NICKNAME_KEY = 'jpml.warureu.target.nickname.v1';
 const OWNER_KEYS: Record<BoardCourse, string> = {
-  long: 'jpml.warureu.target.owner.v6',
+  long: 'jpml.warureu.target.owner.v7',
+  longHigh: 'jpml.warureu.target.owner.v6',
   rampart: 'jpml.warureu.target.owner.v5',
   arc: 'jpml.warureu.target.owner.v4',
   random: 'jpml.warureu.target.owner.v3',
@@ -160,7 +161,7 @@ export class TargetRange {
       </div>
       <dialog class="target-dialog" aria-labelledby="target-rank-title">
         <header><div><h2 id="target-rank-title">누적 순위</h2><p>브라우저별 최고 기록</p></div><button class="btn ghost" type="button" data-action="dismiss">닫기</button></header>
-        <label class="target-board-choice">코스 <select aria-label="순위 코스"><option value="long">장거리 포격 코스</option><option value="rampart">이전 돌벽 포격 코스</option><option value="arc">이전 낙하 포격 코스</option><option value="random">이전 랜덤 코스</option><option value="legacy">이전 고정 코스</option></select></label>
+        <label class="target-board-choice">코스 <select aria-label="순위 코스"><option value="long">장거리 포격 코스</option><option value="longHigh">이전 장거리 포격 코스</option><option value="rampart">이전 돌벽 포격 코스</option><option value="arc">이전 낙하 포격 코스</option><option value="random">이전 랜덤 코스</option><option value="legacy">이전 고정 코스</option></select></label>
         <form class="target-submit" hidden>
           <label for="target-nickname">공개 별명</label>
           <input id="target-nickname" name="nickname" maxlength="12" required autocomplete="off" spellcheck="false" placeholder="별명 1~12자">
