@@ -7,7 +7,7 @@ import { DT } from '../config/constants';
 import { CHARACTERS } from '../data/characters';
 import { MAPS } from '../data/maps';
 import { firebaseProject } from './firebaseConfig';
-import { DUEL_ACCOUNT_DOMAIN, FRIEND_BALANCE_RULESET, FRIEND_BRANCH, FRIEND_FAST_CHARGE_RULESET, FRIEND_MODES, isFriendMode, OnlineError, RECONNECT_MS, ROOM_DURATION_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS, type Control, type FriendMode, type MatchSide, type OnlineRoom, type OnlineState, type Profile, type PublicRoom, type RankMode, type RatingChange, type ReplayCommand, type RoomPreview } from './protocol';
+import { DUEL_ACCOUNT_DOMAIN, FRIEND_BALANCE_RULESET, FRIEND_BODY_HITBOX_RULESET, FRIEND_BRANCH, FRIEND_MODES, isFriendMode, OnlineError, RECONNECT_MS, ROOM_DURATION_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS, usesFastCharge, type Control, type FriendMode, type MatchSide, type OnlineRoom, type OnlineState, type Profile, type PublicRoom, type RankMode, type RatingChange, type ReplayCommand, type RoomPreview } from './protocol';
 import { FirebaseRank, resultsPath } from './firebaseRank';
 import { confirmedChargePower } from './charge';
 import { startingRank } from './rank';
@@ -43,7 +43,7 @@ type Room = {
   withdrew?: boolean;
   rankVote?: Promise<void>;
   inbox: Record<string,Packet>;
-  presence: Record<string,Record<string,boolean>>;
+  presence: Record<string,Record<string,true | typeof FRIEND_BODY_HITBOX_RULESET>>;
 };
 
 const keyOf = (i:number) => 'c'+String(i).padStart(7,'0');
@@ -196,7 +196,7 @@ export class FirebaseFriend {
         const code=Array.from(bytes.slice(0,6),n=>alphabet[n%alphabet.length]).join('');
         const mode=invite?(body?.mode==='teams'?'teams':'duel'):!ranked&&isFriendMode(body?.mode)?body.mode:'duel';
         await set(this.at('rooms/'+code+'/info'),{uid,nickname:this.nickname,char,map,seed:bytes[6]!%2147483646+1,
-          created:serverTimestamp(),listed:!ranked&&body?.listed===true,mode,ruleset:FRIEND_FAST_CHARGE_RULESET,
+          created:serverTimestamp(),listed:!ranked&&body?.listed===true,mode,ruleset:FRIEND_BODY_HITBOX_RULESET,
           ...(ranked?{ranked:true}:{}),...(invite?{rankInvite:true}:{})});
         await this.enter(code);
       } else {
@@ -235,19 +235,21 @@ export class FirebaseFriend {
   }
 
   private async matchEarlier(room:Room):Promise<void> {
+    const ruleset=room.info.ruleset;
+    if(!usesFastCharge(ruleset))return;
     const now=Date.now()+this.offset;
-    const waiting=await this.rank.waiting(now);
+    const waiting=await this.rank.waiting(now,ruleset);
     for(const {code,created} of waiting) {
       if(this.selection!==room||room.config)return;
       if(created>room.info.created||created===room.info.created&&code>=room.code)continue;
       const info:Info|null=(await get(this.at('rooms/'+code+'/info'))).val();
-      if(this.selection!==room||!info?.ranked||info.rankInvite||info.ruleset!==FRIEND_FAST_CHARGE_RULESET||info.uid===this.uid||room.config)continue;
+      if(this.selection!==room||!info?.ranked||info.rankInvite||info.ruleset!==ruleset||info.uid===this.uid||room.config)continue;
       try {
         this.transferringRoom=room;
         await update(ref(this.db,this.gameRef),{
           ['rooms/'+room.code]:null,
           ['rankedQueue/'+room.code]:null,
-          ['rooms/'+code+'/guest']:{uid:this.uid,nickname:this.nickname,char:room.info.char,ruleset:FRIEND_FAST_CHARGE_RULESET,ranked:true,fastCharge:true},
+          ['rooms/'+code+'/guest']:{uid:this.uid,nickname:this.nickname,char:room.info.char,ruleset,ranked:true,fastCharge:true},
           ['rankedQueue/'+code]:null,
         });
       } catch { continue; }
@@ -295,7 +297,7 @@ export class FirebaseFriend {
     const root='rooms/'+code+'/';
     const members=this.at(root+(mode==='duel'?'guest':'seats'));
     const guest={uid:this.uid,nickname:this.nickname,char,...(info.ruleset?{ruleset:info.ruleset}:{}),
-      ...(info.ruleset===FRIEND_FAST_CHARGE_RULESET?{fastCharge:true}:{}),...(listedOnly?{listedOnly:true}:{}),
+      ...(usesFastCharge(info.ruleset)?{fastCharge:true}:{}),...(listedOnly?{listedOnly:true}:{}),
       ...(info.rankInvite?{rankInvite:true,joinedAt:serverTimestamp(),...(mode==='duel'?{ranked:true}:{})}:{})};
     for(let attempt=1;attempt<seatsOf(mode);attempt++) {
       const roster=memberState(info,mode,await get(members));
@@ -360,7 +362,7 @@ export class FirebaseFriend {
         this.notify();
         if(this.connected)void onDisconnect(marker).remove().then(async()=>{
           if(this.selection!==room)return;
-          await set(marker,true);
+          await set(marker,data.ruleset===FRIEND_BODY_HITBOX_RULESET?FRIEND_BODY_HITBOX_RULESET:true);
           if(this.selection===room)this.updateListing(room);
         }).catch(listenError);
       }),
@@ -431,6 +433,7 @@ export class FirebaseFriend {
     room.config=chars.every((char):char is string=>!!char) ? defaultConfig({
       mapId:rankInvite?MAPS[joined%MAPS.length]!.id:map,seed,chars,controllers:chars.map(()=>'human'),turnTime:25,turnLimit:0,
       freeForAll:FRIEND_MODES[room.mode].freeForAll,legacyPoison:ruleset===undefined,legacyBalance:(ruleset??0)<FRIEND_BALANCE_RULESET,
+      legacyHitbox:ruleset!==FRIEND_BODY_HITBOX_RULESET,
     }) : null;
     if(room.config&&room.info.ranked&&!room.ranks)void Promise.all(room.members.map(player=>this.rank.profile(player!,rankMode(room)))).then(rows=>{
       if(this.selection===room){room.ranks=rows.map(row=>row.rating);this.notify();}
@@ -523,7 +526,7 @@ export class FirebaseFriend {
       mode:room.mode,connectedSeats:room.members.map((_,player)=>this.present(room,player)),
       config:head?room.config:null,turn:head?.turn??1,step:head?.step??0,cursor:head?.cursor??0,commands,
       opponentConnected:this.playConnected(room),done:head?.done??false,rating:room.rating??null,ranks:room.ranks,
-      fastCharge:room.info.ruleset===FRIEND_FAST_CHARGE_RULESET,rankInvite:room.info.rankInvite,
+      fastCharge:usesFastCharge(room.info.ruleset),rankInvite:room.info.rankInvite,
       rankCanceled:room.info.rankInvite&&(room.withdrew||head?.rankCanceled)};
     return {profile:this.profile(),teamProfile,queued:room.info.ranked===true&&!room.info.rankInvite&&!head,room:view,rooms:[]};
   }

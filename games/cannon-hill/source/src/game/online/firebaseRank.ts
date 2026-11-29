@@ -1,5 +1,5 @@
 import {get,limitToLast,orderByChild,query,ref,serverTimestamp,set,update,type Database} from '@firebase/database';
-import {FRIEND_FAST_CHARGE_RULESET, FRIEND_BRANCH, ROOM_LIST_LIMIT, ROOM_WAIT_MS, type MatchSide, type Profile, type RankMode, type RatingChange} from './protocol';
+import {FRIEND_BRANCH, ROOM_LIST_LIMIT, ROOM_WAIT_MS, type MatchSide, type Profile, type RankMode, type RatingChange} from './protocol';
 import {rankAfter,startingRank} from './rank';
 
 type RankedPlayer = {uid:string;nickname:string};
@@ -10,12 +10,12 @@ export const resultsPath = (mode:RankMode) => mode==='teams'?'rankedTeamResults'
 export class FirebaseRank {
   constructor(private readonly db:Database) {}
 
-  async waiting(now:number):Promise<{code:string;created:number}[]> {
+  async waiting(now:number,roomRuleset:number):Promise<{code:string;created:number}[]> {
     const list = await get(query(this.at('rankedQueue'),orderByChild('created'),limitToLast(ROOM_LIST_LIMIT)));
     const valid:{code:string;created:number}[]=[];
     list.forEach(node=>{
       const {created,ruleset}=node.val();
-      if(ruleset===FRIEND_FAST_CHARGE_RULESET&&created>now-ROOM_WAIT_MS)valid.push({code:node.key!,created});
+      if(ruleset===roomRuleset&&created>now-ROOM_WAIT_MS)valid.push({code:node.key!,created});
     });
     return valid;
   }

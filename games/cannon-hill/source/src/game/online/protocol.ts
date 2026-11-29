@@ -8,6 +8,10 @@ export const FRIEND_RULESET = 2;
 export const FRIEND_MEADOW_RULESET = 3;
 export const FRIEND_BALANCE_RULESET = 4;
 export const FRIEND_FAST_CHARGE_RULESET = 5;
+export const FRIEND_BODY_HITBOX_RULESET = 6;
+export function usesFastCharge(ruleset: number | undefined): ruleset is typeof FRIEND_FAST_CHARGE_RULESET | typeof FRIEND_BODY_HITBOX_RULESET {
+  return ruleset === FRIEND_FAST_CHARGE_RULESET || ruleset === FRIEND_BODY_HITBOX_RULESET;
+}
 export const MAX_CHARGE_HOLD_MS = 25_000;
 export const DUEL_ACCOUNT_DOMAIN = 'id.warureu.example';
 export const ROOM_DURATION_MS = 7_200_000;

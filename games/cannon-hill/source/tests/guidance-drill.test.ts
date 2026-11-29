@@ -199,7 +199,7 @@ describe('굴착대장의 명중용 철편', () => {
     b.fighters[0]!.x = mirror ? 1990 : 410;
     b.fighters[1]!.x = mirror ? 900 : 1500;
     const angle = mirror ? 156 : 24;
-    const power = 86;
+    const power = 87;
     expect(b.dryShot(0, 0, angle, power).damage[1]).toBe(0);
     expect(b.dryShot(0, 1, angle, power).damage[1]).toBe(120);
 

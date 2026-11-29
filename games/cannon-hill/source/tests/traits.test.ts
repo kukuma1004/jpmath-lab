@@ -104,8 +104,8 @@ describe('장수 특기', () => {
       place(c, 0, 300);
       place(c, 1, 900);
       const t = c.fighters[1]!;
-      // 상대 머리 위 90px를 수평으로 지나가는 포탄
-      const p = c.newProjectile(0, 1, weaponId, 700, t.y - 110, 420, 0);
+      // 중력으로 떨어져도 상대 윗몸을 스치지 않는 높이에서 시작한다.
+      const p = c.newProjectile(0, 1, weaponId, 700, t.y - 152, 420, 0);
       p.age = 1;
       c.projectiles.push(p);
       let at = Infinity;

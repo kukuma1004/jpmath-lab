@@ -14,6 +14,8 @@ import type {
 } from './types';
 
 const DEG = Math.PI / 180;
+const PROJECTILE_HIT_RADIUS = CHAR_RADIUS + 3;
+const UPPER_BODY_EXTENSION = 36;
 const TEAM_SIDES = [0, 1] as const;
 const SOLO_SIDES = [0, 1, 2, 3] as const;
 const THREE_SOLO_SIDES = [0, 1, 2] as const;
@@ -654,6 +656,8 @@ export class Battle {
     const n = Math.max(1, Math.ceil(dist / 1.5));
     const sx = (p.vx * dt) / n;
     const sy = (p.vy * dt) / n;
+    const legacyHitbox = this.cfg.legacyHitbox;
+    const upperBody = legacyHitbox ? 0 : UPPER_BODY_EXTENSION;
     p.px = p.x;
     p.py = p.y;
     for (let i = 0; i < n; i++) {
@@ -665,18 +669,22 @@ export class Battle {
         if (this.dry) this.dry.outOfWorld = true;
         return;
       }
-      // 캐릭터 판정
-      for (const f of this.fighters) {
-        if (!f.alive) continue;
-        if (f.idx === p.owner && p.age < 0.3 && !p.child) continue;
-        const dx = p.x - f.x, dy = p.y - (f.y - CHAR_CENTER_Y);
-        if (dx * dx + dy * dy < (CHAR_RADIUS + 3) * (CHAR_RADIUS + 3)) {
-          this.impact(p, w, p.x, p.y, f.idx, false);
-          return;
+      const m = this.terrain.matAt(p.x, p.y);
+      if (legacyHitbox || m === Mat.Empty) {
+        for (const f of this.fighters) {
+          if (!f.alive || (f.idx === p.owner && p.age < 0.3 && !p.child)) continue;
+          const dx = p.x - f.x;
+          if (Math.abs(dx) >= PROJECTILE_HIT_RADIUS) continue;
+          // Stretch the projectile hit circle upward to cover the visible torso.
+          const dy = p.y - (f.y - CHAR_CENTER_Y);
+          const gap = dy >= 0 ? dy : Math.min(0, dy + upperBody);
+          if (dx * dx + gap * gap < PROJECTILE_HIT_RADIUS * PROJECTILE_HIT_RADIUS) {
+            this.impact(p, w, p.x, p.y, f.idx, false);
+            return;
+          }
         }
       }
       if (p.y < 0) continue;
-      const m = this.terrain.matAt(p.x, p.y);
       if (w.behavior === 'drill' && (p.drilling || m !== Mat.Empty)) {
         if (m === Mat.Bedrock || m === Mat.Core) {
           this.impact(p, w, ox, oy, -1, false);
@@ -1731,7 +1739,7 @@ export class Battle {
 
   serialize(): string {
     return JSON.stringify({
-      cfg: { ...this.cfg, legacyBalance: this.cfg.legacyBalance ?? false },
+      cfg: { ...this.cfg, legacyBalance: this.cfg.legacyBalance ?? false, legacyHitbox: this.cfg.legacyHitbox ?? false },
       terrain: this.terrain.serialize(),
       fighters: this.fighters,
       projectiles: this.projectiles,
@@ -1752,7 +1760,7 @@ export class Battle {
 
   static deserialize(json: string): Battle {
     const o = JSON.parse(json);
-    const b = new Battle({ ...o.cfg, legacyBalance: o.cfg.legacyBalance ?? true }, true);
+    const b = new Battle({ ...o.cfg, legacyBalance: o.cfg.legacyBalance ?? true, legacyHitbox: o.cfg.legacyHitbox ?? true }, true);
     b.terrain = Terrain.deserialize(o.terrain);
     b.fighters = o.fighters.map(({ ultimateUsed, ...f }: Fighter & { ultimateUsed?: boolean }) => {
       const turnsTaken = f.turnsTaken ?? 0;
