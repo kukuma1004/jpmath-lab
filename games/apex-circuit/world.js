@@ -128,7 +128,7 @@ function road(scene, track, theme) {
     const mirror = scene.userData.wetMirror = {
       wetView: {value:null}, wetProjection: {value:new T.Matrix4()}, wetStrength:{value:0}
     };
-    asphalt.customProgramCacheKey = () => 'metro-rain-film-v2';
+    asphalt.customProgramCacheKey = () => 'metro-rain-film-v3';
     asphalt.onBeforeCompile = shader => {
       Object.assign(shader.uniforms,mirror);
       shader.vertexShader = 'uniform mat4 wetProjection; varying vec4 wetCoord;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nwetCoord = wetProjection * modelMatrix * vec4(transformed,1.);');
@@ -145,11 +145,11 @@ function road(scene, track, theme) {
         float lampZ = mod(distanceM-5.+9.,18.)-9.;
         float lateral = abs(lane-${width.toFixed(2)});
         float lampX = lateral-(${width.toFixed(2)}-1.65);
-        float spread = .30 + .055*abs(lampZ);
-        float shine = exp(-lampX*lampX/(spread*spread)) * exp(-abs(lampZ)*.43);
+        float spread = .28 + .085*abs(lampZ);
+        float shine = exp(-lampX*lampX/(spread*spread)) * exp(-abs(lampZ)*.33);
         float ripples = sin(distanceM * 21. + lane * 9.);
         float streak = .76 + .24 * ripples * (1. - smoothstep(.4, 2.5, fwidth(distanceM * 21. + lane * 9.)));
-        vec3 lampColor = lane < ${width.toFixed(2)} ? vec3(.45,.69,1.) : vec3(1.,.57,.22);
+        vec3 lampColor = lane < ${width.toFixed(2)} ? vec3(.98,.63,.28) : vec3(1.,.49,.16);
         // Street and quay lights leave long glints in the wet shoulders.
         float glow = exp(-abs(lampZ) * .23) * (1. - smoothstep(0., 2.8, lampX * lampX));
         diffuseColor.rgb += lampColor * (shine * .26 + glow * .13) * streak * (.38 + film * .72);
@@ -157,6 +157,9 @@ function road(scene, track, theme) {
         #include <roughnessmap_fragment>
         roughnessFactor = mix(.61,.33,film);
       `).replace('#include <opaque_fragment>', `
+        // Emitted light from the waterfront windows remains visible in shade.
+        float gritFlash = smoothstep(.08,.37,grit);
+        outgoingLight += lampColor * (.14*shine+.055*glow) * streak * (.22+.78*gritFlash);
         if(wetStrength>0. && wetCoord.w>0.){
           vec2 wetUv=wetCoord.xy/wetCoord.w*.5+.5;
           vec2 edge = min(wetUv, 1. - wetUv);

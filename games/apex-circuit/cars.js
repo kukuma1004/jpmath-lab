@@ -185,97 +185,101 @@ const prototypeBoost = {
   vortex: { boostStyle: 'fork', boostColor: 0x64e8e1 },
   pulse: { boostStyle: 'ribbon', boostColor: 0xffe482 }
 };
-const boostGeometry = new Map();
 const boostStyles = Object.keys(boostShapes);
-
-// Each strand is a soft-sided tapered volume instead of a flat decal on the road.
-function exhaustGeometry(style) {
-  if (boostGeometry.has(style)) return boostGeometry.get(style);
-  const positions = [], normals = [], uvs = [], indices = [];
-  const branches = style === 'fork' ? [0, 1] : [0];
-  const rows = 16, sides = 12;
-  for (const [branch, inner] of branches.flatMap(branch => [[branch, false], [branch, true]])) {
-    const offset = positions.length / 3;
-    for (let i = 0; i <= rows; i++) {
-      const t = i / rows;
-      let width = .5 * (1 - t) ** .86 * (.42 + .58 * Math.min(1, t * 7));
-      let center = 0;
-      if (style === 'needle') width *= .70 - t * .21;
-      if (style === 'fork') {
-        width *= branch ? .42 : .69;
-        if (branch) center = .15 + t * .58;
-      }
-      if (style === 'plume') width *= .65 + Math.sin(t * Math.PI) * .84;
-      if (style === 'pulse') width *= .88 + .26 * Math.cos(t * Math.PI * 6);
-      if (style === 'ribbon') {
-        width *= .66;
-        center = Math.sin(t * 7.8) * t * .58;
-      }
-      if (inner) width *= .41;
-      for (let j = 0; j <= sides; j++) {
-        const u = j / sides;
-        const angle = u * Math.PI * 2;
-        const x = Math.cos(angle), y = Math.sin(angle);
-        positions.push(center + x * width, t * .20 + y * width, -t * (branch ? .74 : 1) * (inner ? .83 : 1));
-        normals.push(x, y, 0);
-        uvs.push(inner ? u + 2 : u, t);
-        if (i === rows || j === sides) continue;
-        const n = offset + i * (sides + 1) + j;
-        const next = n + sides + 1;
-        indices.push(n, next, n + 1, n + 1, next, next + 1);
-      }
-    }
-  }
-  const geometry = new T.BufferGeometry();
-  geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-  geometry.setAttribute('normal', new T.Float32BufferAttribute(normals, 3));
-  geometry.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2));
-  geometry.setIndex(indices);
-  boostGeometry.set(style, geometry);
-  return geometry;
-}
+// One longitudinal sheet per outlet. The shader resolves the hot gas and its filaments.
+const exhaustSheet = new T.PlaneGeometry(1.8, 1, 1, 8)
+  .rotateX(-Math.PI / 2).translate(0, 0, -.5);
 
 function exhaustMaterial() {
   return new T.ShaderMaterial({
     transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending,
+    side: T.DoubleSide, forceSinglePass: true,
     uniforms: { flameColor: { value: new T.Color() }, time: { value: 0 }, style: { value: 0 } },
     vertexShader: `
       varying vec2 flame;
-      varying vec3 viewDirection, flameNormal, flameAxis;
       void main() {
         flame = uv;
-        vec4 viewPosition = modelViewMatrix * vec4(position, 1.0);
-        viewDirection = -viewPosition.xyz;
-        flameNormal = normalMatrix * normal;
-        flameAxis = (modelViewMatrix * vec4(0.0, 0.0, 1.0, 0.0)).xyz;
-        gl_Position = projectionMatrix * viewPosition;
+        vec3 p = position;
+        p.y += .08 * uv.y;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
     fragmentShader: `
       uniform vec3 flameColor;
       uniform float time, style;
       varying vec2 flame;
-      varying vec3 viewDirection, flameNormal, flameAxis;
+      float bend(float v, float seed) {
+        return sin(v * 16.0 + seed) * .56 + sin(v * 31.0 - seed * 1.4) * .27
+             + sin(v * 63.0 + seed * 2.1) * .12;
+      }
       void main() {
         float t = flame.y;
-        bool inner = flame.x > 1.5;
-        vec3 axis = normalize(flameAxis);
-        vec3 radial = viewDirection - dot(viewDirection, axis) * axis;
-        float facing = abs(dot(radial / max(length(radial), 0.001), normalize(flameNormal)));
-        float section = sin(t * 29.0 - time * 15.0 + cos(flame.x * 12.566) * 0.42);
-        float edge = clamp(facing + section * 0.106 * t, 0.0, 1.0);
-        float bands = pow(0.5 + 0.5 * cos(t * 28.0 - time * 13.0), 5.0);
-        float core = smoothstep(0.33, 0.97, edge) * (1.0 - smoothstep(0.02, 0.49, t));
-        float envelope = smoothstep(0.02, 0.42, edge) *
-          smoothstep(0.0, 0.075, t) * (1.0 - smoothstep(0.45, 1.0, t));
-        float heat = clamp(core + bands * (style == 2.0 ? 0.83 : 0.25) * edge, 0.0, 1.0);
-        if (inner) heat = max(heat, 0.84 - 0.55 * t + bands * 0.21);
-        gl_FragColor = vec4(mix(flameColor * 0.88, vec3(1.0, 0.96, 0.87), heat),
-          envelope * (inner ? 0.91 : 0.66));
+        float x = (flame.x - .5) * 1.8;
+        float flow = t - time * .48;
+        float width = .085 + t * (style == 0.0 ? .19 : .38);
+        if (style == 4.0) width *= 1.26;
+        if (style == 2.0) width *= 1.0 + .19 * sin(flow * 32.0);
+        float spine = t * bend(flow, 2.4) * (style == 3.0 ? .26 : .10);
+        float radial = (x - spine) / width;
+        float gas = exp(-radial * radial * 1.4);
+        float filaments = 0.0;
+        for (int i = 0; i < 4; i++) {
+          float n = float(i);
+          float strand = spine + width * (bend(flow, n * 2.71) * .74 + (n - 1.5) * .52);
+          if (style == 1.0) strand += (n - 1.5) * t * .135;
+          float d = (x - strand) / (.010 + .012 * t);
+          filaments += exp(-d*d) * (.70 + .30 * sin(flow * 23.0 + n));
+        }
+        float fade = 1.0 - smoothstep(.24, .99, t);
+        vec3 tint = normalize(max(flameColor, vec3(.002)));
+        float warm = smoothstep(.12,.65,tint.r-max(tint.g,tint.b));
+        vec3 ember = mix(tint, vec3(1.,.035,.012), warm);
+        vec3 hot = mix(mix(tint,vec3(1.),.40), vec3(1.,.37,.045), warm);
+        float core = exp(-t * 10.0 - radial * radial * 2.6);
+        float halo = exp(-radial * radial * .65 - t*3.8);
+        float cells = .65 + .35 * sin(flow * 46. + 1.8 * sin(flow * 17.));
+        vec3 light = ember * (gas * (.50 + .26*cells) + .13*halo)
+                   + mix(ember, hot, exp(-t*3.)) * filaments * (.68 + .50*cells)
+                   + hot * gas * exp(-t*5.) + vec3(1.,.94,.68) * core * 2.5;
+        gl_FragColor = vec4(light, fade);
         #include <colorspace_fragment>
       }
     `
   });
+}
+
+// Local road-space light pool, broken into flecks along the pavement grain.
+function exhaustReflection() {
+  const material = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+    uniforms: { tint: { value: new T.Color() }, phase: { value: 0 }, spacing: { value: .45 } },
+    vertexShader: `
+      varying vec2 road;
+      void main() {
+        road = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 tint;
+      uniform float phase, spacing;
+      varying vec2 road;
+      void main() {
+        float t = road.y;
+        float x = (road.x - .5) * 3.4;
+        float dist = (abs(x) - spacing - t * .23) / (.17 + .36 * t);
+        float pool = exp(-dist * dist) * (1. - smoothstep(.13, 1., t)) * smoothstep(0., .12, t);
+        vec2 grain = floor(vec2(x * 57. + sin(t * 137.) * 1.7, t * 370. + phase));
+        float fleck = fract(sin(dot(grain, vec2(39.7, 17.1))) * 4127.1);
+        vec3 reflected = mix(tint, vec3(1.,.062,.012), smoothstep(.12,.65,tint.r-max(tint.g,tint.b)));
+        gl_FragColor = vec4(reflected * pool * (.16 + .90 * pow(fleck, 5.)), 1.);
+      }
+    `
+  });
+  const geometry = new T.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2).translate(0, 0, -3.);
+  const mesh = new T.Mesh(geometry, material);
+  mesh.renderOrder = 3;
+  return mesh;
 }
 
 function tuneExhaust(visual, spec) {
@@ -284,11 +288,15 @@ function tuneExhaust(visual, spec) {
   visual.boostProfile = { ...settings, style };
   for (const [index, jet] of visual.jets.children.entries()) {
     const side = index === 0 ? -1 : 1;
-    jet.geometry = exhaustGeometry(style);
+
     jet.position.set(side * settings.spacing, .34, -2.14);
     jet.scale.x = side;
     jet.material.uniforms.flameColor.value.setHex(spec.boostColor);
     jet.material.uniforms.style.value = boostStyles.indexOf(style);
+  }
+  if (visual.reflectionPool) {
+    visual.reflectionPool.material.uniforms.tint.value.setHex(spec.boostColor);
+    visual.reflectionPool.material.uniforms.spacing.value = settings.spacing;
   }
   visual.jets.position.z = spec.id === 'cybertruck' ? -.29 : spec.cosmetic ? -.10 : 0;
 }
@@ -297,7 +305,7 @@ export function buildCars(scene) {
   const reflection = carReflection();
   const shadowGeometry = new T.PlaneGeometry(3.45, 5.8).rotateX(-Math.PI / 2);
   const shadowMaterial = shadowStamp();
-  const jetGeometry = exhaustGeometry('needle');
+
   const visuals = liveries.map((design, id) => {
     const model = new T.Group();
     const shadow = new T.Mesh(shadowGeometry, shadowMaterial.clone());
@@ -307,13 +315,17 @@ export function buildCars(scene) {
     model.add(body);
     const jets = new T.Group();
     for (let index = 0; index < 2; index++) {
-      const flame = new T.Mesh(jetGeometry, exhaustMaterial());
+      const flame = new T.Mesh(exhaustSheet, exhaustMaterial());
       flame.renderOrder = 3;
       jets.add(flame);
     }
     model.add(jets);
     scene.add(shadow, model);
     const visual = { model, shadow, jets, body, id: design.id };
+    if (id === 0) {
+      visual.reflectionPool = exhaustReflection();
+      scene.add(visual.reflectionPool);
+    }
     tuneExhaust(visual, { id: design.id, ...prototypeBoost[design.id] });
     return visual;
   });
@@ -392,6 +404,15 @@ export function driveCar(visual, car, boosting, elapsed, course = track) {
   visual.shadow.scale.set(spread, 1, spread * 1.05);
   visual.shadow.material.opacity = .62 / (1 + car.air * .24);
   visual.jets.visible = boosting;
+  if (visual.reflectionPool) {
+    const pool = visual.reflectionPool;
+    pool.visible = boosting && visual.shadow.visible && car.air < .24;
+    if (pool.visible) {
+      pool.position.set(x, y + .083, z);
+      pool.rotation.set(-Math.atan(p.slope), heading, Math.atan(-p.bank), 'YXZ');
+      pool.material.uniforms.phase.value = Math.floor(elapsed * 18);
+    }
+  }
   if (!boosting) return;
   const { width, length, style, rhythm, sway } = visual.boostProfile;
   for (let i = 0; i < visual.jets.children.length; i++) {
@@ -399,8 +420,8 @@ export function driveCar(visual, car, boosting, elapsed, course = track) {
     const phase = elapsed * rhythm + i * .8;
     const pulse = 1 + Math.sin(phase) * (style === 'pulse' ? .105 : .05);
     const side = i === 0 ? -1 : 1;
-    jet.scale.set(side * width * pulse, width * .66 * pulse, length * pulse);
-    jet.rotation.y = car.slip * .42 + Math.sin(phase * .65) * sway - side * .09;
+    jet.scale.set(side * width * pulse, width * .66 * pulse, length * .75 * pulse);
+    jet.rotation.y = car.slip * .42 + Math.sin(phase * .65) * sway - side * .25;
     jet.material.uniforms.time.value = elapsed + i * .051;
   }
 }

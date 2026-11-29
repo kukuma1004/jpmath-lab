@@ -48,8 +48,9 @@ export function createEffects(scene) {
     const x = p.x - p.dz * car.lane;
     const z = p.z + p.dx * car.lane;
     const thrust = name === 'boost';
-    const amount = thrust ? 9 : name === 'land' ? 24 : 16;
+    const amount = thrust ? 7 : name === 'land' ? 24 : 16;
     if (thrust) jetColor.setHex(boostColor).lerp(impactColor, .12);
+    const forwardVelocity = thrust ? car.speed * .73 : -8;
     for (let i = 0; i < amount; i++) {
       const index = sparkIndex++ % sparkCount;
       const particle = particles[index];
@@ -61,9 +62,9 @@ export function createEffects(scene) {
         x: x - p.dx * rear - (thrust ? p.dz * side : 0),
         y: p.y + p.bank * car.lane + .48 + car.air,
         z: z - p.dz * rear + (thrust ? p.dx * side : 0),
-        vx: Math.sin(angle) * (thrust ? 1.9 : 7) - p.dx * (thrust ? 14 : 8),
+        vx: Math.sin(angle) * (thrust ? 1.9 : 7) + p.dx * forwardVelocity,
         vy: thrust ? .8 + (i % 5) * .28 : 2 + (i % 5),
-        vz: Math.cos(angle) * (thrust ? 1.9 : 7) - p.dz * (thrust ? 14 : 8),
+        vz: Math.cos(angle) * (thrust ? 1.9 : 7) + p.dz * forwardVelocity,
         heading: thrust ? Math.atan2(p.dx, p.dz) : null
       });
       sparks.setColorAt(index, thrust ? jetColor : impactColor);
@@ -77,7 +78,7 @@ export function createEffects(scene) {
     jetTimer = Math.max(0, jetTimer - dt);
     if (race.boosting && jetTimer === 0 && dt > 0) {
       event('boost', car, reduced, track, boostColor);
-      jetTimer = .086;
+      jetTimer = .065;
     }
     timer += dt;
     if (timer > .032) {

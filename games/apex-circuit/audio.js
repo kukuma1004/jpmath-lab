@@ -1,6 +1,7 @@
 export function createAudio(enabled) {
-  let context, master, bus, noiseBuffer, engine, motor, road, tires, thrust, turbine;
+  let context, master, bus, noiseBuffer, engine, motor, road, tires, boostEngine, boostExhaust;
   let electric = 0, nextMix = 0, previousState = '';
+  let boostStarted = null;
   const floor = .0001;
 
   function layer(type, frequency, resonance = .7) {
@@ -44,10 +45,10 @@ export function createAudio(enabled) {
 
         engine = tone([1, .49, .36, .21, .17, .12, .08], 'lowpass', 405);
         motor = tone([1, .15, .20, .08, .14], 'lowpass', 1700);
-        turbine = tone([1, .24, .37, .09], 'lowpass', 2100);
+        boostEngine = tone([1, .56, .46, .70, .27, .42, .18, .26, .12, .14], 'lowpass', 740, .9);
+        boostExhaust = tone([1, .18, .56, .20, .46, .16, .18, .14], 'bandpass', 320, .94);
         road = layer('bandpass', 810, .62);
         tires = layer('bandpass', 1650, 1.85);
-        thrust = layer('bandpass', 930, .83);
         noiseBuffer = context.createBuffer(1, Math.round(context.sampleRate * 2.4), context.sampleRate);
         const samples = noiseBuffer.getChannelData(0);
         let seed = 32749;
@@ -58,7 +59,8 @@ export function createAudio(enabled) {
         const noise = context.createBufferSource();
         noise.buffer = noiseBuffer;
         noise.loop = true;
-        for (const sound of [road, tires, thrust]) noise.connect(sound.filter);
+        noise.connect(road.filter);
+        noise.connect(tires.filter);
         noise.start();
       }
       if (context.state === 'suspended' || context.state === 'interrupted') context.resume().catch(() => {});
@@ -76,19 +78,27 @@ export function createAudio(enabled) {
     previousState = state;
     nextMix = now + 1 / 30;
     const pace = Math.min(1, speed / 60);
-    engine.gain.setTargetAtTime(active ? (.09 + pace * .045) * (1 - electric * .58) : 0, now, .045);
+    const engaged = active && boosting;
+    boostStarted = engaged ? (boostStarted ?? now) : null;
+    const rev = engaged ? 1 - Math.exp(-(now - boostStarted) / .14) : 0;
+    // The lower exhaust pulses and higher firing harmonics rise together under load.
+    const firingRate = 73 + speed * 1.34 + rev * 45;
+    const regularMix = engaged ? .58 : 1;
+    engine.gain.setTargetAtTime(active ? (.09 + pace * .045) * (1 - electric * .58) * regularMix : 0, now, .045);
     engine.pitch.setTargetAtTime(38 + speed * 1.46 + (boosting ? 12 : 0), now, .065);
     engine.filter.frequency.setTargetAtTime(153 + speed * 12 + (boosting ? 123 : 0), now, .075);
-    motor.gain.setTargetAtTime(active ? (.026 + electric * .026) * (.38 + pace * .62) : 0, now, .065);
+    motor.gain.setTargetAtTime(active ? (.026 + electric * .026) * (.38 + pace * .62) * regularMix : 0, now, .065);
     motor.pitch.setTargetAtTime(78 + speed * (2.8 + electric * 1.8) + (boosting ? 35 : 0), now, .08);
-    road.gain.setTargetAtTime(active ? pace ** 1.6 * (airborne ? .075 : .19) : 0, now, .075);
+    road.gain.setTargetAtTime(active ? pace ** 1.6 * (airborne ? .075 : .19) * regularMix : 0, now, .075);
     road.filter.frequency.setTargetAtTime(260 + speed * 16, now, .10);
     tires.gain.setTargetAtTime(active && drifting ? .37 + pace * .11 : 0, now, .046);
     tires.filter.frequency.setTargetAtTime(1160 + pace * 900, now, .075);
-    thrust.gain.setTargetAtTime(active && boosting ? .47 : 0, now, boosting ? .04 : .075);
-    thrust.filter.frequency.setTargetAtTime(610 + speed * 15, now, .068);
-    turbine.gain.setTargetAtTime(active && boosting ? .084 : 0, now, boosting ? .066 : .065);
-    turbine.pitch.setTargetAtTime(151 + speed * 4.5 + electric * 43, now, .082);
+    boostEngine.gain.setTargetAtTime(engaged ? .30 + rev * .10 : 0, now, engaged ? .024 : .051);
+    boostExhaust.gain.setTargetAtTime(engaged ? .22 + rev * .06 : 0, now, engaged ? .033 : .063);
+    boostEngine.pitch.setTargetAtTime(firingRate, now, .040);
+    boostExhaust.pitch.setTargetAtTime(firingRate * .502, now, .047);
+    boostEngine.filter.frequency.setTargetAtTime(390 + pace * 390 + rev * 690, now, .054);
+    boostExhaust.filter.frequency.setTargetAtTime(195 + pace * 180 + rev * 160, now, .065);
   }
 
   function shot(from, to, duration, level, type = 'sine', delay = 0) {
@@ -130,9 +140,8 @@ export function createAudio(enabled) {
         shot(784, 852, .23, .12, 'triangle', .04);
         break;
       case 'boost':
-        shot(113, 47, .26, .34);
-        shot(230, 2940, .47, .59, 'noise');
-        shot(122, 610, .31, .13, 'triangle', .015);
+        shot(104, 46, .18, .34, 'triangle');
+        shot(193, 284, .14, .055, 'sawtooth', .018);
         break;
       case 'charge':
         shot(664, 744, .17, .125, 'triangle');
