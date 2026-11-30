@@ -3,6 +3,7 @@ import { FIXED_DT, TABLE } from '../physics/config';
 import { POOL_TABLE, createPoolRack } from '../physics/pool';
 import { createLayout } from '../physics/presets';
 import { PowerMeter } from './PowerMeter';
+import { BallPresentation } from './BallPresentation';
 import { MatchController } from '../rules/MatchController';
 import { createCaromOpening } from '../rules/layouts';
 import type { BreakOption, MatchConfig, RuleOutcome } from '../rules/types';
@@ -33,6 +34,9 @@ export class GameManager {
   replaying = false;
   strokeProgress = 0;
   private accumulator = 0;
+  private readonly presentation = new BallPresentation();
+  private presentationEngine: PhysicsEngine | null = null;
+  private presentationSource = this.engine.balls;
   private pending: ShotInput | null = null;
   private before: PhysicsSnapshot | null = null;
   private eventOffset = 0;
@@ -51,6 +55,11 @@ export class GameManager {
   get canPressShot(): boolean { return !this.paused && !this.isAITurn && (this.phase === 'aiming' || this.phase === 'charging'); }
   get canReplay(): boolean { return !this.paused && !this.isAITurn && !this.replaying && !!this.lastShot && !this.busy && this.phase !== 'menu' && this.phase !== 'charging'; }
   get input(): ShotInput { return { ballId: this.cueBall, angle: this.angle, power: this.power, tip: {...this.tip}, calledBall: this.calledBall, calledPocket: this.calledPocket, safety: this.safety }; }
+  /** Stable presentation objects, at most one fixed step behind authoritative simulation. */
+  get renderBalls() {
+    if (this.presentationEngine !== this.engine || this.presentationSource !== this.engine.balls) this.resetPresentation();
+    return this.presentation.sample(this.engine.balls, this.phase === 'moving' ? this.accumulator / FIXED_DT : 1);
+  }
 
   start(config?: Partial<MatchConfig>): void {
     if (config) { this.newMatch(config); return; }
@@ -103,7 +112,7 @@ export class GameManager {
   placeCue(point: Vec2): boolean {
     if (this.paused || !this.match.state.ballInHand || !['placing','thinking'].includes(this.phase)) return false;
     if (!this.engine.placeBall('white',point,this.match.state.ballInHandZone === 'head-string' ? 'kitchen' : 'anywhere')) return false;
-    this.match.confirmPlacement(); this.phase='aiming'; this.onChange(); return true;
+    this.match.confirmPlacement(); this.phase='aiming'; this.resetPresentation(); this.onChange(); return true;
   }
   chooseBreak(option: BreakOption): void { const result=this.match.chooseBreak(option); this.applyPhysicalOutcome(result); this.cueBall=this.match.cueBall; this.phase=this.nextPhase(); this.onChange(); }
 
@@ -116,7 +125,7 @@ export class GameManager {
   }
   movePracticeBall(id: string, point: Vec2): boolean {
     if (this.match.config.mode !== 'practice' || !this.canAim || !this.engine.placeBall(id,point)) return false;
-    this.lastShot=null; this.lastOutcome=null; this.onChange(); return true;
+    this.lastShot=null; this.lastOutcome=null; this.resetPresentation(); this.onChange(); return true;
   }
   selectPracticeCue(id:'white'|'yellow'):boolean {
     if(!this.canAim||this.match.config.mode!=='practice'||!this.engine.balls.some(b=>b.id===id&&!b.pocketed))return false;
@@ -132,12 +141,18 @@ export class GameManager {
       if(this.strokeProgress>=1&&this.pending) {
         this.engine.events.length=0; this.eventOffset=0; this.shotStartTime=this.engine.time;
         if(!this.engine.strike(this.pending)){this.phase=this.replayReturn?.phase??this.nextPhase();this.replaying=false;this.pending=null;this.onChange();return;}
+        this.resetPresentation();
         if(!this.replaying)this.shotCount++; this.phase='moving'; this.onChange();
       }
     }
     if(this.phase!=='moving')return;
     this.accumulator+=Math.min(delta,.1);
-    while(this.accumulator>=FIXED_DT&&!this.engine.settled){this.engine.step(FIXED_DT);this.accumulator-=FIXED_DT;}
+    while(this.accumulator>=FIXED_DT&&!this.engine.settled){
+      // Rendering only needs the state before this frame's final scheduled substep.
+      // If physics settles sooner, the completed-shot path below presents the exact final state.
+      if(this.accumulator<2*FIXED_DT)this.presentation.capture(this.engine.balls);
+      this.engine.step(FIXED_DT);this.accumulator-=FIXED_DT;
+    }
     for(;this.eventOffset<this.engine.events.length;this.eventOffset++)this.onEvent(this.engine.events[this.eventOffset]);
     if(this.engine.settled&&this.pending&&this.before) {
       if(this.replaying&&this.replayReturn) {
@@ -151,6 +166,9 @@ export class GameManager {
       }
       this.replaying=false;this.pending=null;this.accumulator=0;this.onChange();this.onFinished();
     }
+  }
+  private resetPresentation(): void {
+    this.presentation.reset(this.engine.balls); this.presentationEngine=this.engine; this.presentationSource=this.engine.balls;
   }
   private nextPhase(): GamePhase { return this.match.state.status==='finished'?'finished':this.match.state.pendingChoice?'choosing':this.match.state.ballInHand?'placing':'aiming'; }
   private clearShot(): void { this.pending=null;this.before=null;this.accumulator=0;this.lastShot=null;this.lastOutcome=null;this.shotCount=0;this.replaying=false;this.replayReturn=null;this.strokeProgress=0;this.meter.cancel();this.tip={x:0,y:0};this.calledBall=undefined;this.calledPocket=undefined;this.safety=false;this.aiShot=null; }

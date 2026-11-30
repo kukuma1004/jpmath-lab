@@ -4,6 +4,7 @@ import type { BallState, TableConfig, Vec2 } from '../physics/types';
 import { MaterialKit, ballTexture, poolBallTexture } from './MaterialKit';
 import { createTable, createCue, createRoom } from './TableFactory';
 import { disposeModel } from './Geometry';
+import { AimGuide } from './AimGuide';
 
 type CameraMode = 'top' | 'cue';
 const DEFAULT_TABLE: TableConfig = { width: 2.84, height: 1.42, ballRadius: .03075, ballMass: .21 };
@@ -16,10 +17,12 @@ export class SceneManager {
   private readonly materials = new MaterialKit();
   private readonly balls = new Map<string, THREE.Mesh>();
   private readonly shadows = new Map<string, THREE.Mesh>();
+  private readonly activeBallIds = new Set<string>();
   private ballGeometry: THREE.SphereGeometry;
   private tableRoot: THREE.Group;
   private tableSignature: string;
   private readonly shadowGeometry = new THREE.PlaneGeometry(1, 1);
+  private readonly shadowMaterial = new THREE.MeshBasicMaterial({ map: this.materials.shadowMap, transparent: true, depthWrite: false, opacity: .82 });
   private readonly ballMaterials: Record<string, THREE.MeshPhysicalMaterial>;
   private readonly poolOrientation = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   private readonly lastPocketed = new Map<string, boolean>();
@@ -33,7 +36,14 @@ export class SceneManager {
   private calledPocketId: string | null = null;
   private paused = false;
   private readonly cue: THREE.Group;
-  private readonly guide = new THREE.Group();
+  private readonly guide = new AimGuide();
+  private readonly ballHints = new Map<string, THREE.Mesh>();
+  private readonly hintedBallIds = new Set<string>();
+  private hintedSelectedId: string | null = null;
+  private readonly legalHintGeometry = this.createHintGeometry();
+  private readonly selectedHintGeometry = new THREE.RingGeometry(1.48, 1.57, 48);
+  private readonly legalHintMaterial = new THREE.MeshBasicMaterial({ color: 0xc4d5cf, transparent: true, opacity: .5, depthWrite: false });
+  private readonly selectedHintMaterial = new THREE.MeshBasicMaterial({ color: 0xf1c777, transparent: true, opacity: .88, depthWrite: false });
   private readonly ring: THREE.Mesh;
   private readonly keyLight: THREE.SpotLight;
   private readonly environmentTarget: THREE.WebGLRenderTarget;
@@ -41,6 +51,8 @@ export class SceneManager {
   private readonly raycaster = new THREE.Raycaster();
   private readonly tablePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly hitPoint = new THREE.Vector3();
+  private readonly pickSphere = new THREE.Sphere();
+  private readonly projectedPoint = new THREE.Vector3();
   private readonly cameraTarget = new THREE.Vector3();
   private readonly desiredTarget = new THREE.Vector3();
   private readonly desiredPosition = new THREE.Vector3();
@@ -62,6 +74,7 @@ export class SceneManager {
   private orbitElevation = 0;
   private width = 1;
   private height = 1;
+  private portraitViewport = false;
   private quality: 'low' | 'high' = 'high';
   private transitioning = true;
   private disposed = false;
@@ -69,7 +82,7 @@ export class SceneManager {
   private frameTimeMs = 0;
 
   constructor(private readonly canvas: HTMLCanvasElement, private table: TableConfig = DEFAULT_TABLE) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1;
@@ -145,7 +158,9 @@ export class SceneManager {
     this.table = table; this.tableSignature = signature;
     this.tableRoot = createTable(table, this.materials); this.scene.add(this.tableRoot);
     for (const mesh of this.balls.values()) this.scene.remove(mesh);
-    for (const shadow of this.shadows.values()) { this.scene.remove(shadow); (shadow.material as THREE.Material).dispose(); }
+    for (const shadow of this.shadows.values()) this.scene.remove(shadow);
+    for (const hint of this.ballHints.values()) this.scene.remove(hint);
+    this.ballHints.clear(); this.hintedBallIds.clear(); this.hintedSelectedId = null;
     this.balls.clear(); this.shadows.clear(); this.lastPocketed.clear(); this.pocketFalls.clear();
     this.ballGeometry.dispose(); this.ballGeometry = new THREE.SphereGeometry(table.ballRadius, 40, 28);
     this.ring.geometry.dispose(); this.ring.geometry = new THREE.RingGeometry(table.ballRadius * 1.3, table.ballRadius * 1.35, 48);
@@ -176,13 +191,15 @@ export class SceneManager {
     this.calledPocketMarker.rotation.y = Math.atan2(pocket.x, pocket.z) + Math.PI;
   }
 
-  sync(states: BallState[]) {
-    const active = new Set(states.map(ball => ball.id));
-    for (const [id, mesh] of this.balls) if (!active.has(id)) {
+  sync(states: readonly BallState[]) {
+    this.activeBallIds.clear();
+    for (const ball of states) this.activeBallIds.add(ball.id);
+    for (const [id, mesh] of this.balls) if (!this.activeBallIds.has(id)) {
       this.scene.remove(mesh); this.balls.delete(id);
       this.lastPocketed.delete(id); this.pocketFalls.delete(id);
       const shadow = this.shadows.get(id);
-      if (shadow) { this.scene.remove(shadow); (shadow.material as THREE.Material).dispose(); this.shadows.delete(id); }
+      if (shadow) { this.scene.remove(shadow); this.shadows.delete(id); }
+      const hint = this.ballHints.get(id); if (hint) { this.scene.remove(hint); this.ballHints.delete(id); }
     }
     for (const ball of states) {
       let mesh = this.balls.get(ball.id);
@@ -190,12 +207,14 @@ export class SceneManager {
         mesh = new THREE.Mesh(this.ballGeometry, this.materialForBall(ball));
         mesh.name = `ball-${ball.id}`; mesh.castShadow = true; mesh.receiveShadow = true;
         this.balls.set(ball.id, mesh); this.scene.add(mesh);
-        const shadow = new THREE.Mesh(this.shadowGeometry,
-          new THREE.MeshBasicMaterial({ map: this.materials.shadowMap, transparent: true, depthWrite: false, opacity: .82 }));
+        const shadow = new THREE.Mesh(this.shadowGeometry, this.shadowMaterial);
         shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(this.table.ballRadius * 3.3);
         shadow.position.y = .0014; this.shadows.set(ball.id, shadow); this.scene.add(shadow);
       }
-      mesh.material = this.materialForBall(ball);
+      if (mesh.userData.ballColor !== ball.color || mesh.userData.ballNumber !== ball.number) {
+        mesh.material = this.materialForBall(ball);
+        mesh.userData.ballColor = ball.color; mesh.userData.ballNumber = ball.number;
+      }
       mesh.quaternion.set(ball.orientation.x, ball.orientation.y, ball.orientation.z, ball.orientation.w);
       if (ball.color === 'pool') mesh.quaternion.multiply(this.poolOrientation);
       const previousPocketed = this.lastPocketed.get(ball.id);
@@ -217,11 +236,12 @@ export class SceneManager {
       }
       this.lastPocketed.set(ball.id, !!ball.pocketed);
     }
+    this.updateBallHints();
     this.updateCue();
   }
 
   setAim(ballId: string, angle: number, power: number, tip: { x: number; y: number }) {
-    this.selectedId = ballId; this.angle = angle; this.power = power; this.tip = { ...tip };
+    this.selectedId = ballId; this.angle = angle; this.power = power; this.tip.x = tip.x; this.tip.y = tip.y;
     const ball = this.balls.get(ballId); if (ball) this.selectedPosition.copy(ball.position);
     this.updateCue();
   }
@@ -237,21 +257,12 @@ export class SceneManager {
 
   setStroke(progress: number | null) { this.stroke = progress; this.updateCue(); }
 
-  setGuide(points: Vec2[], secondary: Vec2[][] = []) {
-    for (const child of [...this.guide.children]) {
-      this.guide.remove(child);
-      const line = child as THREE.Line; line.geometry.dispose(); (line.material as THREE.Material).dispose();
-    }
-    const line = (path: Vec2[], color: number, opacity: number, dashed: boolean) => {
-      if (path.length < 2) return;
-      const geometry = new THREE.BufferGeometry().setFromPoints(path.map(point => new THREE.Vector3(point.x, .005, point.z)));
-      const material = dashed
-        ? new THREE.LineDashedMaterial({ color, dashSize: .025, gapSize: .025, transparent: true, opacity, depthWrite: false })
-        : new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false });
-      const mesh = new THREE.Line(geometry, material); mesh.computeLineDistances(); this.guide.add(mesh);
-    };
-    line(points, 0xe7be61, .68, true);
-    secondary.forEach(path => line(path, 0xcbd6d2, .46, true));
+  setGuide(points: readonly Vec2[], secondary: readonly (readonly Vec2[])[] = []) { this.guide.setPaths(points, secondary); }
+
+  /** Legal IDs and the selected call are supplied by the rule-owning UI. */
+  setBallHints(ids: readonly string[], selectedId: string | null = null) {
+    this.hintedBallIds.clear(); for (const id of ids) this.hintedBallIds.add(id);
+    this.hintedSelectedId = selectedId; this.updateBallHints();
   }
 
   update(dt: number) {
@@ -278,6 +289,9 @@ export class SceneManager {
 
   resize(width: number, height: number) {
     this.width = Math.max(1, width); this.height = Math.max(1, height);
+    // Control panels can change the canvas aspect without changing how the device is held.
+    const viewport = this.canvas.ownerDocument.defaultView;
+    this.portraitViewport = viewport ? viewport.innerWidth < viewport.innerHeight : this.width < this.height;
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.quality === 'low' ? 1 : width < 700 ? 1.5 : 2));
     this.renderer.setSize(this.width, this.height, false);
     this.camera.aspect = this.width / this.height; this.camera.updateProjectionMatrix(); this.transitioning = true;
@@ -311,6 +325,35 @@ export class SceneManager {
     return { x: this.hitPoint.x, z: this.hitPoint.z };
   }
 
+  pickBall(clientX: number, clientY: number, ids?: readonly string[]): string | null {
+    const bounds = this.canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height || clientX < bounds.left || clientX > bounds.right || clientY < bounds.top || clientY > bounds.bottom) return null;
+    this.pointer.set((clientX - bounds.left) / bounds.width * 2 - 1, -(clientY - bounds.top) / bounds.height * 2 + 1);
+    this.camera.updateMatrixWorld(); this.raycaster.setFromCamera(this.pointer, this.camera);
+    this.pickSphere.radius = this.table.ballRadius * 1.4;
+    let selected: string | null = null, nearest = Infinity;
+    for (const [id, mesh] of this.balls) {
+      if (!mesh.visible || this.lastPocketed.get(id) || (ids && !ids.includes(id))) continue;
+      this.pickSphere.center.copy(mesh.position);
+      if (!this.raycaster.ray.intersectSphere(this.pickSphere, this.hitPoint)) continue;
+      const distance = this.raycaster.ray.origin.distanceToSquared(this.hitPoint);
+      if (distance < nearest) { selected = id; nearest = distance; }
+    }
+    return selected;
+  }
+
+  projectBall(id: string): { x: number; y: number } | null {
+    const ball = this.balls.get(id);
+    if (!ball?.visible || this.lastPocketed.get(id)) return null;
+    this.projectedPoint.copy(ball.position); return this.projectPoint();
+  }
+
+  projectPocket(id: string): { x: number; y: number } | null {
+    const pocket = this.table.pockets?.find(value => value.id === id);
+    if (!pocket) return null;
+    this.projectedPoint.set(pocket.x, .078, pocket.z); return this.projectPoint();
+  }
+
   diagnostics() {
     const { render, memory, programs } = this.renderer.info;
     const gl = this.renderer.getContext();
@@ -326,12 +369,20 @@ export class SceneManager {
       tableKind: this.table.kind ?? 'carom', visibleBalls: [...this.balls.values()].filter(mesh => mesh.visible).length,
       pockets: this.table.pockets?.length ?? 0, pocketFalls: [...this.pocketFalls.values()].filter(fall => fall.elapsed < .5).length,
       calledPocket: this.calledPocketId, placementVisible: this.placement.visible, zoom: this.zoomFactor,
+      preserveDrawingBuffer: gl.getContextAttributes()?.preserveDrawingBuffer ?? false,
+      guidePaths: this.guide.children.length, ballHints: [...this.ballHints.values()].filter(mesh => mesh.visible).length,
+      tableOrientation: this.portraitViewport ? 'portrait' : 'landscape',
     };
   }
 
   dispose() {
     this.disposed = true;
+    this.scene.remove(this.guide); this.guide.dispose();
     const geometries = new Set<THREE.BufferGeometry>(), materials = new Set<THREE.Material>(), textures = new Set<THREE.Texture>();
+    geometries.add(this.ballGeometry); geometries.add(this.shadowGeometry);
+    geometries.add(this.legalHintGeometry); geometries.add(this.selectedHintGeometry);
+    materials.add(this.shadowMaterial); materials.add(this.legalHintMaterial); materials.add(this.selectedHintMaterial);
+    for (const material of Object.values(this.ballMaterials)) { materials.add(material); if (material.map) textures.add(material.map); }
     this.scene.traverse(object => {
       if (!(object instanceof THREE.Mesh || object instanceof THREE.Line)) return;
       geometries.add(object.geometry);
@@ -342,8 +393,46 @@ export class SceneManager {
     });
     geometries.forEach(geometry => geometry.dispose()); materials.forEach(material => material.dispose()); textures.forEach(texture => texture.dispose());
     this.materials.dispose(); this.environmentTarget.dispose(); this.keyLight.shadow.dispose(); this.renderer.dispose();
-    for (const material of Object.values(this.ballMaterials)) { material.map?.dispose(); material.dispose(); }
-    this.balls.clear(); this.shadows.clear(); this.lastPocketed.clear(); this.pocketFalls.clear();
+    this.balls.clear(); this.shadows.clear(); this.lastPocketed.clear(); this.pocketFalls.clear(); this.ballHints.clear(); this.hintedBallIds.clear();
+  }
+
+  private projectPoint(): { x: number; y: number } | null {
+    this.camera.updateMatrixWorld(); this.projectedPoint.project(this.camera);
+    if (this.projectedPoint.z < -1 || this.projectedPoint.z > 1) return null;
+    const bounds = this.canvas.getBoundingClientRect();
+    return { x: bounds.left + (this.projectedPoint.x + 1) * bounds.width / 2,
+      y: bounds.top + (1 - this.projectedPoint.y) * bounds.height / 2 };
+  }
+
+  private updateBallHints() {
+    for (const [id, hint] of this.ballHints) hint.visible = this.hintedBallIds.has(id) && !!this.balls.get(id)?.visible && !this.lastPocketed.get(id);
+    for (const id of this.hintedBallIds) {
+      const ball = this.balls.get(id);
+      if (!ball?.visible || this.lastPocketed.get(id)) continue;
+      const selected = id === this.hintedSelectedId;
+      let hint = this.ballHints.get(id);
+      if (!hint) {
+        hint = new THREE.Mesh(selected ? this.selectedHintGeometry : this.legalHintGeometry,
+          selected ? this.selectedHintMaterial : this.legalHintMaterial);
+        hint.rotation.x = -Math.PI / 2; hint.scale.setScalar(this.table.ballRadius);
+        hint.name = `ball-hint-${id}`; this.ballHints.set(id, hint); this.scene.add(hint);
+      }
+      hint.geometry = selected ? this.selectedHintGeometry : this.legalHintGeometry;
+      hint.material = selected ? this.selectedHintMaterial : this.legalHintMaterial;
+      hint.position.set(ball.position.x, .006, ball.position.z); hint.visible = true;
+    }
+  }
+
+  private createHintGeometry() {
+    const positions: number[] = [];
+    for (let arc = 0; arc < 4; arc++) for (let step = 0; step < 8; step++) {
+      const a = arc * Math.PI / 2 + .12 + step / 8 * (Math.PI / 2 - .24);
+      const b = arc * Math.PI / 2 + .12 + (step + 1) / 8 * (Math.PI / 2 - .24);
+      positions.push(Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0, Math.cos(a) * 1.52, Math.sin(a) * 1.52, 0,
+        Math.cos(b) * 1.52, Math.sin(b) * 1.52, 0, Math.cos(a) * 1.45, Math.sin(a) * 1.45, 0,
+        Math.cos(b) * 1.52, Math.sin(b) * 1.52, 0, Math.cos(b) * 1.45, Math.sin(b) * 1.45, 0);
+    }
+    return new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   }
 
   private materialForBall(ball: BallState) {
@@ -389,7 +478,7 @@ export class SceneManager {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
       const elevation = THREE.MathUtils.clamp(1.12 + this.orbitElevation, .73, 1.5);
       // Portrait rotates the table's long axis into screen height instead of shrinking all balls.
-      const portrait = aspect < 1.1;
+      const portrait = this.portraitViewport;
       const halfAcross = (portrait ? this.table.height + .65 : this.table.width + .65) / 2;
       const halfAlong = (portrait ? this.table.width + .65 : this.table.height + .65) / 2;
       // Include the nearer edge's perspective enlargement; fitting only a flat projected

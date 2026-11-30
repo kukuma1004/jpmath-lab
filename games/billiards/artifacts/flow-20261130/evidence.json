@@ -1,0 +1,47 @@
+{
+  "artifacts": [
+    "../artifacts/flow-20261130/play-final/result.json",
+    "../artifacts/flow-20261130/regression/result.json",
+    "../artifacts/flow-20261130/baseline-confirmed/performance.json",
+    "../artifacts/flow-20261130/after-confirmed/performance.json"
+  ],
+  "runId": "billiards-flow-20261130-final",
+  "version": 1,
+  "captures": [
+    {
+      "mode": "desktop",
+      "state": "active-play",
+      "report": "../artifacts/flow-20261130/visual/desktop-moving.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "easy-pool",
+      "report": "../artifacts/flow-20261130/visual/desktop-easy.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "eight-choice",
+      "report": "../artifacts/flow-20261130/visual/desktop-eight.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "active-play",
+      "report": "../artifacts/flow-20261130/visual/mobile-moving.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "easy-pool",
+      "report": "../artifacts/flow-20261130/visual/mobile-easy.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "eight-choice",
+      "report": "../artifacts/flow-20261130/visual/mobile-eight.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "cue-view",
+      "report": "../artifacts/flow-20261130/visual/mobile-cue.json"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+/* Player-facing flow: target → aim → strength → shot. Existing table art stays intact. */
+.menu-pool-note{margin:12px 0;color:#d2ddcf;font-size:12px;line-height:1.7;border-left:2px solid var(--gold);padding:0 12px;max-width:440px}
+.quick-settings:has(#profile-label:not([hidden])){grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+.pool-guide{border-top:1px solid #d6b77c35;padding-top:12px;display:grid;gap:8px;min-width:0;grid-column:1/-1}
+.pool-guide-heading{display:flex;gap:9px;align-items:center;min-width:0}
+.pool-guide-heading>div{flex:1;min-width:0}.pool-guide-heading small{font-size:9px;letter-spacing:.8px;color:var(--gold);line-height:1.6}
+.pool-guide h3{font-size:14px;line-height:1.45;font-weight:500;margin:0;color:#eee8d5}.pool-guide p{font-size:11px;line-height:1.6;color:#acbfba;margin:0}
+#pool-remaining{font-size:11px;color:#d9c69a;white-space:nowrap;font-variant-numeric:tabular-nums}
+.group-symbol{flex:none;width:30px;height:30px;border:1px solid #d6b77c55;display:grid;place-items:center;border-radius:50%;color:#e3c27e;font-size:22px}.group-symbol.stripe{background:linear-gradient(0deg,transparent 30%,#eee5cf44 30%,#eee5cf44 70%,transparent 70%)}
+.pool-targets{display:flex;gap:3px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#486363 transparent;min-width:0;max-width:100%;padding:0 0 2px}
+.ball-choice{background:transparent;border:1px solid transparent;padding:5px;width:44px;min-width:44px;height:44px;min-height:44px;display:grid;place-items:center;border-radius:5px}
+.ball-choice[aria-pressed=true]{border-color:var(--gold);background:#d6b77c17}.ball-choice:disabled{opacity:.6}
+.ball-face{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ball-color);box-shadow:inset -3px -4px 7px #0005,inset 3px 3px 5px #fff5,0 2px 3px #0005;border:1px solid #ffffff2e}
+.stripe .ball-face{background:linear-gradient(0deg,#f5eee0 0 24%,var(--ball-color) 25% 75%,#f5eee0 76%)}
+.ball-face i{font-size:10px;font-style:normal;line-height:16px;text-align:center;width:16px;height:16px;border-radius:50%;background:#f5efdf;color:#223033;font-weight:700}
+.pocket-choice{display:grid;gap:6px}.pocket-choice>span{font-size:11px;color:#d6c99f}.pocket-buttons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+.pocket-buttons button{height:44px;min-height:44px;padding:4px;border:1px solid #68857f66;background:#142528;color:#a6beb6;font-weight:600}
+.pocket-buttons button[aria-pressed=true]{background:var(--gold);color:#152526;border-color:var(--gold)}
+.pocket-hotspots{position:absolute;inset:0;z-index:3;pointer-events:none}
+.pocket-hotspots button{position:absolute;pointer-events:auto;width:44px;height:44px;min-height:44px;transform:translate(-50%,-50%);padding:0;border:0;border-radius:50%;background:transparent;color:#e8d49d;font-size:12px;box-shadow:none;isolation:isolate}
+.pocket-hotspots button::before{content:'';position:absolute;inset:9px;z-index:-1;border:1px solid #e4cb8b99;border-radius:50%;background:#102325e6}
+.pocket-hotspots button:hover:not(:disabled){background:transparent}.pocket-hotspots button[aria-pressed=true]{background:transparent;color:#142528}
+.pocket-hotspots button[aria-pressed=true]::before{background:#dfc17f;border-color:#dfc17f}
+.pocket-hotspots button:active{transform:translate(-50%,-50%)}
+.cue-console:has(#pool-guide:not([hidden])){gap:14px}.cue-console:has(#pool-guide:not([hidden])) #console-footnote{display:none}
+.power-section #power-value{min-width:65px;text-align:right}
+@media(max-width:900px) and (orientation:portrait){
+ .menu-pool-note{font-size:11px;margin:9px 0;line-height:1.55}
+ .cue-console:has(#pool-guide:not([hidden])){gap:4px 12px}
+ .pool-guide{padding-top:5px;gap:3px}.pool-guide-heading small{font-size:8px}.pool-guide h3{font-size:12px}.pool-guide p{font-size:10px;line-height:1.45}
+ .group-symbol{width:25px;height:25px;font-size:18px}.pool-guide-heading{gap:7px}
+ .ball-choice{padding:6px}.ball-face{width:26px;height:26px}.pool-targets{padding:0;gap:2px}
+ .pocket-choice{gap:3px}.pocket-choice>span{font-size:10px}.pocket-buttons button{padding:2px;height:40px;min-height:40px}
+ .cue-console:has(#pool-guide:not([hidden])) .console-heading{min-height:28px}
+ .table-head #shot-banner{font-size:10px;line-height:1.5}
+ .pool-guide:has(.pocket-choice:not([hidden])) #pool-detail{display:none}
+}
+@media(max-height:570px) and (orientation:landscape){
+ .cue-console:has(#pool-guide:not([hidden])){gap:5px;padding:7px 10px}
+ .pool-guide{gap:2px;padding-top:3px}.pool-guide-heading small{font-size:7px}.pool-guide h3{font-size:10px}.pool-guide p{font-size:8px;line-height:1.3}
+ .group-symbol{width:22px;height:22px;font-size:15px}#pool-remaining{font-size:9px}.pool-guide-heading{gap:4px}
+ .pool-targets{gap:1px}.ball-choice{width:34px;min-width:34px;height:36px;min-height:36px;padding:4px}.ball-face{width:23px;height:23px}
+ .pool-guide:has(.pocket-choice:not([hidden])) .pool-targets{display:none}.pocket-choice>span{font-size:8px}.pocket-buttons button{height:30px;min-height:30px;font-size:10px;padding:1px}
+ .cue-console:has(#pool-guide:not([hidden])) .power-section{display:grid;grid-template-columns:42px 1fr;align-items:center;gap:4px}
+ .cue-console:has(#pool-guide:not([hidden])) .section-label h3,.cue-console:has(#pool-guide:not([hidden])) #power-hint,.cue-console:has(#pool-guide:not([hidden])) .power-ticks{display:none}
+ .cue-console:has(#pool-guide:not([hidden])) #power-value{font-size:17px;min-width:38px}.cue-console:has(#pool-guide:not([hidden])) .strike-area{margin-top:0}
+ .cue-console:has(#pool-guide:not([hidden])) .secondary-actions{padding-top:1px}.cue-console:has(#pool-guide:not([hidden])) .secondary-actions button{min-height:29px}
+}

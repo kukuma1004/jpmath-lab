@@ -11,3 +11,7 @@ artifacts/control-debug.png
 artifacts/**/failure.json
 
 .dream-loop/
+
+artifacts/flow-20261130/baseline/
+artifacts/flow-20261130/after/
+artifacts/flow-20261130/play/
