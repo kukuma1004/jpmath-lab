@@ -304,11 +304,12 @@ export class BattleScene extends Phaser.Scene {
     const x0 = Math.min(...fs.map((f) => f.x)), x1 = Math.max(...fs.map((f) => f.x));
     const y0 = Math.min(...fs.map((f) => f.y)), y1 = Math.max(...fs.map((f) => f.y));
     const map = this.battle.cfg.mapId;
-    if (this.camMode === 'all' || map === 'windrift' || (map === 'quarry' && !this.battle.cfg.starterMatch)) {
+    if (this.camMode === 'all' || map === 'windgate' || map === 'windrift' || (map === 'quarry' && !this.battle.cfg.starterMatch)) {
       const ringOut = mapDef(map).ringOutY;
+      const fieldTop = map === 'windgate' ? Math.min(y0, 300) : y0;
       const fieldBottom = Math.max(y1 + 85, ringOut ?? y1 + 180);
-      const z = Math.min(this.app.viewWidth / (WORLD_W + 48), VIEW_H / (fieldBottom - y0 + 230));
-      return { x: WORLD_W / 2, y: (y0 + fieldBottom - 125) / 2, z };
+      const z = Math.min(this.app.viewWidth / (WORLD_W + 48), VIEW_H / (fieldBottom - fieldTop + 230));
+      return { x: WORLD_W / 2, y: (fieldTop + fieldBottom - 125) / 2, z };
     }
     const z = Phaser.Math.Clamp(Math.min(this.app.viewWidth / (x1 - x0 + 430), VIEW_H / (y1 - y0 + 440)), this.minZoom(), 1);
     return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 - 80, z };
@@ -934,6 +935,7 @@ export class BattleScene extends Phaser.Scene {
     const terrainChanged = b.terrain.dirty.length > 0;
     const tileLimit = this.app.touchGraphics ? 3 : this.app.settings.quality === 'low' ? 6 : 12;
     this.terrainView.flush(tileLimit, this.online || this.app.touchGraphics ? 3 : Infinity);
+    this.terrainView.updateWindFlags(b.wind);
     this.bodies.sync(b, this.t);
     for (const p of b.projectiles) audio.whistleUpdate(p.id, p.vy);
     const showArrow = b.isPlayerPhase() || b.phase === 'TURN_START';
@@ -962,6 +964,7 @@ export class BattleScene extends Phaser.Scene {
       : b.clouds.some((c) => (c.turns[b.current] ?? 0) > 0 && b.inCloud(b.cur, c)) ? '독무 속! 다음 자기 차례가 오기 전에 구름 밖으로 움직이세요'
       : previousShot || (
         b.isPlayerPhase() && b.cur.charId === 'driller' && b.cur.slot === 1 ? '철편 세 발로 조준선과 양옆을 함께 맞힙니다 · 드러난 상대를 노리세요'
+      : b.isPlayerPhase() && b.cfg.mapId === 'windgate' ? '돌기둥 위로 고각 사격 · 두 차례마다 바람 반전'
       : b.isPlayerPhase() && b.cfg.mapId === 'windrift' ? '협곡 너머로 장거리 포격 · 맞은편 발판을 끊으면 낙사'
       : b.isPlayerPhase() && b.cfg.mapId === 'bridge' ? '다리를 끊어 상대를 추락시키세요'
       : b.isPlayerPhase() && b.cfg.mapId === 'quarry' && b.cur.charId === 'driller' ? '발판 윗면에 맞혀 밑면까지 절단 · 상대 발밑과 지지점 사이를 노리세요'

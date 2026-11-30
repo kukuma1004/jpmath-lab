@@ -18,6 +18,7 @@ export interface MapDef {
   spawn: [number, number]; // 1P가 설 수 있는 x 범위(px). 2P는 거울 위치 근처
   spawnTiers?: readonly [readonly [number, number], readonly [number, number]];
   windBias: number; // 바람 세기 기본 치우침(0..1)
+  gustStrength?: readonly [minimum: number, maximum: number]; // 두 차례마다 반대 방향으로 부는 바람
   colors: Record<number, MatColor>;
   sky: [string, string, string];
   generate(t: Terrain, rng: Rng, seed: number): void;
@@ -457,7 +458,44 @@ const meadow: MapDef = {
   },
 };
 
-export const MAPS: MapDef[] = [quarry, windrift, bridge, sanseong, baekdu, forest, cloud, underworld, meadow];
+const windgate: MapDef = {
+  id: 'windgate', name: '쌍기둥 바람길',
+  desc: '두 돌기둥 위로 포물선을 넘겨 쏘세요. 두 차례마다 바람 방향이 바뀌니 순풍과 맞바람에 맞춰 힘을 조절하세요.',
+  features: '높은 돌기둥 · 고각 포격 · 두 차례마다 바람 반전',
+  voidBottom: false, spawn: [515, 741], spawnTiers: [[515, 547], [709, 741]],
+  windBias: 1, gustStrength: [6, 9],
+  sky: ['#4b748e', '#91c2c5', '#e8dfaa'],
+  colors: {
+    [Mat.Dirt]: { base: '#7f8970', dark: '#465447', crust: '#bdc899' },
+    [Mat.Rock]: { base: '#668185', dark: '#34494f', crust: '#c7ceae' },
+    [Mat.Bedrock]: { base: '#3d5056', dark: '#202d38' },
+    [Mat.Core]: { base: '#53666b', dark: '#293c46', crust: '#aebba5' },
+  },
+  generate(t, _rng, seed) {
+    const hills: Pt[] = [[0, 936], [290, 914], [468, 864], [615, 864], [675, 904], [744, 904],
+      [891, 945], [1018, 947], [1200, 944]];
+    const ground = surfaceNoise(seed, 6, 130);
+    fillColumns(t, x => profile(x, hills) + ground(x), (_x, y, depth) =>
+      y > WORLD_H - 35 ? Mat.Bedrock : depth < 35 ? Mat.Dirt : Mat.Rock,
+    0, WORLD_W / 2 - CELL);
+
+    // A durable stone spine holds the obstacle while the stepped outer rock can break away.
+    const cliffs: Pt[] = [[954, 946], [982, 782], [1009, 724], [1024, 552], [1045, 477],
+      [1059, 381], [1072, 343], [1108, 343], [1128, 398], [1144, 520], [1163, 697], [1181, 944]];
+    const cliffNoise = surfaceNoise(seed + 11, 9, 45);
+    fillColumns(t, x => profile(x, cliffs) + cliffNoise(x), (x, y) => {
+      if (y >= 955) return Mat.Empty;
+      const back = (y - 360) * .12;
+      return y >= 364 && x >= 1072 - back && x <= 1108 + back ? Mat.Core : Mat.Rock;
+    }, 954, 1180, () => 954);
+    // Extend the two structural spines into the bed below their foot.
+    rect(t, 1038, 929, 1142, WORLD_H - 36, Mat.Core);
+  },
+};
+
+// The index order is part of the online invite's deterministic map choice.
+export const RANKED_MAPS: readonly MapDef[] = [quarry, windrift, bridge, sanseong, baekdu, forest, cloud, underworld, meadow];
+export const MAPS: readonly MapDef[] = [...RANKED_MAPS, windgate];
 
 export function mapDef(id: string): MapDef {
   const m = MAPS.find((x) => x.id === id);

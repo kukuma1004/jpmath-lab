@@ -34,6 +34,7 @@ const FIELD_LIGHT: Record<string, FieldLight> = {
   bridge: [0xffefd9, 0xdceff1, 0xc8b390, 0x3c342c, 0.50],
   quarry: [0xffe5c7, 0xe2e5ec, 0xc8ae99, 0x413530, 0.55],
   windrift: [0xffebce, 0xe3edf7, 0xd2af92, 0x49392e, 0.49],
+  windgate: [0xffefd6, 0xe0f6f4, 0xc7d3af, 0x34454a, 0.43],
 };
 
 // Prefilter painted art once so the ink and small trim hold at battlefield scale.

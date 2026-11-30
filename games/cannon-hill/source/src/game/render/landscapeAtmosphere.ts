@@ -10,6 +10,13 @@ type LightCue = readonly [
 // Coordinates follow the illustrated plates when the camera pans or crops them.
 // Each list is ordered by prominence so phones can use fewer sprites.
 const LIGHT: Record<string, readonly LightCue[]> = {
+  windgate: [
+    ['haze', .31, .45, .50, .055, 0xe0f4ee, .45, .064, .008, -.08],
+    ['haze', .71, .50, .57, .080, 0xc7eeeb, .42, .072, .009, .07],
+    ['haze', .46, .68, .74, .117, 0xb5dce4, .44, .049, .01, -.05],
+    ['haze', .74, .30, .41, .039, 0xfff4c9, .31, .039, .005, -.12],
+    ['halo', .19, .18, .31, .26, 0xffe6a7, .27],
+  ],
   underworld: [
     ['reflections', .739, .467, .175, .147, 0xff9654, .60, .005, .002],
     ['reflections', .261, .515, .116, .091, 0xffc26d, .62, .004, .002],

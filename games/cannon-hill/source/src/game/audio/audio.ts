@@ -275,7 +275,7 @@ export class AudioEngine {
       sanseong: [620, 290, 196], forest: [3200, 1300, 523],
       cloud: [1800, 4400, 988], underworld: [320, 100, 146],
       bridge: [1700, 420, 294], quarry: [980, 270, 165],
-      windrift: [650, 2700, 392],
+      windrift: [650, 2700, 392], windgate: [480, 1650, 330],
     };
     const v = stages[id];
     if (!v) return;

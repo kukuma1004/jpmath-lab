@@ -3,6 +3,7 @@ import { hash2 } from '../utils/rng';
 
 type Beds = readonly [width: number, height: number, tilt: number, light: string, face: string, shadow: string];
 const BEDS: Record<string, Beds> = {
+  windgate: [31, 47, -.08, '#d9d7ba', '#8ea4aa', '#2f454c'],
   quarry: [46, 23, -.34, '#dec7a1', '#92b4cc', '#263e56'],
   windrift: [38, 15, -.09, '#f0c692', '#a19bae', '#303449'],
   bridge: [45, 31, .61, '#d3af8d', '#a49eb5', '#3e3558'],

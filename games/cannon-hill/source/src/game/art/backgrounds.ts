@@ -19,7 +19,7 @@ export interface BgLayers {
 type Ambient = 'embers' | 'leaves' | 'fireflies' | 'clouds' | 'souls' | 'pollen' | 'dust';
 const AMBIENT: Record<string, Ambient> = {
   baekdu: 'embers', forest: 'fireflies', underworld: 'souls',
-  cloud: 'clouds', windrift: 'clouds', meadow: 'pollen', quarry: 'dust',
+  cloud: 'clouds', windrift: 'clouds', windgate: 'clouds', meadow: 'pollen', quarry: 'dust',
 };
 
 export function ambientFor(mapId: string): Ambient {

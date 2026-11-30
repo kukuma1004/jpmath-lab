@@ -5,7 +5,7 @@ import { Battle, defaultConfig } from '../combat/battle';
 import type { BattleConfig, Team } from '../combat/types';
 import { DT } from '../config/constants';
 import { CHARACTERS } from '../data/characters';
-import { MAPS } from '../data/maps';
+import { MAPS, RANKED_MAPS } from '../data/maps';
 import { firebaseProject } from './firebaseConfig';
 import { DUEL_ACCOUNT_DOMAIN, FRIEND_BALANCE_RULESET, FRIEND_BODY_HITBOX_RULESET, FRIEND_BRANCH, FRIEND_MODES, isFriendMode, OnlineError, RECONNECT_MS, ROOM_DURATION_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS, usesFastCharge, type Control, type FriendMode, type MatchSide, type OnlineRoom, type OnlineState, type Profile, type PublicRoom, type RankMode, type RatingChange, type ReplayCommand, type RoomPreview } from './protocol';
 import { FirebaseRank, resultsPath } from './firebaseRank';
@@ -192,7 +192,8 @@ export class FirebaseFriend {
         const choice=ranked?'random':String(body?.map);
         if(choice!=='random'&&!maps.has(choice))throw new OnlineError(400,'전장을 골라 주세요.');
         const bytes=crypto.getRandomValues(new Uint32Array(8));
-        const map=invite?'random':choice==='random'?MAPS[bytes[7]!%MAPS.length]!.id:choice;
+        const pool=ranked?RANKED_MAPS:MAPS;
+        const map=invite?'random':choice==='random'?pool[bytes[7]!%pool.length]!.id:choice;
         const code=Array.from(bytes.slice(0,6),n=>alphabet[n%alphabet.length]).join('');
         const mode=invite?(body?.mode==='teams'?'teams':'duel'):!ranked&&isFriendMode(body?.mode)?body.mode:'duel';
         await set(this.at('rooms/'+code+'/info'),{uid,nickname:this.nickname,char,map,seed:bytes[6]!%2147483646+1,
@@ -431,7 +432,7 @@ export class FirebaseFriend {
     const chars=room.members.map(member=>member?.char);
     const joined=Math.max(created,...room.members.map(member=>member?.joinedAt??0));
     room.config=chars.every((char):char is string=>!!char) ? defaultConfig({
-      mapId:rankInvite?MAPS[joined%MAPS.length]!.id:map,seed,chars,controllers:chars.map(()=>'human'),turnTime:25,turnLimit:0,
+      mapId:rankInvite?RANKED_MAPS[joined%RANKED_MAPS.length]!.id:map,seed,chars,controllers:chars.map(()=>'human'),turnTime:25,turnLimit:0,
       freeForAll:FRIEND_MODES[room.mode].freeForAll,legacyPoison:ruleset===undefined,legacyBalance:(ruleset??0)<FRIEND_BALANCE_RULESET,
       legacyHitbox:ruleset!==FRIEND_BODY_HITBOX_RULESET,
     }) : null;

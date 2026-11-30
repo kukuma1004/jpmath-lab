@@ -8,6 +8,7 @@ const TILE = 240;
 // Surface relief and grass can extend past the edge of the collision mask.
 const EDGE_PAD = 32;
 const CAMERA_PAD = 128; // Includes the maximum screen shake at wide zoom.
+const WIND_FLAG_X = [1090, WORLD_W - 1090] as const;
 let uid = 0;
 
 type TileView = { tex: Phaser.Textures.CanvasTexture; img: Phaser.GameObjects.Image; painted: boolean };
@@ -26,6 +27,8 @@ export class TerrainView {
   private img: ImageData;
   private id = ++uid;
   private bridgeRails: Phaser.GameObjects.Graphics | null = null;
+  private windFlags: Phaser.GameObjects.Graphics | null = null;
+  private lastFlagWind: number | undefined;
 
   constructor(private scene: Phaser.Scene, private layer: Phaser.GameObjects.Layer, public terrain: Terrain, def: MapDef, seed: number) {
     this.painter = new TerrainPainter(terrain, def, seed);
@@ -34,7 +37,33 @@ export class TerrainView {
     if(def.id==='bridge'){
       this.bridgeRails=scene.add.graphics().setDepth(9);layer.add(this.bridgeRails);this.drawBridgeRails();
     }
+    if (def.gustStrength) {
+      this.windFlags = scene.add.graphics().setDepth(11);
+      layer.add(this.windFlags);
+    }
     terrain.dirty.length = 0;
+  }
+
+  updateWindFlags(wind: number): void {
+    const flag = this.windFlags;
+    if (!flag || this.lastFlagWind === wind) return;
+    this.lastFlagWind = wind;
+    flag.clear();
+    const side = Math.sign(wind);
+    const span = 27 + Math.abs(wind) * 2;
+    for (const x of WIND_FLAG_X) {
+      const foot = this.terrain.topSurface(x);
+      if (foot < 0 || foot > 435) continue;
+      const top = foot - 46;
+      flag.lineStyle(4, 0x2a3839).lineBetween(x, top, x, foot + 1);
+      flag.fillStyle(0x594436).fillCircle(x, top, 3);
+      flag.fillStyle(0xcd914c).fillPoints([
+        { x, y: top + 4 }, { x: x + side * span, y: top + 8 },
+        { x: x + side * (span - 9), y: top + 15 }, { x: x + side * span, y: top + 23 },
+        { x, y: top + 19 },
+      ], true, true);
+      flag.lineStyle(2, 0xffdd82).lineBetween(x, top + 4, x + side * span, top + 8);
+    }
   }
 
   /** 난간은 목재 발판이 남은 곳에만 붙인다. 끊긴 다리 위에 장식이 떠 있지 않게 한다. */
@@ -146,6 +175,8 @@ export class TerrainView {
       const y0 = Math.floor((r.y0 * CELL - EDGE_PAD) / TILE), y1 = Math.floor(((r.y1 + 1) * CELL + EDGE_PAD) / TILE);
       if (this.bridgeRails && r.x0 * CELL <= 2068 && (r.x1 + 1) * CELL >= 332 &&
           r.y0 * CELL <= 690 && (r.y1 + 1) * CELL >= 600) railsChanged = true;
+      if (this.windFlags && r.y0 * CELL <= 435 && WIND_FLAG_X.some(x => x >= r.x0 * CELL && x < (r.x1 + 1) * CELL))
+        this.lastFlagWind = undefined;
       for (let ty = Math.max(0, y0); ty <= Math.min(this.rows - 1, y1); ty++)
         for (let tx = Math.max(0, x0); tx <= Math.min(this.cols - 1, x1); tx++) want.add(ty * this.cols + tx);
     }
@@ -165,6 +196,7 @@ export class TerrainView {
 
   destroy(): void {
     this.bridgeRails?.destroy();
+    this.windFlags?.destroy();
     for (const t of this.tiles.values()) {
       t.img.destroy();
       this.scene.textures.remove(t.tex.key);

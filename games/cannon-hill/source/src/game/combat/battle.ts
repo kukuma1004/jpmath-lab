@@ -116,7 +116,9 @@ export class Battle {
     for (const f of this.fighters) f.angle = this.nearestEnemy(f).x > f.x ? 50 : 130;
     // 먼저 쏠 편을 고른다(그 편의 첫 장수부터)
     this.current = cfg.starterMatch ? 0 : cfg.freeForAll ? this.rng.int(0, this.fighters.length - 1) : this.rng.next() < 0.5 ? 0 : 1;
-    this.wind = cfg.starterMatch ? 0 : Math.round(this.rng.gauss() * 6 * (0.5 + def.windBias));
+    this.wind = cfg.starterMatch ? 0 : def.gustStrength
+      ? this.rng.int(...def.gustStrength) * (this.rng.next() < .5 ? -1 : 1)
+      : Math.round(this.rng.gauss() * 6 * (0.5 + def.windBias));
     this.emit({ type: 'battleStart', first: this.current });
   }
 
@@ -409,8 +411,12 @@ export class Battle {
     const prevWind = this.wind;
     if (!first) {
       const def = mapDef(this.cfg.mapId);
-      const target = this.rng.gauss() * 10 * (0.55 + def.windBias * 0.6);
-      this.wind = Math.round(clamp(prevWind * 0.35 + target * 0.65, -10, 10));
+      if (def.gustStrength) {
+        if (this.turnNo % 2 === 1) this.wind = this.rng.int(...def.gustStrength) * (prevWind > 0 ? -1 : 1);
+      } else {
+        const target = this.rng.gauss() * 10 * (0.55 + def.windBias * 0.6);
+        this.wind = Math.round(clamp(prevWind * 0.35 + target * 0.65, -10, 10));
+      }
     }
     this.input = { move: 0, aim: 0, charge: false };
     this.setPhase('TURN_START');

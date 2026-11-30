@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { Battle, defaultConfig } from '../../source/src/game/combat/battle';
 import { DT } from '../../source/src/game/config/constants';
 import { CHARACTERS } from '../../source/src/game/data/characters';
-import { MAPS } from '../../source/src/game/data/maps';
+import { MAPS, RANKED_MAPS } from '../../source/src/game/data/maps';
 import { RECONNECT_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS, STARTING_RATING, type MatchKind, type OnlineRoom, type OnlineState, type Profile, type RatingChange } from '../../source/src/game/online/protocol';
 
 const passwordKey = promisify(scrypt);
@@ -194,7 +194,7 @@ export class OnlineAuthority {
       }
       const [opponent,pick] = waiting;
       this.queue.delete(opponent);
-      const room = this.create('ranked',opponent,pick.char,MAPS[randomInt(MAPS.length)]!.id);
+      const room = this.create('ranked',opponent,pick.char,RANKED_MAPS[randomInt(RANKED_MAPS.length)]!.id);
       this.start(room,id,char);
     }
   }
