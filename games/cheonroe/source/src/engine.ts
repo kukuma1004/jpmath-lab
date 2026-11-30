@@ -3,6 +3,7 @@ import { ENEMIES, GAUGE_MAX, GAUGE_PER_STOCK, GRAZE_R, HEIGHT, PLAYER_R, SCORE_C
   type InputIntent, type Laser, type Shot, type ShotKind, type Pickup } from './types';
 import { STAGES, bossSeconds, type BulletOpts, type Ctx } from './stages';
 import { AWAKENING_MAX, getAwakening, supportPositions } from './progression';
+import { bossContext, bossPressure } from './boss-balance';
 export { HEIGHT, TEMPO };
 
 const TAU=Math.PI*2;
@@ -82,6 +83,7 @@ export class Engine {
   private bloomTick=0;
   private pierceHits=new Map<number,Set<number>>();
   private shotEffects=new Map<number,{splash:number;cancel:number;kind:'bloom'|'strike'|'near'}>();
+  private bossCtx?:Ctx;
 
   constructor(seed=42) {
     this.seed(seed);
@@ -128,7 +130,7 @@ export class Engine {
   private beginStage(i:number):void {
     const s=this.state;s.stage=i;s.stageTime=0;s.bossActive=false;s.bossDefeated=false;s.clearTimer=0;s.transition=0;
     s.attackName='';s.bossName='';s.bossTitle='';s.bossPhases=0;s.attackTime=0;
-    this.waveIndex=0;this.pending=[];this.warned=false;this.stageHits=0;this.stageGraze=s.graze;this.stageKills=s.stats.kills;
+    this.waveIndex=0;this.pending=[];this.warned=false;this.bossCtx=undefined;this.stageHits=0;this.stageGraze=s.graze;this.stageKills=s.stats.kills;
     s.enemies=[];s.bullets=[];s.lasers=[];s.player.invulnerable=Math.max(s.player.invulnerable,2);
     const st=STAGES[i];this.event({kind:'stage',x:this.W/2,y:HEIGHT/2,value:i,text:st.name,sub:st.chapter});
   }
@@ -217,10 +219,10 @@ export class Engine {
       split:o.split??0,splitSpeed:(o.splitSpeed??0)*h,owner:o.owner?.id};
     s.bullets.push(b);return b;
   }
-  private laser(x:number,y:number,a:number,o:{length?:number;width?:number;warn?:number;life?:number;color?:string;spin?:number;owner?:Enemy}):Laser {
+  private laser(x:number,y:number,a:number,o:{length?:number;width?:number;warn?:number;life?:number;color?:string;spin?:number;owner?:Enemy;guide?:Laser['guide']}):Laser {
     const story=this.state.difficulty==='story';
     const l:Laser={id:this.nextId++,x,y,angle:a,length:o.length??2400,width:o.width??44,warn:(o.warn??1)*(story?1.25:1),life:o.life??1.2,age:0,
-      color:o.color??'#ff4767',spin:(o.spin??0)*(story?.8:1),owner:o.owner?.id,ox:o.owner?x-o.owner.x:0,oy:o.owner?y-o.owner.y:0,grazeTick:0};
+      color:o.color??'#ff4767',spin:(o.spin??0)*(story?.8:1),owner:o.owner?.id,ox:o.owner?x-o.owner.x:0,oy:o.owner?y-o.owner.y:0,grazeTick:0,guide:o.guide?{...o.guide}:undefined};
     this.state.lasers.push(l);return l;
   }
   private drop(kind:Pickup['kind'],x:number,y:number,magnet=false):void {
@@ -554,8 +556,8 @@ export class Engine {
     if(e.shield>0){e.shield-=g;return;}
     const phase=def.phases[e.phase],atk=phase.attacks[e.attack%phase.attacks.length];
     const t0=e.attackTime,t1=t0+g;e.attackTime=t1;s.attackTime=t1;
-    const every=(period:number,offset=0)=>{const f=(x:number)=>x<offset?-1:Math.floor((x-offset)/period);return Math.max(0,f(t1)-f(t0));};
-    atk.run(e,this.ctx,t1,every);
+    const every=(period:number,offset=0)=>{period/=bossPressure(s.stage).rate;const f=(x:number)=>x<offset?-1:Math.floor((x-offset)/period);return Math.max(0,f(t1)-f(t0));};
+    atk.run(e,this.bossCtx??=bossContext(this.ctx,s.stage),t1,every);
     if(t1>=atk.dur) {
       e.attack=(e.attack+1)%phase.attacks.length;e.attackTime=0;
       const next=phase.attacks[e.attack];s.attackName=next.name;s.attackTime=0;

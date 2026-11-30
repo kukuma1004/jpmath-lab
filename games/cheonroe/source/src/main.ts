@@ -325,7 +325,7 @@ if(qaMode){
   };
   win.__THREE_GAME_TEST_HOOKS__={
     seed:(n:number)=>engine.seed(n),
-    async setState(name:string,opts:{hero?:HeroId;stage?:number;awakening?:number;power?:number;seconds?:number}={}){
+    async setState(name:string,opts:{hero?:HeroId;stage?:number;awakening?:number;power?:number;seconds?:number;bossPhase?:number;bossAttack?:number}={}){
       while(!ready)await new Promise(r=>setTimeout(r,40));
       screenshotPaused=false;
       if(name==='menu'){menu();return{state:name};}
@@ -334,6 +334,14 @@ if(qaMode){
       if(opts.awakening!==undefined)engine.state.player.awakening=Math.max(1,Math.min(8,opts.awakening));
       if(opts.power!==undefined)engine.state.player.power=Math.max(1,Math.min(4,opts.power));
       advance(opts.seconds??(name.startsWith('boss')?STAGES[stage].bossAt/TEMPO+5:16),{},true);
+      if(opts.bossPhase!==undefined){
+        const b=engine.state.enemies.find(e=>e.boss);
+        if(!b)throw Error('Boss inspection requires a spawned boss');
+        const phases=engine.stageDef.boss.phases,phase=Math.max(0,Math.min(phases.length-1,opts.bossPhase|0));
+        b.phase=phase;b.attack=Math.max(0,Math.min(phases[phase].attacks.length-1,opts.bossAttack??0));b.attackTime=0;b.shield=0;
+        b.hp=b.maxHp*((phase===0?1:phases[phase-1].until)+phases[phase].until)/2;
+        engine.state.attackName=phases[phase].attacks[b.attack].name;$('attack-name').textContent=engine.state.attackName;engine.state.attackTime=0;engine.state.bullets=[];engine.state.shots=[];engine.state.lasers=[];
+      }
       if(name==='boss-phase2'||name==='boss-phase3'){const boss=engine.state.enemies.find(e=>e.boss)!;boss.hp=boss.maxHp*(name==='boss-phase2'?.6:.3)+1;advance(.1,{},true);boss.hp-=2;engine.state.shots.push({id:9e6,kind:'shot',x:boss.x,y:boss.y,vx:1,vy:0,r:200,damage:1,age:0,life:1,pierce:false});advance(2.5,{},true);}
       if(name.startsWith('ultimate-')){engine.state.player.gauge=300;engine.step(1/120,{x:0,y:0,focus:false,charge:false,ultimate:true,dash:false});for(const e of engine.state.events.splice(0))onEvent(e);}
       if(name==='paused')togglePause();

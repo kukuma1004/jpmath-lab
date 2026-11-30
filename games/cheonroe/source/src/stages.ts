@@ -1,4 +1,4 @@
-import { ENEMIES, type BulletStyle, type Enemy, type EnemyKind, type EnemyPath, type FirePattern, type Laser, type Bullet } from './types';
+import { ENEMIES, type BulletStyle, type Enemy, type EnemyKind, type EnemyPath, type FirePattern, type Laser, type Bullet, type LaserGuide } from './types';
 import { authoredChapter as makeEncounterWaves, ENCOUNTER_BOSS_AT } from './encounters';
 export { STAGE_TACTICS } from './encounters';
 
@@ -12,7 +12,7 @@ export interface Ctx {
   bullet(x:number,y:number,angle:number,speed:number,o?:BulletOpts):Bullet|undefined;
   ring(x:number,y:number,n:number,speed:number,o?:BulletOpts&{offset?:number;gap?:number;gapAt?:number}):void;
   fan(x:number,y:number,angle:number,n:number,spread:number,speed:number,o?:BulletOpts):void;
-  laser(x:number,y:number,angle:number,o:{length?:number;width?:number;warn?:number;life?:number;color?:string;spin?:number;owner?:Enemy}):Laser;
+  laser(x:number,y:number,angle:number,o:{length?:number;width?:number;warn?:number;life?:number;color?:string;spin?:number;owner?:Enemy;guide?:LaserGuide}):Laser;
   later(delay:number,run:()=>void):void;
   announce(text:string,sub:string):void;
 }
@@ -78,18 +78,18 @@ function boss(def:BossDef):BossDef {
 
 const BOSS1=boss({kind:'boss1',name:'도깨비 장군',title:'붉은 달 계곡의 수호신',mark:'첫째 수호신',phases:[
  {until:0,attacks:[
-  {name:'홍련 부채',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,190,.9);if(ev(.85,.4))c.fan(b.x-120,b.y,c.aim(b.x-120,b.y),7,.17,320,{style:'rice',color:RED});if(ev(.85,.82))c.fan(b.x-120,b.y,c.aim(b.x-120,b.y),6,.17,260,{style:'orb',color:ORANGE});}},
+  {name:'홍련 부채',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,190,.9);if(ev(1.05,.4))c.fan(b.x-120,b.y,c.aim(b.x-120,b.y),5,.2,290,{style:'rice',color:RED});if(ev(1.05,.92))c.fan(b.x-120,b.y,c.aim(b.x-120,b.y),4,.22,245,{style:'orb',color:ORANGE});}},
   {name:'방울 꽃비',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,150,.6);const k=ev(.13);for(let i=0;i<k;i++)c.bullet(120+c.rand()*(c.W-480),-12,Math.PI/2+(c.rand()-.5)*.5,60,{accel:70,maxSpeed:180,color:PINK,r:6});if(ev(1.5,.5))c.fan(b.x-120,b.y,c.aim(b.x-120,b.y),3,.24,240,{style:'rice',color:RED});}},
-  {name:'종소리 고리',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,60,.5);if(ev(1.1,.3)){const o=t*.7;c.ring(b.x-60,b.y+90,24,215,{offset:o,color:YELLOW,r:6});c.later(.16,()=>c.ring(b.x-60,b.y+90,24,265,{offset:o+TAU/48,color:ORANGE,r:6}));}}}
+  {name:'종소리 고리',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,60,.5);if(ev(1.3,.3)){const o=t*.7;c.ring(b.x-60,b.y+90,20,200,{offset:o,color:YELLOW,r:6});c.later(.2,()=>c.ring(b.x-60,b.y+90,20,245,{offset:o+TAU/40,color:ORANGE,r:6}));}}}
  ]},
  {until:0,attacks:[
   {name:'염주 나선',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,90,.6);const k=ev(.095);for(let i=0;i<k;i++)for(let a=0;a<2;a++)c.bullet(b.x-40,b.y,t*2.1+a*Math.PI,210,{color:VIOLET,r:6});if(ev(1.7,.5))c.fan(b.x-80,b.y,c.aim(b.x-80,b.y),3,.34,180,{style:'big',r:12,color:RED});}},
-  {name:'겹 고리',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,100,.5);if(ev(1.3,.3)){const o=c.rand()*TAU;c.ring(b.x-60,b.y,36,150,{offset:o,color:YELLOW,r:6});c.later(.35,()=>c.ring(b.x-60,b.y,36,150,{offset:o+TAU/72,color:ORANGE,r:6}));}}},
+  {name:'겹 고리',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,100,.5);if(ev(1.55,.3)){const o=c.rand()*TAU;c.ring(b.x-60,b.y,32,150,{offset:o,color:YELLOW,r:6});c.later(.4,()=>c.ring(b.x-60,b.y,32,150,{offset:o+TAU/64,color:ORANGE,r:6}));}}},
   {name:'붉은 비',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,200,.7);const k=ev(.11);for(let i=0;i<k;i++)c.bullet(c.rand()*c.W*.85,-14,Math.PI/2+(c.rand()-.5)*.25,170+c.rand()*110,{style:'rice',color:ORANGE,r:5});if(ev(1.25,.4))c.fan(b.x-120,b.y,c.aim(b.x-120,b.y),5,.14,340,{style:'rice',color:RED});}}
  ]},
  {until:0,attacks:[
   {name:'도깨비불 광선',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,120,.45);if(ev(2.6,.2)){const a=c.aim(b.x-60,b.y);for(const d of [-.42,0,.42])c.laser(b.x-60,b.y,a+d,{width:46,warn:.95,life:1.35,spin:d===0?0:-d*.35,color:RED,owner:b});}if(ev(.85,.6))c.ring(b.x-60,b.y,16,200,{offset:t,color:PINK,r:6});}},
-  {name:'백팔번뇌',dur:9,run:(b,c,t,ev)=>{b.tx=c.W-290;b.ty=c.H/2;const k=ev(.2);for(let i=0;i<k;i++){const flip=Math.floor(t/.2)%2?1:-1;c.ring(b.x-40,b.y,13,165,{offset:t*1.6*flip,color:flip>0?RED:YELLOW,accel:90,maxSpeed:300,r:6});}}}
+  {name:'백팔번뇌',dur:9,run:(b,c,t,ev)=>{b.tx=c.W-290;b.ty=c.H/2;const k=ev(.24);for(let i=0;i<k;i++){const flip=Math.floor(t/.24)%2?1:-1;c.ring(b.x-40,b.y,11,165,{offset:t*1.6*flip,color:flip>0?RED:YELLOW,accel:90,maxSpeed:300,r:6});}}}
  ]}
 ]});
 
@@ -141,7 +141,16 @@ const BOSS4=boss({kind:'boss4',name:'빙룡',title:'설산의 기계 용',mark:'
   {name:'빙정 낙하',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,180,.7);if(ev(.7,.3))c.bullet(150+c.rand()*(c.W-450),-20,Math.PI/2,280,{style:'big',r:14,color:BLUE,accel:-260,wait:1,split:7,splitSpeed:190});if(ev(1.5,.8))c.fan(b.x-150,b.y,c.aim(b.x-150,b.y),3,.25,320,{style:'rice',color:CYAN});}}
  ]},
  {until:0,attacks:[
-  {name:'오로라 광선',dur:9,run:(b,c,t,ev)=>{hover(b,c,t,110,.45);if(ev(3.2,.2)){const a=c.aim(b.x-150,b.y);for(let i=-2;i<=2;i++)c.laser(b.x-150,b.y-40,a+i*.34,{width:40,warn:1,life:1.5,spin:(i%2?1:-1)*.22,color:i%2?CYAN:VIOLET,owner:b});}if(ev(.95,.5))c.ring(b.x-80,b.y,18,180,{offset:t,color:WHITE,r:5});}},
+  {name:'오로라 광선',dur:9,run:(b,c,t,ev)=>{
+    b.tx=c.W-270;b.ty=c.H/2;
+    if(ev(4.4,.2)&&t<5.6){
+      const up=b.spin>=0;b.spin=up?-1:1;
+      const guide:LaserGuide={side:up?'up':'down',minY:c.H*(up?.075:.67),maxY:c.H*(up?.33:.925)};
+      const rows=up?[.42,.64,.86]:[.14,.36,.58];
+      rows.forEach((row,i)=>c.laser(c.W+24,c.H*row,Math.PI,{width:66,warn:2,life:.85,spin:0,length:c.W+80,color:i%2?VIOLET:CYAN,guide:i===0?guide:undefined}));
+    }
+    if(ev(4.4,7.65))c.ring(b.x-80,b.y,24,180,{offset:t,color:WHITE,r:5,gap:4,gapAt:8});
+  }},
   {name:'얼음 거울',dur:8,run:(b,c,t,ev)=>{b.tx=c.W-290;b.ty=c.H/2;const k=ev(.1);for(let i=0;i<k;i++){const w=Math.sin(t*1.3)*1.3;c.bullet(b.x-60,b.y,Math.PI+w,220,{color:CYAN,r:6});c.bullet(b.x-60,b.y,Math.PI-w,220,{color:VIOLET,r:6});}}},
   {name:'절대영도',dur:10,run:(b,c,t,ev)=>{b.tx=c.W-290;b.ty=c.H/2;if(ev(.42)){const f=Math.floor(t/.42)%2;c.ring(b.x-60,b.y,20,f?150:220,{offset:f?t*.3:-t*.3,color:f?BLUE:CYAN,r:6});}if(ev(1.7,.9))c.fan(b.x-150,b.y,c.aim(b.x-150,b.y),5,.12,380,{style:'needle',color:WHITE,r:4});}}
  ]}

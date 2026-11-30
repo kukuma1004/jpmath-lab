@@ -307,6 +307,15 @@ export class GameRenderer {
     }
     const marker=canvasTexture(160,48,c=>{poly(c,[[0,10],[12,0],[148,0],[160,10],[160,38],[148,48],[12,48],[0,38]],'#17202bed');c.strokeStyle='#ffd996';c.lineWidth=3;c.strokeRect(3,3,154,42);c.fillStyle='#ffe6ae';c.font='bold 25px sans-serif';c.textAlign='center';c.fillText('발사원',80,33);});
     const bar=canvasTexture(8,8,c=>{c.fillStyle='#ffffff';c.fillRect(0,0,8,8);});
+    for(const side of ['up','down']){
+      const label=canvasTexture(256,72,c=>{
+        c.fillStyle='#102630ee';c.fillRect(0,0,256,72);c.strokeStyle='#a8ffdd';c.lineWidth=3;c.strokeRect(2,2,252,68);
+        const points=side==='up'?[[24,12],[8,31],[18,31],[18,56],[30,56],[30,31],[40,31]]:[[24,56],[8,37],[18,37],[18,12],[30,12],[30,37],[40,37]];
+        poly(c,points,'#eafff7');c.fillStyle='#eafff7';c.font='bold 26px sans-serif';c.textBaseline='middle';c.fillText(side==='up'?'위로 피하기':'아래로 피하기',53,36);
+      });
+      this.b[`escape-${side}`]=new Batch(s,g,label,2,20,false);
+    }
+    this.b.escapeBand=new Batch(s,g,bar,6,4,false);
     this.b.sourceMarker=new Batch(s,g,marker,40,17,false);this.b.sourceHealth=new Batch(s,g,bar,80,17,false);
     this.b.muzzleIris=new Batch(s,g,coreRing,64,10,false);
     this.b.muzzleLight=new Batch(s,g,glow,64,11,true);
@@ -579,6 +588,12 @@ export class GameRenderer {
 
     // Lasers: warning line, then a beam whose white core width equals the collision core.
     for(const ls of state.lasers){
+      if(ls.guide){
+        const guide=ls.guide,mid=(guide.minY+guide.maxY)/2,green=col('#a8ffdd');
+        this.b.escapeBand.push(cx,mid,cw,guide.maxY-guide.minY,0,green,.075);
+        for(const y of [guide.minY,guide.maxY])this.b.escapeBand.push(cx,y,cw,2,0,green,.45);
+        this.b[`escape-${guide.side}`].push(l+cw*.55,mid,240,67.5,0,WHITE,.96);
+      }
       const c=col(ls.color),dx=Math.cos(ls.angle),dy=Math.sin(ls.angle),mx=ls.x+dx*ls.length/2,my=ls.y+dy*ls.length/2;
       if(ls.age<ls.warn){
         const progress=ls.age/ls.warn;
@@ -593,6 +608,7 @@ export class GameRenderer {
         this.add('spark',{x:ls.x,y:ls.y,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,life:.15,size:30,color:c});}
     }
     this.b.laserSight.end();this.b.laserGlow.end();this.b.laserCore.end();
+    this.b.escapeBand.end();this.b['escape-up'].end();this.b['escape-down'].end();
 
     // Enemy bullets: coloured glow behind, white core in front whose edge is the hit radius.
     for(const bl of state.bullets){
