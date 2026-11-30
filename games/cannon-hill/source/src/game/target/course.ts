@@ -13,10 +13,15 @@ export const WALL_POSITION_PERCENT = 45;
 export const WALL_POSITION_SPREAD = 45;
 export const WALL_HEIGHT_RANGE_PERCENT = 12;
 export const WALL_HEIGHT_TARGET_PERCENT = 26;
-export const TARGET_RANK_BRANCH = 'warureuTargetV7';
+export const TARGET_RANK_BRANCH = 'warureuTargetV8';
 export const BANDS = [27, 70, 160] as const;
 export const CENTER_SCORE = MAX_SHOT_SCORE - Math.round(BANDS[0] * MAX_SHOT_SCORE / BANDS[2]);
 export const COURSE_LENGTH = 10;
+export const FINAL_TARGET_AMPLITUDE = 60;
+export const FINAL_TARGET_TICK_MS = 32;
+export const FINAL_TARGET_PERIOD_MS = 2 * FINAL_TARGET_AMPLITUDE * FINAL_TARGET_TICK_MS;
+export const FLIGHT_DELAY_MS = 260;
+export const FLIGHT_TRAVEL_BASE_MS = 550;
 export const MAX_COURSE_SEED = 2147483646;
 export const NEAR_DISTANCE = 1050;
 export const DISTANCE_STEP = 70;
@@ -48,11 +53,13 @@ export interface Target {
   height: number;
   wind: number;
   wall?: { distance: number; height: number };
+  moving?: true;
 }
 
 export interface TargetAim {
   power: number;
   slope: number;
+  phase?: number; // Moving target clock at release, in milliseconds within one cycle.
 }
 
 export interface TargetShot extends TargetAim {
@@ -91,7 +98,7 @@ export function courseFromSeed(seed: number): Target[] {
       distance: Math.floor(distance * WALL_POSITION_PERCENT / 100) + Math.floor(roll / 214123) % WALL_POSITION_SPREAD,
       height: Math.ceil(((height + BANDS[2]) * WALL_HEIGHT_TARGET_PERCENT + distance * WALL_HEIGHT_RANGE_PERCENT) / 100),
     };
-    return {distance, height, wind, wall};
+    return index === COURSE_LENGTH - 1 ? {distance, height, wind, wall, moving:true} : {distance, height, wind, wall};
   });
 }
 
@@ -115,6 +122,16 @@ export function heightAt(x: number, aim: TargetAim, wind: number): number {
   return x * (aim.slope / SLOPE_SCALE) - x * x * curvature(aim, wind);
 }
 
+export function shotFlightMs(power: number, fraction = 1): number {
+  return FLIGHT_DELAY_MS + fraction * (FLIGHT_TRAVEL_BASE_MS + power);
+}
+
+/** Use the same integer steps in the display, replay and ranking validation. */
+export function movingTargetOffset(timeMs: number): number {
+  const tick = Math.floor((timeMs % FINAL_TARGET_PERIOD_MS) / FINAL_TARGET_TICK_MS);
+  return 2 * Math.min(tick, 2 * FINAL_TARGET_AMPLITUDE - tick) - FINAL_TARGET_AMPLITUDE;
+}
+
 export function scoreShot(target: Target, aim: TargetAim): TargetShot {
   const height = heightAt(target.distance, aim, target.wind);
   const arc = curvature(aim, target.wind);
@@ -127,7 +144,8 @@ export function scoreShot(target: Target, aim: TargetAim): TargetShot {
     if (heightAt(front, aim, target.wind) <= target.wall.height) wallX = front;
     else if (heightAt(front + WALL_SPAN, aim, target.wind) <= target.wall.height) wallX = descendingX(target.wall.height);
   }
-  const offset = height - target.height;
+  const lift = target.moving ? movingTargetOffset((aim.phase ?? 0) + shotFlightMs(aim.power)) : 0;
+  const offset = height - (target.height + lift);
   const distanceTenths = Math.round(Math.abs(offset) * 10);
   const stop = wallX <= floorX ? 'wall' : aim.power === 0 || height < FLOOR_HEIGHT ? 'floor' : 'target';
   const points = stop === 'target' ? Math.max(0, MAX_SHOT_SCORE - Math.round(Math.abs(offset) * MAX_SHOT_SCORE / BANDS[2])) : 0;
@@ -148,10 +166,13 @@ export function isCenter(shot: TargetShot): boolean {
 
 export function summarize(aims: readonly TargetAim[], seed?: number): TargetResult | null {
   if (seed !== undefined && !validCourseSeed(seed)) return null;
-  if (aims.length !== COURSE_LENGTH || aims.some(aim => !aim ||
-    !Number.isInteger(aim.power) || aim.power < 0 || aim.power > MAX_POWER ||
-    !Number.isInteger(aim.slope) || aim.slope < MIN_SLOPE || aim.slope > MAX_SLOPE)) return null;
   const targets = seed === undefined ? ROUNDS : courseFromSeed(seed);
+  if (aims.length !== COURSE_LENGTH || aims.some((aim, index) => !aim ||
+    !Number.isInteger(aim.power) || aim.power < 0 || aim.power > MAX_POWER ||
+    !Number.isInteger(aim.slope) || aim.slope < MIN_SLOPE || aim.slope > MAX_SLOPE ||
+    (index === COURSE_LENGTH - 1 && seed !== undefined
+      ? typeof aim.phase !== 'number' || !Number.isInteger(aim.phase) || aim.phase < 0 || aim.phase >= FINAL_TARGET_PERIOD_MS
+      : aim.phase !== undefined))) return null;
   const shots = aims.map((aim, index) => scoreShot(targets[index]!, aim));
   const score = shots.reduce((sum, shot) => sum + shot.points, 0);
   const centers = shots.filter(isCenter).length;

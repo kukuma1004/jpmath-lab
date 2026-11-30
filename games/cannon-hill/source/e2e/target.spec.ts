@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { BASE_RANGE, MAX_COURSE_SEED, MAX_POWER, SLOPE_SCALE, WIND_RANGE, courseFromSeed, type Target } from '../src/game/target/course';
+import { BASE_RANGE, COURSE_LENGTH, MAX_COURSE_SEED, MAX_POWER, SLOPE_SCALE, TARGET_RANK_BRANCH, WIND_RANGE, courseFromSeed, formatTenths, movingTargetOffset, scoreShot, type Target, type TargetAim } from '../src/game/target/course';
 
 const powerToCenter = (target: Target, slope: number) => {
   const tangent = slope / SLOPE_SCALE;
@@ -150,6 +150,48 @@ test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 
   await expect(feedback).toHaveAttribute('data-impact', 'center');
 });
 
+test('마지막 표적은 조준과 비행 중 움직이고 착탄 때의 높이로 점수를 남긴다', async ({ page }) => {
+  await openRange(page, 2);
+  const target = courseFromSeed(2)[COURSE_LENGTH - 1]!;
+  const lift = () => page.evaluate(() => (window as any).__app.target.paintedLift as number);
+  for (let index = 0; index < COURSE_LENGTH - 1; index++) {
+    await page.keyboard.press('Space');
+    await page.clock.runFor(1750);
+    await page.keyboard.press('Space');
+    await page.clock.runFor(2700);
+  }
+  await expect(page.locator('[data-round]')).toHaveText('10 / 10');
+  await expect(page.locator('[data-distance]')).toContainText('상하 이동');
+  await expect(page.locator('[data-feedback]')).toContainText('탄이 닿을 때');
+
+  const before = await lift();
+  await page.clock.runFor(400);
+  expect(await lift()).not.toBe(before);
+  await page.keyboard.press('Space');
+  await page.clock.runFor(Math.round(powerToCenter(target, 100) * 2.4));
+  await page.keyboard.press('Space');
+  const { aim, start, time } = await page.evaluate(() => {
+    const range = (window as any).__app.target;
+    return { aim:range.aims.at(-1) as TargetAim, start:range.trajectory.start as number, time:range.trajectory.flightMs as number };
+  });
+  const expected = scoreShot(target, aim);
+  expect(expected.stop).toBe('target');
+  const heights = [];
+  for (const interval of [100, 100, 110]) {
+    await page.clock.runFor(interval);
+    const frame = await page.evaluate(() => {
+      const range = (window as any).__app.target;
+      return { time:range.lastFrame as number, lift:range.paintedLift as number };
+    });
+    expect(frame.lift).toBe(movingTargetOffset(aim.phase! + frame.time - start));
+    heights.push(frame.lift);
+  }
+  expect(new Set(heights).size).toBeGreaterThan(1);
+  await page.clock.runFor(Math.ceil(time));
+  await expect(page.locator('[data-shots] li').last()).toHaveText(formatTenths(expected.points));
+  expect(await lift()).toBe(movingTargetOffset(aim.phase! + time));
+});
+
 test('열 발을 마치고 다시 도전하면 새 코스가 열리고 현재 누적 순위를 바로 볼 수 있다', async ({ page }) => {
   await openRange(page);
   const target = page.locator('[data-distance]');
@@ -166,7 +208,7 @@ test('열 발을 마치고 다시 도전하면 새 코스가 열리고 현재 �
   await expect(page.locator('[data-hit]')).toHaveCount(0);
   await expect(page.locator('[data-round]')).toHaveText('1 / 10');
   await expect(target).not.toHaveText(first!);
-  const request = page.waitForRequest(url => url.url().includes('/warureuTargetV7/board.json'));
+  const request = page.waitForRequest(url => url.url().includes(`/${TARGET_RANK_BRANCH}/board.json`));
   await page.getByRole('button', { name: '누적 순위' }).click();
   await expect(page.getByRole('dialog', { name: '누적 순위' })).toBeVisible();
   await expect(page.getByLabel('순위 코스')).toHaveCount(0);

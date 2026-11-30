@@ -1,4 +1,4 @@
-import { COURSE_LENGTH, MAX_SCORE, TARGET_RANK_BRANCH, courseFromSeed, isCenter, summarize, validNickname, type TargetResult } from './course';
+import { COURSE_LENGTH, MAX_SCORE, TARGET_RANK_BRANCH, courseFromSeed, isCenter, movingTargetOffset, shotFlightMs, summarize, validNickname, type TargetResult } from './course';
 import { firebaseProject } from '../online/firebaseConfig';
 
 const boardBase = `${firebaseProject.databaseURL}/${TARGET_RANK_BRANCH}`;
@@ -85,6 +85,7 @@ export async function publishScore(result: TargetResult, nickname: string): Prom
     return [`s${index}`, {
       power:shot.power, slope:shot.slope, value:shot.points * rankFactor + Number(isCenter(shot)),
       distance, height, wind, wallX:wall?.distance ?? 0, wallY:wall?.height ?? 0,
+      ...(shot.phase === undefined ? {} : {phase:shot.phase, lift:movingTargetOffset(shot.phase + shotFlightMs(shot.power))}),
     }];
   }));
   await request(`${boardBase}.json?auth=${token}`, {

@@ -2,7 +2,7 @@ import {audio} from '../audio/audio';
 import {ANGLE_SPEED, DT, PLAYER_CHARGE_TIME} from '../config/constants';
 import {AIM_KEYS} from '../input/input';
 import {WindStreaks, traceWind} from '../render/windStreaks';
-import {BANDS, CENTER_SCORE, COURSE_LENGTH, FAR_DISTANCE, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, scoreShot, slopeForDegrees, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
+import {BANDS, CENTER_SCORE, COURSE_LENGTH, FAR_DISTANCE, FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, movingTargetOffset, scoreShot, shotFlightMs, slopeForDegrees, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
 import {deleteScore, loadBoard, publishScore, type RecordRow} from './ranking';
 import {drawCliff, drawBarricade} from './rangeArt';
 import './range.css';
@@ -16,9 +16,10 @@ const FAR_TARGET_X = 1010;
 const SCALE_Y = 0.32;
 const CHARGE_MS = PLAYER_CHARGE_TIME * 1000;
 const WALL_HINT = '가운데 돌벽을 넘겨 표적을 맞히세요';
-const BEST_KEY = 'jpml.warureu.target.best.v7';
+const FINAL_HINT = '마지막 발 · 탄이 닿을 때의 표적 위치를 노리세요';
+const BEST_KEY = 'jpml.warureu.target.best.v8';
 const NICKNAME_KEY = 'jpml.warureu.target.nickname.v1';
-const OWNER_KEY = 'jpml.warureu.target.owner.v7';
+const OWNER_KEY = 'jpml.warureu.target.owner.v8';
 
 function readLocal(key: string): string {
   try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
@@ -95,6 +96,8 @@ export class TargetRange {
   private aims: TargetAim[] = [];
   private recent: TargetShot[] = [];
   private seed = 0;
+  private finalMotionStart = 0;
+  private paintedLift = 0;
   private targets = courseFromSeed(1);
   private aim: TargetAim = {power:0, slope:100};
   private aimDegrees = 45;
@@ -292,10 +295,16 @@ export class TargetRange {
   private get target() { return this.targets[Math.min(COURSE_LENGTH - 1, this.recent.length)]!; }
   private get score() { return this.recent.reduce((total, shot) => total + shot.points, 0); }
 
+  private finalPhase(now: number): number {
+    return Math.floor(Math.max(0, now - this.finalMotionStart)) % FINAL_TARGET_PERIOD_MS;
+  }
+
   private reset(): void {
     const seed = 1 + Math.floor(Math.random() * MAX_COURSE_SEED);
     this.seed = seed === this.seed ? seed % MAX_COURSE_SEED + 1 : seed;
     this.targets = courseFromSeed(this.seed);
+    this.finalMotionStart = 0;
+    this.paintedLift = 0;
     this.sceneryKey = -1;
     this.phase = 'ready';
     this.clearAim();
@@ -315,8 +324,9 @@ export class TargetRange {
 
   private refreshHud(): void {
     this.select('[data-round]').textContent = `${Math.min(COURSE_LENGTH, this.recent.length + 1)} / ${COURSE_LENGTH}`;
-    const height = this.target.height;
-    this.select('[data-distance]').textContent = `${this.target.distance} · ${height > 0 ? '+' : ''}${height}`;
+    const {distance, height, moving} = this.target;
+    const elevation = moving ? '상하 이동' : `${height > 0 ? '+' : ''}${height}`;
+    this.select('[data-distance]').textContent = `${distance} · ${elevation}`;
     this.select('[data-wind]').textContent = this.target.wind === 0 ? '잔잔' : `${this.target.wind > 0 ? '밀어줌 →' : '맞바람 ←'} ${Math.abs(this.target.wind)}`;
     this.select('[data-score]').textContent = `${formatTenths(this.score)}점`;
     this.syncAimButtons();
@@ -387,7 +397,7 @@ export class TargetRange {
     this.paintPower();
     this.root.classList.add('target-charging');
     this.select('.target-fire span').textContent = '발사';
-    this.select('[data-feedback]').textContent = '원하는 힘에서 다시 눌러 발사';
+    this.select('[data-feedback]').textContent = this.target.moving ? '표적과 힘을 보고 다시 눌러 발사' : '원하는 힘에서 다시 눌러 발사';
     audio.charge(0);
   }
 
@@ -399,25 +409,26 @@ export class TargetRange {
   private endCharge(release: boolean): void {
     const hold = this.hold;
     if (!hold) return;
+    const now = performance.now();
     this.hold = null;
-    this.aim.power = release ? this.chargePower(performance.now(), hold.start) : hold.previousPower;
+    this.aim.power = release ? this.chargePower(now, hold.start) : hold.previousPower;
     this.paintPower();
     this.root.classList.remove('target-charging');
     audio.charge(null);
     this.select('.target-fire span').textContent = '힘 시작';
-    if (release) this.fire();
+    if (release) this.fire(now);
     else {
-      this.select('[data-feedback]').textContent = WALL_HINT;
+      this.select('[data-feedback]').textContent = this.target.moving ? FINAL_HINT : WALL_HINT;
       this.syncAimButtons();
     }
   }
 
-  private fire(): void {
+  private fire(now: number): void {
     if (this.phase !== 'ready' || this.board.open) return;
-    const now = performance.now();
-    const shot = scoreShot(this.target, this.aim);
-    this.aims.push({...this.aim});
-    const flightMs = 260 + (shot.impactX / this.target.distance) * (550 + shot.power);
+    const aim = this.target.moving ? {...this.aim, phase:this.finalPhase(now)} : {...this.aim};
+    const shot = scoreShot(this.target, aim);
+    this.aims.push(aim);
+    const flightMs = shotFlightMs(aim.power, shot.impactX / this.target.distance);
     this.trajectory = {shot, start:now, wind:this.target.wind, flightMs};
     this.phase = 'flight';
     delete this.select('[data-feedback]').dataset.impact;
@@ -479,15 +490,23 @@ export class TargetRange {
     if (throwInfo && this.phase === 'feedback' && now >= throwInfo.start + throwInfo.flightMs + 680) {
       this.trajectory = null;
       this.needsPaint = true;
-      if (this.recent.length === COURSE_LENGTH) this.finish();
-      else {
+      if (this.recent.length === COURSE_LENGTH) {
+        this.paintedLift = movingTargetOffset(throwInfo.shot.phase! + throwInfo.flightMs);
+        this.finish();
+      } else {
         this.phase = 'ready';
         const feedback = this.select('[data-feedback]');
-        feedback.textContent = `지난 발 · ${feedback.textContent}`;
+        if (this.target.moving) {
+          this.finalMotionStart = now - this.seed % FINAL_TARGET_PERIOD_MS;
+          delete feedback.dataset.impact;
+          feedback.textContent = FINAL_HINT;
+        } else feedback.textContent = `지난 발 · ${feedback.textContent}`;
         this.refreshHud();
       }
     }
-    if (this.needsPaint || this.trajectory) {
+    const targetMoved = this.phase === 'ready' && this.target.moving && !this.board.open &&
+      movingTargetOffset(this.finalPhase(now)) !== this.paintedLift;
+    if (this.needsPaint || this.trajectory || targetMoved) {
       this.needsPaint = false;
       this.draw(now);
     }
@@ -502,8 +521,8 @@ export class TargetRange {
 
   private draw(now: number): void {
     const g = this.ctx;
-    const activeRound = this.trajectory ? this.aims.length - 1 : this.recent.length;
-    const target = this.targets[Math.min(COURSE_LENGTH-1, activeRound)]!;
+    const activeRound = Math.min(COURSE_LENGTH - 1, this.trajectory ? this.aims.length - 1 : this.recent.length);
+    const target = this.targets[activeRound]!;
     const muzzle = MUZZLE_X + (this.objectAspect - 1) * 64;
     const distanceRatio = (target.distance - NEAR_DISTANCE) / (FAR_DISTANCE - NEAR_DISTANCE);
     const nearX = NEAR_TARGET_X + (this.objectAspect - 1) * 48;
@@ -536,11 +555,18 @@ export class TargetRange {
     const contactAge = this.trajectory ? elapsed - this.trajectory.flightMs : Infinity;
     const boardKick = !this.reducedMotion && this.phase === 'feedback' && (this.trajectory?.shot.points ?? 0) > 0
       ? Math.sin(contactAge / 44) * Math.exp(-contactAge / 135) * .12 : 0;
-    drawRangeStand(g, x, targetY(target.height), targetY(FLOOR_HEIGHT), this.objectAspect, boardKick);
+    if (!target.moving) this.paintedLift = 0;
+    else if (this.trajectory) this.paintedLift = movingTargetOffset(this.trajectory.shot.phase! + Math.min(elapsed, this.trajectory.flightMs));
+    else if (this.phase !== 'result') this.paintedLift = movingTargetOffset(this.finalPhase(now));
+    const boardY = targetY(target.height + this.paintedLift);
+    const trackTop = target.moving ? targetY(target.height + FINAL_TARGET_AMPLITUDE) : undefined;
+    if (trackTop !== undefined)
+      drawTargetTrack(g, x - (BANDS[2] * SCALE_Y + 14) * this.objectAspect, trackTop, targetY(target.height - FINAL_TARGET_AMPLITUDE), boardY);
+    drawRangeStand(g, x, boardY, targetY(FLOOR_HEIGHT), this.objectAspect, boardKick, trackTop);
     g.save();
     const faceRadius=BANDS[2]*SCALE_Y-5;
-    const pivot=Math.min(Math.max(5,targetY(FLOOR_HEIGHT)-targetY(target.height))-3,23);
-    g.translate(x,targetY(target.height));
+    const pivot=Math.min(Math.max(5,targetY(FLOOR_HEIGHT)-boardY)-3,23);
+    g.translate(x,boardY);
     g.transform(this.objectAspect,0,boardKick*this.objectAspect,1,-pivot*boardKick*this.objectAspect,0);
     g.beginPath(); g.arc(0,0,faceRadius,0,Math.PI*2); g.clip();
     const glaze=g.createLinearGradient(-faceRadius,0,faceRadius,faceRadius);
@@ -806,7 +832,25 @@ export class TargetRange {
     this.select('[data-online]').textContent = err instanceof Error ? err.message : '온라인 순위를 처리하지 못했어요.';
   }
 }
-function drawRangeStand(g: CanvasRenderingContext2D, x: number, y: number, floor: number, aspect: number, kick: number): void {
+function drawTargetTrack(g: CanvasRenderingContext2D, x: number, top: number, bottom: number, y: number): void {
+  g.save();
+  g.lineCap = 'round';
+  g.strokeStyle = '#332f37';
+  g.lineWidth = 7;
+  g.beginPath(); g.moveTo(x, top - 6); g.lineTo(x, bottom + 6); g.stroke();
+  g.strokeStyle = '#f3d39b';
+  g.lineWidth = 2;
+  g.beginPath(); g.moveTo(x, top); g.lineTo(x, bottom);
+  for (const mark of [top, (top + bottom) / 2, bottom]) {
+    g.moveTo(x - 4, mark); g.lineTo(x + 4, mark);
+  }
+  g.stroke();
+  g.fillStyle = '#fff2c0';
+  g.beginPath(); g.moveTo(x + 6, y); g.lineTo(x - 4, y - 5); g.lineTo(x - 4, y + 5); g.closePath(); g.fill();
+  g.restore();
+}
+
+function drawRangeStand(g: CanvasRenderingContext2D, x: number, y: number, floor: number, aspect: number, kick: number, trackTop?: number): void {
   g.save();
   g.translate(x,y);
   const beam = (x1: number,y1: number,x2: number,y2: number,diameter: number) => {
@@ -815,6 +859,7 @@ function drawRangeStand(g: CanvasRenderingContext2D, x: number, y: number, floor
   };
   const standBottom = Math.max(5, floor-y);
   const standTop = Math.min(standBottom-3, 23);
+  const postTop = trackTop === undefined ? standTop : trackTop - y + standTop;
   // The foot shadow and iron shoes seat the target on the quarry shelf.
   g.save();
   g.translate(0,standBottom);
@@ -825,9 +870,9 @@ function drawRangeStand(g: CanvasRenderingContext2D, x: number, y: number, floor
   g.fillStyle = shadow;
   g.fillRect(-1,-1,2,2);
   g.restore();
-  for (const post of [-29,29]) beam(post,standTop,post,standBottom,7);
-  if (standBottom - standTop > 10) {
-    beam(-29,standTop,29,standBottom,5); beam(29,standTop,-29,standBottom,5);
+  for (const post of [-29,29]) beam(post,postTop,post,standBottom,7);
+  if (standBottom - postTop > 10) {
+    beam(-29,postTop,29,standBottom,5); beam(29,postTop,-29,standBottom,5);
   }
   beam(-35,standTop,35,standTop,7);
   if (standBottom - standTop > 15) {

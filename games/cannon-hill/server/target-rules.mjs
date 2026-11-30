@@ -3,6 +3,7 @@ import {
   MAX_SHOT_SCORE, CENTER_SCORE, COURSE_LENGTH, MAX_COURSE_SEED, COURSE_ROLLS, NEAR_DISTANCE, DISTANCE_STEP, DISTANCE_VARIATION,
   TUTORIAL_ROUNDS, START_ELEVATION, FIELD_ELEVATION, START_WIND, FIELD_WIND,
   BANDS, WALL_POSITION_PERCENT, WALL_POSITION_SPREAD, WALL_HEIGHT_RANGE_PERCENT, WALL_HEIGHT_TARGET_PERCENT, TARGET_RANK_BRANCH,
+  FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FINAL_TARGET_TICK_MS, FLIGHT_DELAY_MS, FLIGHT_TRAVEL_BASE_MS,
 } from '../source/src/game/target/course.ts';
 
 export const BRANCH = TARGET_RANK_BRANCH;
@@ -33,7 +34,8 @@ function courseFields(index) {
 
 function proofShot(index) {
   const [distance, height, wind, wallX, wallY] = ['distance', 'height', 'wind', 'wallX', 'wallY'].map(field);
-  const power = "newData.parent().child('power').val()";
+  const power = field('power');
+  const moving = index === COURSE_LENGTH - 1;
   const slope = "(newData.parent().child('slope').val() / " + SLOPE_SCALE + ")";
   const strength = `(${power} / ${MAX_POWER})`;
   const curvature = `((1 + ${slope} * ${slope}) / (2 * (${BASE_RANGE} + ${WIND_RANGE} * ${wind}) * ${strength} * ${strength}))`;
@@ -45,7 +47,7 @@ function proofShot(index) {
   const factor = COURSE_LENGTH + 1;
   const center = `(${value} % ${factor})`;
   const points = `((${value} - ${center}) / ${factor})`;
-  const delta = `(${targetHeight} - (${height}))`;
+  const delta = `(${targetHeight} - (${height}${moving ? ` + ${field('lift')}` : ''}))`;
   // Each rounded tenth has a half-tenth boundary. Check both sides of the reported score.
   const within = minimum => {
     const threshold = `((${MAX_SHOT_SCORE} - (${minimum}) + 0.5) * ${BANDS[2]} / ${MAX_SHOT_SCORE})`;
@@ -53,12 +55,21 @@ function proofShot(index) {
   };
   const consistent = `(!${reachable} && ${points} == 0) || (${reachable} && (${points} == 0 || ${within(points)}) && !${within(`${points} + 1`)})`;
   const centered = `((${points} >= ${CENTER_SCORE} && ${center} == 1) || (${points} < ${CENTER_SCORE} && ${center} == 0))`;
+  const requiredFields = ['power', 'slope', 'value', 'distance', 'height', 'wind', 'wallX', 'wallY'];
+  if (moving) requiredFields.push('phase', 'lift');
+  const arrival = `((${field('phase')} + ${FLIGHT_DELAY_MS + FLIGHT_TRAVEL_BASE_MS} + ${power}) % ${FINAL_TARGET_PERIOD_MS})`;
+  const tick = floorDiv(arrival, FINAL_TARGET_TICK_MS);
+  const limit = FINAL_TARGET_AMPLITUDE;
   return {
-    '.validate': "newData.hasChildren(['power', 'slope', 'value', 'distance', 'height', 'wind', 'wallX', 'wallY'])",
+    '.validate': `newData.hasChildren(${JSON.stringify(requiredFields)})`,
     ...courseFields(index),
     power: {'.validate': `newData.isNumber() && ${value} % 1 == 0 && ${value} >= 0 && ${value} <= ${MAX_POWER}`},
     slope: {'.validate': `newData.isNumber() && ${value} % 1 == 0 && ${value} >= ${MIN_SLOPE} && ${value} <= ${MAX_SLOPE}`},
     value: {'.validate': `newData.isNumber() && ${value} % 1 == 0 && ${value} >= 0 && ${points} <= ${MAX_SHOT_SCORE} && ${centered} && (${consistent})`},
+    ...(moving ? {
+      phase: {'.validate': `newData.isNumber() && ${value} % 1 == 0 && ${value} >= 0 && ${value} < ${FINAL_TARGET_PERIOD_MS}`},
+      lift: {'.validate': `newData.isNumber() && ((${tick} <= ${limit} && ${value} == 2 * ${tick} - ${limit}) || (${tick} > ${limit} && ${value} == 2 * (${2 * limit} - ${tick}) - ${limit}))`},
+    } : {}),
     '$other': {'.validate': false},
   };
 }
