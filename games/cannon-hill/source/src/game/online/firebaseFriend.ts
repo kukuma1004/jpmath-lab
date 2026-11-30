@@ -16,7 +16,11 @@ const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const activeKey = 'jpml.warureu.friend.room.';
 const leasePeriod = 8_000;
 const clockPublishMs = 48;
+const clockWriteWindow = 4;
 const commandWriteWindow = 4;
+const hostFrameBudgetMs = 5;
+const hostStepLimit = 8;
+const shotCatchupLimit = .6;
 const invalidLogin = { 'auth/email-already-in-use':'이미 사용 중인 아이디예요.',
   'auth/invalid-credential':'아이디 또는 비밀번호를 확인해 주세요.',
   'auth/too-many-requests':'요청이 많아요. 잠시 후 다시 시도해 주세요.' } as Record<string,string>;
@@ -77,6 +81,7 @@ export class FirebaseFriend {
   private stopListings: Unsubscribe | null = null;
   private hostBattle: Battle | null = null;
   private lastTick = 0;
+  private lastShotClock = false;
   private remainder = 0;
   private ack = '';
   private sent = 0;
@@ -566,6 +571,7 @@ export class FirebaseFriend {
       this.submittedTurn=head?.turn??-1;
       this.sent=head?.cursor??0;
       this.lastTick=performance.now();
+      this.lastShotClock=false;
       this.remainder=0;
       this.chargeSamples.clear();
       this.chargeReceivedAt=null;
@@ -600,20 +606,35 @@ export class FirebaseFriend {
         if(now-since>=RECONNECT_MS)b.forfeit(f.idx);
       }
     }
-    const dt=Math.min(.25,(performance.now()-this.lastTick)/1000);
-    this.lastTick=performance.now();
+    const tick=performance.now();
+    const elapsed=(tick-this.lastTick)/1000;
+    this.lastTick=tick;
     const paused=room.mode==='duel'?this.missingSince.has(1):this.missingSince.has(b.current);
     if(paused&&b.isPlayerPhase()) {
+      this.remainder=0;
       b.setMove(0); b.setAim(0); b.cancelCharge();
       this.sampleCharge(b);
     } else {
-      this.remainder+=dt;
-      while(this.remainder>=DT&&b.winner===null) {
+      const settling=b.phase==='EXPLOSION'||b.phase==='TERRAIN_COLLAPSE'||b.phase==='PHYSICS_SETTLING';
+      const shotClock=settling||b.phase==='PROJECTILE_FLIGHT';
+      const limit=shotClock&&this.lastShotClock?shotCatchupLimit:.25;
+      const rate=settling&&!b.projectiles.length&&!b.scheduled.length?2.4:1;
+      this.remainder=Math.min(limit,this.remainder+elapsed*rate);
+      const turn=b.turnNo;
+      for(let steps=0;steps<hostStepLimit&&this.remainder>=DT&&b.winner===null;steps++) {
+        if(steps>0&&performance.now()-tick>=hostFrameBudgetMs)break;
         b.step();
         this.sampleCharge(b);
         this.remainder-=DT;
+        // A stall during a shot must not consume the next player's turn time.
+        if(b.turnNo!==turn) {
+          this.remainder=0;
+          break;
+        }
       }
     }
+    this.lastShotClock=b.phase==='PROJECTILE_FLIGHT'||b.phase==='EXPLOSION'||
+      b.phase==='TERRAIN_COLLAPSE'||b.phase==='PHYSICS_SETTLING';
     b.drainEvents();
     b.terrain.dirty.length=0;
     this.publish(room);
@@ -671,7 +692,8 @@ export class FirebaseFriend {
     const important=cursor!==this.sent||this.ack!==previousAck||done||b.turnNo!==this.submittedTurn;
     const now=performance.now();
     const interval=b.phase==='AIM'&&!b.input.move&&!b.input.aim?120:clockPublishMs;
-    if(!important&&(b.stepNo===room.head?.step||now-this.lastPublish<interval||this.pendingClockWrites>=2))return;
+    // Slow acknowledgements should not throttle the normal clock cadence.
+    if(!important&&(b.stepNo===room.head?.step||now-this.lastPublish<interval||this.pendingClockWrites>=clockWriteWindow))return;
     // This connection sends multi-path updates in order. Reserve this log
     // suffix at submission so the next input can append its own suffix.
     if(important&&this.pendingCommandWrites>=commandWriteWindow)return;
