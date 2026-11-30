@@ -1,16 +1,16 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
-import { tracks, courseRecordId, rankedTrack } from './track.js?v=19';
-import { createRace, vehicleSpecs } from './race.js?v=19';
-import { buildWorld } from './world.js?v=24';
-import { buildCars, driveCar, selectVehicle } from './cars.js?v=22';
+import { tracks, courseRecordId, rankedTrack } from './track.js?v=25';
+import { createRace, vehicleSpecs } from './race.js?v=25';
+import { buildWorld } from './world.js?v=25';
+import { buildCars, driveCar, selectVehicle } from './cars.js?v=25';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
 import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=22';
 import { bindGarage } from './garage.js?v=21';
-import { bindRanking, formatTime } from './ranking.js?v=19';
-import { officialEvent } from './official-event.js?v=19';
-import { bindOfficialRanking } from './official-ranking.js?v=19';
+import { bindRanking, formatTime } from './ranking.js?v=25';
+import { officialEvent } from './official-event.js?v=25';
+import { bindOfficialRanking } from './official-ranking.js?v=25';
 
 const byId = id => document.getElementById(id);
 const recordKey = 'jp-apex-circuit-lap';

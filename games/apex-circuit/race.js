@@ -1,5 +1,5 @@
 import { sampleDriver } from './bypass.js?v=14';
-import { officialEvent } from './official-event.js?v=19';
+import { officialEvent } from './official-event.js?v=25';
 // Arcade handling profiles, authored for this game rather than real-car specifications.
 const roadTuning = { cosmetic: true };
 const roadVehicles = [
@@ -123,6 +123,7 @@ function compareCars(first, second) {
 
 export function createRace(track, vehicle = vehicleSpecs[0]) {
   const official = track.id === officialEvent.course;
+  const centeringStrength = official ? 0 : COAST_CENTERING;
   const laps = official ? officialEvent.laps : 3;
   const rivals = official ? [] : RIVALS;
   if (official) vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
@@ -222,8 +223,8 @@ export function createRace(track, vehicle = vehicleSpecs[0]) {
     const drift = clamp(curve * player.speed ** 2 * (brake ? .065 : .185) / vehicle.grip, -11, 11);
     const edge = Math.abs(player.lane) >= limit - 0.2;
     const pressingRail = edge && Math.sign(player.lane) * (steer * (brake ? 11.5 : 13.8) + drift) > .15;
-    const cornerSpeed = vehicle.cruiseSpeed * (1 - Math.min(.22, Math.abs(curve) * 3.1 / vehicle.grip));
-    let targetSpeed = boosting ? vehicle.topSpeed : cornerSpeed;
+    const cornerLift = official ? 0 : Math.min(.22, Math.abs(curve) * 3.1 / vehicle.grip);
+    let targetSpeed = boosting ? vehicle.topSpeed : vehicle.cruiseSpeed * (1 - cornerLift);
     race.drifting = brake && !pressingRail && Math.abs(steer) > .2 && player.speed > 23 && !player.airborne;
     if (race.drifting) race.boost = Math.min(1, race.boost + dt * (vehicle.driftRecharge || .28));
     if (brake) targetSpeed = race.drifting ? vehicle.cruiseSpeed * .98 : 19;
@@ -241,7 +242,7 @@ export function createRace(track, vehicle = vehicleSpecs[0]) {
 
     // Faster corners push outward. Braking restores grip and slows the drift.
     // Leave most line correction to the driver; a clean slide retains its grip.
-    const centering = Math.abs(steer) < .05 ? -player.lane * COAST_CENTERING : 0;
+    const centering = Math.abs(steer) < .05 ? -player.lane * centeringStrength : 0;
     const lateralTarget = player.airborne ? steer * 6 : steer * (race.drifting ? 11.5 : 13.8) + drift + centering;
     player.lateralSpeed = approach(player.lateralSpeed, lateralTarget, dt * (player.airborne ? 16 : brake ? 82 : 66) * vehicle.grip);
     player.lane += player.lateralSpeed * dt;

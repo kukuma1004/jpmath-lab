@@ -1,7 +1,7 @@
 import * as T from './vendor/three.module.min.js';
 
 import { makeBypass } from './bypass.js?v=14';
-import { officialEvent } from './official-event.js?v=19';
+import { officialEvent } from './official-event.js?v=25';
 
 const sunsetPoints = [
   [-55, 0, 34], [-7, 0, 34], [28, 0.7, 32], [57, 3.2, 20],

@@ -74,6 +74,31 @@ test('official time attack fixes the grid, rewards cornering, and records exactl
   assert.equal(createRace(tracks[0]).cars.length,5);
   assert.equal(createRace(tracks[0]).laps,3);
 });
+test('official handling disables lane centering and automatic corner slowdown',()=>{
+  const spec=vehicleSpecs.find(v=>v.id===officialEvent.vehicle);
+  const fixture={id:officialEvent.course,length:10000,halfWidth:8,pads:[],gaps:[],
+    sample(_distance,out={}){return Object.assign(out,{curve:0,y:0});}};
+  const straight=createRace(fixture,spec);
+  const player=straight.cars[0];
+  player.lane=3;
+  for(let i=0;i<60;i++)straight.step(1/60);
+  assert.equal(player.lane,3);
+  straight.step(1/60,{steer:-1});
+  assert.ok(player.lane<3,'manual steering still moves the car');
+
+  const corner={...fixture,sample(_distance,out={}){return Object.assign(out,{curve:.035,y:0});}};
+  const official=createRace(corner,spec);
+  const arcade=createRace({...corner,id:'arcade'},spec);
+  arcade.cars.slice(1).forEach(car=>{car.distance=-1000;});
+  official.cars[0].speed=arcade.cars[0].speed=spec.cruiseSpeed;
+  official.step(1/60);
+  arcade.step(1/60);
+  assert.equal(official.cars[0].speed,spec.cruiseSpeed);
+  assert.ok(official.cars[0].lane>0,'the turn still pushes an unsteered car outward');
+  assert.ok(arcade.cars[0].speed<spec.cruiseSpeed);
+  official.step(1/60,{brake:true});
+  assert.ok(official.cars[0].speed<spec.cruiseSpeed,'the driver can still brake');
+});
 test('rivals contest repeated boosts with bounded rechargeable boost and continuous progress',()=>{
   let easyWins=0;
   for(const track of tracks){

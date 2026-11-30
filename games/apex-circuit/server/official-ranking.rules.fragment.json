@@ -1,5 +1,5 @@
 {
-  "apexCircuitRankedV1": {
+  "apexCircuitRankedV2": {
     "board": {
       ".read": "query.orderByChild == 'time' && query.limitToFirst != null && query.limitToFirst > 0 && query.limitToFirst <= 100",
       ".indexOn": "time",

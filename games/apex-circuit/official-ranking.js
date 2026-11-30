@@ -1,10 +1,10 @@
-import { officialEvent } from './official-event.js?v=19';
+import { officialEvent } from './official-event.js?v=25';
 import { identity, request } from './online-ranking.js?v=19';
-import { formatTime } from './ranking.js?v=19';
+import { formatTime } from './ranking.js?v=25';
 
 const board = 'https://jpmathlab-default-rtdb.asia-southeast1.firebasedatabase.app/' + officialEvent.board;
 const nicknameKey = 'jp-apex-circuit-official-nickname-v1';
-const bestKey = 'jp-apex-circuit-official-best-v1';
+const bestKey = `jp-apex-circuit-official-best-v${officialEvent.recordVersion}`;
 const validName = name => typeof name === 'string' && name.trim() === name &&
   /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 _.-]{1,12}$/.test(name);
 const validSplit = time => Number.isSafeInteger(time) && time >= 850 && time <= 8640000;

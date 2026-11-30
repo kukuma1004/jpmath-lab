@@ -1,5 +1,5 @@
 import { loadOnline, publishOnline, deleteOnline } from './online-ranking.js?v=19';
-import { courseRecordId } from './track.js?v=19';
+import { courseRecordId } from './track.js?v=25';
 
 const prefix = 'jp-apex-circuit-times:';
 const limit = 20;

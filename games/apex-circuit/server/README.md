@@ -12,4 +12,4 @@ Firebase 앱 이름은 `apex-circuit-v1`입니다. 기록은 익명 UID 소유�
 
 `ranking.rules.fragment.json`은 부분 규칙입니다. 운영 규칙 최신본에 `apexCircuitV1`을 병합한 뒤 기존 분기와 게시 후 readback을 비교합니다. 조회 상한과 조건부 쓰기는 Firebase 문서를 참고했습니다. [조회 조건](https://firebase.google.com/docs/database/security/rules-conditions), [조건부 쓰기](https://firebase.google.com/docs/database/rest/save-data#section-conditional-requests)
 
-공식 항만 그랑프리 타임어택은 `apexCircuitRankedV1/board/{anonymousUid}`를 사용합니다. Model 3으로 2랩을 완주하면 0.01초 단위 구간 기록과 합계가 자동 제출됩니다. `official-ranking.rules.fragment.json`은 기존 분기와 함께 병합합니다. 서버 규칙은 익명 UID 소유권과 최고 기록 갱신, 고정 차량 및 구간 합계를 검사합니다. 코스나 공용 차량의 공식전 주행 성능이 바뀌면 새 버전 경로를 사용합니다.
+공식 항만 그랑프리 타임어택은 `apexCircuitRankedV2/board/{anonymousUid}`를 사용합니다. Model 3으로 중앙 복귀 보정과 코너 자동 감속을 끄고 2랩을 달립니다. 완주하면 0.01초 단위 구간 기록과 합계가 자동 제출됩니다. `official-ranking.rules.fragment.json`은 기존 분기와 함께 병합합니다. 서버 규칙은 익명 UID 소유권과 최고 기록 갱신, 고정 차량 및 구간 합계를 검사합니다. 이전 공식전 순위표와 브라우저 기록은 v1 경로에 보관합니다. 공식전 주행 규칙이 바뀌면 새 버전 경로를 사용합니다.
