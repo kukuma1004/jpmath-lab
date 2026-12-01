@@ -4,7 +4,8 @@ import {
   MAX_BOULDERS, MAX_CHUNKS, MAX_LAUNCH_SPEED, MAX_LAUNCH_TILT, MIN_SETTLE_HOLD, MOVE_BUDGET, ROWS, SAFE_FALL_SPEED, SETTLE_LIMIT,
   STEP_DOWN, STEP_UP, TURN_LIMIT_DEFAULT, WALK_SPEED, WIND_ACC_PER_UNIT, WORLD_H, WORLD_W,
 } from '../config/constants';
-import { CHARACTERS, TRAIT, character } from '../data/characters';
+import { ALIEN, CHARACTERS, TRAIT, character } from '../data/characters';
+import { rollAlienLoadout } from '../data/randomRoster';
 import { findSpawnPoints, generateTerrain, mapDef } from '../data/maps';
 import { WEAPONS, weapon, type WeaponDef } from '../data/weapons';
 import { Mat, Terrain, type Component } from '../terrain/terrain';
@@ -89,9 +90,11 @@ export class Battle {
   /** 재현용 명령 기록 */
   log: { s: number; c: string; a: number[] }[] = [];
   recording = true;
+  private readonly loadouts: (ReturnType<typeof rollAlienLoadout> | null)[];
 
   constructor(cfg: BattleConfig, empty = false) {
     this.cfg = cfg;
+    this.loadouts = cfg.chars.map((id, seat) => id === ALIEN.id ? rollAlienLoadout(cfg.seed, seat) : null);
     this.ringOutY = mapDef(cfg.mapId).ringOutY ?? WORLD_H + 30;
     this.rng = new Rng(cfg.seed);
     if (empty) {
@@ -183,6 +186,8 @@ export class Battle {
   }
 
   weaponOf(f: Fighter, slot: WeaponSlot = f.slot): WeaponDef {
+    const loadout = this.loadouts[f.idx];
+    if (loadout) return weapon(loadout[slot], this.cfg.legacyBalance);
     const d = character(f.charId);
     return weapon(slot === 2 ? d.ultimate : slot === 1 ? d.special : d.normal, this.cfg.legacyBalance);
   }

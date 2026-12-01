@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { CHARACTERS } from '../data/characters';
+import { ALIEN, CHARACTERS } from '../data/characters';
 import { makeBodyCanvas, makeWeaponCanvas, type Mood } from './characters';
 import { drawArrowGlint, drawArrowWake, drawDrillBit, drawFlightArrow } from './ordnance';
 
@@ -30,7 +30,7 @@ export function makeTextures(scene: Phaser.Scene): void {
   const projectile = (look: string, width: number, height: number, draw: (ctx: C) => void) =>
     make(scene, `proj_${look}`, width, height, draw, PROJECTILE_TEX);
   // 캐릭터
-  for (const c of CHARACTERS) {
+  for (const c of [...CHARACTERS, ALIEN]) {
     for (const mood of ['normal', 'hurt', 'happy'] as Mood[]) {
       const key = `char_${c.id}_${mood}`;
       if (!scene.textures.exists(key)) scene.textures.addCanvas(key, makeBodyCanvas(c.id, mood, TEX));

@@ -4,12 +4,11 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { Battle, defaultConfig } from '../../source/src/game/combat/battle';
 import { DT } from '../../source/src/game/config/constants';
-import { CHARACTERS } from '../../source/src/game/data/characters';
+import { isCharacterPick, resolveCharacterPick } from '../../source/src/game/data/randomRoster';
 import { MAPS, RANKED_MAPS } from '../../source/src/game/data/maps';
 import { RECONNECT_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS, STARTING_RATING, type MatchKind, type OnlineRoom, type OnlineState, type Profile, type RatingChange } from '../../source/src/game/online/protocol';
 
 const passwordKey = promisify(scrypt);
-const names = new Set(CHARACTERS.map(c => c.id));
 const mapIds = new Set(MAPS.map(m => m.id));
 const codeAlphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
 const connectedFor = 4_000;
@@ -160,14 +159,15 @@ export class OnlineAuthority {
   private start(room: Room, id: string, char: string): void {
     room.accounts.push(id);
     room.picks.push(char);
+    const seed = randomInt(1,2**31);
     room.battle = new Battle(defaultConfig({
-      chars:room.picks, mapId:room.map, seed:randomInt(1,2**31), controllers:['human','human'], turnTime:25, turnLimit:0,
+      chars:room.picks.map((pick,seat)=>resolveCharacterPick(pick,seed,seat)), mapId:room.map, seed, controllers:['human','human'], turnTime:25, turnLimit:0,
     }));
     this.memberships.set(id,room.code);
   }
 
   lobby(id: string, action: string, body: Record<string, unknown>): void {
-    const char = typeof body.char === 'string' && names.has(body.char) ? body.char : null;
+    const char = typeof body.char === 'string' && isCharacterPick(body.char) ? body.char : null;
     if (!char) throw new RequestError(400,'플레이할 장수를 골라 주세요.');
     const existing = this.roomOf(id);
     if (action === 'create') {

@@ -4,10 +4,10 @@ import { connectDatabaseEmulator, get, getDatabase, limitToLast, onDisconnect, o
 import { Battle, defaultConfig } from '../combat/battle';
 import type { BattleConfig, Team } from '../combat/types';
 import { DT } from '../config/constants';
-import { CHARACTERS } from '../data/characters';
+import { RANDOM_CHARACTER, isCharacterPick, resolveCharacterPick } from '../data/randomRoster';
 import { MAPS, RANKED_MAPS } from '../data/maps';
 import { firebaseProject } from './firebaseConfig';
-import { DUEL_ACCOUNT_DOMAIN, FRIEND_BALANCE_RULESET, FRIEND_BODY_HITBOX_RULESET, FRIEND_BRANCH, FRIEND_MODES, isFriendMode, OnlineError, RECONNECT_MS, ROOM_DURATION_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS, usesFastCharge, type Control, type FriendMode, type MatchSide, type OnlineRoom, type OnlineState, type Profile, type PublicRoom, type RankMode, type RatingChange, type ReplayCommand, type RoomPreview } from './protocol';
+import { DUEL_ACCOUNT_DOMAIN, FRIEND_BALANCE_RULESET, FRIEND_BODY_HITBOX_RULESET, FRIEND_RANDOM_RULESET, FRIEND_BRANCH, FRIEND_MODES, isFriendMode, OnlineError, RECONNECT_MS, ROOM_DURATION_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS, usesBodyHitbox, usesFastCharge, type Control, type FriendMode, type MatchSide, type OnlineRoom, type OnlineState, type Profile, type PublicRoom, type RankMode, type RatingChange, type ReplayCommand, type RoomPreview } from './protocol';
 import { FirebaseRank, resultsPath } from './firebaseRank';
 import { confirmedChargePower } from './charge';
 import { startingRank } from './rank';
@@ -24,7 +24,6 @@ const shotCatchupLimit = .6;
 const invalidLogin = { 'auth/email-already-in-use':'이미 사용 중인 아이디예요.',
   'auth/invalid-credential':'아이디 또는 비밀번호를 확인해 주세요.',
   'auth/too-many-requests':'요청이 많아요. 잠시 후 다시 시도해 주세요.' } as Record<string,string>;
-const characters = new Set(CHARACTERS.map(c=>c.id));
 const maps = new Set(MAPS.map(m=>m.id));
 
 type Name = { uid: string; nickname: string; char: string; joinedAt?: number };
@@ -47,8 +46,10 @@ type Room = {
   withdrew?: boolean;
   rankVote?: Promise<void>;
   inbox: Record<string,Packet>;
-  presence: Record<string,Record<string,true | typeof FRIEND_BODY_HITBOX_RULESET>>;
+  presence: Record<string,Record<string,true | typeof FRIEND_BODY_HITBOX_RULESET | typeof FRIEND_RANDOM_RULESET>>;
 };
+const roomAcceptsPick = (pick: string, ruleset: number | undefined) =>
+  isCharacterPick(pick) && (pick !== RANDOM_CHARACTER || ruleset === FRIEND_RANDOM_RULESET);
 
 const keyOf = (i:number) => 'c'+String(i).padStart(7,'0');
 const readActive = (uid:string) => localStorage.getItem(activeKey+uid);
@@ -189,7 +190,7 @@ export class FirebaseFriend {
       return {code,kind:info.ranked?'ranked':'friendly',mode,map:info.map,seats:publicNames(roster),seat} satisfies RoomPreview;
     } else if(action==='create'||action==='join'||action==='queue') {
       const char=String(body?.char);
-      if(!characters.has(char))throw new OnlineError(400,'플레이할 장수를 골라 주세요.');
+      if(!isCharacterPick(char))throw new OnlineError(400,'플레이할 장수를 골라 주세요.');
       if(this.selection)throw new OnlineError(409,'이미 참가한 방이 있어요.');
       if(action!=='join') {
         const invite=action==='create'&&body?.ranked===true;
@@ -202,7 +203,7 @@ export class FirebaseFriend {
         const code=Array.from(bytes.slice(0,6),n=>alphabet[n%alphabet.length]).join('');
         const mode=invite?(body?.mode==='teams'?'teams':'duel'):!ranked&&isFriendMode(body?.mode)?body.mode:'duel';
         await set(this.at('rooms/'+code+'/info'),{uid,nickname:this.nickname,char,map,seed:bytes[6]!%2147483646+1,
-          created:serverTimestamp(),listed:!ranked&&body?.listed===true,mode,ruleset:FRIEND_BODY_HITBOX_RULESET,
+          created:serverTimestamp(),listed:!ranked&&body?.listed===true,mode,ruleset:FRIEND_RANDOM_RULESET,
           ...(ranked?{ranked:true}:{}),...(invite?{rankInvite:true}:{})});
         await this.enter(code);
       } else {
@@ -211,7 +212,10 @@ export class FirebaseFriend {
           if(info.rankInvite&&body?.expectedKind!=='ranked')throw new OnlineError(409,'랭크전 확인 후 입장해 주세요.');
           const side=body?.side===0?0:body?.side===1?1:undefined;
           if(info.rankInvite&&info.mode==='teams'&&side===undefined)throw new OnlineError(400,'참가할 팀을 골라 주세요.');
-          if(info.uid!==uid) await this.join(code,info,char,body?.listedOnly===true,side);
+          if(info.uid!==uid) {
+            if(!roomAcceptsPick(char,info.ruleset))throw new OnlineError(409,'이전 버전의 방이에요. 장수를 직접 고르거나 새 방을 만들어 주세요.');
+            await this.join(code,info,char,body?.listedOnly===true,side);
+          }
           await this.enter(code);
         } catch(error) {
           if(error instanceof OnlineError)throw error;
@@ -342,7 +346,7 @@ export class FirebaseFriend {
   private async enter(code:string):Promise<void> {
     const root='rooms/'+code+'/';
     const data:Info|null=(await get(this.at(root+'info'))).val();
-    if(!data||!canLoadMap(data)||!characters.has(data.char)||Date.now()-data.created>ROOM_DURATION_MS)
+    if(!data||!canLoadMap(data)||!roomAcceptsPick(data.char,data.ruleset)||Date.now()-data.created>ROOM_DURATION_MS)
       throw new OnlineError(404,'이미 종료된 방이에요.');
     const mode=data.mode??'duel';
     const memberRef=this.at(root+(mode==='duel'?'guest':'seats'));
@@ -368,7 +372,7 @@ export class FirebaseFriend {
         this.notify();
         if(this.connected)void onDisconnect(marker).remove().then(async()=>{
           if(this.selection!==room)return;
-          await set(marker,data.ruleset===FRIEND_BODY_HITBOX_RULESET?FRIEND_BODY_HITBOX_RULESET:true);
+          await set(marker,usesBodyHitbox(data.ruleset)?data.ruleset:true);
           if(this.selection===room)this.updateListing(room);
         }).catch(listenError);
       }),
@@ -432,14 +436,14 @@ export class FirebaseFriend {
   }
 
   private setMembers(room:Room,members:(Name|null)[]):void {
-    room.members=members.map(member=>member&&characters.has(member.char)?member:null);
     const {map,seed,ruleset,created,rankInvite}=room.info;
-    const chars=room.members.map(member=>member?.char);
+    room.members=members.map(member=>member&&roomAcceptsPick(member.char,ruleset)?member:null);
+    const chars=room.members.map((member,seat)=>member&&resolveCharacterPick(member.char,seed,seat));
     const joined=Math.max(created,...room.members.map(member=>member?.joinedAt??0));
     room.config=chars.every((char):char is string=>!!char) ? defaultConfig({
       mapId:rankInvite?RANKED_MAPS[joined%RANKED_MAPS.length]!.id:map,seed,chars,controllers:chars.map(()=>'human'),turnTime:25,turnLimit:0,
       freeForAll:FRIEND_MODES[room.mode].freeForAll,legacyPoison:ruleset===undefined,legacyBalance:(ruleset??0)<FRIEND_BALANCE_RULESET,
-      legacyHitbox:ruleset!==FRIEND_BODY_HITBOX_RULESET,
+      legacyHitbox:!usesBodyHitbox(ruleset),
     }) : null;
     if(room.config&&room.info.ranked&&!room.ranks)void Promise.all(room.members.map(player=>this.rank.profile(player!,rankMode(room)))).then(rows=>{
       if(this.selection===room){room.ranks=rows.map(row=>row.rating);this.notify();}

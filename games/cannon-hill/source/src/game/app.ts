@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W_MAX, VIEW_W_MIN } from './config/constants';
-import { CHARACTERS } from './data/characters';
+import { ALIEN, CHARACTERS } from './data/characters';
 import { MAPS } from './data/maps';
 import { makePortrait } from './art/characters';
 import { bodyArt, makeArtPortrait } from './art/artAssets';
@@ -155,7 +155,7 @@ export class App {
 
   onBooted(): void {
     const tex = this.game.textures;
-    for (const c of CHARACTERS) {
+    for (const c of [...CHARACTERS, ALIEN]) {
       const art = bodyArt(tex, c.id) !== null;
       let normal: string | undefined, flip: string | undefined;
       let happy: string | undefined, hurt: string | undefined, bust: string | undefined, bustFlip: string | undefined;

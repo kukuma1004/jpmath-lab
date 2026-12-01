@@ -1,4 +1,4 @@
-import { FRIEND_BALANCE_RULESET, FRIEND_BODY_HITBOX_RULESET, FRIEND_BRANCH, FRIEND_FAST_CHARGE_RULESET, FRIEND_MEADOW_RULESET, FRIEND_RULESET, MAX_CHARGE_HOLD_MS, ROOM_DURATION_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS } from '../source/src/game/online/protocol.ts';
+import { FRIEND_BALANCE_RULESET, FRIEND_BODY_HITBOX_RULESET, FRIEND_RANDOM_RULESET, FRIEND_BRANCH, FRIEND_FAST_CHARGE_RULESET, FRIEND_MEADOW_RULESET, FRIEND_RULESET, MAX_CHARGE_HOLD_MS, ROOM_DURATION_MS, ROOM_LIST_LIMIT, ROOM_WAIT_MS } from '../source/src/game/online/protocol.ts';
 import { rankedRules } from './ranked-rules.mjs';
 
 export const BRANCH = FRIEND_BRANCH;
@@ -21,7 +21,8 @@ const fresh = `now - ${base}.child('info/created').val() < ${ROOM_DURATION_MS}`;
 const activeHost = `${account} && ${host} && ${playing} && ${fresh} && now - ${base}.child('leader/at').val() < 8000`;
 const gameId = 'newData.isString() && newData.val().matches(/^[a-zA-Z0-9_-]{1,24}$/)';
 const oneOfRulesets = (value,...options) => '(' + options.map(id=>`${value} == ${id}`).join(' || ') + ')';
-const fastRulesets = [FRIEND_FAST_CHARGE_RULESET,FRIEND_BODY_HITBOX_RULESET];
+const bodyRulesets = [FRIEND_BODY_HITBOX_RULESET,FRIEND_RANDOM_RULESET];
+const fastRulesets = [FRIEND_FAST_CHARGE_RULESET,...bodyRulesets];
 const allowedRuleset = value => oneOfRulesets(value,FRIEND_RULESET,FRIEND_MEADOW_RULESET,FRIEND_BALANCE_RULESET,...fastRulesets);
 const ruleset = allowedRuleset('newData.val()');
 const valid = rule => ({'.validate':rule});
@@ -31,14 +32,15 @@ const unknown = valid(false);
 const player = {
   uid:valid("newData.val() == auth.uid"),
   nickname:valid(`newData.isString() && newData.val() == root.child('${BRANCH}/profiles/' + auth.uid).val()`),
-  char:valid(gameId),
+  char:valid(`${gameId} && newData.val() != 'alien' && (newData.val() != 'random' || newData.parent().child('ruleset').val() == ${FRIEND_RANDOM_RULESET})`),
 };
 const groupSeat = `($seat == 'p1' || $seat == 'p2' || ($seat == 'p3' && ${mode} != 'solo3'))`;
 const ownSeat = `${base}.child('seats/' + $seat + '/uid').val() == auth.uid`;
 const uniqueSeat = seats.map(seat=>`($seat == '${seat}' || newData.parent().child('${seat}/uid').val() != auth.uid)`).join(' && ');
 const fastRoom = oneOfRulesets(`${base}.child('info/ruleset').val()`,...fastRulesets);
-const bodyRoom = `(${base}.child('info/ruleset').val() == ${FRIEND_BODY_HITBOX_RULESET})`;
-const bodyLeader = `${base}.child('presence/' + auth.uid + '/' + newData.child('key').val()).val() == ${FRIEND_BODY_HITBOX_RULESET}`;
+const roomRuleset = `${base}.child('info/ruleset').val()`;
+const bodyRoom = oneOfRulesets(roomRuleset,...bodyRulesets);
+const bodyLeader = `${base}.child('presence/' + auth.uid + '/' + newData.child('key').val()).val() == ${roomRuleset}`;
 const visitorRuleset = `(!${base}.child('info/ruleset').exists() || newData.child('ruleset').val() == ${base}.child('info/ruleset').val()) && (!${fastRoom} || newData.child('fastCharge').val() == true)`;
 const supportsFastCharge = valid(`newData.val() == true && ${fastRoom}`);
 const timed = `(newData.child('control/kind').val() == 'startCharge' || newData.child('control/kind').val() == 'releaseCharge')`;
@@ -104,7 +106,7 @@ export function targetRules() {
         '.read':member,
         $uid:{ $tab:{
           '.write':`${member} && auth.uid == $uid && (!newData.exists() || (${fresh}))`,
-          '.validate':`((${bodyRoom} && newData.val() == ${FRIEND_BODY_HITBOX_RULESET}) || (!${bodyRoom} && newData.val() == true)) && $tab.matches(/^[0-9a-f-]{36}$/)`,
+          '.validate':`((${bodyRoom} && newData.val() == ${roomRuleset}) || (!${bodyRoom} && newData.val() == true)) && $tab.matches(/^[0-9a-f-]{36}$/)`,
         }},
       },
       leader:{

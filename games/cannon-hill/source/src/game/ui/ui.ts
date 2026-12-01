@@ -575,14 +575,11 @@ export class UI {
     this.set('act', `${canAct}`, () => el.querySelector('.bottom')!.classList.toggle('off', !canAct));
     const charging=b.phase==='CHARGE'||opts.lockedPower!==undefined;
     this.showFireInput(charging && canAct, opts.firePending);
-    this.set('wn', c.id, () => {
-      el.querySelector('.wn0')!.textContent = weapon(c.normal).name;
-      el.querySelector('.wn1')!.textContent = weapon(c.special).name;
-      el.querySelector('.wn2')!.textContent = weapon(c.ultimate).name;
-      el.querySelector('.wu0')!.textContent = weapon(c.normal).use;
-      el.querySelector('.wu1')!.textContent = weapon(c.special).use;
+    this.set('wn', `${f.idx}|${c.id}`, () => {
       for (const slot of [0, 1, 2] as const) {
         const w = b.weaponOf(f, slot);
+        el.querySelector(`.wn${slot}`)!.textContent = w.name;
+        if (slot < 2) el.querySelector(`.wu${slot}`)!.textContent = w.use;
         el.querySelector<HTMLButtonElement>(`[data-w="${slot}"]`)!.title = `${w.use} · ${w.desc}`;
       }
     });

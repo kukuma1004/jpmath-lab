@@ -3,7 +3,7 @@
  * steady: 움직이지 않고 쏘면 세게 / eagle: 긴 예상 궤적·직격 강화 / shove: 멀리 날려 보냄
  * blessing: 차례마다 회복 / ironclad: 안 밀리고 환경 피해 절반 / foxstep: 낙하 피해 감소
  */
-export type TraitId = 'steady' | 'eagle' | 'shove' | 'blessing' | 'ironclad' | 'foxstep' | 'engineer' | 'antidote' | 'hardhat';
+export type TraitId = 'steady' | 'eagle' | 'shove' | 'blessing' | 'ironclad' | 'foxstep' | 'engineer' | 'antidote' | 'hardhat' | 'arsenal';
 
 export const TRAIT = {
   steadyDamage: 1.15, // 화포장군: 움직이지 않고 쏘면 피해 배수
@@ -161,7 +161,17 @@ export const CHARACTERS: CharacterDef[] = [
   },
 ];
 
+export const ALIEN: CharacterDef = {
+  id: 'alien', name: '별손님', role: '무작위 무장',
+  blurb: '별에서 온 포수. 대전이 시작되면 다른 장수들의 기본탄, 특수탄, 궁극기를 하나씩 뽑습니다.',
+  hp: 800, defense: 0.04, moveMul: 1, normal: 'hwapo', special: 'jincheonroe', ultimate: 'royalBarrage',
+  trait: { id: 'arsenal', name: '별무기고', desc: '서로 다른 세 장수에게서 탄을 하나씩 뽑아 경기 내내 사용합니다.' },
+  stats: { power: 3, range: 3, accuracy: 3, defense: 3, mobility: 3 },
+  palette: { main: '#313963', sub: '#e4b368', accent: '#bc98ff', skin: '#78e9c4', dark: '#171c33' },
+};
+
 export function character(id: string): CharacterDef {
+  if (id === ALIEN.id) return ALIEN;
   const c = CHARACTERS.find((x) => x.id === id);
   if (!c) throw new Error(`알 수 없는 캐릭터: ${id}`);
   return c;

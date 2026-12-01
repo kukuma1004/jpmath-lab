@@ -27,6 +27,7 @@ export const PIVOT: Record<string, { x: number; y: number }> = {
   dolbi: { x: 4, y: -25 },
   mukyeong: { x: 5, y: -25 },
   cheongyeon: { x: 6, y: -24 },
+  alien: { x: 12, y: -25 },
 };
 
 type C = CanvasRenderingContext2D;
@@ -839,14 +840,46 @@ function cheongyeonFan(ctx: C): void {
   outline(ctx, 1.7, '#a94c47'); ctx.stroke();
 }
 
-const BODY: Record<string, (c: C, m: Mood) => void> = { general, archer, dokkaebi, mudang, turtle, gumiho, hwacha, alchemist, driller,
+function alienBody(ctx: C): void {
+  for (const x of [-12, 1]) {
+    rr(ctx, x, -10, 12, 10, 4);
+    fillStroke(ctx, '#e6d8b5');
+  }
+  rr(ctx, -13, -33, 28, 26, 7);
+  fillStroke(ctx, '#3b416a');
+  ellipse(ctx, 4, -24, 5, 5);
+  fillStroke(ctx, '#c79fff');
+  ellipse(ctx, 1, -43, 19, 16);
+  fillStroke(ctx, '#d1a55e');
+  ellipse(ctx, 4, -42, 13, 11);
+  fillStroke(ctx, '#89e5b4');
+  for (const x of [2, 12]) {
+    ellipse(ctx, x, -43, 3.5, 4.5, -.32);
+    ctx.fillStyle = '#18232b';
+    ctx.fill();
+  }
+}
+
+function alienLauncher(ctx: C): void {
+  rr(ctx, -5, -5, 31, 10, 4);
+  fillStroke(ctx, vgrad(ctx, -5, 5, '#e6c389', '#5d453d'));
+  rr(ctx, 7, -3, 20, 6, 3);
+  fillStroke(ctx, '#b99bf0', 1);
+  ellipse(ctx, 26, 0, 5, 6);
+  fillStroke(ctx, '#39425e');
+  ellipse(ctx, 27, 0, 2, 3);
+  ctx.fillStyle = '#c8aaff';
+  ctx.fill();
+}
+
+const BODY: Record<string, (c: C, m: Mood) => void> = { general, archer, dokkaebi, mudang, turtle, gumiho, hwacha, alchemist, driller, alien: alienBody,
   haewol: general, seolmae: archer, yeonhwa: hwacha, dolbi: driller, mukyeong: mudang, cheongyeon: mudang,
 };
 const WEAPON: Record<string, (c: C) => void> = {
   general: generalWeapon, archer: archerWeapon, dokkaebi: dokkaebiWeapon,
   mudang: mudangWeapon, turtle: turtleWeapon, gumiho: gumihoWeapon,
   hwacha: hwachaWeapon, alchemist: alchemistWeapon,
-  driller: drillerWeapon,
+  driller: drillerWeapon, alien: alienLauncher,
   haewol: tideCannon, seolmae: frostCrossbow, yeonhwa: signalLauncher, dolbi: stoneBreaker, mukyeong: shadowBlade, cheongyeon: cheongyeonFan,
 };
 

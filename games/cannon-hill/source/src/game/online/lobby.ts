@@ -1,5 +1,6 @@
 import { audio } from '../audio/audio';
 import { CHARACTERS } from '../data/characters';
+import { RANDOM_CHARACTER, RANDOM_CHARACTER_COUNT } from '../data/randomRoster';
 import { MAPS } from '../data/maps';
 import type { OnlineClient } from './client';
 import { FRIEND_MODES, matchLabel, type OnlineRoom, type PublicRoom, type RankMode, type RoomPreview } from './protocol';
@@ -47,7 +48,7 @@ export class OnlineLobby {
         <div class="online-signed" hidden>
           <div class="online-profile"><div class="rank-profile"><strong data-profile></strong><span data-medal></span><small data-rank-score></small><small data-team-score></small></div><button class="btn ghost" data-act="logout">로그아웃</button></div>
           <div class="online-options">
-            <button class="online-pick online-picked-char" type="button" data-act="pick-char" aria-label="내 장수 고르기"><img alt=""><span><small>내 장수</small><b></b><em></em></span><i aria-hidden="true">›</i></button>
+            <button class="online-pick online-picked-char" type="button" data-act="pick-char" aria-label="내 장수 고르기"><img alt=""><span class="online-random-mark" aria-hidden="true" hidden>?</span><span><small>내 장수</small><b></b><em></em></span><i aria-hidden="true">›</i></button>
             <div class="online-link-notice" data-link-notice hidden><strong></strong><button class="btn jade" type="button" data-act="inspect-link">초대방 확인</button></div>
             <section class="ranked-options">
               <h3>랭크전</h3>
@@ -232,11 +233,13 @@ export class OnlineLobby {
   }
 
   private paintPicks():void {
-    const char=CHARACTERS.find(item=>item.id===this.char)!;
+    const char=CHARACTERS.find(item=>item.id===this.char);
     const portrait=this.select<HTMLImageElement>('.online-picked-char img');
-    if(this.art.portraits[char.id])portrait.src=this.art.portraits[char.id]!.normal;
-    this.select('.online-picked-char b').textContent=char.name;
-    this.select('.online-picked-char em').textContent=char.role;
+    if(char&&this.art.portraits[char.id])portrait.src=this.art.portraits[char.id]!.normal;
+    portrait.hidden=!char;
+    this.select('.online-picked-char .online-random-mark').hidden=!!char;
+    this.select('.online-picked-char b').textContent=char?.name??'랜덤 장수';
+    this.select('.online-picked-char em').textContent=char?.role??'별손님 포함 · 시작 때 공개';
     this.select<HTMLImageElement>('.online-picked-map img').src=this.mapImage(this.map);
     this.select('.online-picked-map b').textContent=mapNames.get(this.map)??'랜덤 전장';
   }
@@ -244,12 +247,15 @@ export class OnlineLobby {
   private showPicker(kind:'char'|'map'):void {
     this.picker=kind;
     const selected=kind==='char'?this.char:this.map;
-    const options=kind==='char'?CHARACTERS.map(c=>({id:c.id,name:c.name,sub:c.role,img:this.art.portraits[c.id]?.normal??''})):
+    const options=kind==='char'?[
+      {id:RANDOM_CHARACTER,name:'랜덤 장수',sub:`별손님 포함 · 각각 1/${RANDOM_CHARACTER_COUNT}`,img:''},
+      ...CHARACTERS.map(c=>({id:c.id,name:c.name,sub:c.role,img:this.art.portraits[c.id]?.normal??''})),
+    ]:
       [{id:'random',name:'랜덤 전장',sub:'시작 때 공개',img:this.mapImage('random')},...MAPS.map(m=>({id:m.id,name:m.name,sub:m.features,img:this.mapImage(m.id)}))];
     this.select('#online-picker-title').textContent=kind==='char'?'내 장수 고르기':'친선전 전장 고르기';
     const body=this.select('[data-options]');
     body.dataset.picker=kind;
-    body.innerHTML=options.map(option=>`<button class="online-option" data-act="pick-option" data-option="${option.id}" aria-pressed="${option.id===selected}"><img alt="" src="${option.img}"><b>${option.name}</b><small>${option.sub}</small></button>`).join('');
+    body.innerHTML=options.map(option=>`<button class="online-option" data-act="pick-option" data-option="${option.id}" aria-pressed="${option.id===selected}">${option.img?`<img alt="" src="${option.img}">`:'<span class="online-random-mark" aria-hidden="true">?</span>'}<b>${option.name}</b><small>${option.sub}</small></button>`).join('');
     this.select<HTMLDialogElement>('.online-picker').showModal();
   }
 
