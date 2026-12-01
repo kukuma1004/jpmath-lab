@@ -1,87 +1,77 @@
 import assert from 'node:assert/strict'
 import { pathToFileURL } from 'node:url'
-import { newCombat, tickCombat, LANES } from '../src/combat.js'
-import { STAGES } from '../src/campaign.js'
+import { newRush, RUSH_LIMIT, RUSH_STAGES, rushFormation, tickRush } from '../src/rush.js'
 
-export function switchesFor(stage) {
-  const pace = STAGES[stage].pace ?? 1
-  const swap = { 1: 7.05, 5: 15.8, 7: 24.45 }[stage] ?? Infinity
-  const { recruit, upgrade } = LANES
-  return [
-    [0, recruit], [3.57 / pace, upgrade], [7.05, recruit], [11.1, upgrade],
-    [15.8, recruit], [19.56, upgrade], [24.45, recruit], [stage < 3 ? 35.2 : 43.05, 0],
-  ].map(([at, x]) => [at, at >= swap ? -x : x])
+const lanes = [[0,-2.72],[2.43,2.72],[4.02,-2.72],[5.39,2.72],[6.7,0],[7.45,-2.72],[10.34,2.72],
+  [13.59,0],[14.39,-2.72],[15.5,2.72],[18.67,-2.72],[20.67,0],[21.4,-2.72],[24.73,2.72],
+  [27.62,0],[28.42,-2.72],[30,2.72],[34.55,0],[35.42,-2.72]]
+
+export function turnsFor(stage) {
+  const windows = RUSH_STAGES[stage].multipliers.map(([at]) => [at - 0.38, at + 0.20])
+  const markers = [...new Set(lanes.map(([at]) => at).concat(windows.flat()))].sort((a, b) => a - b)
+  return markers.reduce((turns, at) => {
+    const next = windows.some(([from, until]) => at >= from && at < until)
+      ? 0 : lanes.findLast(([when]) => when <= at)[1]
+    if (turns.at(-1)?.[1] !== next) turns.push([at, next])
+    return turns
+  }, [])
 }
 
-export function positionFor(run) {
-  if (run.boss) {
-    if (!run.alarm) return run.boss.x
-    return [0, -2.15, 2.15, -3.18, 3.18].filter(x =>
-      run.alarm.zones.every(zone => Math.abs(zone.x - x) > zone.width / 2 + 0.22))
-      .sort((a, b) => Math.abs(a - run.boss.x) - Math.abs(b - run.boss.x))[0] ?? 0
-  }
-  return switchesFor(run.stage).findLast(([at]) => run.time >= at)?.[1] ?? 0
+export function safeLane(run) {
+  const bossX = run.boss?.x ?? 0
+  const zones = run.alarm?.zones ?? []
+  return [bossX, 0, -2.35, 2.35, -3.40, 3.40].find(x =>
+    zones.every(zone => Math.abs(x - zone.x) > zone.width / 2 + 0.24)
+  ) ?? 0
 }
 
-export function proveCampaign() {
-  const reports = []
-  for (let stage = 0; stage < STAGES.length; stage += 1) {
-    const run = newCombat(stage)
-    let count = 0
-    let max = 1
-    let bossLoss = 0
-    let maxZones = 0
-    let left = 0
-    let right = 0
-    const attackTypes = new Set()
-    const tiers = []
-    const gates = []
-    while (run.time < 90 && run.state === 'playing') {
-      tickCombat(run, 1 / 60, positionFor(run), 0, (event, data) => {
-        if (event === 'alarm') {
-          maxZones = Math.max(maxZones, data.zones.length)
-          attackTypes.add(data.attack)
-        }
-        if (event === 'upgrade') tiers.push(data.level)
-        if (event === 'recruit') gates.push(data.people)
-        if (event === 'hurt' && data.boss) bossLoss += data.loss
-        if (event === 'flank') data.side < 0 ? left += 1 : right += 1
-      })
-      max = Math.max(max, run.count)
-      count = Math.max(count, run.enemies.filter(enemy => enemy.z > -44).length)
-    }
-    const report = { stage: stage + 1, state: run.state, time: +run.time.toFixed(2), survivors: run.count, max, enemies: count, tier: run.weapon, bossLoss, attacks: [...attackTypes], maxZones, left, right, tiers, gates }
-    assert.equal(run.state, 'won', JSON.stringify(report))
-    assert.equal(run.weapon, 3)
-    assert.deepEqual(tiers, [1, 2, 3])
-    assert.ok(gates.length >= 3 && gates[0] === (STAGES[stage].openingAid ?? 6))
-    assert.equal(bossLoss, 0)
-    assert.ok(max >= 22 && left >= 2 && right >= 2)
-    if (STAGES[stage].attacks?.includes('outer')) assert.ok(attackTypes.has('outer'))
-    assert.equal(maxZones, attackTypes.has('outer') ? 2 : 1)
-    if (stage >= 3) {
-      const reserve = newCombat(stage)
-      const swapAfterSecond = stage === 5
-      const swapBeforeReserve = stage === 5 || stage === 7
-      let recoveredAt = 0
-      while (reserve.time < 90 && reserve.state === 'playing') {
-        let x = positionFor(reserve)
-        if (reserve.time >= 18.25 && reserve.time < 24.45) x = swapAfterSecond ? LANES.upgrade : LANES.recruit
-        if (reserve.time >= 27.8 && reserve.time < 33) x = swapBeforeReserve ? LANES.recruit : LANES.upgrade
-        tickCombat(reserve, 1 / 60, x, 0, (type, data) => {
-          if (type === 'upgrade' && data.level === 3) recoveredAt = reserve.time
-        })
+function simulate(stage, command) {
+  const run = newRush(stage)
+  const values = { left: 0, levels: [], multipliers: [], max: 1, enemies: 0, bossWarnings: 0, pulse: 0 }
+  while (run.time < 80 && run.state === 'playing') {
+    const target = command(run)
+    const previous = run.count
+    tickRush(run, 1 / 60, target, 0, (event, data) => {
+      if (event === 'recruit' && data.small) {
+        assert.ok(data.people === 1 || (data.people === 0 && run.count === RUSH_LIMIT))
+        assert.ok(data.x < 0)
+        values.left += data.people
       }
-      assert.ok(recoveredAt > 28.45 && recoveredAt < 34)
-      assert.equal(reserve.state, 'won')
-      report.reserveUpgradeAt = +recoveredAt.toFixed(2)
-    }
-    reports.push(report)
+      if (event === 'recruit' && data.multiply) {
+        assert.equal(data.x, 0)
+        assert.equal(run.count, Math.min(RUSH_LIMIT, previous * data.factor))
+        values.multipliers.push([data.factor, run.count])
+      }
+      if (event === 'upgrade') {
+        assert.ok(data.x > 0)
+        values.levels.push(data.level)
+      }
+      if (event === 'overcharge') values.pulse += 1
+      if (event === 'alarm') values.bossWarnings += 1
+    })
+    values.max = Math.max(values.max, run.count)
+    values.enemies = Math.max(values.enemies, run.enemies.filter(enemy => enemy.z > -50).length)
   }
-  const passive = newCombat(0)
-  while (passive.time < 12 && passive.state === 'playing') tickCombat(passive, 1 / 60, 0, 0, () => {})
-  assert.equal(passive.state, 'lost')
-  console.log(JSON.stringify(reports, null, 2))
+  return { state: run.state, time: +run.time.toFixed(2), survivors: run.count, ...values }
 }
 
-if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) proveCampaign()
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const report = RUSH_STAGES.map((chapter, index) => {
+    const turns = turnsFor(index)
+    const result = simulate(index, run => run.boss ? safeLane(run) : turns.findLast(([at]) => at <= run.time)[1])
+    assert.equal(result.state, 'won')
+    assert.deepEqual(result.levels, [1, 2, 3])
+    assert.equal(result.multipliers.length, chapter.multipliers.length)
+    assert.equal(result.max, RUSH_LIMIT)
+    assert.ok(result.left >= 8 && result.enemies > 155 && result.bossWarnings >= 1 && result.pulse >= 1)
+    const risks = simulate(index, () => 0)
+    assert.equal(risks.state, 'lost', 'Staying in the center before recruiting is unsafe')
+    const column = simulate(index, () => -2.72)
+    assert.ok(column.max < RUSH_LIMIT, 'Left increments should not have a multiplier effect')
+    return { chapter: chapter.name, ...result, centerLoss: risks.time }
+  })
+  const full = rushFormation(RUSH_LIMIT, -3.51)
+  assert.equal(full.length, RUSH_LIMIT)
+  assert.ok(full.every(unit => Math.abs(unit.x) <= 3.81 && unit.z >= 0))
+  console.log(JSON.stringify(report, null, 2))
+}

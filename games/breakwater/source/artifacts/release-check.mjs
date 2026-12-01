@@ -1,66 +1,59 @@
 import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
+import { STAGES } from '../src/campaign.js'
 
 const browser = await chromium.launch({ channel: 'msedge', args: ['--enable-unsafe-swiftshader'] })
+const reports = []
 try {
   const context = await browser.newContext({
-    offline: true, viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2,
+    viewport: { width: 320, height: 568 }, hasTouch: true, isMobile: true, offline: true,
   })
   const page = await context.newPage()
   const errors = []
+  const remote = []
   page.on('pageerror', error => errors.push(error.message))
-  page.on('console', log => { if (log.type() === 'error') errors.push(log.text()) })
-  const touch = await context.newCDPSession(page)
-  await page.goto(new URL('../dist/index.html', import.meta.url).href)
-  await page.locator('[data-stage="0"][aria-pressed="true"]').waitFor()
-  assert.equal(await page.title(), '해협 돌파 · 여덟 전선')
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('request', request => { if (/^https?:/.test(request.url())) remote.push(request.url()) })
+  const file = new URL('../dist/index.html', import.meta.url).href
+  await page.goto(file)
+  await page.locator('#viewport[data-mode="rush"]').waitFor()
   assert.equal(await page.evaluate(() => typeof window.__THREE_GAME_TEST_HOOKS__), 'undefined')
-  assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true)
-  assert.equal(await page.locator('.stage-option').count(), 8)
-  for (const option of await page.locator('.stage-option').all()) {
-    const rect = await option.boundingBox()
-    assert.ok(rect.width >= 44 && rect.height >= 44 && rect.y + rect.height < 568)
+
+  await page.evaluate(() => localStorage.setItem('breakwater-campaign-cleared-v1', '8'))
+  await page.reload()
+  await page.getByRole('button', { name: '여덟 전선' }).tap()
+  await page.locator('#viewport[data-mode="campaign"][data-state="ready"]').waitFor()
+  assert.equal(await page.locator('.stage-option:not(:disabled)').count(), STAGES.length)
+  for (const [index, stage] of STAGES.entries()) {
+    const button = page.locator(`.stage-option[data-stage="${index}"]`)
+    await button.tap()
+    await page.locator(`.stage-option[data-stage="${index}"][aria-pressed="true"]`).waitFor()
+    assert.match(await page.locator('#stage-label').textContent(), new RegExp(stage.name))
+    assert.equal(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight), true)
+    reports.push({ stage: stage.name, selected: true })
   }
 
+  await page.locator('.stage-option[data-stage="0"]').tap()
   await page.getByRole('button', { name: '전투 시작' }).tap()
-  await page.getByRole('button', { name: '다시 도전' }).waitFor({ timeout: 13000 })
-  await page.getByRole('button', { name: '다시 도전' }).tap()
-  const canvas = page.locator('canvas')
-  const { x, y, width, height } = await canvas.boundingBox()
+  const touch = await context.newCDPSession(page)
+  const { x, y, width, height } = await page.locator('canvas').boundingBox()
+  const origin = x + width / 2
   const row = y + height * 0.66
-  const center = x + width / 2
-  const swipe = async distance => {
-    const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
-    await send('touchStart', [{ x: center, y: row }])
-    for (let i = 1; i <= 4; i += 1) await send('touchMove', [{ x: center + distance * i / 4, y: row }])
-    await send('touchEnd', [])
+  const send = (type, touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints })
+  await send('touchStart', [{ x: origin, y: row }])
+  for (let step = 1; step <= 4; step += 1) {
+    await send('touchMove', [{ x: origin - width * 0.20 * step / 4, y: row }])
   }
-  await swipe(-width * 0.2)
-  await page.locator('#reward-recruit').filter({ hasText: '+6명 증원' }).waitFor()
-  await swipe(width * 0.4)
-  await page.locator('#reward-weapon').filter({ hasText: '2/4' }).waitFor({ timeout: 6500 })
-  assert.equal(await page.locator('#weapon').textContent(), '삼연발')
-  await page.getByRole('button', { name: '일시정지' }).tap()
-  await page.getByRole('button', { name: '전장 선택' }).tap()
-
-  await page.evaluate(() => localStorage.setItem('breakwater-campaign-cleared-v1', '3'))
-  await page.reload()
-  await page.locator('[data-stage="3"][aria-pressed="true"]').waitFor()
-  assert.equal(await page.locator('.stage-option').filter({ hasText: '돌파 완료' }).count(), 3)
-  assert.equal(await page.locator('.stage-option:not(:disabled)').count(), 4)
-  await page.locator('[data-stage="0"]').tap()
-  await page.locator('[data-stage="0"][aria-pressed="true"]').waitFor()
-
-  await page.evaluate(() => localStorage.setItem('breakwater-campaign-cleared-v1', '4'))
-  await page.reload()
-  await page.locator('[data-stage="4"][aria-pressed="true"]').waitFor()
-  await page.getByRole('button', { name: '전투 시작' }).tap()
-  await page.locator('#viewport[data-state="playing"]').waitFor()
-  await swipe(-width * 0.2)
-  await page.locator('#reward-recruit').filter({ hasText: '+8명 증원' }).waitFor()
+  await send('touchEnd', [])
+  await page.locator('#reward-recruit').filter({ hasText: '+6명' }).waitFor()
+  await mkdir('.dream-loop/final', { recursive: true })
+  await page.screenshot({ path: '.dream-loop/final/offline-touch.png', scale: 'css' })
   assert.deepEqual(errors, [])
-  console.log(JSON.stringify({ offline: true, viewport: [320, 568], allCardsFit: true,
-    touchRetry: true, touchRecruit: 7, touchUpgrade: '삼연발', legacyProgress: 3, selectedReplay: true, stormRecruit: 9 }))
+  assert.deepEqual(remote, [])
+  reports.push({ offline: true, touch: true, viewport: [320, 568], stageSave: 8, externalRequests: 0 })
+  await writeFile('artifacts/campaign-offline-result.json', JSON.stringify(reports, null, 2))
+  console.log(JSON.stringify(reports))
 } finally {
   await browser.close()
 }

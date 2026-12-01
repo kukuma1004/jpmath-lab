@@ -4,6 +4,9 @@ import { loadCleared, saveCleared, STAGES } from './campaign.js'
 import { createEffects, createHazard, createPickups } from './field-effects.js'
 import { createAudio } from './sound.js'
 import { createCrowd, createWorld } from './world.js'
+import { createRushCrowd, createRushWorld } from './rush-world.js'
+import { createArtCrowd, rushArtFormation } from './art-crowd.js'
+import { loadRushCleared, newRush, RUSH_STAGES, RUSH_WEAPONS, saveRushCleared, tickRush } from './rush.js'
 
 const el = id => document.getElementById(id)
 const viewport = el('viewport')
@@ -15,8 +18,11 @@ const ui = {
   progress: el('progress'), hint: el('hint'), toast: el('toast'), boss: el('boss-hud'),
   bossHealth: el('boss-health'), stageLabel: el('stage-label'), stagePicker: el('stage-picker'), stageMenu: el('stage-menu'),
   recruitCue: el('reward-recruit'), weaponCue: el('reward-weapon'),
+  modePicker: el('mode-picker'), modeRush: el('mode-rush'), modeCampaign: el('mode-campaign'),
+  rushPicker: el('rush-picker'), objective: el('rush-objective'), beat: el('rush-beat'), equipmentLabel: el('equipment-label'),
 }
 const stageButtons = [...ui.stagePicker.querySelectorAll('button')]
+const rushButtons = [...ui.rushPicker.querySelectorAll('button')]
 
 const overlays = {
   ready: ['성문 전선', '해협 돌파', '좌우로 움직여 병사를 모으고 무기 상자를 쏘세요.', '전투 시작'],
@@ -33,8 +39,9 @@ function boot() {
   renderer.toneMapping = THREE.ACESFilmicToneMapping
   renderer.toneMappingExposure = 1.2
   const camera = new THREE.PerspectiveCamera(49, 1, 0.17, 155)
-  const world = createWorld(scene)
-  const crowd = createCrowd(scene)
+  const campaign = { world: createWorld(scene), crowd: createArtCrowd(scene, camera, createCrowd(scene), true) }
+  const campaignFog = scene.fog
+  const rush = { world: createRushWorld(scene), crowd: createArtCrowd(scene, camera, createRushCrowd(scene)) }
   const pickups = createPickups(scene)
   const hazards = [createHazard(), createHazard()]
   const effects = createEffects(scene)
@@ -47,19 +54,27 @@ function boot() {
   const right = ['ArrowRight', 'KeyD']
   const movementKeys = new Set([...left, ...right])
   const fixedStep = 1 / 60
-  const lastStage = STAGES.length - 1
-  let cleared = loadCleared()
-  let stageIndex = Math.min(cleared, lastStage)
+  let mode = new URLSearchParams(location.search).get('mode') === 'campaign' ? 'campaign' : 'rush'
+  const cleared = { campaign: loadCleared(), rush: loadRushCleared() }
+  const stageList = () => mode === 'rush' ? RUSH_STAGES : STAGES
+  const lastStage = () => stageList().length - 1
+  const nextUnlocked = () => Math.min(cleared[mode], lastStage())
+  const stageSelection = { rush: Math.min(cleared.rush, RUSH_STAGES.length - 1), campaign: Math.min(cleared.campaign, STAGES.length - 1) }
+  const weapons = () => mode === 'rush' ? RUSH_WEAPONS : WEAPONS
+  const battle = (index, preview) => mode === 'rush' ? newRush(index, preview) : preview ? makePreview(index) : newCombat(index)
+  let stageIndex = nextUnlocked()
   let state = 'ready'
-  let run = makePreview(stageIndex)
+  let run = battle(stageIndex, true)
   let desiredX = 0
   let pointer = null
   let viewWidth = 400
   let viewAspect = 0.5
+  let baseFov = 49
   let previous = performance.now()
   let accumulator = 0
   let artTime = 0
   let toastEnd = 0
+  let beatEnd = 0
   const rewardEnd = { recruitCue: 0, weaponCue: 0 }
   let shake = 0
   let cameraPull = 0
@@ -72,18 +87,32 @@ function boot() {
   let reduceEffects = reducedMotion.matches
 
   function showStage() {
-    world.setStage?.(stageIndex)
-    crowd.setStage?.(stageIndex)
-    setText(ui.stageLabel, `${stageIndex + 1}/${STAGES.length} ${STAGES[stageIndex].name}`)
-    canvas.setAttribute('aria-label', `3D 전투 화면 · ${STAGES[stageIndex].name}`)
-    setText(ui.boss.querySelector('span'), STAGES[stageIndex].boss)
+    const sprint = mode === 'rush'
+    const stages = stageList()
+    const chapter = stages[stageIndex]
+    viewport.dataset.mode = mode
+    for (const object of [campaign.world, campaign.crowd]) object.root.visible = !sprint
+    for (const object of [rush.world, rush.crowd]) object.root.visible = sprint
+    const art = sprint ? rush : campaign
+    if (!sprint) scene.fog = campaignFog
+    art.world.setStage(stageIndex)
+    art.crowd.setStage(stageIndex)
+    renderer.toneMappingExposure = sprint ? 1.04 : 1.2
+    ui.modeRush.setAttribute('aria-pressed', String(sprint))
+    ui.modeCampaign.setAttribute('aria-pressed', String(!sprint))
+    setText(ui.equipmentLabel, sprint ? '병종' : '무기')
+    setText(ui.stageLabel, `${stageIndex + 1}/${stages.length} ${chapter.name}`)
+    canvas.setAttribute('aria-label', `3D 전투 화면 · ${chapter.name}`)
+    setText(ui.boss.querySelector('span'), chapter.boss)
   }
 
   function refreshStagePicker() {
-    stageButtons.forEach((button, index) => {
-      button.disabled = index > cleared
+    const sprint = mode === 'rush'
+    const buttons = sprint ? rushButtons : stageButtons
+    buttons.forEach((button, index) => {
+      button.disabled = index > cleared[mode]
       button.setAttribute('aria-pressed', String(index === stageIndex))
-      button.querySelector('small').textContent = index < cleared ? '돌파 완료' : button.disabled ? '잠김' : '진입 가능'
+      button.querySelector('small').textContent = index < cleared[mode] ? '돌파 완료' : button.disabled ? '잠김' : '진입 가능'
     })
   }
 
@@ -116,32 +145,38 @@ function boot() {
     setHidden(ui.pause, !active)
     setHidden(ui.restart, next !== 'paused')
     setHidden(ui.stageMenu, next !== 'won' && next !== 'lost' && next !== 'paused')
-    setHidden(ui.stagePicker, next !== 'ready')
+    setHidden(ui.modePicker, next !== 'ready')
+    setHidden(ui.stagePicker, next !== 'ready' || mode !== 'campaign')
+    setHidden(ui.rushPicker, next !== 'ready' || mode !== 'rush')
     if (active) return
     clearInput()
     setHidden(ui.hint, true)
     setHidden(ui.toast, true)
     const [, title, message, action] = overlays[next]
-    const lastVictory = next === 'won' && stageIndex === lastStage
-    if (next === 'won' && stageIndex + 1 > cleared) {
-      cleared = saveCleared(stageIndex + 1)
+    const sprint = mode === 'rush'
+    const stages = stageList()
+    const lastVictory = next === 'won' && stageIndex === lastStage()
+    if (next === 'won' && stageIndex + 1 > cleared[mode]) {
+      cleared[mode] = (sprint ? saveRushCleared : saveCleared)(stageIndex + 1)
     }
-    setText(ui.kicker, `${stageIndex + 1} / ${STAGES.length} · ${STAGES[stageIndex].name}`)
-    setText(ui.title, lastVictory ? '전 전선 돌파' : next === 'won' ? '전장 돌파' : title)
+    setText(ui.kicker, `${stageIndex + 1} / ${stages.length} · ${stages[stageIndex].name}`)
+    setText(ui.title, lastVictory ? (sprint ? '물길을 열었습니다' : '전 전선 돌파')
+      : next === 'won' ? '전장 돌파' : next === 'ready' && sprint ? '물결 질주' : title)
     setText(ui.copy, message || (next === 'won'
-      ? `적 ${run.kills}명 격파 · 병사 ${run.count}명 생존`
+      ? `적 ${run.kills}명 격파 · 병사 ${run.count}명 생존${sprint ? ` · ${run.time.toFixed(1)}초` : ''}`
       : battlefieldLoss()))
     if (next === 'ready') {
-      setText(ui.copy, STAGES[stageIndex].plan)
+      setText(ui.copy, stages[stageIndex].plan)
       refreshStagePicker()
     }
-    setText(ui.action, next === 'won' && !lastVictory ? '다음 전장' : action)
+    setText(ui.action, next === 'won' && !lastVictory ? '다음 전장' : next === 'ready' && sprint ? '질주 시작' : action)
     if (next === 'paused' || next === 'won' || next === 'lost') ui.action.focus({ preventScroll: true })
     if (next === 'won' || next === 'lost') audio.play(next)
   }
 
   function battlefieldLoss() {
     if (lastDamageWasBoss) return '바닥에 표시된 공격 범위를 피하면 대열을 지킬 수 있어요.'
+    if (mode === 'rush') return run.time < 9 ? '왼쪽 +1을 여러 번 지나 병력을 모은 뒤 중앙으로 가세요.' : '오른쪽 표적을 부숴 병종을 교체하고, 중앙 배수문은 병력을 모은 뒤 통과하세요.'
     if (run.time < 12) return '첫 증원문을 통과하면 일곱 명이 함께 싸워요.'
     return '측면 기습이 오면 반대편으로 움직여 대열을 지키세요.'
   }
@@ -157,6 +192,7 @@ function boot() {
     cameraLean = 0
     lastCameraX = 0
     toastEnd = 0
+    beatEnd = 0
     rewardEnd.recruitCue = 0
     rewardEnd.weaponCue = 0
     lastDamageWasBoss = false
@@ -167,7 +203,8 @@ function boot() {
 
   function start(unlockAudio = true) {
     resetBattle()
-    run = newCombat(stageIndex)
+    stageSelection[mode] = stageIndex
+    run = battle(stageIndex, false)
     showStage()
     if (unlockAudio) audio.unlock()
     stateTo('playing')
@@ -177,16 +214,21 @@ function boot() {
   function prepare(index) {
     resetBattle()
     stageIndex = index
-    run = makePreview(stageIndex)
+    stageSelection[mode] = index
+    run = battle(stageIndex, true)
     showStage()
     stateTo('ready')
     updateHud()
   }
 
   function updateHud() {
+    const sprint = mode === 'rush'
     setText(ui.squad, run.count)
-    setText(ui.weapon, WEAPONS[run.weapon])
-    setText(ui.wave, state === 'ready' ? '준비' : run.boss ? '보스전' : `${run.wave} / 3 공세`)
+    setText(ui.weapon, weapons()[run.weapon])
+    setText(ui.wave, state === 'ready' ? '준비' : run.boss ? '보스전' : sprint ? `${Math.ceil(Math.max(0, run.bossTime - run.time))}초` : `${run.wave} / 3 공세`)
+    setHidden(ui.objective, !sprint || state !== 'playing')
+    if (sprint) setText(ui.objective, run.boss ? `보스 체력 ${Math.max(0, run.boss.hp)}` : `배수문 ${run.multiplied}/${run.chapter.multipliers.length} · 병종 ${run.weapon + 1}/4`)
+    setHidden(ui.beat, !sprint || state !== 'playing' || artTime >= beatEnd)
     const progress = run.boss ? 82 + (1 - Math.max(0, run.boss.hp) / run.boss.maxHp) * 18
       : 82 * Math.min(1, run.time / run.bossTime)
     ui.progress.style.width = `${progress.toFixed(1)}%`
@@ -196,7 +238,7 @@ function boot() {
     for (const key of ['recruitCue', 'weaponCue']) {
       if (ui[key]) setHidden(ui[key], state !== 'playing' || artTime >= rewardEnd[key])
     }
-    setHidden(ui.hint, state !== 'playing' || run.time > 3.55 || run.x < -1.1)
+    setHidden(ui.hint, state !== 'playing' || run.time > (sprint ? 2.42 : 3.55) || Math.abs(run.x) > 1.1)
   }
 
   function showToast(message, tone, duration = 1.36) {
@@ -209,6 +251,12 @@ function boot() {
     if (!ui[key]) return
     setText(ui[key], message)
     rewardEnd[key] = artTime + 2.25
+  }
+
+  function showBeat(message, tone) {
+    setText(ui.beat, message)
+    ui.beat.dataset.tone = tone
+    beatEnd = artTime + 1.55
   }
 
   function event(type, data) {
@@ -242,21 +290,30 @@ function boot() {
         shake = 0.6
         return
       case 'recruit':
-        effects.pulse(data.x, data.z, 0x4ff6b1, 2.55)
-        effects.burst(data.x, 0.76, data.z, 0x7affc7, 30, 4.6)
+        effects.pulse(data.x, data.z, data.multiply && mode === 'rush' ? 0xffcc79 : 0x4ff6b1, data.small ? 0.95 : 3.1)
+        effects.burst(data.x, 0.76, data.z, data.multiply && mode === 'rush' ? 0xffe0a2 : 0x7affc7, data.small ? 5 : 30, data.small ? 2 : 4.6)
         showReward('recruitCue', data.people ? `+${data.people}명 증원` : '최대 병력')
+        if (mode === 'rush' && data.multiply) showBeat(`×${data.factor} · ${run.count}명`, 'upgrade')
         for (let index = 0; index < data.people; index += 1) {
-          allies.push({ x: data.x + ((index % 5) - 2) * 0.18, z: 0.7 + Math.floor(index / 5) * 0.13 })
+          allies.push({ x: data.x + ((index % 5) - 2) * 0.18, z: 0.7 + Math.min(2.5, Math.floor(index / 5) * 0.13) })
         }
         return
       case 'upgrade':
         effects.pulse(data.x, data.z, 0xffbc67, 2.35)
         effects.pulse(run.x, 0, 0xffbc67, 1.9)
         effects.burst(data.x, 1.18, data.z, 0xffba69, 38, 5.7)
-        showReward('weaponCue', `무기 강화 · ${data.level + 1}/${WEAPONS.length}`)
+        showReward('weaponCue', `${mode === 'rush' ? '병종 교체' : '무기 강화'} · ${data.level + 1}/${weapons().length}`)
+        if (mode === 'rush') showBeat(`${weapons()[data.level]} 장착`, 'upgrade')
+        return
+      case 'overcharge':
+        effects.pulse(data.x, data.z, 0xffd474, 5.9)
+        effects.pulse(run.x, 0, 0xffe5a9, 3.5)
+        effects.burst(data.x, 1.0, data.z, 0xffce75, 58, 6.1)
+        showReward('weaponCue', '충격파 방출')
+        showBeat('전방 충격파', 'upgrade')
         return
       case 'boss':
-        showToast(`${STAGES[stageIndex].boss} 접근`, 'danger', 1.8)
+        showToast(`${stageList()[stageIndex].boss} 접근`, 'danger', 1.8)
         return
       case 'flank':
         showToast(data.side < 0 ? '왼쪽 기습 접근' : '오른쪽 기습 접근', 'danger', 1.4)
@@ -272,7 +329,8 @@ function boot() {
   }
 
   function updateModels(dt) {
-    const people = formation(run.count, run.x)
+    const sprint = mode === 'rush'
+    const people = (sprint ? rushArtFormation : formation)(run.count, run.x)
     for (let i = 0; i < people.length; i += 1) {
       const member = people[i]
       const unit = allies[i] ?? (allies[i] = { x: run.x, z: 0 })
@@ -280,8 +338,9 @@ function boot() {
       unit.z = THREE.MathUtils.damp(unit.z, member.z, 19, dt)
     }
     allies.length = people.length
-    crowd.update({
-      allies, enemies: run.enemies, bossAlarm: run.alarm,
+    const art = sprint ? rush : campaign
+    art.crowd.update({
+      allies, enemies: run.enemies, bossAlarm: run.alarm, weapon: run.weapon,
       time: artTime, moving: state === 'playing',
     })
     pickups.update(run.pickups, artTime)
@@ -301,16 +360,25 @@ function boot() {
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprLimit))
     renderer.setSize(Math.round(bounds.width), Math.round(bounds.height), false)
     camera.aspect = viewAspect
-    camera.fov = THREE.MathUtils.clamp(50.5 + Math.max(0, 0.55 - viewAspect) * 34, 49, 63)
+    baseFov = THREE.MathUtils.clamp(50.5 + Math.max(0, 0.55 - viewAspect) * 34, 49, 63)
+    camera.fov = baseFov
     camera.updateProjectionMatrix()
   }
 
   function cameraUpdate(dt) {
+    const sprint = mode === 'rush'
     const offset = reduceEffects ? 0 : shake * shake
-    const spread = THREE.MathUtils.smoothstep(run.count, 12, 34) * 1.55
+    const spread = sprint ? THREE.MathUtils.smoothstep(run.count, 8, 320) * 2.2 : THREE.MathUtils.smoothstep(run.count, 12, 34) * 1.55
     cameraPull = THREE.MathUtils.damp(cameraPull, spread, 4.2, dt)
-    camera.position.set(run.x * 0.47 + offset * 0.27 * Math.sin(46 * artTime), 9.1 + cameraPull * 0.33 + offset * 0.16 * Math.cos(55 * artTime), 11.9 + cameraPull)
-    camera.lookAt(run.x * 0.32, 0.45, -8.6)
+    const fov = baseFov + (sprint ? cameraPull * 0.32 : 0)
+    if (Math.abs(camera.fov - fov) > 0.025) {
+      camera.fov = fov
+      camera.updateProjectionMatrix()
+    }
+    camera.position.set(run.x * (sprint ? 0.40 : 0.47) + offset * 0.27 * Math.sin(46 * artTime),
+      (sprint ? 10.45 : 9.1) + cameraPull * (sprint ? 0.43 : 0.33) + offset * 0.16 * Math.cos(55 * artTime),
+      (sprint ? 12.25 : 11.9) + cameraPull)
+    camera.lookAt(run.x * (sprint ? 0.29 : 0.32), 0.45, sprint ? -9.8 + cameraPull * 0.14 : -8.6)
     const lateralSpeed = (run.x - lastCameraX) / Math.max(dt, 0.01)
     const lean = state === 'playing' && !reduceEffects ? THREE.MathUtils.clamp(lateralSpeed * -0.0022, -0.019, 0.019) : 0
     cameraLean = THREE.MathUtils.damp(cameraLean, lean, 9, dt)
@@ -327,7 +395,8 @@ function boot() {
       const direction = Number(right.some(key => keys.has(key))) - Number(left.some(key => keys.has(key)))
       accumulator += dt * (import.meta.env.DEV ? testRate : 1)
       while (accumulator >= fixedStep && run.state === 'playing') {
-        tickCombat(run, fixedStep, desiredX, direction, event)
+        const tick = mode === 'rush' ? tickRush : tickCombat
+        tick(run, fixedStep, desiredX, direction, event)
         if (direction) desiredX = run.x
         accumulator -= fixedStep
       }
@@ -335,7 +404,8 @@ function boot() {
     }
     if (!screenshotPaused) shake = Math.max(0, shake - dt * 1.66)
     cameraUpdate(dt)
-    world.update(artTime, run.distance)
+    const art = mode === 'rush' ? rush : campaign
+    art.world.update(artTime, run.distance)
     updateModels(state === 'paused' || screenshotPaused ? 0 : dt)
     updateHud()
     renderer.render(scene, camera)
@@ -385,15 +455,21 @@ function boot() {
       stateTo('playing')
       ui.action.blur()
     } else {
-      if (state === 'won' && stageIndex < lastStage) stageIndex += 1
+      if (state === 'won' && stageIndex < lastStage()) stageIndex += 1
       start()
       ui.action.blur()
     }
   })
   ui.restart.addEventListener('click', () => start())
-  ui.stageMenu.addEventListener('click', () => prepare(Math.min(cleared, lastStage)))
-  for (const [index, button] of stageButtons.entries()) {
-    button.addEventListener('click', () => { if (index <= cleared) prepare(index) })
+  ui.stageMenu.addEventListener('click', () => prepare(nextUnlocked()))
+  for (const [selectedMode, button, buttons] of [['rush', ui.modeRush, rushButtons], ['campaign', ui.modeCampaign, stageButtons]]) {
+    button.addEventListener('click', () => {
+      mode = selectedMode
+      prepare(stageSelection[mode])
+    })
+    for (const [index, option] of buttons.entries()) {
+      option.addEventListener('click', () => { if (mode === selectedMode && index <= cleared[mode]) prepare(index) })
+    }
   }
   ui.pause.addEventListener('click', () => stateTo('paused'))
   ui.sound.addEventListener('click', () => {
@@ -411,11 +487,13 @@ function boot() {
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('qa')) {
     window.__THREE_GAME_DIAGNOSTICS__ = {
       renderer: renderer.info,
+      campaignCrowd: () => campaign.crowd.counts(),
+      rushCrowd: () => rush.crowd.counts?.(),
       get state() {
         return {
-          frame, state, stage: stageIndex, cleared, x: run.x, time: run.time, squad: run.count, weapon: run.weapon, kills: run.kills,
+          frame, state, mode, stage: stageIndex, cleared: cleared[mode], x: run.x, time: run.time, squad: run.count, weapon: run.weapon, kills: run.kills,
           pickups: run.pickups, boss: run.boss && { x: run.boss.x, z: run.boss.z, hp: run.boss.hp },
-          alarm: run.alarm, enemies: run.enemies.map(({ kind, x, z, hp }) => ({ kind, x, z, hp })),
+          alarm: run.alarm, multiplied: run.multiplied, enemies: run.enemies.map(({ kind, x, z, hp }) => ({ kind, x, z, hp })),
           traveled: run.traveled, muted: audio.muted, shots: run.shots.length, dpr: renderer.getPixelRatio(),
         }
       },
@@ -424,8 +502,9 @@ function boot() {
       setPausedForScreenshot(paused) { screenshotPaused = paused },
       setReducedMotion(reduced) { reduceEffects = reduced },
       setClockRate(rate) { testRate = THREE.MathUtils.clamp(rate, 1, 3) },
-      setState(name, { index, at, turns = [] } = {}) {
-        if (!STAGES[index] || !Number.isFinite(at)) throw new Error(`Unknown capture state: ${name}`)
+      setState(name, { mode: requestedMode = 'campaign', index, at, turns = [] } = {}) {
+        mode = requestedMode
+        if (!stageList()[index] || !Number.isFinite(at)) throw new Error(`Unknown capture state: ${name}`)
         stageIndex = index
         start(false)
         let x = 0
@@ -433,8 +512,9 @@ function boot() {
         while (run.time < at && run.state === 'playing') {
           while (turns[turnIndex]?.[0] <= run.time) x = turns[turnIndex++][1]
           artTime = run.time
-          tickCombat(run, fixedStep, x, 0, (type, data) => {
-            if (at - run.time < 2.25 && (type === 'upgrade' || type === 'recruit')) event(type, data)
+          const tick = mode === 'rush' ? tickRush : tickCombat
+          tick(run, fixedStep, x, 0, (type, data) => {
+            if (at - run.time < 2.25 && ['upgrade', 'recruit', 'overcharge', 'alarm'].includes(type)) event(type, data)
           })
         }
         if (run.state !== 'playing') throw new Error(`Failed to enter ${name}`)
@@ -468,4 +548,6 @@ try {
   ui.pause.hidden = true
   ui.sound.hidden = true
   ui.stagePicker.hidden = true
+  ui.rushPicker.hidden = true
+  ui.modePicker.hidden = true
 }

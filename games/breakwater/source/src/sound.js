@@ -61,6 +61,9 @@ export function createAudio() {
         if (data.level || data.wide) tone('square', 155, 62, 0.036, 0.07)
       } else if (event === 'target') {
         tone('sine', 720, 480, 0.10, 0.089)
+      } else if (event === 'overcharge') {
+        tone('triangle', 230, 44, 0.27, 0.43)
+        tone('sine', 660, 990, 0.16, 0.22, 0.08)
       } else if (event === 'destroy') {
         const boss = data.kind === 'boss'
         tone('triangle', boss ? 105 : 175, boss ? 27 : 53, boss ? 0.48 : 0.18, boss ? 0.8 : 0.18)

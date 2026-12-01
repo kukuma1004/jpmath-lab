@@ -34,7 +34,7 @@ function box(group, mat, x, y, z, sx, sy, sz) {
   return mesh
 }
 
-function card(type) {
+function card(type, rush, small, multiple) {
   const canvas = document.createElement('canvas')
   canvas.width = 384
   canvas.height = 224
@@ -45,7 +45,13 @@ function card(type) {
   texture.generateMipmaps = false
   const mat = new THREE.SpriteMaterial({ map: texture, depthWrite: false, toneMapped: false })
   const sprite = new THREE.Sprite(mat)
-  sprite.scale.set(2.72, 1.59, 1)
+  if (small) sprite.scale.set(1.60, 0.91, 1)
+  else if (multiple) sprite.scale.set(2.83, 1.62, 1)
+  else sprite.scale.set(rush ? 3.15 : 2.72, rush ? 1.84 : 1.59, 1)
+  if (rush) {
+    mat.depthTest = false
+    sprite.renderOrder = 4
+  }
   const isRecruit = type === 'recruit'
   let last = ''
   return {
@@ -56,40 +62,100 @@ function card(type) {
     },
     draw(pickup) {
       const label = isRecruit ? `${pickup.multiply ? '×' : '+'}${pickup.amount}` : String(pickup.hp)
-      if (last === label) return
-      last = label
+      const state = `${label}/${pickup.overcharge ?? false}`
+      if (last === state) return
+      last = state
       ctx.clearRect(0, 0, canvas.width, canvas.height)
       const accent = isRecruit ? '#66f9d5' : '#ffd18b'
       ctx.beginPath()
-      ctx.roundRect(34, 15, 316, 194, isRecruit ? [62,62,16,16] : 12)
+      ctx.roundRect(34, 15, 316, 194, rush ? (isRecruit ? [54,54,21,21] : 30) : isRecruit ? [62,62,16,16] : 12)
       const face = ctx.createLinearGradient(0, 15, 0, 209)
       face.addColorStop(0, isRecruit ? '#254d45' : '#634326')
       face.addColorStop(0.62, isRecruit ? '#10372f' : '#402917')
       face.addColorStop(1, isRecruit ? '#166652' : '#795024')
-      ctx.fillStyle = face
+      ctx.fillStyle = rush ? (multiple ? '#62371e' : isRecruit ? '#104f4a' : '#fff0cb') : face
       ctx.fill()
-      ctx.strokeStyle = accent
-      ctx.lineWidth = 7
+      ctx.strokeStyle = rush ? (multiple ? '#ffd591' : isRecruit ? '#b5ffdc' : '#b25f34') : accent
+      ctx.lineWidth = rush ? 10 : 7
       ctx.stroke()
-      ctx.fillStyle = isRecruit ? '#b4ffec' : '#fff0c6'
+      ctx.fillStyle = multiple ? '#fff2bf' : rush && !isRecruit ? '#592b20' : isRecruit ? '#b4ffec' : '#fff0c6'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.font = '900 98px system-ui, sans-serif'
-      ctx.fillText(label, 192, 91)
-      ctx.fillStyle = accent
+      ctx.font = small ? '900 140px system-ui, sans-serif' : '900 98px system-ui, sans-serif'
+      ctx.fillText(label, 192, small ? 109 : 91)
+      ctx.fillStyle = multiple ? '#ffdca4' : rush && !isRecruit ? '#663b23' : accent
       ctx.font = '800 31px system-ui, Malgun Gothic, sans-serif'
-      ctx.fillText(isRecruit ? (pickup.multiply ? '두 배 증원' : '증원') : '무기 상자', 192, 173)
+      if (!small) ctx.fillText(isRecruit ? (multiple ? '중앙 배수문' : pickup.multiply ? '두 배 증원' : '증원') : rush ? (pickup.overcharge ? '충격파 표적' : '병종 교체') : '무기 상자', 192, rush ? 163 : 173)
+      if (rush && !isRecruit) {
+        ctx.fillStyle = '#c99d7a'
+        ctx.fillRect(83, 189, 218, 6)
+        ctx.fillStyle = '#8c3f24'
+        ctx.fillRect(83, 189, 218 * Math.max(0, pickup.hp / pickup.maxHp), 6)
+      }
       texture.needsUpdate = true
     },
   }
 }
 
 const pickupModels = new Map()
-function buildPickupModel(kind) {
+const copper = surface(0xb85d39)
+const lagoon = surface(0x16736a, 0x0b2123)
+const pearl = surface(0xf3dab0)
+
+function rushFrame(model, kind, small, multiple) {
+  if (kind === 'recruit') {
+    if (small) {
+      box(model, tealGround, 0, 0.042, 0, 1.71, 0.031, 0.48)
+      box(model, lagoon, 0, 0.23, 0, 1.6, 0.36, 0.26)
+      box(model, mint, 0, 0.07, 0.45, 1.71, 0.04, 0.072)
+      for (const side of [-1, 1]) box(model, copper, side * 0.82, 0.21, 0, 0.19, 0.43, 0.39)
+      return
+    }
+    if (multiple) {
+      box(model, amberGround, 0, 0.046, 0, 2.60, 0.044, 1.52)
+      for (let part = 0; part <= 10; part += 1) {
+        const a = part * Math.PI / 10
+        const arc = box(model, part % 2 ? copper : pearl, 1.31 * Math.cos(a), 0.87 + 1.62 * Math.sin(a), 0, 0.28, 0.48, 0.37)
+        arc.rotation.z = a - Math.PI / 2
+      }
+      for (const side of [-1, 1]) {
+        box(model, copper, side * 1.32, 0.37, 0, 0.38, 0.74, 0.50)
+        box(model, amber, side * 1.14, 0.11, 0, 0.09, 0.08, 1.14)
+      }
+      return
+    }
+    box(model, tealGround, 0, 0.043, 0, 3.30, 0.038, 1.32)
+    box(model, mint, 0, 0.07, 0.43, 3.22, 0.033, 0.084)
+    for (const side of [-1, 1]) {
+      const x = side * 1.57
+      box(model, copper, x, 0.16, 0, 0.66, 0.29, 0.58)
+      box(model, pearl, x, 0.79, 0, 0.35, 1.34, 0.42)
+      box(model, lagoon, x, 1.40, 0.23, 0.33, 0.78, 0.15)
+      const shoulder = box(model, lagoon, side * 1.26, 1.99, 0, 0.32, 0.88, 0.38)
+      shoulder.rotation.z = side * 0.78
+      box(model, mint, x, 1.43, 0.32, 0.11, 0.69, 0.049)
+    }
+    box(model, copper, 0, 2.31, 0, 2.13, 0.22, 0.38)
+    return
+  }
+  box(model, amberGround, 0, 0.042, 0, 2.51, 0.043, 1.38)
+  box(model, copper, 0, 0.14, 0, 2.45, 0.25, 1.43)
+  box(model, lagoon, 0, 0.44, 0, 1.72, 0.45, 1.01)
+  for (const side of [-1, 1]) {
+    box(model, pearl, side * 0.68, 0.83, 0.07, 0.29, 0.76, 0.87)
+    const grip = box(model, copper, side * 0.63, 1.05, 0, 0.34, 0.32, 1.01)
+    grip.rotation.y = side * 0.27
+    box(model, amber, side * 0.29, 0.54, 0.52, 0.19, 0.13, 0.05)
+  }
+  box(model, pewterTarget, 0, 0.90, 0.20, 1.07, 0.25, 0.62)
+}
+
+const pewterTarget = surface(0x523e3e, 0x22100a)
+function buildPickupModel(kind, rush, small, multiple) {
   const model = new THREE.Group()
 
-
-  if (kind === 'recruit') {
+  if (rush) rushFrame(model, kind, small, multiple)
+  else if (kind === 'recruit') {
     box(model, tealGround, 0, 0.044, 0, 3.3, 0.042, 1.6)
     box(model, mint, 0, 0.076, 0.57, 3.16, 0.028, 0.075)
     box(model, mint, 0, 0.076, -0.57, 3.16, 0.028, 0.075)
@@ -152,12 +218,13 @@ function buildPickupModel(kind) {
   return model
 }
 
-function createPickup(kind) {
+function createPickup(kind, rush, small, multiple) {
   const root = new THREE.Group()
-  if (!pickupModels.has(kind)) pickupModels.set(kind, buildPickupModel(kind))
-  const model = pickupModels.get(kind).clone()
-  const sign = card(kind)
-  sign.sprite.position.set(0, kind === 'recruit' ? 1.83 : 1.88, kind === 'recruit' ? 0.51 : 0.34)
+  const cacheKey = rush ? `rush-${kind}-${small}-${multiple}` : kind
+  if (!pickupModels.has(cacheKey)) pickupModels.set(cacheKey, buildPickupModel(kind, rush, small, multiple))
+  const model = pickupModels.get(cacheKey).clone()
+  const sign = card(kind, rush, small, multiple)
+  sign.sprite.position.set(0, small ? 0.67 : multiple ? 2.21 : (kind === 'recruit' ? 1.83 : 1.69), kind === 'recruit' ? 0.51 : 0.34)
   root.add(model, sign.sprite)
   return {
     root,
@@ -179,7 +246,7 @@ export function createPickups(scene) {
         visible.add(pickup.id)
         let view = views.get(pickup.id)
         if (!view) {
-          view = createPickup(pickup.kind)
+          view = createPickup(pickup.kind, pickup.rush, pickup.small, pickup.rush && pickup.multiply)
           views.set(pickup.id, view)
           scene.add(view.root)
         }

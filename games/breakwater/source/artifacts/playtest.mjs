@@ -2,16 +2,17 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
-import { positionFor, switchesFor } from './routes.mjs'
+import { positionFor, switchesFor } from './campaign-routes.mjs'
 import { STAGES } from '../src/campaign.js'
 
 const port = Number(process.env.BREAKWATER_TEST_PORT || '5197')
 const dev = await createServer({ server: { host: '127.0.0.1', port, strictPort: true } })
 await dev.listen()
 const browser = await chromium.launch({ channel: 'msedge', args: ['--enable-unsafe-swiftshader'] })
-const local = `http://127.0.0.1:${port}/?qa=1`
+const local = `http://127.0.0.1:${port}/?qa=1&mode=campaign`
 const reports = []
 const rate = Number(process.env.BREAKWATER_TEST_RATE || '1')
+const bossCheckpoint = process.env.BREAKWATER_BOSS_CHECKPOINT === '1'
 const current = page => page.evaluate(() => window.__THREE_GAME_DIAGNOSTICS__.state)
 const time = (page, at) => page.waitForFunction(t => window.__THREE_GAME_DIAGNOSTICS__.state.time >= t, at)
 
@@ -52,10 +53,16 @@ try {
   await page.getByRole('button', { name: '전투 시작' }).click()
   for (let index = 0; index < STAGES.length; index += 1) {
     assert.equal((await current(page)).stage, index)
-    await drag(page, -2.13)
-    for (const [at, side] of switchesFor(index).slice(1)) {
-      await time(page, at)
-      await drag(page, side)
+    if (bossCheckpoint) {
+      await page.evaluate(({ index, at, turns }) => {
+        window.__THREE_GAME_TEST_HOOKS__.setState('campaign-boss', { index, at, turns })
+      }, { index, at: STAGES[index].time + 0.05, turns: switchesFor(index) })
+    } else {
+      await drag(page, -2.13)
+      for (const [at, side] of switchesFor(index).slice(1)) {
+        await time(page, at)
+        await drag(page, side)
+      }
     }
     await time(page, STAGES[index].time + 0.05)
     let warnings = 0
@@ -112,8 +119,8 @@ try {
   await mobile.close()
 
   const offline = await browser.newContext({ offline: true, viewport: { width: 1280, height: 850 } })
-  const { page: file, errors: fileErrors } = await load(offline, new URL('../dist/index.html', import.meta.url).href)
-  assert.equal(await file.title(), '해협 돌파 · 여덟 전선')
+  const { page: file, errors: fileErrors } = await load(offline, new URL('../dist/index.html?mode=campaign', import.meta.url).href)
+  assert.equal(await file.title(), '해협 돌파 · 물결 질주')
   assert.equal(await file.evaluate(() => typeof window.__THREE_GAME_TEST_HOOKS__), 'undefined')
   await file.getByRole('button', { name: '전투 시작' }).click()
   await file.keyboard.down('ArrowLeft')

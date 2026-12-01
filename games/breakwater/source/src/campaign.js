@@ -1,3 +1,5 @@
+export const campaignThemes = ['gate', 'frost', 'forge', 'forest', 'storm', 'canal', 'quarry', 'citadel']
+
 const flank = (...times) => times.map(time => ({ time: Math.abs(time), side: Math.sign(time) }))
 
 export const STAGES = [

@@ -1,5 +1,9 @@
+import { landmarkPairs } from './campaign-landmarks.js';
 import { installShapes, ranger, knight } from './characters.js';
 import steelUrl from './art/forged-steel.webp?inline';
+import { chapterAtmosphere } from './campaign-atmosphere.js';
+import { approachMarker } from './campaign-approach.js';
+import { campaignThemes } from './campaign.js';
 import { chapterLand } from './chapter-land.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -8,6 +12,7 @@ import slateUrl from './art/weathered-slate.jpg?inline';
 import duskUrl from './art/mountain-sunset.jpg?inline';
 const stormArt = import.meta.glob('./art/storm-sky.webp', { eager: true, query: '?inline', import: 'default' });
 
+const deckArtwork = import.meta.glob('./art/campaign/deck-*.webp', { eager: true, query: '?inline', import: 'default' });
 const loader = new THREE.TextureLoader();
 const steelGrain = loader.load(steelUrl);
 steelGrain.wrapS = steelGrain.wrapT = THREE.RepeatWrapping;
@@ -326,6 +331,7 @@ export function createCrowd(scene) {
   }
 
   return {
+    root: crowd,
     setStage,
     update({ allies, enemies, time, moving, bossAlarm }) {
       const charge = bossAlarm ? 1 - THREE.MathUtils.clamp(bossAlarm.ttl / 1.24, 0, 1) : 0;
@@ -829,6 +835,19 @@ export function createWorld(scene) {
   const spans=Array.from({length:14},(_,i)=>modules[i%4].clone());
   set.add(...spans);
   const stageGroups=[];
+  const stageMarkers=[];
+  const weather=[];
+  const deckMaps=[];
+  const deckTiles = [3,3,3,2,3,3,3,3];
+  let activeDeck, activeStage=0;
+  function chapterDeck(index) {
+    const texture=loader.load(deckArtwork[`./art/campaign/deck-${campaignThemes[index]}.webp`]);
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.repeat.set(deckTiles[index],132*deckTiles[index]/deckWidth);
+    texture.anisotropy=8;
+    return texture;
+  }
   const rails=masonryFinish.clone();
   rails.onBeforeCompile=masonryFinish.onBeforeCompile;
   rails.customProgramCacheKey=masonryFinish.customProgramCacheKey;
@@ -849,7 +868,7 @@ export function createWorld(scene) {
       #include <emissivemap_fragment>
       vec2 p=vec2(vMapUv.x, vMapUv.y + roadTravel);
       float grain2=texture2D(map,p).r;
-      float rim=smoothstep(.23,.49,abs(p.x-.5));
+      float bridgeX=roadPosition.x/9.05;
       // Break the reflected sky and lanterns at the photographed paver joints.
       float detail=texture2D(map,p*vec2(1.71,2.24)).r;
       float stoneMask=smoothstep(.008,.068,grain2);
@@ -857,27 +876,56 @@ export function createWorld(scene) {
       float ridges=.52+.48*sin(p.y*150.+detail*26.+p.x*11.);
       float reflectionPatch=smoothstep(.18,.84,.52+.30*sin(p.y*3.4+p.x*18.)+.23*sin(p.y*8.6-p.x*29.));
       totalEmissiveRadiance+=vec3(.059,.088,.108)*waterFilm*(.27+.73*reflectionPatch)*(.6+.4*ridges);
-      float reflectionX=mix(.087,.913,step(.5,p.x));
-      float stripe=exp(-abs(p.x-reflectionX+(.064*detail-.006))*19.);
-      float pool=pow(.5+.5*cos(p.y*3.89+step(.5,p.x)*3.14),3.);
+      float reflectionX=mix(.087,.913,step(.5,bridgeX));
+      float stripe=exp(-abs(bridgeX-reflectionX+(.064*detail-.006))*19.);
+      float pool=pow(.5+.5*cos(p.y*3.89+step(.5,bridgeX)*3.14),3.);
       totalEmissiveRadiance+=vec3(.99,.40,.076)*stripe*pool*waterFilm*(.12+.88*ridges);
       // Worn brass inlays and paired approach chevrons embedded in the road.
-      float lane=abs(abs(p.x-.5)-.174);
+      float lane=abs(abs(bridgeX-.5)-.174);
       float brass=(1.-smoothstep(.001,.004,lane))*.44;
-      float cx=abs(abs(p.x-.5)-.28);
+      float cx=abs(abs(bridgeX-.5)-.28);
       float arrow=abs(fract(p.y*2.2)-.51-cx*2.6);
       brass+= (1.-smoothstep(.012,.034,arrow))*(1.-smoothstep(.046,.061,cx))*.43;
       totalEmissiveRadiance+=vec3(.66,.40,.13)*brass*stoneMask;
 
     `);
   };
+  // Use the deck's unscaled UVs for broad bands of sunlight and dirt at
+  // the edges. Move the light pattern with the masonry as the road scrolls.
+  const roadLightOffset={value:0};
+  for(const material of [floor,foundryFloor,wetFloor]){
+    const detailShader=material.onBeforeCompile.bind(material);
+    const programKey=material===floor ? 'stone' : material===wetFloor ? 'wet' : 'forge';
+    material.customProgramCacheKey=()=> 'campaign-road-light-'+programKey;
+    material.onBeforeCompile=(shader,renderer)=>{
+      detailShader(shader,renderer);
+      shader.uniforms.roadLightOffset=roadLightOffset;
+      shader.vertexShader='varying vec2 roadPosition;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\nroadPosition=uv*vec2(9.05,132.0);');
+      shader.fragmentShader='varying vec2 roadPosition; uniform float roadLightOffset;\n'+shader.fragmentShader.replace('#include <color_fragment>', `
+        #include <color_fragment>
+        vec2 road=roadPosition+vec2(0.,roadLightOffset);
+        float edge=min(road.x,9.05-road.x);
+        float shelter=1.-smoothstep(.06,1.68,edge);
+        float dapple=.5+.5*sin(road.y*.48+road.x*.93+.82*sin(road.y*.93-road.x*.43));
+        float shade=shelter*(.13+.22*dapple);
+        diffuseColor.rgb*=vec3(1.11,1.08,1.06)*(1.-shade);
+        // Recessed channels divide the parapet verge from the central road.
+        float channel=abs(edge-.59);
+        float seam=1.-smoothstep(.014,.039,channel);
+        float lip=1.-smoothstep(.007,.020,abs(edge-.625));
+        diffuseColor.rgb*=1.-.34*seam;
+        diffuseColor.rgb+=vec3(.045,.038,.026)*lip;
+      `);
+    };
+  }
   const chapterColors = [
     [0xd7dbe1,0xffffff,0x91a3b6,0xffe2bd,0xb08f80,0xffc68d,0xe0edff],
     [0xb7d7e8,0xd0f0ff,0xb6d7e7,0xdbf6ff,0x87aeca,0xffc68d,0xe0edff],
     [0xada5a4,0x74656a,0x475975,0xdfe9ff,0x8c6559,0xffcaa1,0xb5d1ff],
     [0xb3bbb0,0xa6b4a2,0x94a79b,0xdceae5,0x8a8571,0xffdeb0,0xc9dcd6],
     [0xacb8bd,0xa6b1b9,0x758592,0xc5d9e8,0x677780,0xffcd9e,0xc5d9e8],
-    [0xd3bca9,0xd4b397,0xc29085,0xffe5bf,0x988085,0xffbd83,0xd5c4d2],
+    [0xd1c7b1,0xd4b397,0xbba994,0xffe5bf,0x988085,0xffbd83,0xd5c4d2],
     [0xc19d8c,0xb68d77,0xb89687,0xffe1c6,0x996e62,0xffcf9d,0xd8c3bc],
     [0xa3a3b3,0x9b90a2,0x645f76,0xd5d1e5,0x856d77,0xf5c1a8,0xbec8e0],
   ];
@@ -892,26 +940,45 @@ export function createWorld(scene) {
         if(index===4) group.add(stormSea(waterTime),stormRain(waterTime));
         else{
           const water=riverMaterial(waterTime);
-          const color=index===5 ? 0x925f65 : index===6 ? 0x78493e : index===7 ? 0x38384e : 0x435d52;
+          const color=index===5 ? 0x648884 : index===6 ? 0x78493e : index===7 ? 0x38384e : 0x435d52;
           water.uniforms.blue.value.setHex(color);
           water.uniforms.deep.value.setHex(color).multiplyScalar(.53);
           group.add(xzPlane(180,290,-3.6,-78,water));
         }
       }
+      weather[index]=chapterAtmosphere(index,randomFrom(71833+index));
+      group.add(weather[index]);
+      const marker=approachMarker(index,Assembly,masonryFinish);
+      stageMarkers[index]=landmarkPairs(index,loader);
+      stageMarkers[index].forEach((pair,i)=>{
+        if(i%3===1) {
+          const roadside=marker.clone();
+          roadside.position.z=7;
+          pair.add(roadside);
+        }
+      });
+      group.add(...stageMarkers[index]);
       stageGroups[index]=group;
       set.add(group);
     }
     stageGroups.forEach((group,i)=>{group.visible=i===index;});
-    const [deckTint,railTint,fog,fillTint,ground,sunTint,sky]=chapterColors[index];
+    const [,railTint,fog,fillTint,ground,sunTint,sky]=chapterColors[index];
     deck.material=index===2 ? foundryFloor : index===4 ? wetFloor : floor;
-    floor.color.setHex(deckTint);
+    activeStage=index;
+    activeDeck=deckMaps[index] ??= chapterDeck(index);
+    deck.material.map=deck.material.bumpMap=activeDeck;
+    deck.material.bumpScale=index===1 || index===4 ? .055 : .12;
+    deck.material.color.setHex(index===1 ? 0xdcecf2 : index===2 ? 0xe1cfbc : 0xf0ece0);
+    if(index!==2 && index!==4) floor.roughness=index===1 ? .26 : .64;
     rails.color.setHex(railTint);
     scene.fog.color.setHex(fog);
     scene.fog.near=index===2 ? 58 : index===4 ? 32 : 46;
     scene.fog.far=index===4 ? 114 : 175;
     fill.color.setHex(fillTint);
     sun.color.setHex(sunTint);
-    sun.intensity=index===4 ? 2.0 : 2.4;
+    sun.position.set([14,-12,9,-11,-16,16,-15,9][index], [15,15,10,13,12,9,16,17][index],-12);
+    sun.intensity=[2.18,2.48,2.05,2.19,1.84,2.33,2.37,1.79][index];
+    skyLight.intensity=[1.45,1.64,1.29,1.38,1.54,1.52,1.44,1.28][index];
     skyLight.color.setHex(sky);
     skyLight.groundColor.setHex(ground);
     scene.background=index===4 ? harborSky : originalSky;
@@ -919,13 +986,18 @@ export function createWorld(scene) {
   }
   function update(time,distance) {
     waterTime.value=time;
+    roadLightOffset.value=distance%10000;
+    weather[activeStage].material.uniforms.clock.value=time;
+    weather[activeStage].material.uniforms.distance.value=distance;
     const travel = distance * .106;
+    activeDeck.offset.y = (distance*activeDeck.repeat.y/132)%1;
     flooring.offset.y = travel % 1;
     roadTravel.value = travel - flooring.offset.y;
     const length=spans.length*8, cycle=((distance%length)+length)%length;
     for(let i=0;i<spans.length;i++) spans[i].position.z=16-((i*8+length-cycle)%length);
+    stageMarkers[activeStage].forEach((marker,i)=>{marker.position.z=spans[i*2].position.z;});
   }
   setStage(0);
   update(0,0);
-  return {setStage,update};
+  return {root:set,setStage,update};
 }
