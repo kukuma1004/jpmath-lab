@@ -14,6 +14,7 @@ import type { BattleConfig } from './combat/types';
 import { TargetRange } from './target/range';
 import { OnlineClient, onlineEnabled } from './online/client';
 import { OnlineLobby } from './online/lobby';
+import { GroupRenderBudget } from './render/groupRenderBudget';
 
 function viewWidth(): number {
   const w = window.innerWidth || 1280, h = window.innerHeight || 720;
@@ -33,6 +34,7 @@ export class App {
   private readonly online: OnlineClient | null = onlineEnabled ? new OnlineClient(() => this.onlineChanged()) : null;
   private lobby: OnlineLobby | null = null;
   private onlinePlaying = false;
+  private groupRenderBudget: GroupRenderBudget | null = null;
   private leavingOnline = false;
   private field = document.querySelector<HTMLElement>('#game')!;
   private resizeFrame = 0;
@@ -102,7 +104,7 @@ export class App {
             width = Math.round(Math.min(VIEW_W_MAX, Math.max(360, (VIEW_H * this.field.clientWidth) / stage.offsetHeight)));
           }
         }
-        const density = this.tabletDensity(width, height);
+        const density = Math.min(this.tabletDensity(width, height), this.groupRenderBudget?.densityLimit ?? Infinity);
         const rasterWidth = Math.round(width * density);
         const rasterHeight = VIEW_H * density;
         if (rasterWidth !== this.game.scale.width || rasterHeight !== this.game.scale.height) {
@@ -116,6 +118,7 @@ export class App {
     this.resizeBattle = queueResize;
     document.addEventListener('visibilitychange', () => {
       audio.suspend(document.hidden);
+      this.groupRenderBudget?.discardSamples();
       // 탭을 가리면 멈추기만 한다(이미 멈춰 있으면 그대로 둔다)
       if (document.hidden && !this.onlinePlaying) this.pauseOnly();
     });
@@ -136,6 +139,10 @@ export class App {
 
   get renderDensity(): number { return this.game.scale.height / VIEW_H; }
   get viewWidth(): number { return this.game.scale.width / this.renderDensity; }
+
+  sampleOnlineFrame(frameMs: number): void {
+    if (this.groupRenderBudget && !document.hidden && this.groupRenderBudget.sample(frameMs)) this.resizeBattle();
+  }
 
   get portraitBattle(): boolean {
     return document.body.classList.contains('in-battle') && matchMedia(PORTRAIT_BATTLE).matches;
@@ -244,6 +251,9 @@ export class App {
     this.lobby=null;
     this.onlinePlaying=true;
     document.body.classList.add('online-match');
+    const group = room.config.chars.length > 2;
+    this.groupRenderBudget = group ? new GroupRenderBudget() : null;
+    document.body.classList.toggle('online-group', group);
     this.ui.mode='local';
     this.ui.hideResult();
     const sm=this.game.scene;
@@ -279,7 +289,8 @@ export class App {
     this.lobby=null;
     this.online?.stop();
     this.onlinePlaying=false;
-    document.body.classList.remove('online-match');
+    this.groupRenderBudget=null;
+    document.body.classList.remove('online-match','online-group');
     this.target?.destroy();
     this.target = null;
     const sm = this.game.scene;

@@ -130,6 +130,7 @@ body.online-match [data-s=pause] [data-act=restart] { display:none; }
 .online-match .hud .pcard { border-radius:8px 16px; }
 .online-match .hud .pcard.p2 { border-radius:16px 8px; }
 .online-match .hud .pcard.turn { border-color:#ffe09a; box-shadow:var(--gilt-frame),0 0 0 2px #ffce7790; }
+.online-group .hud :is(.pcard,.cambtn) { backdrop-filter:none; }
 .online-match .pcard .who { background:radial-gradient(ellipse at 50% 70%,#82623d,#232535); border:1px solid #ad874f; }
 .online-match .pcard .who i { background:#29476a; color:#fff4d5; }
 .online-match .pcard[data-team='2'] .who i { background:#873b3a; }

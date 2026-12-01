@@ -893,6 +893,7 @@ export class BattleScene extends Phaser.Scene {
     const b = this.battle;
     this.t += dt;
     if (this.online) {
+      this.app.sampleOnlineFrame(this.game.loop.rawDelta);
       if (!this.paused && this.humanTurn() && b.isPlayerPhase())
         this.online.input(b.turnNo,input.move,input.aimDir(b.cur.angle<=90?1:-1));
       const backlog=(this.online.room?.step??0)-b.stepNo;
