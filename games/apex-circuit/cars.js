@@ -1,7 +1,7 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { track } from './track.js?v=25';
-import { buildRoadCar } from './road-cars.js?v=16';
+import { buildRoadCar } from './road-cars.js?v=26';
 
 const box = new T.BoxGeometry();
 const tire = new T.CylinderGeometry(.37, .37, .22, 28);
@@ -172,11 +172,11 @@ function shadowStamp() {
 }
 
 const boostShapes = {
-  needle: { width: .62, length: 2.58, spacing: .36, sway: .014, rhythm: 12 },
-  fork: { width: .92, length: 2.37, spacing: .48, sway: .038, rhythm: 11 },
-  pulse: { width: .82, length: 2.06, spacing: .42, sway: .016, rhythm: 8 },
-  ribbon: { width: .83, length: 2.54, spacing: .43, sway: .075, rhythm: 6 },
-  plume: { width: 1.08, length: 2.13, spacing: .50, sway: .030, rhythm: 10 }
+  needle: { width: .56, length: 2.31, sway: .014, rhythm: 12 },
+  fork: { width: .71, length: 1.94, sway: .026, rhythm: 11 },
+  pulse: { width: .69, length: 1.70, sway: .016, rhythm: 8 },
+  ribbon: { width: .66, length: 2.15, sway: .045, rhythm: 6 },
+  plume: { width: .92, length: 1.79, sway: .022, rhythm: 10 }
 };
 const prototypeBoost = {
   vector: { boostStyle: 'needle', boostColor: 0xffc15a },
@@ -186,27 +186,34 @@ const prototypeBoost = {
   pulse: { boostStyle: 'ribbon', boostColor: 0xffe482 }
 };
 const boostStyles = Object.keys(boostShapes);
-// One longitudinal sheet per outlet. The shader resolves the hot gas and its filaments.
-const exhaustSheet = new T.PlaneGeometry(1.8, 1, 1, 8)
-  .rotateX(-Math.PI / 2).translate(0, 0, -.5);
+// Two crossed sheets give each jet height without adding another draw call.
+const exhaustVolume = new T.BufferGeometry();
+exhaustVolume.setAttribute('position', new T.Float32BufferAttribute([
+  -.8,-.48,0, .8,.48,0, -.8,-.48,-1, .8,.48,-1,
+  -.8,.48,0, .8,-.48,0, -.8,.48,-1, .8,-.48,-1
+], 3));
+exhaustVolume.setAttribute('uv', new T.Float32BufferAttribute([
+  0,0, 1,0, 0,1, 1,1, 0,0, 1,0, 0,1, 1,1
+], 2));
+exhaustVolume.setIndex([0,1,2,2,1,3,4,5,6,6,5,7]);
 
 function exhaustMaterial() {
   return new T.ShaderMaterial({
     transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending,
     side: T.DoubleSide, forceSinglePass: true,
-    uniforms: { flameColor: { value: new T.Color() }, time: { value: 0 }, style: { value: 0 } },
+    uniforms: { flameColor: { value: new T.Color() }, time: { value: 0 }, style: { value: 0 }, power: { value: 1 } },
     vertexShader: `
       varying vec2 flame;
       void main() {
         flame = uv;
         vec3 p = position;
-        p.y += .08 * uv.y;
+        p.y += .05 * uv.y;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
       }
     `,
     fragmentShader: `
       uniform vec3 flameColor;
-      uniform float time, style;
+      uniform float time, style, power;
       varying vec2 flame;
       float bend(float v, float seed) {
         return sin(v * 16.0 + seed) * .56 + sin(v * 31.0 - seed * 1.4) * .27
@@ -214,34 +221,34 @@ function exhaustMaterial() {
       }
       void main() {
         float t = flame.y;
-        float x = (flame.x - .5) * 1.8;
-        float flow = t - time * .48;
-        float width = .085 + t * (style == 0.0 ? .19 : .38);
-        if (style == 4.0) width *= 1.26;
-        if (style == 2.0) width *= 1.0 + .19 * sin(flow * 32.0);
-        float spine = t * bend(flow, 2.4) * (style == 3.0 ? .26 : .10);
+        float x = (flame.x - .5) * 1.6;
+        float flow = t - time * .92;
+        float width = .064 + .16 * sin(t * 3.14159);
+        if (style == 0.0) width *= .73;
+        if (style == 4.0) width *= 1.24;
+        if (style == 2.0) width *= 1.0 + .18 * t * sin(flow * 29.0);
+        float spine = t * bend(flow, 2.4) * (style == 3.0 ? .16 : .055);
         float radial = (x - spine) / width;
         float gas = exp(-radial * radial * 1.4);
         float filaments = 0.0;
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 2; i++) {
           float n = float(i);
-          float strand = spine + width * (bend(flow, n * 2.71) * .74 + (n - 1.5) * .52);
-          if (style == 1.0) strand += (n - 1.5) * t * .135;
-          float d = (x - strand) / (.010 + .012 * t);
+          float strand = spine + width * (bend(flow, n * 2.71) * .34 + (n - .5) * .66);
+          if (style == 1.0) strand += (n - .5) * t * .16;
+          float d = (x - strand) / (.025 + .014 * t);
           filaments += exp(-d*d) * (.70 + .30 * sin(flow * 23.0 + n));
         }
-        float fade = 1.0 - smoothstep(.24, .99, t);
+        float fade = 1.0 - smoothstep(.28, .96, t);
         vec3 tint = normalize(max(flameColor, vec3(.002)));
         float warm = smoothstep(.12,.65,tint.r-max(tint.g,tint.b));
         vec3 ember = mix(tint, vec3(1.,.035,.012), warm);
         vec3 hot = mix(mix(tint,vec3(1.),.40), vec3(1.,.37,.045), warm);
-        float core = exp(-t * 10.0 - radial * radial * 2.6);
-        float halo = exp(-radial * radial * .65 - t*3.8);
-        float cells = .65 + .35 * sin(flow * 46. + 1.8 * sin(flow * 17.));
-        vec3 light = ember * (gas * (.50 + .26*cells) + .13*halo)
-                   + mix(ember, hot, exp(-t*3.)) * filaments * (.68 + .50*cells)
-                   + hot * gas * exp(-t*5.) + vec3(1.,.94,.68) * core * 2.5;
-        gl_FragColor = vec4(light, fade);
+        float core = exp(-t * 8.0 - radial * radial * 3.5);
+        float cells = .76 + .24 * sin(flow * 39. + 1.5 * sin(flow * 17.));
+        vec3 light = ember * gas * (.29 + .24*cells)
+                   + mix(ember, hot, exp(-t*4.)) * filaments * (.17 + .26*cells)
+                   + hot * gas * exp(-t*5.) * .57 + vec3(1.,.94,.78) * core * 1.38;
+        gl_FragColor = vec4(light, fade * power);
         #include <colorspace_fragment>
       }
     `
@@ -252,7 +259,7 @@ function exhaustMaterial() {
 function exhaustReflection() {
   const material = new T.ShaderMaterial({
     transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-    uniforms: { tint: { value: new T.Color() }, phase: { value: 0 }, spacing: { value: .45 } },
+    uniforms: { tint: { value: new T.Color() }, phase: { value: 0 }, spacing: { value: .45 }, power: { value: 0 } },
     vertexShader: `
       varying vec2 road;
       void main() {
@@ -262,21 +269,21 @@ function exhaustReflection() {
     `,
     fragmentShader: `
       uniform vec3 tint;
-      uniform float phase, spacing;
+      uniform float phase, spacing, power;
       varying vec2 road;
       void main() {
         float t = road.y;
         float x = (road.x - .5) * 3.4;
-        float dist = (abs(x) - spacing - t * .23) / (.17 + .36 * t);
+        float dist = (abs(x) - spacing - t * .13) / (.14 + .30 * t);
         float pool = exp(-dist * dist) * (1. - smoothstep(.13, 1., t)) * smoothstep(0., .12, t);
         vec2 grain = floor(vec2(x * 57. + sin(t * 137.) * 1.7, t * 370. + phase));
         float fleck = fract(sin(dot(grain, vec2(39.7, 17.1))) * 4127.1);
         vec3 reflected = mix(tint, vec3(1.,.062,.012), smoothstep(.12,.65,tint.r-max(tint.g,tint.b)));
-        gl_FragColor = vec4(reflected * pool * (.16 + .90 * pow(fleck, 5.)), 1.);
+        gl_FragColor = vec4(reflected * pool * (.10 + .38 * pow(fleck, 4.)) * power, 1.);
       }
     `
   });
-  const geometry = new T.PlaneGeometry(3.4, 3.4).rotateX(-Math.PI / 2).translate(0, 0, -3.);
+  const geometry = new T.PlaneGeometry(3.4, 2.8).rotateX(-Math.PI / 2).translate(0, 0, -3.);
   const mesh = new T.Mesh(geometry, material);
   mesh.renderOrder = 3;
   return mesh;
@@ -285,20 +292,18 @@ function exhaustReflection() {
 function tuneExhaust(visual, spec) {
   const style = boostShapes[spec.boostStyle] ? spec.boostStyle : 'needle';
   const settings = boostShapes[style];
+  const [spacing, height, rear] = visual.roadBody?.userData.boostOutlet ?? [.29, .385, -2.147];
   visual.boostProfile = { ...settings, style };
   for (const [index, jet] of visual.jets.children.entries()) {
     const side = index === 0 ? -1 : 1;
-
-    jet.position.set(side * settings.spacing, .34, -2.14);
-    jet.scale.x = side;
+    jet.position.set(side * spacing, height, rear);
     jet.material.uniforms.flameColor.value.setHex(spec.boostColor);
     jet.material.uniforms.style.value = boostStyles.indexOf(style);
   }
   if (visual.reflectionPool) {
     visual.reflectionPool.material.uniforms.tint.value.setHex(spec.boostColor);
-    visual.reflectionPool.material.uniforms.spacing.value = settings.spacing;
+    visual.reflectionPool.material.uniforms.spacing.value = spacing;
   }
-  visual.jets.position.z = spec.id === 'cybertruck' ? -.29 : spec.cosmetic ? -.10 : 0;
 }
 
 export function buildCars(scene) {
@@ -315,13 +320,13 @@ export function buildCars(scene) {
     model.add(body);
     const jets = new T.Group();
     for (let index = 0; index < 2; index++) {
-      const flame = new T.Mesh(exhaustSheet, exhaustMaterial());
+      const flame = new T.Mesh(exhaustVolume, exhaustMaterial());
       flame.renderOrder = 3;
       jets.add(flame);
     }
     model.add(jets);
     scene.add(shadow, model);
-    const visual = { model, shadow, jets, body, id: design.id };
+    const visual = { model, shadow, jets, body, id: design.id, thrust: 0 };
     if (id === 0) {
       visual.reflectionPool = exhaustReflection();
       scene.add(visual.reflectionPool);
@@ -375,7 +380,7 @@ export function selectVehicle(visuals, vehicle, roadRoster) {
 
 const sample = {};
 const touchdown = {};
-export function driveCar(visual, car, boosting, elapsed, course = track) {
+export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0) {
   const p = sampleDriver(course, car, car.distance, sample);
   const x = p.x - p.dz * car.lane;
   const z = p.z + p.dx * car.lane;
@@ -403,25 +408,30 @@ export function driveCar(visual, car, boosting, elapsed, course = track) {
   const spread = 1 + car.air * .15;
   visual.shadow.scale.set(spread, 1, spread * 1.05);
   visual.shadow.material.opacity = .62 / (1 + car.air * .24);
-  visual.jets.visible = boosting;
+  visual.thrust = boosting ? (dt ? Math.min(1, Math.max(.62, visual.thrust + dt * 14)) : 1)
+    : dt ? Math.max(0, visual.thrust - dt * 15) : 0;
+  const { thrust } = visual;
+  visual.jets.visible = thrust > 0;
   if (visual.reflectionPool) {
     const pool = visual.reflectionPool;
-    pool.visible = boosting && visual.shadow.visible && car.air < .24;
+    pool.visible = thrust > 0 && visual.shadow.visible && car.air < .24;
     if (pool.visible) {
       pool.position.set(x, y + .083, z);
       pool.rotation.set(-Math.atan(p.slope), heading, Math.atan(-p.bank), 'YXZ');
       pool.material.uniforms.phase.value = Math.floor(elapsed * 18);
+      pool.material.uniforms.power.value = thrust * (course.theme === 'metro' ? .84 : .46);
     }
   }
-  if (!boosting) return;
+  if (!visual.jets.visible) return;
   const { width, length, style, rhythm, sway } = visual.boostProfile;
   for (let i = 0; i < visual.jets.children.length; i++) {
     const jet = visual.jets.children[i];
     const phase = elapsed * rhythm + i * .8;
     const pulse = 1 + Math.sin(phase) * (style === 'pulse' ? .105 : .05);
     const side = i === 0 ? -1 : 1;
-    jet.scale.set(side * width * pulse, width * .66 * pulse, length * .75 * pulse);
-    jet.rotation.y = car.slip * .42 + Math.sin(phase * .65) * sway - side * .25;
+    jet.scale.set(side * width * pulse, width * .64 * pulse, length * (.36 + .64 * thrust) * pulse);
+    jet.rotation.y = car.slip * .27 + Math.sin(phase * .65) * sway - side * .075;
     jet.material.uniforms.time.value = elapsed + i * .051;
+    jet.material.uniforms.power.value = thrust;
   }
 }

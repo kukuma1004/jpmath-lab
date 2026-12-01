@@ -163,6 +163,8 @@ export function createRace(track, vehicle = vehicleSpecs[0]) {
     bestLap: null,
     boost: 0.66,
     boosting: false,
+    get boostReady() { return !boostSpent && race.boost > BOOST_START; },
+    get boostNeedsRelease() { return boostSpent; },
     finished: false,
     drifting: false, drafting: false, driftPower: 0, impact: 0,
     step,

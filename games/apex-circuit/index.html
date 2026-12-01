@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=23">
-  <script type="module" src="./game.js?v=25"></script>
+  <link rel="stylesheet" href="./style.css?v=26">
+  <script type="module" src="./game.js?v=26"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -105,7 +105,7 @@
         <button type="button" data-control="right" aria-label="오른쪽으로 조향"><span aria-hidden="true">›</span></button>
       </div>
       <div class="touch-pair action-controls">
-        <button type="button" data-control="brake" aria-label="길게 누르면 감속, 조향과 함께 누르면 드리프트">드리프트</button>
+        <button type="button" data-control="brake" aria-label="길게 누르면 감속, 조향과 함께 누르면 드리프트">감속<small aria-hidden="true">+ 조향 드리프트</small></button>
         <button type="button" data-control="boost">부스터</button>
       </div>
     </div>
@@ -118,7 +118,7 @@
           <button type="button" id="pause-menu" class="secondary-button selection-link">‹ 차고로 돌아가기</button>
           <button type="button" id="retry" class="secondary-button">처음부터 다시</button>
         </div>
-        <p class="keyboard-help">연결 키보드: ← → / A D 조향 · ↓ / S / Shift 드리프트 · Space 부스터</p>
+        <p class="keyboard-help">← → 또는 A D 조향 · ↓ 또는 S 감속 · Space 부스터<br>감속과 조향을 함께 누르면 드리프트</p>
       </section>
     </div>
 
@@ -153,7 +153,7 @@
         <div><dt>감속·드리프트</dt><dd><kbd>↓</kbd> 또는 <kbd>S</kbd> <span>+ 조향하면 드리프트</span></dd></div>
         <div><dt>부스터</dt><dd><kbd>Space</kbd> 또는 <kbd>W</kbd></dd></div>
       </dl>
-      <p class="drive-tip">터치 화면에서는 방향과 드리프트 버튼을 함께 누르세요. 코너를 빠져나올 때 드리프트를 떼면 터보가 붙어요.</p>
+      <p class="drive-tip">코너에서 감속과 방향을 함께 누르면 드리프트로 부스터를 충전해요. 차가 출구를 향할 때 감속을 떼면 순간 가속이 붙어요.</p>
     </dialog>
 
     <dialog id="ranking" class="ranking-panel" aria-labelledby="ranking-title" aria-describedby="ranking-scope">

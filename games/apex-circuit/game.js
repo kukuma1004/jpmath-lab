@@ -1,12 +1,12 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=25';
-import { createRace, vehicleSpecs } from './race.js?v=25';
+import { createRace, vehicleSpecs } from './race.js?v=26';
 import { buildWorld } from './world.js?v=25';
-import { buildCars, driveCar, selectVehicle } from './cars.js?v=25';
+import { buildCars, driveCar, selectVehicle } from './cars.js?v=26';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
 import { createAudio } from './audio.js?v=23';
-import { createEffects, createBoostStreaks } from './effects.js?v=22';
+import { createEffects, createBoostStreaks } from './effects.js?v=26';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=25';
 import { officialEvent } from './official-event.js?v=25';
@@ -700,7 +700,7 @@ function setup() {
   }
   function playEvent(event) {
     audio.signal(event);
-    if (event !== 'boost') effects.event(event, race.cars[0], motion.matches, track, vehicle.boostColor);
+    effects.event(event, race.cars[0], motion.matches, track);
     switch (event) {
       case 'shortcut': note(race.cars[0].shortcut?.name || '지름길 진입', 1.2); break;
       case 'drift': note('드리프트 충전 + 터보!', .9); break;
@@ -713,7 +713,6 @@ function setup() {
       }
       case 'land': note('착지!', .58, 1); break;
       case 'charge': note('부스터 충전'); break;
-      case 'boost': note('부스터 작동', .58); break;
       case 'wall': note('가드레일 접촉', .68); break;
       case 'bump': note('차량 접촉', .64); break;
       case 'lap': note(race.lap === race.laps ? '마지막 바퀴' : '2랩 진입', 1.2); break;
@@ -748,7 +747,14 @@ function setup() {
     const speed = Math.round(race.cars[0].speed * 3.6);
     const percent = Math.round(race.boost * 100);
     const display = [race.place, race.lap, formatTime(race.time), speed, percent];
-    setText(boostLabel, race.drifting ? (percent < 100 ? '드리프트 충전' : '충전 완료') : '부스터');
+    let boostStatus = race.boostReady ? '부스터 준비' : '부스터 충전 중';
+    if (state === 'racing') {
+      if (race.boosting) boostStatus = '부스터 작동';
+      else if (race.drifting) boostStatus = percent < 100 ? '드리프트 충전' : '충전 완료';
+      else if (input.boost && input.brake) boostStatus = '감속 중';
+      else if (race.boostNeedsRelease) boostStatus = '떼고 다시 누르기';
+    }
+    setText(boostLabel, boostStatus);
     const next = display.join(',');
     if (lastHUD !== next) {
       lastHUD = next;
@@ -771,7 +777,6 @@ function setup() {
     document.body.classList.toggle('is-boosting', boosting);
     document.body.classList.toggle('is-drifting', state === 'racing' && race.drifting);
     document.body.classList.toggle('is-drafting', state === 'racing' && race.drafting);
-    effects.update(race, state === 'racing' && !visualOnly ? dt : 0, worldTime, motion.matches, state === 'racing', track, vehicle.boostColor);
     boostStreaks.update(boosting, visualOnly ? 0 : dt, motion.matches);
     for (const [i, material] of lights.entries()) {
       const lit = state === 'countdown' && i < previousBeat * 2;
@@ -785,13 +790,16 @@ function setup() {
     }
     if (state !== 'racing') fraction = 1;
     const player = screenPose(race.cars[0], 0, fraction);
+    const effectsDelta = state === 'racing' && !visualOnly ? dt : 0;
     vehicles.forEach((visual, index) => {
       const car = race.cars[index];
       const visible = !!car && (state !== 'menu' || index === 0);
       visual.model.visible = visual.shadow.visible = visible;
       if (visible) driveCar(visual, index === 0 ? player : screenPose(car, index, fraction),
-        index === 0 ? boosting : state === 'racing' && car.boosting, motion.matches ? 0 : worldTime, track);
+        index === 0 ? boosting : state === 'racing' && car.boosting, motion.matches ? 0 : worldTime, track,
+        motion.matches ? 0 : effectsDelta);
     });
+    effects.update(race, effectsDelta, worldTime, motion.matches, state === 'racing', track, vehicle.boostColor, vehicles[0].jets);
     if (state !== 'paused' || snap) view.update(track, race, vehicle, state === 'paused' ? pausedState : state, worldTime, dt, motion.matches, snap, player);
     reflectRoad(scene, view.camera, player, snap || state !== lastStateRendered);
     snap = false;

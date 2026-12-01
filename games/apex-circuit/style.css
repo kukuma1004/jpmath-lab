@@ -334,11 +334,33 @@ kbd {
     font-weight: 850;
     white-space: nowrap;
   }
+  .touch-pair.action-controls button { min-width: 74px; }
   .touch-pair:not(.action-controls) button { width: clamp(84px, 20vw, 116px); min-height: 96px; }
   .touch-pair button span { display: block; font: 700 64px/.7 var(--display); margin-top: -5px; }
-  .touch-pair button[data-control="brake"] { min-width: 64px; }
+  .touch-pair button[data-control="brake"] {
+    display: grid;
+    place-content: center;
+    gap: 2px;
+    font-size: 13px;
+  }
+  .touch-pair button[data-control="brake"] small { font-size: 10px; font-weight: 650; }
   .touch-pair button[data-control="boost"] { color: var(--ink); background: var(--lemon); border-color: var(--lemon); }
   .touch-pair button:is(:active,.is-held,[data-held="true"]) { background: var(--cyan); color: var(--ink); border-color: var(--cyan); }
+  .touch-pair button[data-control="boost"]:is(:active,.is-held) {
+    background: #ded96e;
+    border-color: var(--lemon);
+    box-shadow: inset 0 1px 5px #101a2555;
+  }
+  body.is-boosting .touch-pair button[data-control="boost"] {
+    background: #fff8df;
+    border-color: var(--thrust, var(--lemon));
+    box-shadow: inset 0 -4px 0 var(--thrust, var(--lemon));
+  }
+  body.is-drifting .touch-pair button[data-control="brake"] {
+    background: #ffc65b;
+    color: var(--ink);
+    border-color: #ffc65b;
+  }
   .telemetry { bottom: calc(var(--bottom) + 104px); width: 137px; }
   .map-frame { width: 130px; }
 }
@@ -585,7 +607,7 @@ body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
   .garage-launch .race-button { font-size: 14px; }
 }
 @media (max-width: 360px) {
-  [data-state="menu"] .room-label { display: none; }
+  .room-label { display: none; }
   [data-state="menu"] .top-actions { gap: 5px; }
   .garage-launch { gap: 4px; }
 }
@@ -728,6 +750,7 @@ body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
 }
 
 @media (max-width: 460px) and (orientation: portrait) {
+  #countdown { font-size: clamp(52px, 14vw, 68px); }
   .action-controls { flex-direction: column; gap: 6px; }
   .action-controls button { width: clamp(80px, 23vw, 100px); min-height: 64px; }
   .touch-pair:not(.action-controls) { gap: 8px; }

@@ -268,10 +268,18 @@ export function buildRoadCar(id) {
       quad(black,a,b,edge(b),edge(a));
       quad(black,edge(a),edge(b),under(b),under(a));
     }
-    return {band,stripe};
+    return {band,stripe,point};
   }
   const front=fascia(rings.length-1,1);
   const rear=fascia(0,-1);
+  const outlet = truck ? .39 : .51;
+  const outletHeight = truck ? .18 : .105;
+  for (const side of [-1,1]) {
+    const center = side * outlet;
+    rear.stripe(alloy,center-.089,center+.089,outletHeight-.062,outletHeight+.062,.019);
+    rear.stripe(black,center-.074,center+.074,outletHeight-.039,outletHeight+.039,.022);
+  }
+  group.userData.boostOutlet = rear.point(outlet,outletHeight,.027);
   function bonnetLens(end,innerOffset) {
     const rows = sectionZ.map((z,i)=>({ z:z/half, rim:crest[i] })).filter(({z})=>z>=end);
     for(const side of [-1,1]) {

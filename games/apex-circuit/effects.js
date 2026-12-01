@@ -1,7 +1,7 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 
-const sparkEvents = new Set(['wall', 'bump', 'land', 'drift', 'boost']);
+const sparkEvents = new Set(['wall', 'bump', 'land', 'drift']);
 const sparkCount = 72;
 const smokeCount = 64;
 
@@ -42,43 +42,62 @@ export function createEffects(scene) {
   const clouds = Array.from({ length: smokeCount }, () => ({ life: 0, x: 0, y: 0, z: 0 }));
   let sparkIndex = 0, trailIndex = 0, cloudIndex = 0, timer = 0, jetTimer = 0;
   const p = {};
-  function event(name, car, reduced, track, boostColor) {
+  function event(name, car, reduced, track) {
     if (reduced || !sparkEvents.has(name)) return;
     sampleDriver(track, car, car.distance, p);
     const x = p.x - p.dz * car.lane;
     const z = p.z + p.dx * car.lane;
-    const thrust = name === 'boost';
-    const amount = thrust ? 7 : name === 'land' ? 24 : 16;
-    if (thrust) jetColor.setHex(boostColor).lerp(impactColor, .12);
-    const forwardVelocity = thrust ? car.speed * .73 : -8;
+    const amount = name === 'land' ? 24 : 16;
     for (let i = 0; i < amount; i++) {
       const index = sparkIndex++ % sparkCount;
       const particle = particles[index];
       const angle = i * 2.399;
-      const side = i % 2 ? -.57 : .57;
-      const rear = thrust ? 2.5 + (i % 4) * .19 : 0;
       Object.assign(particle, {
-        life: (thrust ? .22 : .32) + (i % 4) * .07,
-        x: x - p.dx * rear - (thrust ? p.dz * side : 0),
+        life: .32 + (i % 4) * .07,
+        x,
         y: p.y + p.bank * car.lane + .48 + car.air,
-        z: z - p.dz * rear + (thrust ? p.dx * side : 0),
-        vx: Math.sin(angle) * (thrust ? 1.9 : 7) + p.dx * forwardVelocity,
-        vy: thrust ? .8 + (i % 5) * .28 : 2 + (i % 5),
-        vz: Math.cos(angle) * (thrust ? 1.9 : 7) + p.dz * forwardVelocity,
-        heading: thrust ? Math.atan2(p.dx, p.dz) : null
+        z,
+        vx: Math.sin(angle) * 7 - p.dx * 8,
+        vy: 2 + (i % 5),
+        vz: Math.cos(angle) * 7 - p.dz * 8,
+        heading: null
       });
-      sparks.setColorAt(index, thrust ? jetColor : impactColor);
+      sparks.setColorAt(index, impactColor);
     }
     sparks.instanceColor.needsUpdate = true;
   }
-  function update(race, dt, time, reduced, active, track, boostColor) {
+  const outletPosition = new T.Vector3();
+  const outletDirection = new T.Vector3();
+  function emitEmbers(outlets, car, color) {
+    jetColor.setHex(color).lerp(impactColor, .30);
+    for (const outlet of outlets.children) {
+      outlet.getWorldDirection(outletDirection);
+      outlet.getWorldPosition(outletPosition).addScaledVector(outletDirection, -.40);
+      const index = sparkIndex++ % sparkCount;
+      const phase = sparkIndex * 2.399;
+      const carry = car.speed * .76 - 3.4;
+      Object.assign(particles[index], {
+        life: .18 + (sparkIndex % 3) * .045,
+        x: outletPosition.x,
+        y: outletPosition.y,
+        z: outletPosition.z,
+        vx: outletDirection.x * carry + Math.sin(phase) * .72,
+        vy: outletDirection.y * carry + .34 + Math.cos(phase) * .55,
+        vz: outletDirection.z * carry + Math.cos(phase) * .72,
+        heading: Math.atan2(outletDirection.x, outletDirection.z)
+      });
+      sparks.setColorAt(index, jetColor);
+    }
+    sparks.instanceColor.needsUpdate = true;
+  }
+  function update(race, dt, time, reduced, active, track, boostColor, outlets) {
     root.visible = active && !reduced;
     if (!root.visible) return;
     const car = race.cars[0];
     jetTimer = Math.max(0, jetTimer - dt);
     if (race.boosting && jetTimer === 0 && dt > 0) {
-      event('boost', car, reduced, track, boostColor);
-      jetTimer = .065;
+      emitEmbers(outlets, car, boostColor);
+      jetTimer = .058;
     }
     timer += dt;
     if (timer > .032) {
@@ -113,10 +132,11 @@ export function createEffects(scene) {
       particle.x += particle.vx * dt;
       particle.y += particle.vy * dt;
       particle.z += particle.vz * dt;
-      particle.vy -= 14 * dt;
+      particle.vy -= (particle.heading === null ? 14 : 3.2) * dt;
       dummy.position.set(particle.x, particle.y, particle.z);
       dummy.rotation.set(0, particle.heading ?? time * 3 + i, 0);
-      dummy.scale.set(particle.life * .12, particle.life * .12, particle.life * (particle.heading === null ? .65 : 1.8));
+      const size = particle.life * (particle.heading === null ? .12 : .10);
+      dummy.scale.set(size, size, particle.life * (particle.heading === null ? .65 : 1.12));
       dummy.updateMatrix();
       sparks.setMatrixAt(i, dummy.matrix);
     });
