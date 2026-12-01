@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Battle, defaultConfig } from '../src/game/combat/battle';
 import { ALIEN, CHARACTERS } from '../src/game/data/characters';
-import { isCharacterPick, resolveCharacterPick, rollAlienLoadout } from '../src/game/data/randomRoster';
+import { isCharacterPick, resolveCharacterPick, resolveLocalCharacterPicks, rollAlienLoadout } from '../src/game/data/randomRoster';
 
 describe('온라인 랜덤 장수와 별손님', () => {
   it('현재 장수와 별손님이 같은 확률로 추첨되며 별손님을 직접 고를 수 없다', () => {
@@ -26,6 +26,20 @@ describe('온라인 랜덤 장수와 별손님', () => {
       expect(donors).toHaveLength(3);
     }
     expect(rollAlienLoadout(123, 0)).not.toEqual(rollAlienLoadout(123, 1));
+  });
+
+  it('오프라인 추첨은 별손님을 포함해 서로 다른 장수를 뽑고 직접 고른 장수를 보존한다', () => {
+    const picks = ['random', 'archer', 'random', 'random'];
+    const drawn = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++) {
+      const chars = resolveLocalCharacterPicks(picks, seed);
+      expect(chars[1]).toBe('archer');
+      expect(new Set(chars).size).toBe(4);
+      drawn.add(chars[0]!);
+    }
+    expect(drawn).toEqual(new Set([...CHARACTERS, ALIEN].filter(c => c.id !== 'archer').map(c => c.id)));
+    expect(picks).toEqual(['random', 'archer', 'random', 'random']);
+    expect(resolveLocalCharacterPicks(['archer', 'archer'], 1)).toEqual(['archer', 'archer']);
   });
 
   it('재생과 복제에서 같은 무장이 유지되고 실제 발사에도 쓰인다', () => {

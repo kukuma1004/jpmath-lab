@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { VIEW_H, VIEW_W_MAX, VIEW_W_MIN } from './config/constants';
 import { ALIEN, CHARACTERS } from './data/characters';
+import { resolveLocalCharacterPicks } from './data/randomRoster';
 import { MAPS } from './data/maps';
 import { makePortrait } from './art/characters';
 import { bodyArt, makeArtPortrait } from './art/artAssets';
@@ -38,13 +39,13 @@ export class App {
   private leavingOnline = false;
   private field = document.querySelector<HTMLElement>('#game')!;
   private resizeFrame = 0;
-  last: { mode: Mode; chars: string[]; mapId: string; starterMatch: boolean; freeForAll: boolean } | null = null;
+  last: { mode: Mode; picks: string[]; mapId: string; starterMatch: boolean; freeForAll: boolean } | null = null;
 
   constructor() {
     this.settings = loadSettings();
     audio.setVolumes(this.settings.bgm, this.settings.sfx);
     this.ui = new UI(document.getElementById('ui')!, this.settings, {
-      startBattle: (mode, chars, mapId, freeForAll) => this.startBattle(mode, chars, mapId, false, freeForAll),
+      startBattle: (mode, picks, mapId, freeForAll) => this.startBattle(mode, picks, mapId, false, freeForAll),
       quickBattle: () => this.startBattle('ai', ['general', 'archer'], 'quarry', true),
       targetRange: () => this.openTargetRange(),
       online: this.online ? () => this.openOnline() : undefined,
@@ -67,8 +68,8 @@ export class App {
   private rematch(): void {
     if (this.onlinePlaying) { this.leaveOnline(true); return; }
     if (!this.last) return;
-    const {mode, chars, mapId, starterMatch, freeForAll} = this.last;
-    this.startBattle(mode, chars, mapId, starterMatch, freeForAll);
+    const {mode, picks, mapId, starterMatch, freeForAll} = this.last;
+    this.startBattle(mode, picks, mapId, starterMatch, freeForAll);
   }
 
   boot(): void {
@@ -189,18 +190,19 @@ export class App {
   }
 
   /** chars는 장수 순서([1팀, 2팀] 또는 [1팀, 2팀, 1팀, 2팀]) */
-  startBattle(mode: Mode, chars: string[], mapId: string, starterMatch = false, freeForAll = false): void {
+  startBattle(mode: Mode, picks: string[], mapId: string, starterMatch = false, freeForAll = false): void {
     this.mode = mode;
     this.ui.mode = mode;
-    this.last = { mode, chars, mapId, starterMatch, freeForAll };
+    this.last = { mode, picks, mapId, starterMatch, freeForAll };
     if (!starterMatch) {
       const keep = [...this.settings.lastChars];
-      chars.forEach((c, i) => (keep[i] = c));
+      picks.forEach((pick, i) => (keep[i] = pick));
       this.settings.lastChars = keep;
       this.settings.lastMap = mapId;
       saveSettings(this.settings);
     }
     const seed = (Math.random() * 2 ** 31) | 0;
+    const chars = resolveLocalCharacterPicks(picks, seed);
     const cfg: BattleConfig = {
       mapId, seed, chars,
       // AI 개인전에서는 1P만, AI 팀전에서는 1팀 장수만 사람이 조작한다.

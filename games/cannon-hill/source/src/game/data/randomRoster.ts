@@ -23,6 +23,15 @@ export function resolveCharacterPick(pick: string, roomSeed: number, seat: numbe
     : pick;
 }
 
+export function resolveLocalCharacterPicks(picks: readonly string[], seed: number): string[] {
+  if (!picks.includes(RANDOM_CHARACTER)) return [...picks];
+  const rng = new Rng(hashString(`warureu/local-roster/${seed}`));
+  const available = lottery.filter(id => !picks.includes(id));
+  return picks.map(id => id === RANDOM_CHARACTER
+    ? available.splice(rng.int(0, available.length - 1), 1)[0]!
+    : id);
+}
+
 export function rollAlienLoadout(roomSeed: number, seat: number): readonly [string, string, string] {
   const rng = new Rng(hashString(`warureu/arsenal/7/${roomSeed}/${seat}`));
   const available = [...weaponDonors];

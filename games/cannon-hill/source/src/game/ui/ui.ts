@@ -1,5 +1,6 @@
 import { GAME_SUBTITLE, GAME_TITLE, MOVE_BUDGET, WIND_MAX } from '../config/constants';
 import { CHARACTERS, character } from '../data/characters';
+import { RANDOM_CHARACTER } from '../data/randomRoster';
 import { MAPS, mapDef } from '../data/maps';
 import { weapon } from '../data/weapons';
 import type { Battle } from '../combat/battle';
@@ -21,8 +22,8 @@ export function playerLabel(mode: Mode, team: Team, freeForAll: boolean): string
 }
 
 export interface UIHooks {
-  /** chars는 장수 순서([1팀, 2팀, 1팀, 2팀]) 그대로 */
-  startBattle(mode: Mode, chars: string[], mapId: string, freeForAll: boolean): void;
+  /** 장수 선택은 자리 순서([1팀, 2팀, 1팀, 2팀]) 그대로 */
+  startBattle(mode: Mode, picks: string[], mapId: string, freeForAll: boolean): void;
   quickBattle(): void;
   targetRange(): void;
   online?: () => void;
@@ -42,7 +43,6 @@ export interface UIHooks {
 }
 
 const DIFF_LABEL: Record<Difficulty, string> = { easy: '쉬움', normal: '보통', hard: '어려움' };
-const RANDOM_CHARACTER = 'random';
 
 function josa(word: string, a: string, b: string): string {
   const ch = word.charCodeAt(word.length - 1);
@@ -175,7 +175,7 @@ export class UI {
           <span class="chip-label ai-only">AI 실력</span>
           <div class="chips ai-only diff">${(['easy', 'normal', 'hard'] as Difficulty[]).map((d) => `<button data-d="${d}">${DIFF_LABEL[d]}</button>`).join('')}</div>
           <span class="grow"></span>
-          <button class="btn ghost" data-act="random" aria-pressed="false">아무나</button>
+          <button class="btn ghost" data-act="random" aria-pressed="false">랜덤 장수</button>
           <button class="btn primary" data-act="next">이 장수로 →</button>
         </div>
       </section>`));
@@ -289,7 +289,7 @@ export class UI {
     }).join('');
     const detail = el.querySelector('.detail')!;
     if (random) {
-      detail.innerHTML = '<div class="detail-top random-detail"><strong aria-hidden="true">?</strong><div><h3>랜덤 장수</h3><p>싸움이 시작될 때 뽑힌 장수를 알려줍니다.</p></div></div>';
+      detail.innerHTML = '<div class="detail-top random-detail"><strong aria-hidden="true">?</strong><div><h3>랜덤 장수</h3><p>별손님을 포함해 아직 고르지 않은 장수 중에서 같은 확률로 뽑습니다. 결과는 경기 시작 때 공개됩니다.</p></div></div>';
       return;
     }
     const c = character(this.picks[slot]!);
@@ -346,14 +346,7 @@ export class UI {
   private go(): void {
     let mapId = this.mapPick;
     if (mapId === 'random') mapId = MAPS[Math.floor(Math.random() * MAPS.length)]!.id;
-    const picks = this.picks.slice(0, this.steps);
-    const pool = CHARACTERS.filter(c => !picks.includes(c.id));
-    const chars = picks.map(id => {
-      if (id !== RANDOM_CHARACTER) return id;
-      const [draw] = pool.splice(Math.floor(Math.random() * pool.length), 1);
-      return draw!.id;
-    });
-    this.hooks.startBattle(this.mode, chars, mapId, this.settings.teamSize === 'ffa');
+    this.hooks.startBattle(this.mode, this.picks.slice(0, this.steps), mapId, this.settings.teamSize === 'ffa');
   }
 
   openMaps(): void {

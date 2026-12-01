@@ -1,8 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ART } from '../src/game/art/artData';
 import { MAX_LAUNCH_SPEED } from '../src/game/config/constants';
 import { character } from '../src/game/data/characters';
 import { mapDef } from '../src/game/data/maps';
+import { resolveLocalCharacterPicks, rollAlienLoadout } from '../src/game/data/randomRoster';
 
 type State = {
   phase: string; current: number; turnNo: number; winner: number | null; hp: number[]; shots: number[];
@@ -15,7 +16,7 @@ const wr = (page: Page, code: string) => page.evaluate(code);
 async function pickCharacter(page: Page, id: string, last: boolean) {
   const screen = page.locator('[data-s=chars]');
   if (id === 'random') {
-    const random = screen.getByRole('button', { name: '아무나' });
+    const random = screen.getByRole('button', { name: '랜덤 장수', exact: true });
     await random.click();
     await expect(random).toHaveAttribute('aria-pressed', 'true');
     await expect(screen.getByRole('heading', { name: '랜덤 장수' })).toBeVisible();
@@ -26,7 +27,20 @@ async function pickCharacter(page: Page, id: string, last: boolean) {
   await screen.getByRole('button', { name: last ? /전장 고르기/ : /장수로/ }).click();
 }
 
-async function openBattle(page: Page, mode: 'ai' | 'local', chars?: [string, string], map?: string) {
+async function clickWithBattleSeed(button: Locator, seed: number) {
+  await expect(button).toBeVisible();
+  await button.evaluate((el, seed) => {
+    const original = Math.random;
+    Math.random = () => {
+      Math.random = original;
+      return seed / 2 ** 31;
+    };
+    try { (el as HTMLButtonElement).click(); }
+    finally { Math.random = original; }
+  }, seed);
+}
+
+async function openBattle(page: Page, mode: 'ai' | 'local', chars?: [string, string], map?: string, seed?: number) {
   await page.goto('./?qa=1');
   await expect(page.locator('[data-s=title]')).toHaveClass(/on/, { timeout: 20_000 });
   await page.getByRole('button', { name: mode === 'ai' ? /AI와 겨루기/ : /함께 하기/ }).click();
@@ -42,7 +56,9 @@ async function openBattle(page: Page, mode: 'ai' | 'local', chars?: [string, str
   const maps$ = page.locator('[data-s=maps]');
   await expect(maps$).toHaveClass(/on/);
   if (map) await maps$.locator(`.card[data-id=${map}]`).click();
-  await maps$.getByRole('button', { name: /싸움 시작/ }).click();
+  const start = maps$.getByRole('button', { name: /싸움 시작/ });
+  if (seed === undefined) await start.click();
+  else await clickWithBattleSeed(start, seed);
   await expect(page.locator('[data-s=hud]')).toHaveClass(/on/);
   await page.waitForFunction(() => !!(window as unknown as { __wr?: unknown }).__wr);
   // 별도 무기 그림을 제공하는 장수는 그 그림이, 나머지는 장수별 캔버스 무기가 있어야 한다.
@@ -201,6 +217,22 @@ for (const teamSize of [1, 2]) {
     }
   });
 }
+
+test('AI 대전 랜덤에서 별손님과 무장을 공개하고 재시작하면 다시 뽑는다', async ({page}) => {
+  const picks: [string, string] = ['random', 'archer'];
+  const seeds = Array.from({length: 1000}, (_, i) => i + 1);
+  const alienSeed = seeds.find(seed => resolveLocalCharacterPicks(picks, seed)[0] === 'alien')!;
+  const nextSeed = seeds.find(seed => resolveLocalCharacterPicks(picks, seed)[0] !== 'alien')!;
+  await openBattle(page, 'ai', picks, 'meadow', alienSeed);
+  await expect(page.locator('.map-banner .map-matchup li').first()).toHaveText('별손님');
+  expect(await wr(page, '[0, 1, 2].map(slot => __wr.battle.weaponOf(__wr.battle.fighters[0], slot).id)'))
+    .toEqual(rollAlienLoadout(alienSeed, 0));
+  expect(await wr(page, '__app.settings.lastChars.slice(0, 2)')).toEqual(picks);
+  await page.keyboard.press('Escape');
+  await clickWithBattleSeed(page.getByRole('button', {name:'처음부터 다시', exact:true}), nextSeed);
+  await page.waitForFunction(seed => (window as unknown as {__wr: {battle: {cfg: {seed: number}}}}).__wr.battle.cfg.seed === seed, nextSeed);
+  expect(await wr(page, '__wr.battle.cfg.chars')).toEqual(resolveLocalCharacterPicks(picks, nextSeed));
+});
 
 test('굴착대장: 전용 몸·회전 드릴을 불러오고 실제 땅속 굴착이 보인다',async({page})=>{
   const errors:string[]=[];page.on('pageerror',e=>errors.push(e.message));
