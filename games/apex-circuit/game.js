@@ -10,7 +10,7 @@ import { createEffects, createBoostStreaks } from './effects.js?v=26';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=27';
 import { getOfficialRound, officialEvent } from './official-event.js?v=29';
-import { bindOfficialRanking } from './official-ranking.js?v=30';
+import { bindOfficialRanking } from './official-ranking.js?v=31';
 
 const byId = id => document.getElementById(id);
 const recordKey = 'jp-apex-circuit-lap';
@@ -477,7 +477,7 @@ function setup() {
     getCourse: () => track.id,
     getBest: id => id === courseRecordId(track.id) ? best : readBestRecord(id)
   });
-  const recordOfficial = bindOfficialRanking({
+  const officialRanking = bindOfficialRanking({
     read, save, canPublish: !measured,
     courseName: id => tracks.find(course => course.id === id).name,
     onStart(name, round) {
@@ -625,6 +625,7 @@ function setup() {
     signalTime = 0;
     snap = true;
     change('menu');
+    officialRanking.updateSchedule();
   }
   function start() {
     if (officialRound) {
@@ -686,7 +687,7 @@ function setup() {
       const finishedRun = runNumber;
       setText(message, '완주 기록 확인 중…');
       setText(nodes['result-best'], '—');
-      recordOfficial(officialRound, race, officialName, (status, record) => {
+      officialRanking.record(officialRound, race, officialName, (status, record) => {
         if (runNumber !== finishedRun || state !== 'results' || !officialRound) return;
         setText(message, status);
         setText(nodes['result-best'], formatTime(record ? record.time / 100 : null));

@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=30">
-  <script type="module" src="./game.js?v=30"></script>
+  <link rel="stylesheet" href="./style.css?v=31">
+  <script type="module" src="./game.js?v=31"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -46,7 +46,12 @@
           <g fill="currentColor"><use href="#laurel"/><use href="#laurel" transform="translate(80 0) scale(-1 1)"/></g>
           <g transform="rotate(16 40 33)"><path d="M29 52V17" stroke="#fff0c5" stroke-width="3"/><path d="M30 18c8-5 15 3 24-2v19c-10 5-16-3-24 2z" fill="url(#flag-check)"/></g>
         </svg>
-        <span class="official-copy"><span>공식 랭킹전</span><strong id="official-course">선셋 피어</strong><small id="official-spec"></small></span>
+        <span class="official-copy">
+          <span class="official-kicker"><span class="official-label">공식 랭킹전</span><span id="official-countdown"></span></span>
+          <strong id="official-course">선셋 피어</strong>
+          <small id="official-spec"></small>
+          <span class="official-leader"><span id="official-leader-rank" hidden>1위</span><span id="official-leader-name">순위 확인 중</span><span id="official-leader-time" hidden></span></span>
+        </span>
         <span class="official-action">공식전 시작 <b aria-hidden="true">↗</b></span>
       </button>
       <div class="start-content">

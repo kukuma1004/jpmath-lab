@@ -759,7 +759,7 @@ body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
 .start-screen h1 { font-size: clamp(54px,5.8vw,90px); line-height: .93; white-space: nowrap; padding: 0; }
 .start-screen h1 span { display:inline; }
 .official-entry {
-  display:grid; grid-template-columns:auto 1fr; align-items:center; gap:10px 16px;
+  display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; gap:10px 16px;
   width:var(--column); padding:clamp(10px,1.4vh,17px); pointer-events:auto;
   color:#ffcf57; text-align:left; border:1.5px solid #ffcf57; border-radius:11px;
   background:linear-gradient(90deg,#141a21fa 7%,#161a22e8 40%,#211d2590),url("./assets/horizon-sunset.webp") 55% 52% / cover;
@@ -769,6 +769,20 @@ body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
 .official-copy { display:grid; gap:1px; font-weight:800; font-size:clamp(15px,1.4vw,21px); }
 .official-copy strong { color:#fff3db; font-size:clamp(25px,2.6vw,39px); line-height:1.12; }
 .official-copy small { color:#c4ced5; font-size:.84em; }
+.official-kicker, .official-leader { display:flex; align-items:center; gap:.45em; min-width:0; }
+.official-kicker { flex-wrap:wrap; }
+#official-countdown {
+  padding:2px .5em;
+  border-radius:3px;
+  background:#162a30;
+  color:#a9efe0;
+  font-size:.72em;
+  white-space:nowrap;
+}
+.official-leader { color:#dce6ec; font-size:.74em; }
+#official-leader-rank { color:#ffcf57; flex-shrink:0; }
+#official-leader-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#official-leader-time { flex-shrink:0; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .official-action { grid-column:1/-1; display:flex; align-items:center; justify-content:center; gap:.5em; min-height:46px; border-radius:6px; background:linear-gradient(#ffda67,#f4b640); color:#201a0e; font-weight:900; font-size:clamp(18px,1.8vw,27px); }
 .official-entry:hover .official-action { background:#ffe08a; }
 .garage-tabs { width:60%; gap:2px; border:0; }
@@ -818,15 +832,27 @@ body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
 
 @media (max-height: 620px) and (orientation: portrait),
        (max-height: 395px) and (orientation: landscape) {
-  .official-entry { grid-template-columns: 1fr auto; padding: 6px 8px; gap: 5px; }
+  .official-entry { grid-template-columns: minmax(0,1fr) auto; padding: 6px 8px; gap: 5px; }
   .official-crest { display: none; }
   .official-copy { font-size: 11px; line-height: 1.15; }
   .official-copy strong { font-size: 19px; }
   .official-action { grid-column: auto; min-height: 44px; font-size: 14px; padding-inline: 7px; }
+  #official-spec { display:none; }
+  #official-countdown, .official-leader { font-size:10px; }
+}
+@media (max-width: 360px) and (max-height: 620px) and (orientation: portrait) {
+  #official-countdown { padding-block: 0; }
+  .official-leader { gap: .25em; }
+  .official-action { font-size: 12px; padding-inline: 4px; gap: .25em; }
 }
 @media (max-height: 395px) and (orientation: landscape) {
   .official-entry { padding: 4px; gap: 3px; }
-  .official-action { font-size: 12px; padding-inline: 4px; }
+  .official-copy { display: contents; }
+  .official-kicker { grid-column: 1; grid-row: 1; align-self: end; }
+  #official-course { grid-column: 1; grid-row: 2; align-self: start; }
+  .official-leader { grid-column: 1 / -1; grid-row: 3; }
+  .official-action { grid-area: 1 / 2 / 3 / 3; font-size: 12px; padding-inline: 4px; }
+  .official-label { display:none; }
   .vehicle-profile p { display: none; }
   .garage-detail { border-radius: 6px; }
 }
@@ -849,6 +875,7 @@ body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
   .official-entry { grid-template-columns: auto minmax(0, 1fr) auto; }
   .official-crest { width: 35px; }
   .official-action { grid-column: auto; min-height: 44px; padding-inline: 7px; font-size: 15px; }
+  #official-spec { display:none; }
 }
 @media (max-height: 395px) and (orientation: landscape) {
   .vehicle-profile dl { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
