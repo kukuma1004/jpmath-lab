@@ -472,6 +472,79 @@ const addedAnswers = (() => {
   return { 7: ks.reduce((sum, k) => sum + k, 0), 8: F(4), 9: integrate(1, 3), 10: Math.max(...positions) - Math.min(...positions) };
 })();
 
+/* CALC-22~29 · 공식값을 항별 적분·도함수·인수분해와 대조한다. */
+const formulaAnswers = (() => {
+  const p = (coeffs, x) => coeffs.reduceRight((acc, c) => acc * x + c, 0);
+  const I = (coeffs, a, b) => coeffs.reduce((sum, c, i) => sum + c * (b ** (i + 1) - a ** (i + 1)) / (i + 1), 0);
+  const S = (f, a, b) => (b - a) / 6 * (f(a) + 4 * f((a + b) / 2) + f(b));
+  const integer = (x) => {
+    const rounded = Math.round(x);
+    assert.ok(near(x, rounded), '단답형 검산값은 정수여야 한다: ' + x);
+    return rounded;
+  };
+
+  const c1 = [11, 5, 3, 1], f1 = (x) => p(c1, x - 3);
+  say(f1(1) === 5 && f1(5) === 41 && near(I(c1, -2, 2), 60), 'CALC-22 · 양 끝과 전체 정적분 조건');
+  say(near(S(f1, 1, 5), 60), 'CALC-22 · 1:4:1 가중합이 직접 적분과 일치');
+
+  const c2 = [0, 4, -1, 1], f2 = (x) => p(c2, x - 2);
+  const area2 = -I(c2, -2, 0) + I(c2, 0, 2);
+  say(f2(0) === -20 && f2(4) === 12 && f2(2) === 0 && near(I(c2, -2, 2), -16 / 3), 'CALC-23 · 주어진 부호 있는 적분과 가운데 근');
+  say(near(-S(f2, 0, 2) + S(f2, 2, 4), area2) && !near(S((x) => Math.abs(f2(x)), 0, 4), area2),
+    'CALC-23 · 절댓값을 통째로 넣으면 틀리고 근에서 분리하면 일치');
+
+  // 서로 다른 사차함수 두 개를 만들어도 오른쪽 적분이 유일하게 결정된다.
+  const right = [];
+  for (const c3 of [[7.3, 9, 0, -1.5, 1], [7.3 - 4 / 3, 9, 1, -1.5, 1]]) {
+    const f3 = (x) => p(c3, x - 2), g = (x) => f3(x + 2) - f3(x);
+    const left = I(c3, -2, 0);
+    right.push(I(c3, 0, 2));
+    say(near(f3(4) - f3(0), 12) && near(f3(3) - f3(1), 15) && near(left, 9), 'CALC-24 · 사차함수 예가 세 조건을 만족');
+    say(near(S(g, 0, 2), right.at(-1) - left) && !near(S(f3, 2, 4), right.at(-1)),
+      'CALC-24 · 삼차인 차함수에서만 쓰는 공식과 사차함수에 잘못 적용한 값을 구별');
+  }
+  say(near(right[0], right[1]), 'CALC-24 · 조건에 드러나지 않은 짝수차 항을 바꿔도 적분값이 같다');
+
+  const f4 = (x) => (x - 6) ** 3 - 27 * (x - 6);
+  const extrema4 = [0, 12].map((s, i) => ([9, 3][i] + 2 * s) / 3);
+  say(extrema4.join(',') === '3,9' && f4(0) === f4(9) && f4(12) === f4(3), 'CALC-25 · 중근과 다른 극점 사이의 비 및 두 수평선');
+  say(3 - 0 === 12 - 9 && 9 - 3 === 2 * (3 - 0), 'CALC-25 · 1:2 비의 짧은 쪽은 단순근 쪽');
+
+  const turns5 = [4 - Math.sqrt(3), 4 + Math.sqrt(3)];
+  const rootDist = Math.sqrt(9);
+  for (const A of [-2, 1, 3]) {
+    const g = (x) => A * ((x - 4) ** 3 - 9 * (x - 4));
+    say(near(turns5[0] + turns5[1], 8) && near(turns5[0] * turns5[1], 13) && [1, 4, 7].every((x) => g(x) === 0)
+      && turns5.every((x) => near(3 * A * ((x - 4) ** 2 - 3), 0)), 'CALC-26 · 기울기 조건과 세 교점은 최고차항의 크기·부호와 무관');
+  }
+
+  const width6 = 6 * Math.cbrt(8 / 27);
+  const r6 = width6 / 2;
+  const area6 = (r) => I([r * r, 0, -1], -r, r);
+  say(near(area6(r6) / area6(3), 8 / 27) && near(area6(r6), width6 ** 3 / 6), 'CALC-27 · 이차식의 넓이 비와 폭의 세제곱 법칙');
+
+  const c7 = (a) => [0, 8 * a, -(8 + a), 1];
+  const a7 = 4, area7 = I(c7(a7), 0, a7);
+  say(near(I(c7(a7), 0, 8), 0) && near(S((x) => p(c7(a7), x), 0, 8), 0) &&
+    I(c7(3), 0, 8) < 0 && I(c7(5), 0, 8) > 0, 'CALC-28 · 가운데 근이 4일 때만 전체 부호 있는 적분이 0');
+  say(near(area7, -I(c7(a7), a7, 8)) && near(area7, a7 ** 4 / 4), 'CALC-28 · 양쪽 넓이와 1/4 공식 일치');
+
+  const d8 = (108 * 12) ** .25, t8 = 2 * d8 / 3;
+  const area8 = -I([0, 0, -d8, 1], 0, d8);
+  say(near(area8, 108) && near(t8 * (3 * t8 - 2 * d8), 0) && t8 > 0 && t8 < d8,
+    'CALC-29 · 중근과 단순근 사이 면적 및 유일한 다른 평행 접점');
+  return {
+    11: c1[0] + c1[1] * (6 - 3),
+    12: integer(area2),
+    13: integer(right[0]),
+    14: f4(extrema4[0]) - f4(extrema4[1]),
+    15: (2 * rootDist) ** 2,
+    16: integer((3 - r6) * (3 + r6)),
+    17: integer(area7),
+    18: integer(t8 ** 2 * (d8 - t8))
+  };
+})();
+
 for (const c of checks) if (!c.ok) console.log('  X ' + c.msg);
 assert.equal(checks.filter((c) => !c.ok).length, 0,
   '킬러문제의 수학이 맞지 않는다:\n' + checks.filter((c) => !c.ok).map((c) => '  ' + c.msg).join('\n'));
@@ -482,7 +555,7 @@ const VERIFIED = {
   1: { 1: 9, 2: 125, 3: 27, 4: 8, 5: 9 },
   2: { 1: 15, 2: 50, 3: 18, 4: 84 },
   3: { 1: 68, 2: 73 },
-  4: { 1: 6, 2: -9, 3: 3, 4: -4, 5: 86, 6: 20, ...addedAnswers }
+  4: { 1: 6, 2: -9, 3: 3, 4: -4, 5: 86, 6: 20, ...addedAnswers, ...formulaAnswers }
 };
 
 function loadSets(files, globalName) {
@@ -509,11 +582,11 @@ const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고
   assert.ok(catalog.subjects.some((s) => s.label === '미적분Ⅰ' && s.ready), '미적분Ⅰ 과목 분류가 열려 있어야 한다.');
   assert.ok(catalog.subjects.some((s) => s.label === '대수'), '나중에 대수를 넣을 과목 자리가 있어야 한다.');
   assert.ok(catalog.subjects.some((s) => s.label === '확률과 통계'), '나중에 확률과 통계를 넣을 과목 자리가 있어야 한다.');
-  assert.equal(catalog.problems.length, 21, '현재 AI 킬러문제는 21문항이어야 한다.');
+  assert.equal(catalog.problems.length, 29, '현재 AI 킬러문제는 29문항이어야 한다.');
   assert.equal(new Set(catalog.problems.map((p) => p.code)).size, catalog.problems.length, '문항 코드가 겹친다.');
   assert.deepEqual(
     Object.fromEntries(catalog.domains.map((d) => [d.key, catalog.problems.filter((p) => p.domain === d.key).length])),
-    { limit: 3, derivative: 11, integral: 7 },
+    { limit: 3, derivative: 13, integral: 13 },
     '현재 문항의 대단원별 개수가 예상과 다르다.'
   );
   for (const p of catalog.problems) {
@@ -524,7 +597,15 @@ const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고
     ['CALC-18', 'derivative', 'killer'],
     ['CALC-19', 'integral', 'killer'],
     ['CALC-20', 'integral', 'killer'],
-    ['CALC-21', 'integral', 'killer']
+    ['CALC-21', 'integral', 'killer'],
+    ['CALC-22', 'integral', 'killer'],
+    ['CALC-23', 'integral', 'killer'],
+    ['CALC-24', 'integral', 'killer'],
+    ['CALC-25', 'derivative', 'killer'],
+    ['CALC-26', 'derivative', 'killer'],
+    ['CALC-27', 'integral', 'killer'],
+    ['CALC-28', 'integral', 'killer'],
+    ['CALC-29', 'integral', 'killer']
   ]);
 }
 
@@ -597,6 +678,10 @@ for (const pub of pubSets) {
     assert.ok(q.hint && q.hint.length > 10, `${tag} 힌트가 비었다.`);
     // 교사용에는 풀이와 수업 노트가 있어야 한다
     assert.ok(t.steps.length >= 3, `${tag} 풀이 단계가 ${t.steps.length}줄뿐.`);
+    if (pub.id === 4 && q.no >= 11) {
+      assert.ok(t.steps.some((step) => step.head.startsWith('정석')) && t.steps.some((step) => step.head.startsWith('빠른 풀이')),
+        tag + ' 정석과 공식 풀이가 모두 필요하다.');
+    }
     assert.ok(t.why && t.why.length > 30, `${tag} "왜 어려운가" 가 비었다.`);
     assert.ok(t.note && t.note.length > 40, `${tag} 수업 노트가 빈약하다.`);
     // 그래프를 움직여야 보이는 문항이므로 판이 하나씩 붙어 있어야 한다
