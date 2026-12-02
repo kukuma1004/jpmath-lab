@@ -1,16 +1,16 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
-import { tracks, courseRecordId, rankedTrack } from './track.js?v=25';
-import { createRace, vehicleSpecs } from './race.js?v=26';
-import { buildWorld } from './world.js?v=25';
-import { buildCars, driveCar, selectVehicle } from './cars.js?v=26';
+import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
+import { createRace, vehicleSpecs } from './race.js?v=27';
+import { buildWorld } from './world.js?v=27';
+import { buildCars, driveCar, selectVehicle } from './cars.js?v=27';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
 import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=26';
 import { bindGarage } from './garage.js?v=21';
-import { bindRanking, formatTime } from './ranking.js?v=25';
-import { officialEvent } from './official-event.js?v=25';
-import { bindOfficialRanking } from './official-ranking.js?v=25';
+import { bindRanking, formatTime } from './ranking.js?v=27';
+import { getOfficialRound, officialEvent } from './official-event.js?v=27';
+import { bindOfficialRanking } from './official-ranking.js?v=27';
 
 const byId = id => document.getElementById(id);
 const recordKey = 'jp-apex-circuit-lap';
@@ -408,7 +408,7 @@ function setup() {
   let track = tracks.find(course => course.id === read(courseKey)) || tracks[0];
   let vehicle = vehicleSpecs.find(spec => spec.id === read(vehicleKey)) || vehicleSpecs[0];
   let race, map, activeWorld;
-  let garageSelection, officialName, runNumber = 0;
+  let garageSelection, officialRound, officialName, runNumber = 0;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const nodes = Object.fromEntries(['start', 'pause', 'resume', 'retry', 'play-again', 'menu', 'sound', 'rank',
     'lap', 'race-time', 'speed', 'boost-fill', 'boost-value', 'countdown', 'feedback', 'result-rank',
@@ -473,15 +473,23 @@ function setup() {
   });
   const recordOfficial = bindOfficialRanking({
     read, save, canPublish: !measured,
-    onStart(name) {
-      if (!track.official) garageSelection = { track, vehicle };
+    courseName: id => tracks.find(course => course.id === id).name,
+    getResultRound: () => officialRound,
+    onStart(name, round) {
+      if (!officialRound) garageSelection = { track, vehicle };
       officialName = name;
-      track = rankedTrack;
-      vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
-      if (!race || document.body.dataset.mode !== 'official') loadSelection();
+      selectOfficialCourse(round);
       start();
     }
   });
+  function selectOfficialCourse(round) {
+    const nextTrack = tracks.find(course => course.id === round.course);
+    const reload = !officialRound || track !== nextTrack;
+    officialRound = round;
+    track = nextTrack;
+    vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
+    if (reload) loadSelection();
+  }
   function loadSelection() {
     let nextWorld = worldCache.get(track.id);
     if (!nextWorld) {
@@ -509,8 +517,8 @@ function setup() {
     selectVehicle(vehicles, vehicle, roadRoster);
     audio.select(vehicle);
     document.body.style.setProperty('--thrust', '#' + vehicle.boostColor.toString(16).padStart(6, '0'));
-    race = createRace(track, vehicle);
-    document.body.dataset.mode = track.official ? 'official' : 'arcade';
+    race = createRace(track, vehicle, { official: !!officialRound });
+    document.body.dataset.mode = officialRound ? 'official' : 'arcade';
     setText(byId('lap-count'), `/ ${race.laps}`);
     rememberPoses();
     best = readBestLap(track.id);
@@ -614,6 +622,10 @@ function setup() {
     change('menu');
   }
   function start() {
+    if (officialRound) {
+      const currentRound = getOfficialRound();
+      if (officialRound.week !== currentRound.week) selectOfficialCourse(currentRound);
+    }
     runNumber++;
     audio.unlock();
     race.reset();
@@ -634,9 +646,10 @@ function setup() {
   }
   function openGarage() {
     if (!['paused', 'results'].includes(state)) return;
-    if (track.official) {
+    if (officialRound) {
       ({ track, vehicle } = garageSelection);
       garageSelection = null;
+      officialRound = null;
       loadSelection();
       byId('official-ranking-open').focus({ preventScroll: true });
       return;
@@ -658,7 +671,7 @@ function setup() {
     focusDriving();
   }
   function finish() {
-    const official = track.official === true;
+    const official = !!officialRound;
     const message = byId('official-result-message');
     message.hidden = byId('official-result-board').hidden = !official;
     byId('result-ranking').hidden = official;
@@ -667,8 +680,8 @@ function setup() {
       const finishedRun = runNumber;
       setText(message, '완주 기록 확인 중…');
       setText(nodes['result-best'], '—');
-      recordOfficial(race, officialName, (status, record) => {
-        if (runNumber !== finishedRun || state !== 'results' || !track.official) return;
+      recordOfficial(officialRound, race, officialName, (status, record) => {
+        if (runNumber !== finishedRun || state !== 'results' || !officialRound) return;
         setText(message, status);
         setText(nodes['result-best'], formatTime(record ? record.time / 100 : null));
       });

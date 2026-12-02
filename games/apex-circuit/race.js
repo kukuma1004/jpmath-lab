@@ -1,5 +1,5 @@
 import { sampleDriver } from './bypass.js?v=14';
-import { officialEvent } from './official-event.js?v=25';
+import { officialEvent } from './official-event.js?v=27';
 // Arcade handling profiles, authored for this game rather than real-car specifications.
 const roadTuning = { cosmetic: true };
 const roadVehicles = [
@@ -37,6 +37,7 @@ export const vehicleSpecs = [
 const BOOST_START = 0.15;
 const BOOST_DRAIN = 0.40;
 const CHARGE_RATE = 0.105;
+const DRIFT_CURVE_MIN = .003;
 const CAR_LENGTH = 4.2;
 const CAR_WIDTH = 2.35;
 const COAST_CENTERING = .10;
@@ -121,8 +122,7 @@ function compareCars(first, second) {
   return second.distance - first.distance || first.id - second.id;
 }
 
-export function createRace(track, vehicle = vehicleSpecs[0]) {
-  const official = track.id === officialEvent.course;
+export function createRace(track, vehicle = vehicleSpecs[0], { official = track.official === true } = {}) {
   const centeringStrength = official ? 0 : COAST_CENTERING;
   const laps = official ? officialEvent.laps : 3;
   const rivals = official ? [] : RIVALS;
@@ -215,8 +215,6 @@ export function createRace(track, vehicle = vehicleSpecs[0]) {
     if (boosting) {
       race.boost = Math.max(0, race.boost - dt * (vehicle.boostDrain || BOOST_DRAIN));
       boostSpent = race.boost === 0;
-    } else {
-      race.boost = Math.min(1, race.boost + dt * (brake ? CHARGE_RATE * 1.52 : CHARGE_RATE));
     }
 
     sampleDriver(track, player, player.distance, course);
@@ -227,8 +225,12 @@ export function createRace(track, vehicle = vehicleSpecs[0]) {
     const pressingRail = edge && Math.sign(player.lane) * (steer * (brake ? 11.5 : 13.8) + drift) > .15;
     const cornerLift = official ? 0 : Math.min(.22, Math.abs(curve) * 3.1 / vehicle.grip);
     let targetSpeed = boosting ? vehicle.topSpeed : vehicle.cruiseSpeed * (1 - cornerLift);
-    race.drifting = brake && !pressingRail && Math.abs(steer) > .2 && player.speed > 23 && !player.airborne;
-    if (race.drifting) race.boost = Math.min(1, race.boost + dt * (vehicle.driftRecharge || .28));
+    race.drifting = brake && Math.abs(curve) > DRIFT_CURVE_MIN && !pressingRail &&
+      Math.abs(steer) > .2 && player.speed > 23 && !player.airborne;
+    if (!boosting) {
+      const recharge = race.drifting ? CHARGE_RATE * 1.52 + (vehicle.driftRecharge || .28) : CHARGE_RATE;
+      race.boost = Math.min(1, race.boost + dt * recharge);
+    }
     if (brake) targetSpeed = race.drifting ? vehicle.cruiseSpeed * .98 : 19;
     race.drafting = !player.shortcut && !brake && cars.slice(1).some(car => {
       const gap = lapDifference(car.distance - player.distance, track.length);

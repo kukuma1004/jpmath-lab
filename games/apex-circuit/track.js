@@ -1,7 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 
 import { makeBypass } from './bypass.js?v=14';
-import { officialEvent } from './official-event.js?v=25';
 
 const sunsetPoints = [
   [-55, 0, 34], [-7, 0, 34], [28, 0.7, 32], [57, 3.2, 20],
@@ -151,7 +150,7 @@ const portPoints = [
   [-108,1,-54], [-130,1,-32], [-136,1,-1], [-134,1,28], [-118,1,53]
 ];
 export const rankedTrack = makeCourse({
-  id: officialEvent.course, name: '항만 그랑프리', theme: 'sunset', official: true, halfWidth: 7.5
+  id: 'port-grand-prix-v1', name: '항만 그랑프리', theme: 'sunset', official: true, halfWidth: 7.5
 }, portPoints, (_, at) => ({
   pads: [
     { distance: at(5) + 9, lane: 2.8 }, { distance: at(11) + 12, lane: -2.8 },

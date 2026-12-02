@@ -1,6 +1,6 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
-import { track } from './track.js?v=25';
+import { track } from './track.js?v=27';
 import { buildRoadCar } from './road-cars.js?v=26';
 
 const box = new T.BoxGeometry();

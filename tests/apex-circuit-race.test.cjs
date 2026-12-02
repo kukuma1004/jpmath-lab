@@ -1,10 +1,10 @@
 const {test,before}=require('node:test');
 const assert=require('node:assert/strict');
-let createRace,vehicleSpecs,tracks,rankedTrack,officialEvent;
+let createRace,vehicleSpecs,tracks,rankedTrack,officialEvent,getOfficialRound;
 before(async()=>{
   ({createRace,vehicleSpecs}=await import('../games/apex-circuit/race.js'));
   ({tracks,rankedTrack}=await import('../games/apex-circuit/track.js'));
-  ({officialEvent}=await import('../games/apex-circuit/official-event.js'));
+  ({officialEvent,getOfficialRound}=await import('../games/apex-circuit/official-event.js'));
 });
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function drive(track,trained=false,id='model-3'){
@@ -76,7 +76,7 @@ test('official time attack fixes the grid, rewards cornering, and records exactl
 });
 test('official handling disables lane centering and automatic corner slowdown',()=>{
   const spec=vehicleSpecs.find(v=>v.id===officialEvent.vehicle);
-  const fixture={id:officialEvent.course,length:10000,halfWidth:8,pads:[],gaps:[],
+  const fixture={official:true,length:10000,halfWidth:8,pads:[],gaps:[],
     sample(_distance,out={}){return Object.assign(out,{curve:0,y:0});}};
   const straight=createRace(fixture,spec);
   const player=straight.cars[0];
@@ -88,7 +88,7 @@ test('official handling disables lane centering and automatic corner slowdown',(
 
   const corner={...fixture,sample(_distance,out={}){return Object.assign(out,{curve:.035,y:0});}};
   const official=createRace(corner,spec);
-  const arcade=createRace({...corner,id:'arcade'},spec);
+  const arcade=createRace({...corner,official:false},spec);
   arcade.cars.slice(1).forEach(car=>{car.distance=-1000;});
   official.cars[0].speed=arcade.cars[0].speed=spec.cruiseSpeed;
   official.step(1/60);
@@ -98,6 +98,26 @@ test('official handling disables lane centering and automatic corner slowdown',(
   assert.ok(arcade.cars[0].speed<spec.cruiseSpeed);
   official.step(1/60,{brake:true});
   assert.ok(official.cars[0].speed<spec.cruiseSpeed,'the driver can still brake');
+});
+test('weekly official mode rotates the arcade layouts at midnight in Korea',()=>{
+  const launch=Date.parse('2026-12-02T00:00:00+09:00');
+  const week=7*24*60*60*1000;
+  assert.equal(getOfficialRound(launch-1).course,'sunset');
+  assert.equal(getOfficialRound(launch+week-1).course,'sunset');
+  for(let i=0;i<tracks.length;i++){
+    const round=getOfficialRound(launch+i*week);
+    assert.equal(round.week,i);
+    assert.equal(round.course,tracks[i].id);
+    assert.equal(round.end-round.start,week);
+    const ranked=createRace(tracks[i],vehicleSpecs[0],{official:true});
+    const arcade=createRace(tracks[i]);
+    assert.deepEqual(ranked.cars.map(car=>car.vehicleId),[officialEvent.vehicle]);
+    assert.equal(ranked.laps,2);
+    assert.equal(arcade.cars.length,5);
+    assert.equal(arcade.laps,3);
+  }
+  assert.equal(getOfficialRound(launch+tracks.length*week).course,'sunset');
+  assert.equal(getOfficialRound(launch+tracks.length*week).week,7,'the second sunset uses a new board');
 });
 test('rivals contest repeated boosts with bounded rechargeable boost and continuous progress',()=>{
   let easyWins=0;
@@ -200,6 +220,31 @@ test('clean corner drift preserves pace and rewards release while straight braki
   straight.cars.slice(1).forEach(c=>{c.distance=distance-100;});
   for(let i=0;i<30;i++)straight.step(1/60,{brake:true});
   assert.ok(!straight.drifting&&s.speed<spec.cruiseSpeed*.8,'brake alone still slows');
+});
+test('short boost taps and Shift cannot make a straight drift or recharge extra',()=>{
+  const spec=vehicleSpecs.find(car=>car.id==='model-3');
+  const flat={length:10000,halfWidth:7.5,pads:[],gaps:[],
+    sample(_distance,out={}){return Object.assign(out,{curve:0,y:0});}};
+  for(const official of [false,true]){
+    const coasting=createRace(flat,spec,{official});
+    const braking=createRace(flat,spec,{official});
+    const weaving=createRace(flat,spec,{official});
+    for(const race of [coasting,braking,weaving]){
+      race.cars[0].speed=spec.cruiseSpeed;
+      race.boost=.2;
+      race.cars.slice(1).forEach(car=>{car.distance=-3000;});
+    }
+    for(let frame=0;frame<600;frame++){
+      const boost=frame%46>=36;
+      coasting.step(1/60,{boost});
+      braking.step(1/60,{boost,brake:!boost});
+      weaving.step(1/60,{boost,brake:!boost,steer:boost?0:frame%92<46?1:-1});
+      assert.ok(!weaving.drifting&&!weaving.events.includes('drift'),'flat steering plus brake gives no exit kick');
+    }
+    assert.equal(braking.boost,coasting.boost,'applying only Shift cannot improve recharge');
+    assert.equal(weaving.boost,coasting.boost,'adding straight steering cannot improve recharge');
+    assert.ok(weaving.cars[0].distance+60<coasting.cars[0].distance,'straight brake input slows the car');
+  }
 });
 test('continuous roads keep tires down while genuine course gaps still launch',()=>{
   const course=tracks.find(t=>t.id==='sunset'),race=createRace(course,vehicleSpecs[0]),p=race.cars[0];

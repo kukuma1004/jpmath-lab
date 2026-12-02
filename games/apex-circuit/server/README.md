@@ -12,4 +12,6 @@ Firebase 앱 이름은 `apex-circuit-v1`입니다. 기록은 익명 UID 소유�
 
 `ranking.rules.fragment.json`은 부분 규칙입니다. 운영 규칙 최신본에 `apexCircuitV1`을 병합한 뒤 기존 분기와 게시 후 readback을 비교합니다. 조회 상한과 조건부 쓰기는 Firebase 문서를 참고했습니다. [조회 조건](https://firebase.google.com/docs/database/security/rules-conditions), [조건부 쓰기](https://firebase.google.com/docs/database/rest/save-data#section-conditional-requests)
 
-공식 항만 그랑프리 타임어택은 `apexCircuitRankedV2/board/{anonymousUid}`를 사용합니다. Model 3으로 중앙 복귀 보정과 코너 자동 감속을 끄고 2랩을 달립니다. 완주하면 0.01초 단위 구간 기록과 합계가 자동 제출됩니다. `official-ranking.rules.fragment.json`은 기존 분기와 함께 병합합니다. 서버 규칙은 익명 UID 소유권과 최고 기록 갱신, 고정 차량 및 구간 합계를 검사합니다. 이전 공식전 순위표와 브라우저 기록은 v1 경로에 보관합니다. 공식전 주행 규칙이 바뀌면 새 버전 경로를 사용합니다.
+주간 공식전은 `apexCircuitRankedWeeklyV1/weeks/{week}/board/{anonymousUid}`를 사용합니다. 2026년 12월 2일을 시작으로 매주 수요일 00:00(한국 시간)에 일반 코스 일곱 개를 차고 목록 순서대로 순환합니다. Model 3으로 중앙 복귀 보정과 코너 자동 감속을 끄고 2랩을 달립니다. 기록은 출발한 주차에 등록하며, 주차가 바뀐 뒤 10분까지 진행 중이던 주행이나 연결 대기 기록을 제출할 수 있습니다.
+
+`official-ranking.rules.fragment.json`은 운영 규칙에 주간 분기를 추가합니다. 주차 기준 시각과 제출 유예 시간은 `official-event.js`와 일치해야 합니다. 서버 규칙은 주차와 제출 시간, 익명 UID 소유권, 최고 기록 갱신, 고정 차량 및 구간 합계를 검사합니다. 이전 항만 그랑프리 순위표는 `apexCircuitRankedV1`과 `apexCircuitRankedV2`에 보관합니다.

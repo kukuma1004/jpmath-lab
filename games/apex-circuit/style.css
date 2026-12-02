@@ -539,6 +539,14 @@ body.is-drifting .boost-caption { color: #ffc65b; }
 .garage-launch .race-button::before { background: #ffcf57; clip-path: polygon(0 0,100% 0,calc(100% - 8px) 100%,0 100%); }
 .garage-launch .race-button:hover::before { background: #ffe184; }
 .garage-launch .race-button:active::before { background: #dfa531; }
+.garage-launch .official-launch-label {
+  display: grid;
+  gap: 3px;
+  font: inherit;
+  line-height: 1.12;
+  text-align: left;
+}
+.official-launch-label small { color: #393019; font-size: 11px; font-weight: 750; }
 .garage-record {
   display: grid;
   place-content: center;
@@ -552,9 +560,8 @@ body.is-drifting .boost-caption { color: #ffc65b; }
 .garage-record > span { font-size: 12px; font-weight: 800; }
 .garage-record small { color: #d0dce6; font-size: 10px; }
 .garage-record strong { margin-left: 2px; color: var(--cream); font: 700 13px/1 var(--display); }
-#official-ranking-open { border-color: #63d8bd8c; color: #bdfff1; background: #143039f2; }
 @media (hover: hover) {
-  .garage-tabs button:hover, .garage-panel button:hover, .garage-record:hover, #official-ranking-open:hover { border-color: var(--cream); }
+  .garage-tabs button:hover, .garage-panel button:hover, .garage-record:hover { border-color: var(--cream); }
 }
 .garage-tabs button:active, .garage-panel button:active, .garage-record:active { filter: brightness(1.22); }
 
@@ -567,7 +574,9 @@ body.is-drifting .boost-caption { color: #ffc65b; }
 body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
 #official-result-message { margin-bottom: 9px; color: #bdfff1; }
 #official-ranking { border-top-color: #63d8bd; }
-#official-rules, #official-consent { word-break: keep-all; }
+#official-rules, #official-week, #official-consent { word-break: keep-all; }
+#official-week { color: var(--cyan); }
+#official-week:empty { display: none; }
 .official-board-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .official-board-heading .ranking-best { padding: 0; border: 0; }
 #official-refresh {
@@ -587,6 +596,7 @@ body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
   .garage-launch { gap: 5px; }
   .garage-launch .garage-record { padding-inline: 6px; }
   .garage-launch .race-button { padding-inline: 9px; white-space: nowrap; }
+  .garage-launch .race-button > [aria-hidden="true"] { display: none; }
 }
 @media (max-width: 900px) and (orientation: portrait) {
   [data-state="menu"] .shade {

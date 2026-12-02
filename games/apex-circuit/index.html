@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=26">
-  <script type="module" src="./game.js?v=26"></script>
+  <link rel="stylesheet" href="./style.css?v=27">
+  <script type="module" src="./game.js?v=27"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -59,12 +59,14 @@
           </div>
         </section>
         <div class="garage-launch">
-          <button type="button" id="start" class="race-button">레이스 시작 <span aria-hidden="true">↗</span></button>
+          <button type="button" id="official-ranking-open" class="race-button" aria-haspopup="dialog">
+            <span class="official-launch-label">공식 랭킹전<small id="official-course">선셋 피어</small></span><span aria-hidden="true">↗</span>
+          </button>
+          <button type="button" id="start" class="garage-record">
+            <span>일반 레이스</span><small>CPU와 3랩</small>
+          </button>
           <button type="button" id="menu-ranking" class="garage-record" aria-haspopup="dialog">
             <span>코스 랭킹</span><small>내 최고 랩 <strong id="menu-best">—</strong></small>
-          </button>
-          <button type="button" id="official-ranking-open" class="garage-record" aria-haspopup="dialog">
-            <span>공식 랭킹전</span><small>항만 그랑프리</small>
           </button>
         </div>
       </div>
@@ -197,11 +199,12 @@
       <p id="ranking-best" class="ranking-best" hidden></p>
     </dialog>
 
-    <dialog id="official-ranking" class="ranking-panel" aria-labelledby="official-title" aria-describedby="official-rules">
+    <dialog id="official-ranking" class="ranking-panel" aria-labelledby="official-title" aria-describedby="official-rules official-week">
       <div class="ranking-heading">
         <div>
           <h2 id="official-title">공식 랭킹전</h2>
-          <p id="official-rules">항만 그랑프리 · Model 3 · 2랩 · 주행 보정 끔</p>
+          <p id="official-rules">선셋 피어 · Model 3 · 2랩 · 주행 보정 끔</p>
+          <p id="official-week"></p>
         </div>
         <form method="dialog"><button type="submit" aria-label="공식 랭킹 닫기" autofocus>×</button></form>
       </div>
