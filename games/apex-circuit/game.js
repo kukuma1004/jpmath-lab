@@ -10,7 +10,7 @@ import { createEffects, createBoostStreaks } from './effects.js?v=26';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=27';
 import { getOfficialRound, officialEvent } from './official-event.js?v=29';
-import { bindOfficialRanking } from './official-ranking.js?v=29';
+import { bindOfficialRanking } from './official-ranking.js?v=30';
 
 const byId = id => document.getElementById(id);
 const recordKey = 'jp-apex-circuit-lap';
@@ -116,6 +116,7 @@ function createCamera() {
   const subject = new T.Vector3(), screenSubject = new T.Vector3(), cameraDelta = new T.Vector3();
   const p = {}, preview = {}, trailing = {};
   const shortGarage = window.matchMedia('(max-height: 620px) and (orientation: landscape)');
+  const compactGarage = window.matchMedia('(max-height: 620px) and (orientation: portrait)');
   const tallGarage = window.matchMedia('(min-height: 700px)');
   let ready = false;
   function update(track, race, vehicle, state, animateTime, dt, reduced, snap = false, player = race.cars[0]) {
@@ -130,7 +131,7 @@ function createCamera() {
       let flank = roadCar ? 6.65 : 6.4;
       let height = roadCar ? 3.15 : 3.8;
       let offset = roadCar ? 1.75 : 3.06;
-      let aimHeight = roadCar ? .77 : .37;
+      let aimHeight = roadCar ? 1.78 : 1.42;
       fov = roadCar ? 44 : 46;
       if (portrait) {
         const roomy = tallGarage.matches;
@@ -138,7 +139,12 @@ function createCamera() {
         flank = roadCar ? 7.4 : 6.75;
         height = roadCar ? 4.6 : 4.2;
         offset = .10;
-        aimHeight = roomy ? -1.55 : (roadCar ? -2.92 : -2.7);
+        aimHeight = roomy ? -.95 : -1.05;
+        if (compactGarage.matches) {
+          ahead += 7.2;
+          flank += 5.5;
+          aimHeight = -2.76;
+        }
         fov = 49;
       } else if (shortGarage.matches) {
         if (roadCar) {
@@ -146,7 +152,7 @@ function createCamera() {
           flank = 7.5;
         }
         offset = 3.8;
-        aimHeight = -1.10;
+        aimHeight = .90;
       }
       flank += drift;
       desired.set(p.x + p.dx * ahead - p.dz * flank, p.y + height,

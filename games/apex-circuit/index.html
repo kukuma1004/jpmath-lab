@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#131d29">
-  <meta name="description" content="3랩 아케이드 레이스와 항만 그랑프리 공식 타임어택에 도전하세요.">
+  <meta name="description" content="매주 바뀌는 2랩 공식 타임어택과 3랩 아케이드 레이스에 도전하세요.">
   <title>에이펙스 서킷 · JP Math Lab</title>
   <link rel="icon" type="image/png" href="./icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=27">
-  <script type="module" src="./game.js?v=29"></script>
+  <link rel="stylesheet" href="./style.css?v=30">
+  <script type="module" src="./game.js?v=30"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -37,6 +37,18 @@
   <main id="game-screen" aria-label="에이펙스 서킷">
     <section class="start-screen" aria-labelledby="game-title">
       <h1 id="game-title" lang="en" aria-label="에이펙스 서킷">APEX <span>CIRCUIT</span></h1>
+      <button type="button" id="official-ranking-open" class="official-entry" aria-haspopup="dialog">
+        <svg class="official-crest" viewBox="0 0 80 72" aria-hidden="true">
+          <defs>
+            <pattern id="flag-check" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#fff3ca"/><path d="M0 0h6v6H0zm6 6h6v6H6z" fill="#27252a"/></pattern>
+            <g id="laurel"><path d="M35 65Q7 59 10 24" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 38Q3 31 6 19q8 8 6 19zm2 10Q3 44 3 33q10 5 11 15zm5 7Q8 55 5 45q11 1 14 10zm8 6q-10 4-17-4 10-3 17 4zm-14-22q-1-12 7-17 1 11-7 17zm3 10q-2-12 5-18 2 11-5 18zm5 7q-3-11 2-17 4 9-2 17zm7 6q-6-7-4-15 7 6 4 15z"/></g>
+          </defs>
+          <g fill="currentColor"><use href="#laurel"/><use href="#laurel" transform="translate(80 0) scale(-1 1)"/></g>
+          <g transform="rotate(16 40 33)"><path d="M29 52V17" stroke="#fff0c5" stroke-width="3"/><path d="M30 18c8-5 15 3 24-2v19c-10 5-16-3-24 2z" fill="url(#flag-check)"/></g>
+        </svg>
+        <span class="official-copy"><span>공식 랭킹전</span><strong id="official-course">선셋 피어</strong><small id="official-spec"></small></span>
+        <span class="official-action">공식전 시작 <b aria-hidden="true">↗</b></span>
+      </button>
       <div class="start-content">
         <div class="garage-tabs" role="tablist" aria-label="레이스 설정">
           <button type="button" id="vehicle-tab" role="tab" aria-controls="vehicle-panel" aria-selected="true">
@@ -59,13 +71,12 @@
           </div>
         </section>
         <div class="garage-launch">
-          <button type="button" id="official-ranking-open" class="race-button" aria-haspopup="dialog">
-            <span class="official-launch-label">공식 랭킹전<small id="official-course">선셋 피어</small></span><span aria-hidden="true">↗</span>
-          </button>
           <button type="button" id="start" class="garage-record">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20V4m0 1c5-4 10 4 16 0v9c-6 4-11-4-16 0"/></svg>
             <span>일반 레이스</span><small>CPU와 3랩</small>
           </button>
           <button type="button" id="menu-ranking" class="garage-record" aria-haspopup="dialog">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 20h18M5 17v-5h3v5m3 0V8h3v9m3 0V4h3v13"/></svg>
             <span>코스 랭킹</span><small>내 최고 랩 <strong id="menu-best">—</strong></small>
           </button>
         </div>

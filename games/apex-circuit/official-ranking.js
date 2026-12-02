@@ -163,6 +163,7 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
   function updateSchedule() {
     const round = getOfficialRound();
     byId('official-course').textContent = courseName(round.course);
+    byId('official-spec').textContent = `Model 3 · ${officialEvent.laps}랩`;
     if (dialog.open && displayedRound?.week !== round.week) refresh();
     clearTimeout(rotationTimer);
     rotationTimer = setTimeout(updateSchedule, Math.max(1, round.end - Date.now()));
