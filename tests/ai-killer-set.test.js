@@ -472,7 +472,7 @@ const addedAnswers = (() => {
   return { 7: ks.reduce((sum, k) => sum + k, 0), 8: F(4), 9: integrate(1, 3), 10: Math.max(...positions) - Math.min(...positions) };
 })();
 
-/* CALC-22~29 · 공식값을 항별 적분·도함수·인수분해와 대조한다. */
+/* CALC-22~30 · 공식값을 항별 적분·도함수·인수분해와 대조한다. */
 const formulaAnswers = (() => {
   const p = (coeffs, x) => coeffs.reduceRight((acc, c) => acc * x + c, 0);
   const I = (coeffs, a, b) => coeffs.reduce((sum, c, i) => sum + c * (b ** (i + 1) - a ** (i + 1)) / (i + 1), 0);
@@ -533,6 +533,19 @@ const formulaAnswers = (() => {
   const area8 = -I([0, 0, -d8, 1], 0, d8);
   say(near(area8, 108) && near(t8 * (3 * t8 - 2 * d8), 0) && t8 > 0 && t8 < d8,
     'CALC-29 · 중근과 단순근 사이 면적 및 유일한 다른 평행 접점');
+  const d9 = Math.cbrt(396 * 6 / 11), a9 = (10 - d9) / 2, b9 = a9 + d9;
+  const c9 = a9 * b9 - 3;
+  const diff9 = [c9 + 3, -10, 1];
+  const parts9 = [I(diff9, a9 - d9, a9), I(diff9, a9, b9), I(diff9, b9, b9 + d9)];
+  say(d9 > 0 && p(diff9, a9) === 0 && p(diff9, b9) === 0, 'CALC-30 · 차함수의 두 근이 내부 경계');
+  say(parts9.every((s, i) => near(s, [180, -36, 180][i])) && near(parts9.reduce((s, v) => s + Math.abs(v), 0), 396),
+    'CALC-30 · 세 구간을 직접 적분한 부호 있는 값과 실제 넓이 합');
+  for (const [l, d, A] of [[-5, 2, -3], [4, .5, 2]]) {
+    const r = l + d, h = [A * l * r, -A * (l + r), A];
+    const areas = [[l - d, l], [l, r], [r, r + d]].map(([x, y]) => Math.abs(I(h, x, y)));
+    say(near(areas[0], 5 * areas[1]) && near(areas[2], 5 * areas[1]) && near(areas[1], Math.abs(A) * d ** 3 / 6),
+      'CALC-30 · 5:1:5 넓이비는 축의 위치·구간 폭·이차항 계수와 무관');
+  }
   return {
     11: c1[0] + c1[1] * (6 - 3),
     12: integer(area2),
@@ -541,7 +554,8 @@ const formulaAnswers = (() => {
     15: (2 * rootDist) ** 2,
     16: integer((3 - r6) * (3 + r6)),
     17: integer(area7),
-    18: integer(t8 ** 2 * (d8 - t8))
+    18: integer(t8 ** 2 * (d8 - t8)),
+    19: integer(c9)
   };
 })();
 
@@ -582,11 +596,11 @@ const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고
   assert.ok(catalog.subjects.some((s) => s.label === '미적분Ⅰ' && s.ready), '미적분Ⅰ 과목 분류가 열려 있어야 한다.');
   assert.ok(catalog.subjects.some((s) => s.label === '대수'), '나중에 대수를 넣을 과목 자리가 있어야 한다.');
   assert.ok(catalog.subjects.some((s) => s.label === '확률과 통계'), '나중에 확률과 통계를 넣을 과목 자리가 있어야 한다.');
-  assert.equal(catalog.problems.length, 29, '현재 AI 킬러문제는 29문항이어야 한다.');
+  assert.equal(catalog.problems.length, 30, '현재 AI 킬러문제는 30문항이어야 한다.');
   assert.equal(new Set(catalog.problems.map((p) => p.code)).size, catalog.problems.length, '문항 코드가 겹친다.');
   assert.deepEqual(
     Object.fromEntries(catalog.domains.map((d) => [d.key, catalog.problems.filter((p) => p.domain === d.key).length])),
-    { limit: 3, derivative: 13, integral: 13 },
+    { limit: 3, derivative: 13, integral: 14 },
     '현재 문항의 대단원별 개수가 예상과 다르다.'
   );
   for (const p of catalog.problems) {
@@ -605,7 +619,8 @@ const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고
     ['CALC-26', 'derivative', 'killer'],
     ['CALC-27', 'integral', 'killer'],
     ['CALC-28', 'integral', 'killer'],
-    ['CALC-29', 'integral', 'killer']
+    ['CALC-29', 'integral', 'killer'],
+    ['CALC-30', 'integral', 'killer']
   ]);
 }
 
