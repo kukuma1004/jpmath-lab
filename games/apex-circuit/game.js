@@ -1,7 +1,7 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
-import { createRace, vehicleSpecs } from './race.js?v=27';
+import { createRace, vehicleSpecs } from './race.js?v=29';
 import { buildWorld } from './world.js?v=28';
 import { buildCars, driveCar, selectVehicle } from './cars.js?v=27';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
@@ -9,8 +9,8 @@ import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=26';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=27';
-import { getOfficialRound, officialEvent } from './official-event.js?v=27';
-import { bindOfficialRanking } from './official-ranking.js?v=27';
+import { getOfficialRound, officialEvent } from './official-event.js?v=29';
+import { bindOfficialRanking } from './official-ranking.js?v=29';
 
 const byId = id => document.getElementById(id);
 const recordKey = 'jp-apex-circuit-lap';
@@ -474,7 +474,6 @@ function setup() {
   const recordOfficial = bindOfficialRanking({
     read, save, canPublish: !measured,
     courseName: id => tracks.find(course => course.id === id).name,
-    getResultRound: () => officialRound,
     onStart(name, round) {
       if (!officialRound) garageSelection = { track, vehicle };
       officialName = name;
@@ -676,6 +675,7 @@ function setup() {
     message.hidden = byId('official-result-board').hidden = !official;
     byId('result-ranking').hidden = official;
     setText(byId('result-best-label'), official ? '내 최고 완주' : '내 최고 랩');
+    change('results');
     if (official) {
       const finishedRun = runNumber;
       setText(message, '완주 기록 확인 중…');
@@ -696,7 +696,6 @@ function setup() {
     setText(nodes['result-rank'], race.place);
     setText(nodes['result-time'], formatTime(race.time));
     setText(nodes['result-lap'], formatTime(race.bestLap));
-    change('results');
     nodes.menu.focus({ preventScroll: true });
   }
   function showCountdown(beat) {

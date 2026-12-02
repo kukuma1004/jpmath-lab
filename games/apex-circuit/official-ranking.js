@@ -1,12 +1,15 @@
-import { getOfficialRound, officialEvent, officialSubmissionGrace } from './official-event.js?v=27';
+import { getOfficialRound, officialEvent } from './official-event.js?v=29';
 import { identity, request } from './online-ranking.js?v=19';
 import { formatTime } from './ranking.js?v=27';
 
 const board = 'https://jpmathlab-default-rtdb.asia-southeast1.firebasedatabase.app/' + officialEvent.board;
 const nicknameKey = 'jp-apex-circuit-official-nickname-v1';
-const bestKey = round => `jp-apex-circuit-weekly-best-v1-${round.week}`;
+const bestKey = round => `jp-apex-circuit-weekly-best-v${officialEvent.recordVersion}-${round.week}`;
 const boardFor = round => `${board}/${round.week}/board`;
-const openForSubmission = round => Date.now() >= round.start && Date.now() < round.end + officialSubmissionGrace;
+const isCurrent = round => {
+  const now = Date.now();
+  return now >= round.start && now < round.end;
+};
 const weekDate = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' });
 const validName = name => typeof name === 'string' && name.trim() === name &&
   /^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 _.-]{1,12}$/.test(name);
@@ -36,7 +39,7 @@ async function publish(round, run) {
   throw new Error('공식 기록 등록을 다시 시도해야 해요.');
 }
 
-export function bindOfficialRanking({ read, save, onStart, canPublish, courseName, getResultRound }) {
+export function bindOfficialRanking({ read, save, onStart, canPublish, courseName }) {
   const byId = id => document.getElementById(id);
   const dialog = byId('official-ranking');
   const table = byId('official-table');
@@ -48,8 +51,8 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
   const offlineBest = new Map();
   const inFlight = new Map();
   let displayedRound;
-  let followCurrent = true;
   let refreshNumber = 0;
+  let rotationTimer;
 
   function readBest(round) {
     const cached = offlineBest.get(round.week);
@@ -72,17 +75,17 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
 
   function updateBest(round) {
     const run = readBest(round);
-    const waiting = run?.pending ? (openForSubmission(round) ? ' · 등록 대기' : ' · 등록 마감') : '';
+    const waiting = run?.pending ? ' · 등록 대기' : '';
     bestLine.textContent = '내 최고 기록 ' + (run ? clock(run.time) + waiting : '—');
   }
 
   function sync(round) {
-    if (!canPublish || !openForSubmission(round)) return Promise.resolve(false);
+    if (!canPublish || !isCurrent(round)) return Promise.resolve(false);
     if (inFlight.has(round.week)) return inFlight.get(round.week);
     const job = (async () => {
       let run = readBest(round);
       while (run?.pending) {
-        if (!openForSubmission(round)) return false;
+        if (!isCurrent(round)) return false;
         const accepted = await publish(round, run);
         await transaction(round, () => {
           const latest = readBest(round);
@@ -93,27 +96,28 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
       return true;
     })().catch(() => false).finally(() => {
       inFlight.delete(round.week);
-      if (displayedRound?.week === round.week) updateBest(round);
+      if (displayedRound?.week === round.week && isCurrent(round)) updateBest(round);
     });
     inFlight.set(round.week, job);
     return job;
   }
 
   async function refresh() {
-    const round = displayedRound;
+    const round = getOfficialRound();
+    if (displayedRound?.week !== round.week) display(round);
     const current = ++refreshNumber;
     updateBest(round);
-    const waiting = readBest(round)?.pending && openForSubmission(round);
+    const waiting = readBest(round)?.pending && isCurrent(round);
     feedback.textContent = waiting ? '저장한 기록을 등록하는 중이에요.' : '';
     const connected = waiting ? await sync(round) : true;
-    if (current !== refreshNumber) return;
+    if (current !== refreshNumber || !isCurrent(round)) return;
     feedback.textContent = connected ? '' : '기록은 이 브라우저에 보관했어요. 연결되면 다시 등록합니다.';
     const query = new URLSearchParams({ orderBy: '"time"', limitToFirst: '100' });
     try {
       const response = await request(`${boardFor(round)}.json?${query}`);
       const rows = Object.entries(await response.json() || {})
         .filter(([, run]) => validRun(run, round)).sort((a, b) => a[1].time - b[1].time);
-      if (current !== refreshNumber) return;
+      if (current !== refreshNumber || !isCurrent(round)) return;
       const own = readBest(round)?.uid;
       let position = 1;
       table.tBodies[0].replaceChildren(...rows.map(([uid, run], index) => {
@@ -130,9 +134,9 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
       }));
       table.hidden = !rows.length;
       empty.hidden = !!rows.length;
-      empty.textContent = round.week === getOfficialRound().week ? '이번 주 첫 기록에 도전해 보세요.' : '이 주차에 등록된 기록이 없어요.';
+      empty.textContent = '이번 주 첫 기록에 도전해 보세요.';
     } catch {
-      if (current !== refreshNumber) return;
+      if (current !== refreshNumber || !isCurrent(round)) return;
       table.hidden = true;
       empty.hidden = false;
       empty.textContent = '순위표에 연결하지 못했어요. 새로고침을 눌러 주세요.';
@@ -143,40 +147,34 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
     displayedRound = round;
     byId('official-rules').textContent = `${courseName(round.course)} · Model 3 · ${officialEvent.laps}랩 · 주행 보정 끔`;
     byId('official-week').textContent = `${round.week + 1}주차 · ${weekDate.format(round.start)}–${weekDate.format(round.end - 1)} (한국 시간)`;
-    form.hidden = round.week !== getOfficialRound().week;
+    table.tBodies[0].replaceChildren();
     table.hidden = true;
     empty.hidden = false;
     empty.textContent = '순위표를 불러오는 중이에요.';
-    refresh();
   }
 
-  function open(round, current) {
-    followCurrent = current;
+  function open() {
+    const round = getOfficialRound();
     nickname.value = read(nicknameKey) || readBest(round)?.nickname || read('jp-apex-circuit-nickname') || '';
     dialog.showModal();
-    display(round);
+    refresh();
   }
 
   function updateSchedule() {
     const round = getOfficialRound();
     byId('official-course').textContent = courseName(round.course);
-    if (dialog.open && displayedRound?.week !== round.week) {
-      if (followCurrent) display(round);
-      else form.hidden = true;
-    }
+    if (dialog.open && displayedRound?.week !== round.week) refresh();
+    clearTimeout(rotationTimer);
+    rotationTimer = setTimeout(updateSchedule, Math.max(1, round.end - Date.now()));
   }
 
-  function syncRecent() {
+  function syncCurrent() {
     const current = getOfficialRound();
     if (readBest(current)?.pending) sync(current);
-    if (current.week && Date.now() < current.start + officialSubmissionGrace) {
-      const previous = getOfficialRound(current.start - 1);
-      if (readBest(previous)?.pending) sync(previous);
-    }
   }
 
-  byId('official-ranking-open').addEventListener('click', () => open(getOfficialRound(), true));
-  byId('official-result-board').addEventListener('click', () => open(getResultRound() || getOfficialRound(), false));
+  byId('official-ranking-open').addEventListener('click', open);
+  byId('official-result-board').addEventListener('click', open);
   byId('official-refresh').addEventListener('click', refresh);
   form.addEventListener('submit', event => {
     event.preventDefault();
@@ -187,8 +185,8 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
       return;
     }
     const round = getOfficialRound();
-    if (round.week !== displayedRound.week) {
-      display(round);
+    if (round.week !== displayedRound?.week) {
+      refresh();
       return;
     }
     save(nicknameKey, name);
@@ -197,17 +195,20 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
   });
   nickname.addEventListener('input', () => nickname.setCustomValidity(''));
   window.addEventListener('online', () => {
-    syncRecent();
+    syncCurrent();
     if (dialog.open) refresh();
   });
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) updateSchedule();
   });
-  setInterval(updateSchedule, 30000);
   updateSchedule();
-  syncRecent();
+  syncCurrent();
 
   return async function record(round, race, name, show) {
+    if (!isCurrent(round)) {
+      show('이번 주 순위표가 새로 열렸어요. 새 코스에서 기록에 도전해 보세요.', null);
+      return;
+    }
     const [lap1, end] = race.lapEnds.map(seconds => Math.floor(seconds * 100 + 1e-6));
     const run = { nickname: name, model: race.cars[0].vehicleId, time: end, lap1, lap2: end - lap1, week: round.week };
     if (!race.finished || !validRun(run, round)) {
@@ -215,20 +216,25 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
       return;
     }
     const improved = await transaction(round, () => {
+      if (!isCurrent(round)) return false;
       const previous = readBest(round);
       if (previous && previous.time <= run.time) return false;
       store(round, { ...run, pending: true });
       return true;
     });
+    if (!isCurrent(round)) {
+      show('이번 주 순위표가 새로 열렸어요. 새 코스에서 기록에 도전해 보세요.', null);
+      return;
+    }
     show(improved ? '새 개인 최고 기록 등록 중…' : '내 최고 기록을 유지했어요.', readBest(round));
     const connected = await sync(round);
     const best = readBest(round);
-    const message = !canPublish ? '테스트 기록을 이 브라우저에 저장했어요.' :
-      !openForSubmission(round) && best?.pending ? '이 주차는 등록이 마감됐어요. 기록을 이 기기에 저장했어요.' :
+    const message = !isCurrent(round) ? '이번 주 순위표가 새로 열렸어요. 새 코스에서 기록에 도전해 보세요.' :
+      !canPublish ? '테스트 기록을 이 브라우저에 저장했어요.' :
       !connected ? '기록을 보관했어요. 연결되면 자동 등록합니다.' :
       improved && best?.time === run.time ? '공식 랭킹에 새 개인 최고 기록을 등록했어요.' :
         '내 최고 기록을 유지했어요.';
-    show(message, best);
+    show(message, isCurrent(round) ? best : null);
     if (dialog.open) refresh();
   };
 }

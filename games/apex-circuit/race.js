@@ -1,5 +1,5 @@
 import { sampleDriver } from './bypass.js?v=14';
-import { officialEvent } from './official-event.js?v=27';
+import { officialEvent } from './official-event.js?v=29';
 // Arcade handling profiles, authored for this game rather than real-car specifications.
 const roadTuning = { cosmetic: true };
 const roadVehicles = [
