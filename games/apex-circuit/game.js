@@ -2,7 +2,7 @@ import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
 import { createRace, vehicleSpecs } from './race.js?v=27';
-import { buildWorld } from './world.js?v=27';
+import { buildWorld } from './world.js?v=28';
 import { buildCars, driveCar, selectVehicle } from './cars.js?v=27';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
 import { createAudio } from './audio.js?v=23';

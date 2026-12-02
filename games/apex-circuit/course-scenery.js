@@ -199,13 +199,41 @@ function promenade(k) {
       part('hull',0xc8ada0,px,.11,pz,.98,.87,.98);
       beam(0x88654c,[px,.5,pz],[px+lean,h*.66,pz+.3],.32,.32,'taper');
       beam(0x966e4d,[px+lean,h*.66,pz+.3],[px+lean+.46,h,pz+.55],.25,.25,'taper');
-      for(let j=0;j<12;j++){
+      for(let j=0;j<18;j++){
         const angle=j*2.4+px,s=3.2+(j%4)*.48;
         part('leaf',j%3?0x405c35:0x707d43,px+lean+.46,h,pz+.55,s,s,s,[0,angle,j%2?.35:.06]);
       }
       part('tube',iron,px+2.4,2.0,z-3.2,.095,4.6,.095);
       part('hull',iron,px+2.4,4.44,z-3.2,.47,.29,.47);
-      part('light',lamp,px+2.4,4.19,z-3.2,.42,.30,.42);
+      part('light',lamp,px+2.4,4.10,z-3.2,.45,.53,.45);
+      part('hull',iron,px+2.4,3.81,z-3.2,.28,.12,.28);
+      for(let f=0;f<9;f++){
+        const angle=f*2.4, fx=px+.7*Math.cos(angle), fz=pz+.7*Math.sin(angle);
+        part('hull',0x50673e,fx,.57,fz,.26,.31,.25);
+        part('hull',f%3?0xdd5842:0xe9ac52,fx,.77,fz,.14,.16,.15);
+      }
+    }
+  }
+  // The two-storey cafes overlook the landward side of the boardwalk.
+  for(const [x,z] of [[45,64],[56,64],[83,66],[94,66]]){
+    part('box',0x876953,x,2.85,z+2,10.7,6.25,4.6);
+    part('box',0x48565b,x,6.04,z+2,11.1,.25,5.1);
+    for(let bay=-2;bay<=2;bay++){
+      const bx=x+bay*2;
+      part('box',0x433d39,bx,1.23,z-.36,1.91,2.69,.12);
+      part('light',bay%2?0xe9ab65:0xf1bf7c,bx,1.67,z-.45,1.66,1.45,.07);
+      part('box',0x3d4a52,bx,4.69,z-.36,1.89,1.88,.12);
+      part('light',bay%3?0xc98f63:0xf4cf96,bx+.23,4.61,z-.45,1.06,1.41,.07);
+      part('box',0x5d4940,bx+.22,4.61,z-.51,.09,1.49,.07);
+    }
+    for(let stripe=0;stripe<24;stripe++){
+      const bx=x-5.06+stripe*.44, cloth=stripe%2?0xe7d7b4:0xb84239;
+      part('box',cloth,bx,2.86,z-1.31,.44,.12,2.1,[-.27,0,0]);
+      part('box',cloth,bx,2.46,z-2.31,.44,.32,.09);
+    }
+    for(const dx of [-3.4,0,3.4]){
+      part('tube',0xb77c54,x+dx,.72,z-2.67,.52,.11,.52);
+      part('tube',iron,x+dx,.32,z-2.67,.075,.71,.075);
     }
   }
   part('box',cream,68,4.1,65,14,.38,8.4);
