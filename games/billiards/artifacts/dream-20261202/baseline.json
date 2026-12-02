@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "billiards-dream-20261202-baseline",
+  "captures": [
+    {
+      "mode": "desktop",
+      "state": "title",
+      "report": "../artifacts/dream-20261202/baseline/desktop-menu.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "easy-pool",
+      "report": "../artifacts/dream-20261202/baseline/desktop-pool.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "pool-cue",
+      "report": "../artifacts/dream-20261202/baseline/desktop-cue.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "active-play",
+      "report": "../artifacts/dream-20261202/baseline/desktop-moving.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "title",
+      "report": "../artifacts/dream-20261202/baseline/mobile-menu.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "easy-pool",
+      "report": "../artifacts/dream-20261202/baseline/mobile-pool.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "eight-choice",
+      "report": "../artifacts/dream-20261202/baseline/mobile-eight.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "cue-view",
+      "report": "../artifacts/dream-20261202/baseline/mobile-cue.json"
+    }
+  ]
+}

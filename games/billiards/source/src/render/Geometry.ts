@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 export function roundedPath(width: number, height: number, radius: number) {
@@ -46,4 +47,33 @@ export function disposeModel(root: THREE.Object3D, shared: object) {
     }
   });
   geometries.forEach(value => value.dispose()); materials.forEach(value => value.dispose()); textures.forEach(value => value.dispose());
+}
+
+/** Bake rigid components once, retaining shared material and shadow boundaries. */
+export function batchRigidMeshes(root: THREE.Group) {
+  root.updateMatrixWorld(true);
+  const batches = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.Material>[]>();
+  root.traverse(object => {
+    if (!(object instanceof THREE.Mesh) || Array.isArray(object.material) || object.material.transparent) return;
+    const key = [object.material.uuid, object.castShadow, object.receiveShadow].join('/');
+    const batch = batches.get(key) ?? [];
+    batch.push(object);
+    batches.set(key, batch);
+  });
+  for (const batch of batches.values()) {
+    if (batch.length < 2) continue;
+    const buffers = batch.map(mesh => {
+      const geometry = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+      return geometry.applyMatrix4(mesh.matrixWorld);
+    });
+    const merged = mergeGeometries(buffers);
+    buffers.forEach(geometry => geometry.dispose());
+    if (!merged) continue;
+    const first = batch[0];
+    const mesh = new THREE.Mesh(merged, first.material);
+    mesh.castShadow = first.castShadow;
+    mesh.receiveShadow = first.receiveShadow;
+    for (const part of batch) { part.removeFromParent(); part.geometry.dispose(); }
+    root.add(mesh);
+  }
 }

@@ -95,14 +95,14 @@ export class SceneManager {
     const environment = new RoomEnvironment();
     this.environmentTarget = pmrem.fromScene(environment, .05);
     this.scene.environment = this.environmentTarget.texture;
-    this.scene.environmentIntensity = .68;
+    this.scene.environmentIntensity = .50;
     environment.dispose(); pmrem.dispose();
 
     this.scene.add(createRoom(this.materials));
     this.tableRoot = createTable(table, this.materials); this.scene.add(this.tableRoot);
     this.tableSignature = JSON.stringify(table);
-    this.scene.add(new THREE.HemisphereLight(0xd4e8ed, 0x514336, 1.22));
-    this.keyLight = new THREE.SpotLight(0xfff2d5, 38, 12, .66, .68, 1.3);
+    this.scene.add(new THREE.HemisphereLight(0xc9dce8, 0x493221, .50));
+    this.keyLight = new THREE.SpotLight(0xffefdc, 34, 12, .66, .68, 1.3);
     this.keyLight.position.set(-.7, 3.7, .45);
     this.keyLight.target.position.set(0, 0, 0);
     this.keyLight.castShadow = true;
@@ -112,13 +112,13 @@ export class SceneManager {
     this.keyLight.shadow.bias = -.00004;
     this.keyLight.shadow.normalBias = .001;
     this.scene.add(this.keyLight, this.keyLight.target);
-    const fill = new THREE.DirectionalLight(0xb8d8eb, 1.2);
+    const fill = new THREE.DirectionalLight(0xb8d8eb, .49);
     fill.position.set(2, 3, -1.5); this.scene.add(fill);
 
-    this.ballGeometry = new THREE.SphereGeometry(table.ballRadius, 40, 28);
+    this.ballGeometry = new THREE.SphereGeometry(table.ballRadius, 28, 20);
     const ballMat = (color: string, dot: string) => new THREE.MeshPhysicalMaterial({
-      map: ballTexture(color, dot), color: 0xffffff, metalness: 0, roughness: .11,
-      clearcoat: 1, clearcoatRoughness: .055, envMapIntensity: 1.05,
+      map: ballTexture(color, dot), color: 0xffffff, metalness: 0, roughness: .20,
+      clearcoat: 1, clearcoatRoughness: .10, envMapIntensity: .78,
     });
     this.ballMaterials = {
       white: ballMat('#f7efda', '#d44436'),
@@ -162,7 +162,7 @@ export class SceneManager {
     for (const hint of this.ballHints.values()) this.scene.remove(hint);
     this.ballHints.clear(); this.hintedBallIds.clear(); this.hintedSelectedId = null;
     this.balls.clear(); this.shadows.clear(); this.lastPocketed.clear(); this.pocketFalls.clear();
-    this.ballGeometry.dispose(); this.ballGeometry = new THREE.SphereGeometry(table.ballRadius, 40, 28);
+    this.ballGeometry.dispose(); this.ballGeometry = new THREE.SphereGeometry(table.ballRadius, 28, 20);
     this.ring.geometry.dispose(); this.ring.geometry = new THREE.RingGeometry(table.ballRadius * 1.3, table.ballRadius * 1.35, 48);
     this.placementBall.geometry = this.ballGeometry; this.placementBall.position.y = table.ballRadius;
     this.placementRing.geometry.dispose(); this.placementRing.geometry = new THREE.RingGeometry(table.ballRadius * 1.15, table.ballRadius * 1.3, 40);
@@ -440,8 +440,8 @@ export class SceneManager {
     const number = Math.max(1, Math.min(15, ball.number ?? (Number(ball.id.replace(/\D/g, '')) || 1)));
     const key = `pool-${number}`;
     if (!this.ballMaterials[key]) this.ballMaterials[key] = new THREE.MeshPhysicalMaterial({
-      map: poolBallTexture(number), color: 0xffffff, metalness: 0, roughness: .11,
-      clearcoat: 1, clearcoatRoughness: .055, envMapIntensity: 1.05,
+      map: poolBallTexture(number), color: 0xffffff, metalness: 0, roughness: .20,
+      clearcoat: 1, clearcoatRoughness: .10, envMapIntensity: .78,
     });
     return this.ballMaterials[key];
   }
@@ -476,11 +476,11 @@ export class SceneManager {
     const aspect = Math.max(.25, this.camera.aspect);
     if (this.mode === 'top') {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
-      const elevation = THREE.MathUtils.clamp(1.12 + this.orbitElevation, .73, 1.5);
+      const elevation = THREE.MathUtils.clamp(1.24 + this.orbitElevation, .73, 1.5);
       // Portrait rotates the table's long axis into screen height instead of shrinking all balls.
       const portrait = this.portraitViewport;
-      const halfAcross = (portrait ? this.table.height + .65 : this.table.width + .65) / 2;
-      const halfAlong = (portrait ? this.table.width + .65 : this.table.height + .65) / 2;
+      const halfAcross = (portrait ? this.table.height + .48 : this.table.width + .48) / 2;
+      const halfAlong = (portrait ? this.table.width + .48 : this.table.height + .48) / 2;
       // Include the nearer edge's perspective enlargement; fitting only a flat projected
       // rectangle crops the near rail on tall mobile canvases.
       const distance = (halfAlong * Math.cos(elevation)
@@ -491,7 +491,9 @@ export class SceneManager {
         Math.sin(elevation) * distance,
         Math.cos(azimuth) * Math.cos(elevation) * distance,
       );
-      this.desiredTarget.set(0, -.025, 0);
+      // Include the near apron when centering the projected cabinet.
+      const framingOffset = portrait ? .025 : .055;
+      this.desiredTarget.set(Math.sin(azimuth) * framingOffset, -.025, Math.cos(azimuth) * framingOffset);
     } else {
       const azimuth = this.angle + this.orbitAzimuth;
       const distance = .93 * this.zoomFactor;

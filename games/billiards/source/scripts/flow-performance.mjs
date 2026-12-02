@@ -6,6 +6,7 @@ const browser=await launchBrowser(),results=[],errors=[];
 try{
  for(const [mode,width,height,dpr]of[['desktop',1440,900,1],['mobile',390,844,2]]){
   const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:dpr,isMobile:mode==='mobile',hasTouch:mode==='mobile'}),page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+  if(['low','high'].includes(process.env.BILLIARDS_QUALITY))await page.addInitScript(quality=>localStorage.setItem('jpmath-billiards-settings-v1',JSON.stringify({quality})),process.env.BILLIARDS_QUALITY);
   await page.goto(url);await page.waitForFunction(()=>!!window.__THREE_GAME_DIAGNOSTICS__);const cdp=await context.newCDPSession(page);await cdp.send('Performance.enable');
   await page.locator('[data-discipline=eight-ball]').click();await page.locator('[data-mode=local]').click();await page.locator('#start').click();await page.screenshot({path:path.join(out,`${mode}-pool-start.png`)});
   for(const scenario of ['idle-aim','charging','full-pool-motion']){

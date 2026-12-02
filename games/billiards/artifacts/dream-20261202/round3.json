@@ -1,0 +1,67 @@
+{
+  "version": 1,
+  "runId": "billiards-dream-20261202-round3",
+  "captures": [
+    {
+      "mode": "desktop",
+      "state": "title",
+      "report": "../artifacts/dream-20261202/final/desktop-menu.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "easy-pool",
+      "report": "../artifacts/dream-20261202/final/desktop-pool.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "pool-cue",
+      "report": "../artifacts/dream-20261202/final/desktop-cue.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "active-play",
+      "report": "../artifacts/dream-20261202/final/desktop-moving.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "title",
+      "report": "../artifacts/dream-20261202/final/mobile-menu.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "easy-pool",
+      "report": "../artifacts/dream-20261202/final/mobile-pool.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "eight-choice",
+      "report": "../artifacts/dream-20261202/final/mobile-eight.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "cue-view",
+      "report": "../artifacts/dream-20261202/final/mobile-cue.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "pause",
+      "report": "../artifacts/dream-20261202/final/desktop-pause.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "finished",
+      "report": "../artifacts/dream-20261202/final/mobile-result.json"
+    }
+  ],
+  "artifacts": [
+    "../artifacts/dream-20261202/regression/result.json",
+    "../artifacts/dream-20261202/pool/result.json",
+    "../artifacts/dream-20261202/interaction/result.json",
+    "../artifacts/dream-20261202/interaction/motion.json",
+    "../artifacts/dream-20261202/interaction/motion-0.png",
+    "../artifacts/dream-20261202/interaction/motion-2.png",
+    "../artifacts/dream-20261202/interaction/motion-6.png",
+    "../artifacts/dream-20261202/baseline-high/performance.json",
+    "../artifacts/dream-20261202/after-high/performance.json"
+  ]
+}

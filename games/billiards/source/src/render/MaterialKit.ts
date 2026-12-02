@@ -12,40 +12,15 @@ function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderin
   return texture;
 }
 
-export function woodTexture() {
-  const texture = canvasTexture(512, 512, ctx => {
-    ctx.fillStyle = '#503627'; ctx.fillRect(0, 0, 512, 512);
-    for (let j = 0; j < 240; j++) {
-      const x = j * 2.3;
-      ctx.strokeStyle = j % 3 ? `rgba(17,8,5,${.09 + (j % 5) * .014})` : 'rgba(194,139,88,.14)';
-      ctx.lineWidth = .6 + (j % 4) * .25;
-      ctx.beginPath();
-      for (let y = 0; y <= 512; y += 8) {
-        const xx = x + Math.sin(y * .014 + j * .26) * 2.2 + Math.sin(y * .033 + j) * .8;
-        y === 0 ? ctx.moveTo(xx, y) : ctx.lineTo(xx, y);
-      }
-      ctx.stroke();
-    }
-  });
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(2, 2);
-  return texture;
-}
+const surfaceLoader = new THREE.TextureLoader();
 
-export function clothTexture() {
-  const texture = canvasTexture(256, 256, ctx => {
-    ctx.fillStyle = '#9cb9bf'; ctx.fillRect(0, 0, 256, 256);
-    for (let y = 0; y < 256; y += 2) {
-      ctx.fillStyle = y % 4 ? '#a6c1c6' : '#9ab4bb'; ctx.fillRect(0, y, 256, 1);
-    }
-    for (let x = 0; x < 256; x += 2) {
-      ctx.fillStyle = x % 4 ? 'rgba(220,238,240,.08)' : 'rgba(40,66,79,.08)';
-      ctx.fillRect(x, 0, 1, 256);
-    }
-  });
-  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(20, 10);
-  return texture;
+function surface(url: string, repeatX: number, repeatY: number) {
+  const map = surfaceLoader.load(url);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.MirroredRepeatWrapping;
+  map.repeat.set(repeatX, repeatY);
+  map.anisotropy = 4;
+  return map;
 }
 
 export function shadowTexture() {
@@ -76,9 +51,9 @@ export function poolBallTexture(number: number) {
     ctx.fillStyle = number < 9 ? color : '#f7f0dc'; ctx.fillRect(0, 0, 512, 256);
     if (number > 8) { ctx.fillStyle = color; ctx.fillRect(0, 77, 512, 102); }
     for (const x of [128, 384]) {
-      ctx.fillStyle = '#faf5e7'; ctx.beginPath(); ctx.arc(x, 128, 27, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#172022'; ctx.font = '700 37px Arial, sans-serif';
-      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(number), x, 130, 46);
+      ctx.fillStyle = '#faf5e7'; ctx.beginPath(); ctx.arc(x, 128, 37, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#172022'; ctx.font = '700 49px Arial, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(String(number), x, 130, 62);
     }
   });
 }
@@ -93,19 +68,21 @@ export function labelTexture(text: string, size = 512) {
 }
 
 export class MaterialKit {
-  readonly woodMap = woodTexture();
-  readonly clothMap = clothTexture();
+  readonly woodMap = surface(new URL('./surfaces/walnut.webp', import.meta.url).href, .96, 2.2);
+  readonly parquetMap = surface(new URL('./surfaces/parquet.webp', import.meta.url).href, 3.8, 3.8);
+  readonly leatherMap = surface(new URL('./surfaces/leather.webp', import.meta.url).href, 2, 2);
+  readonly clothMap = surface(new URL('./surfaces/baize.webp', import.meta.url).href, 1.45, 1.45);
   readonly shadowMap = shadowTexture();
-  readonly walnut = new THREE.MeshStandardMaterial({ color: 0x695343, map: this.woodMap, metalness: .03, roughness: .32 });
+  readonly walnut = new THREE.MeshStandardMaterial({ color: 0x79664e, map: this.woodMap, metalness: .015, roughness: .48, bumpMap: this.woodMap, bumpScale: .00065 });
   readonly darkWood = new THREE.MeshStandardMaterial({ color: 0x302823, map: this.woodMap, roughness: .43 });
   readonly brass = new THREE.MeshStandardMaterial({ color: 0xb59a67, metalness: .8, roughness: .27 });
   readonly darkBrass = new THREE.MeshStandardMaterial({ color: 0x786443, metalness: .7, roughness: .36 });
-  readonly cloth = new THREE.MeshPhysicalMaterial({ color: 0x07517d, map: this.clothMap, bumpMap: this.clothMap, bumpScale: .00012, roughness: .94, sheen: .24, sheenColor: new THREE.Color(0x31607e), sheenRoughness: .8 });
-  readonly cushion = new THREE.MeshPhysicalMaterial({ color: 0x073c5d, map: this.clothMap, roughness: .9, sheen: .2, sheenColor: new THREE.Color(0x275570) });
+  readonly cloth = new THREE.MeshPhysicalMaterial({ color: 0x075381, map: this.clothMap, roughness: .94, sheen: .10, sheenColor: new THREE.Color(0x31607e), sheenRoughness: .8 });
+  readonly cushion = new THREE.MeshPhysicalMaterial({ color: 0x08466a, map: this.clothMap, roughness: .9, sheen: .08, sheenColor: new THREE.Color(0x275570) });
   readonly rubber = new THREE.MeshStandardMaterial({ color: 0x15191a, roughness: .77 });
   readonly ivory = new THREE.MeshStandardMaterial({ color: 0xe0d3ad, roughness: .31, metalness: .03 });
-  readonly floor = new THREE.MeshStandardMaterial({ color: 0x615448, roughness: .68, map: this.woodMap });
-  readonly leather = new THREE.MeshStandardMaterial({ color: 0x253531, roughness: .72 });
+  readonly floor = new THREE.MeshStandardMaterial({ color: 0x514843, roughness: .64, map: this.parquetMap });
+  readonly leather = new THREE.MeshStandardMaterial({ color: 0xbabeb5, map: this.leatherMap, roughness: .54 });
   readonly wall = new THREE.MeshStandardMaterial({ color: 0x232d2c, roughness: .94 });
   readonly light = new THREE.MeshBasicMaterial({ color: 0xffedca, toneMapped: false });
 

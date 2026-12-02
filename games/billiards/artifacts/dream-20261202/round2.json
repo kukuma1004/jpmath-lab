@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "runId": "billiards-dream-20261202-round2",
+  "captures": [
+    {
+      "mode": "desktop",
+      "state": "title",
+      "report": "../.dream-loop/round2/desktop-menu.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "easy-pool",
+      "report": "../.dream-loop/round2/desktop-pool.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "pool-cue",
+      "report": "../.dream-loop/round2/desktop-cue.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "active-play",
+      "report": "../.dream-loop/round2/desktop-moving.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "title",
+      "report": "../.dream-loop/round2/mobile-menu.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "easy-pool",
+      "report": "../.dream-loop/round2/mobile-pool.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "eight-choice",
+      "report": "../.dream-loop/round2/mobile-eight.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "cue-view",
+      "report": "../.dream-loop/round2/mobile-cue.json"
+    }
+  ]
+}

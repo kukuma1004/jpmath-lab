@@ -1,0 +1,23 @@
+{
+  "provider": "built-in image_gen.imagegen",
+  "task": "exec-e2cccb11-1b1b-4630-b48c-de0c0945c09f",
+  "original": "C:/Users/이소아빠/.codex/generated_images/01a23540-5891-78f3-b960-62ddd509f867/exec-e2cccb11-1b1b-4630-b48c-de0c0945c09f.png",
+  "localWorkingCopy": ".dream-loop/surfaces-atlas.png",
+  "runtimeAssets": [
+    "source/src/render/surfaces/walnut.webp",
+    "source/src/render/surfaces/baize.webp",
+    "source/src/render/surfaces/parquet.webp",
+    "source/src/render/surfaces/leather.webp"
+  ],
+  "prompt": "Create a square 1024x1024 production PBR albedo material atlas, exact 2x2 equal quadrants flush with no borders. Orthographic texture scan only, zero lighting gradients or perspective, zero text. Top left: medium rich brown American walnut timber, continuous horizontal grain, flowing recognizable cathedral figuring, polished pool table rail material, visibly varied amber and dark grain. Top right: tightly woven blue billiard worsted wool, desaturated neutral light gray-blue for tinting in shader, fine subtly mottled fiber nap, evenly lit. Bottom left: a seamless repeating warm brown oak parquet herringbone pattern, sixteen thin slats across, 45-degree diagonal zig-zag repeating interlocked layout, varied rich medium and dark brown wood, subtle seams. Bottom right: dark natural forest green club chair upholstery leather grain, subtly pebbled even lighting. Quadrants exact same size with no gutters. Each square is designed to tile as a separate material. No props, no labels, no objects.",
+  "conversionReportedByWorker": "RGB quadrant extraction in reading order; 2px inward crop per quadrant, Lanczos to512x512; baize autocontrast of luminance at cutoff0.5, mapped 114+c*0.51 for tinting; WebP quality88.",
+  "license": "Generated for this project; no third-party downloaded models or textures.",
+  "target": {
+    "provider": "built-in image_gen.imagegen",
+    "task": "exec-056c64ed-0dfd-406f-9f1e-ccc1c70a4802",
+    "file": ".dream-loop/target.png",
+    "request": ".dream-loop/target-request.json",
+    "sha256": "62d325e07a026f5a02913c8c693255986cd3993348f736d4fd4859d228a4d409"
+  },
+  "pass2ProcessingReportedByWorker": "Existing generated RGB WebPs: Pillow ImageEnhance.Contrast factors baize0.35/walnut0.62/parquet0.55, saved WebP quality90/method6, same512px. Leather unchanged. No new asset jobs."
+}

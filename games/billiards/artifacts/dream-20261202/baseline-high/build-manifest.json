@@ -1,0 +1,14 @@
+{
+  "version": "1.0.0",
+  "phase": 6,
+  "physicsHz": 240,
+  "shotControl": "two-press-oscillating-power",
+  "files": [
+    "index.html",
+    "assets/index-75xbUSAb.css",
+    "assets/index-DqxAIABI.js",
+    "assets/PredictionWorker-DZSJHExa.js",
+    "assets/three-CK65lPHr.js",
+    "assets/Worker-a4krJWD6.js"
+  ]
+}

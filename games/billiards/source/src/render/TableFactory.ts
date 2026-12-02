@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { TableConfig } from '../physics/types';
 import { MaterialKit, labelTexture } from './MaterialKit';
-import { block, cylinder, ring } from './Geometry';
+import { batchRigidMeshes, block, cylinder, ring } from './Geometry';
 import { createPoolTable } from './PoolTableFactory';
 
 export function createTable(table: TableConfig, mats: MaterialKit) {
@@ -79,17 +79,12 @@ export function createTable(table: TableConfig, mats: MaterialKit) {
 
 export function createRoom(mats: MaterialKit) {
   const room = new THREE.Group(); room.name = 'quiet-billiards-club';
-  const dummy = new THREE.Object3D();
-  const floorGeo = new THREE.BoxGeometry(.31, .018, 2.14);
-  const floor = new THREE.InstancedMesh(floorGeo, mats.floor, 112);
-  const tint = new THREE.Color(); let index = 0;
-  let column = 0;
-  for (let x = -4; x < 4; x += .312, column++) for (let z = -4; z < 4; z += 2.142) {
-    dummy.position.set(x, -.815, z + ((column % 2) ? 1.071 : 0));
-    dummy.rotation.y = 0; dummy.updateMatrix(); floor.setMatrixAt(index, dummy.matrix);
-    tint.setHSL(.082 + (index % 5) * .003, .1, .42 + (index % 4) * .028); floor.setColorAt(index++, tint);
-  }
-  floor.count = index; floor.receiveShadow = true; room.add(floor);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16), mats.floor);
+  floor.name = 'herringbone-parquet';
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = -.806;
+  floor.receiveShadow = true;
+  room.add(floor);
   // A restrained club wall, rail and panel seams provide scale in the cue view.
   block(room, [8, 3, .12], [0, .6, -3.15], mats.wall, .002);
   block(room, [8, .035, .08], [0, -.02, -3.05], mats.darkBrass, .003);
@@ -102,12 +97,35 @@ export function createRoom(mats: MaterialKit) {
     block(chair, [.5, .09, .47], [0, .43, 0], mats.leather, .04);
     block(chair, [.49, .45, .09], [0, .69, -.21], mats.leather, .035);
     for (const x of [-.19, .19]) for (const z of [-.17, .17]) cylinder(chair, .018, .014, .4, [x, .2, z], mats.darkWood, 10);
+    block(chair, [.49, .025, .46], [0, .38, 0], mats.darkBrass, .012);
+    for (const x of [-.219, .219]) {
+      block(chair, [.009, .007, .36], [x, .473, .01], mats.darkWood, .003);
+    }
     room.add(chair);
     const sideTable = new THREE.Group(); sideTable.position.set(sx * 2.3, -.79, .65);
     cylinder(sideTable, .23, .23, .035, [0, .59, 0], mats.walnut, 32);
     cylinder(sideTable, .026, .04, .56, [0, .3, 0], mats.darkBrass);
     cylinder(sideTable, .18, .19, .025, [0, .025, 0], mats.darkBrass);
     room.add(sideTable);
+  }
+  // Finish the two end walls seen down the cue. Shared materials are batched below.
+  for (const side of [-1, 1]) {
+    const endWall = new THREE.Group();
+    endWall.position.x = side * 3.85;
+    endWall.rotation.y = -side * Math.PI / 2;
+    block(endWall, [6.3, 3.1, .10], [0, .65, 0], mats.wall, .002);
+    block(endWall, [6.3, .72, .065], [0, -.46, .067], mats.darkWood, .003);
+    block(endWall, [6.3, .018, .05], [0, -.09, .104], mats.darkBrass, .002);
+    for (const x of [-2.4, -1.6, -.8, 0, .8, 1.6, 2.4]) {
+      block(endWall, [.035, .68, .035], [x, -.46, .109], mats.walnut, .003);
+    }
+    for (const x of [-1.25, 1.25]) {
+      block(endWall, [.12, .24, .035], [x, .58, .077], mats.darkBrass, .01);
+      cylinder(endWall, .064, .055, .16, [x, .59, .14], mats.light, 16);
+      cylinder(endWall, .071, .071, .014, [x, .68, .14], mats.brass, 16);
+      cylinder(endWall, .062, .062, .014, [x, .50, .14], mats.brass, 16);
+    }
+    room.add(endWall);
   }
   const rack = new THREE.Group(); rack.position.set(-2.3, -.3, -2.95);
   block(rack, [1.08, .08, .14], [0, -.36, 0], mats.walnut, .01);
@@ -124,6 +142,7 @@ export function createRoom(mats: MaterialKit) {
     const underside = new THREE.Mesh(new THREE.CircleGeometry(.21, 24), mats.light);
     underside.rotation.x = Math.PI / 2; underside.position.set(x, 1.769, -1.8); room.add(underside);
   }
+  batchRigidMeshes(room);
   return room;
 }
 
@@ -146,5 +165,7 @@ export function createCue(mats: MaterialKit) {
   segment(-1.39, -1.18, .0135, .0154, mats.walnut);
   segment(-1.403, -1.39, .0154, .0154, mats.brass);
   segment(-1.425, -1.403, .0155, .016, mats.rubber);
+  for (const x of [-.70, -.72, -1.20]) segment(x - .004, x, .012, .012, mats.brass);
+  batchRigidMeshes(cue);
   return cue;
 }

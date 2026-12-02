@@ -10,8 +10,8 @@ import { block, cylinder, ring, roundedPath } from './Geometry';
  */
 function openingContour(table: TableConfig, innerW: number, innerH: number) {
   const path = new THREE.Path();
-  for (let i = 0; i <= 720; i++) {
-    const angle = i / 720 * Math.PI * 2;
+  for (let i = 0; i <= 480; i++) {
+    const angle = i / 480 * Math.PI * 2;
     const dx = Math.cos(angle), dz = Math.sin(angle);
     let radius = Math.min(innerW / 2 / Math.max(1e-10, Math.abs(dx)), innerH / 2 / Math.max(1e-10, Math.abs(dz)));
     for (const pocket of table.pockets ?? []) {
@@ -57,7 +57,15 @@ function cushion(segment: RailSegment, table: TableConfig, material: THREE.Mater
     b.x + out.x, .068, b.z + out.z, a.x + out.x, .068, a.z + out.z,
   ]);
   const geometry = new THREE.BufferGeometry(); geometry.setAttribute('position', new THREE.BufferAttribute(vertices, 3));
-  geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 1, 0, 1, 1, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1]), 2));
+  // Keep the cloth weave at the same scale along long rails and short pocket jaws.
+  const uv = new Float32Array(16);
+  const length = Math.hypot(b.x - a.x, b.z - a.z);
+  for (let i = 0; i < vertices.length / 3; i++) {
+    const x = vertices[3 * i], y = vertices[3 * i + 1], z = vertices[3 * i + 2];
+    uv[2 * i] = ((b.x - a.x) * x + (b.z - a.z) * z) / length;
+    uv[2 * i + 1] = x * segment.normal.x + z * segment.normal.z + y;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   const indices = [0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7, 3, 7, 6, 3, 6, 2, 0, 1, 5, 0, 5, 4, 0, 4, 7, 0, 7, 3, 1, 2, 6, 1, 6, 5];
   if ((b.x - a.x) * segment.normal.z - (b.z - a.z) * segment.normal.x > 0) {
     for (let i = 0; i < indices.length; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
@@ -84,7 +92,7 @@ export function createPoolTable(table: TableConfig, mats: MaterialKit) {
 
   // Cloth extends under the rails, with six real circular apertures cut through it.
   // Pockets are at shared physical centers, rather than black decals over a solid plane.
-  const bedShape = roundedPath(w + .25, h + .25, .025);
+  const bedShape = roundedPath(w + .38, h + .38, .025);
   for (const pocket of table.pockets ?? []) {
     const hole = new THREE.Path(); hole.absarc(pocket.x, -pocket.z, pocket.radius, 0, Math.PI * 2, true); bedShape.holes.push(hole);
   }
@@ -94,21 +102,38 @@ export function createPoolTable(table: TableConfig, mats: MaterialKit) {
   segments.forEach(segment => root.add(cushion(segment, table, mats.cushion)));
   root.userData.railSegments = segments;
 
-  const pocketLeather = new THREE.MeshStandardMaterial({ color: 0x1a1714, roughness: .85, side: THREE.DoubleSide });
+  const pocketLeather = new THREE.MeshStandardMaterial({ color: 0x855a39, map: mats.leatherMap, roughness: .42, side: THREE.DoubleSide });
   const pocketInterior = new THREE.MeshStandardMaterial({ color: 0x090d0e, roughness: .98, side: THREE.BackSide });
   const bagMaterial = new THREE.MeshStandardMaterial({ color: 0x151715, roughness: 1, side: THREE.DoubleSide });
+  const wells = new Map<number, { collar: THREE.LatheGeometry, lining: THREE.CylinderGeometry, bag: THREE.SphereGeometry }>();
   for (const pocket of table.pockets ?? []) {
+    const radius = pocket.radius;
+    let parts = wells.get(radius);
+    if (!parts) {
+      // The turned leather edge joins the lining even from the low shooting camera.
+      const profile = [
+        new THREE.Vector2(radius - .004, .040), new THREE.Vector2(radius - .004, .058),
+        new THREE.Vector2(radius - .002, .066), new THREE.Vector2(radius + .003, .070),
+        new THREE.Vector2(radius + .010, .069), new THREE.Vector2(radius + .014, .065),
+        new THREE.Vector2(radius + .014, .058),
+      ];
+      parts = {
+        collar: new THREE.LatheGeometry(profile, 48),
+        lining: new THREE.CylinderGeometry(radius - .003, radius * .83, .21, 32, 1, true),
+        bag: new THREE.SphereGeometry(radius * .87, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+      };
+      wells.set(radius, parts);
+    }
     const group = new THREE.Group(); group.name = `pocket-${pocket.id}`; group.position.set(pocket.x, 0, pocket.z);
-    const lip = new THREE.Mesh(new THREE.RingGeometry(pocket.radius, pocket.radius + .012, 40), pocketLeather);
-    lip.rotation.x = -Math.PI / 2; lip.position.y = .069; group.add(lip);
-    const interior = new THREE.Mesh(new THREE.CylinderGeometry(pocket.radius, pocket.radius * .83, .21, 28, 1, true), pocketInterior);
+    group.add(new THREE.Mesh(parts.collar, pocketLeather));
+    const interior = new THREE.Mesh(parts.lining, pocketInterior);
     interior.position.y = -.052; group.add(interior);
-    const bag = new THREE.Mesh(new THREE.SphereGeometry(pocket.radius * .87, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), bagMaterial);
+    const bag = new THREE.Mesh(parts.bag, bagMaterial);
     bag.scale.y = 1.7; bag.position.y = -.14; group.add(bag);
     root.add(group);
   }
 
-  const diamonds = new THREE.InstancedMesh(new THREE.BoxGeometry(.012, .0018, .012), mats.ivory, 18);
+  const diamonds = new THREE.InstancedMesh(new THREE.BoxGeometry(.016, .0018, .016), mats.ivory, 18);
   diamonds.name = 'ivory-pool-diamond-sights'; const dummy = new THREE.Object3D(); let n = 0;
   for (const sign of [-1, 1]) {
     for (const i of [1, 2, 3, 5, 6, 7]) {
