@@ -85,3 +85,109 @@
   .table-stage { grid-template-rows:100px minmax(0,1fr) 76px; }
   .table-head { padding-top:10px; }
 }
+
+.pocket-prompt { display:none; }
+@media(max-width:349px) and (orientation:portrait) {
+  .masthead .brand { left:44px; transform:none; font-size:12px; letter-spacing:1px; white-space:nowrap; }
+  .strike-button { font-size:13px; padding-inline:10px; }
+  #shoot-label { white-space:nowrap; }
+  .view-switch button { white-space:nowrap; font-size:11px; padding-inline:4px; }
+}
+.pocket-buttons button {
+  border-color:#9c9b7c83;
+  border-radius:5px;
+  background:linear-gradient(150deg,#1b3030,#0d2022);
+}
+.pocket-buttons button[aria-pressed=true] {
+  color:#172021;
+  border-color:#f3db9e;
+  background:linear-gradient(145deg,#f4d797,#d5a452);
+}
+
+@media (max-width:900px) and (orientation:portrait) {
+  .masthead { height:44px; }
+  .brand { position:absolute; left:50%; transform:translateX(-50%); font-size:14px; font-weight:600; letter-spacing:2.2px; }
+  .masthead nav { margin-left:auto; }
+  .masthead nav button { width:33px; padding:4px; }
+  .play-layout { height:calc(100dvh - 44px); }
+  .table-stage { grid-template-rows:auto minmax(0,1fr) auto; }
+  .table-head { padding:5px 14px; gap:2px; border-bottom:1px solid #9ba99d40; }
+  .player-name,.match-center strong { font-size:12px; }
+  .player-score small,.game-status { font-size:10px; }
+  .player-score strong { font-size:25px; }
+  .table-foot { padding:3px 14px 2px; }
+  .view-tools { width:100%; gap:0; }
+  .view-switch { flex:1; gap:0; }
+  .view-switch button { flex:1; padding-inline:6px; }
+  .view-tools label { flex:0 1 auto; gap:4px; }
+  .view-tools label::after { content:none; }
+  .stage-bottom { font-size:10px; }
+  .cue-console { background:linear-gradient(145deg,#172c2c,#0d2022 73%); }
+  .cue-console .pool-guide { padding-top:3px; gap:2px; }
+  .cue-console .pool-guide-heading small { display:none; }
+  .cue-console .pool-guide-heading { min-height:22px; }
+  .cue-console #pool-stage { line-height:1.2; }
+  .cue-console .group-symbol { width:21px; height:21px; }
+  .cue-console .secondary-actions { gap:5px; }
+  .cue-console .secondary-actions button { font-size:11px; }
+  .pocket-buttons button { font-size:16px; height:44px; min-height:44px; }
+  .pocket-hotspots button::before { inset:10px; background:#11272bf5; border-color:#ecd18c; }
+  .cue-console:has(#pocket-choice:not([hidden])) { row-gap:5px; }
+  body[data-pool-stage=eight]:has(#pocket-choice:not([hidden])) .pocket-prompt { display:block; font-size:clamp(11px,3.1vw,15px); line-height:1.15; }
+  body[data-pool-stage=eight]:has(#pocket-choice:not([hidden])) #current-name,
+  body[data-pool-stage=eight]:has(#pocket-choice:not([hidden])) .pool-guide-heading,
+  body[data-pool-stage=eight]:has(#pocket-choice:not([hidden])) #pocket-choice-label { display:none; }
+  body[data-phase=aiming][data-pool-stage=eight]:not([data-editing=true]) #shot-banner,
+  body[data-phase=aiming][data-pool-stage=break]:not([data-editing=true]) #shot-banner { position:absolute; width:1px; height:1px; min-height:0; clip-path:inset(50%); overflow:hidden; }
+  body[data-pool-stage=eight] #power-hint { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  body[data-pool-stage=eight] .power-section { padding-bottom:12px; }
+  .power-gauge { background:#304448; }
+  .power-gauge::after { height:4px; }
+  .strike-button { border-radius:5px; }
+}
+@media (min-width:350px) and (max-width:900px) and (orientation:portrait) {
+  .cue-console:has(#advanced-controls[hidden]):has(#cancel-charge[hidden]):has(.special-controls:not([hidden])) { grid-auto-flow:row; }
+  .cue-console:has(#advanced-controls[hidden]):has(#cancel-charge[hidden]):not(:has(.special-controls:not([hidden]))) .console-heading { grid-row:1;grid-column:1;gap:4px; }
+  .cue-console:has(#advanced-controls[hidden]):has(#cancel-charge[hidden]):not(:has(.special-controls:not([hidden]))) > .fine-aim { grid-row:1;grid-column:2;justify-content:end;gap:4px; }
+  .cue-console > .fine-aim span { font-size:10px;white-space:nowrap;margin:0; }
+  #collapse { min-width:60px;padding-inline:5px; }
+}
+
+
+@media (min-width:350px) and (max-width:900px) and (orientation:portrait) {
+  /* Cancel occupies the fine-aim pair's space while the meter runs. */
+  body[data-phase=charging] .cue-console:has(#advanced-controls[hidden]) .console-heading {
+    grid-column:1;
+    grid-row:1;
+  }
+  body[data-phase=charging] .cue-console:has(#advanced-controls[hidden]) > .fine-aim {
+    grid-column:2;
+    grid-row:1;
+    justify-content:flex-end;
+  }
+  body[data-phase=charging] .cue-console:has(#advanced-controls[hidden]) > .fine-aim > :not(#cancel-charge) {
+    display:none;
+  }
+  body[data-phase=charging] #cancel-charge {
+    min-width:96px;
+    border-color:#d6b77c77;
+    color:#eed59c;
+  }
+  body[data-phase=charging][data-pool-stage=break] #shot-banner,
+  body[data-phase=charging][data-pool-stage=eight] #shot-banner {
+    position:absolute;
+    width:1px;
+    height:1px;
+    overflow:hidden;
+    clip-path:inset(50%);
+  }
+}
+
+@media (min-width:375px) and (max-width:900px) and (min-height:760px) and (orientation:portrait) {
+  .player-name, .match-center strong { font-size:14px; }
+  .player-score small, .game-status, .stage-bottom { font-size:11px; }
+  .player-score strong { font-size:27px; }
+  .view-switch button, .view-tools select { font-size:13px; }
+  .cue-console .secondary-actions button { font-size:12px; }
+  .cue-console .strike-button { font-size:clamp(16px, 4.2vw, 20px); }
+}

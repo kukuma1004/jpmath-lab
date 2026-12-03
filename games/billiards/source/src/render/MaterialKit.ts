@@ -69,21 +69,21 @@ export function labelTexture(text: string, size = 512) {
 
 export class MaterialKit {
   readonly woodMap = surface(new URL('./surfaces/walnut.webp', import.meta.url).href, .96, 2.2);
-  readonly parquetMap = surface(new URL('./surfaces/parquet.webp', import.meta.url).href, 3.8, 3.8);
+  readonly parquetMap = surface(new URL('./surfaces/parquet.webp', import.meta.url).href, 7.2, 7.2);
   readonly leatherMap = surface(new URL('./surfaces/leather.webp', import.meta.url).href, 2, 2);
   readonly clothMap = surface(new URL('./surfaces/baize.webp', import.meta.url).href, 1.45, 1.45);
   readonly shadowMap = shadowTexture();
-  readonly walnut = new THREE.MeshStandardMaterial({ color: 0x79664e, map: this.woodMap, metalness: .015, roughness: .48, bumpMap: this.woodMap, bumpScale: .00065 });
+  readonly walnut = new THREE.MeshStandardMaterial({ color: 0x886a50, map: this.woodMap, metalness: .015, roughness: .67, bumpMap: this.woodMap, bumpScale: .00065 });
   readonly darkWood = new THREE.MeshStandardMaterial({ color: 0x302823, map: this.woodMap, roughness: .43 });
   readonly brass = new THREE.MeshStandardMaterial({ color: 0xb59a67, metalness: .8, roughness: .27 });
   readonly darkBrass = new THREE.MeshStandardMaterial({ color: 0x786443, metalness: .7, roughness: .36 });
-  readonly cloth = new THREE.MeshPhysicalMaterial({ color: 0x075381, map: this.clothMap, roughness: .94, sheen: .10, sheenColor: new THREE.Color(0x31607e), sheenRoughness: .8 });
-  readonly cushion = new THREE.MeshPhysicalMaterial({ color: 0x08466a, map: this.clothMap, roughness: .9, sheen: .08, sheenColor: new THREE.Color(0x275570) });
+  readonly cloth = new THREE.MeshPhysicalMaterial({ color: 0x035282, map: this.clothMap, roughness: .94, sheen: .10, sheenColor: new THREE.Color(0x31607e), sheenRoughness: .8 });
+  readonly cushion = new THREE.MeshPhysicalMaterial({ color: 0x064577, map: this.clothMap, roughness: .9, sheen: .08, sheenColor: new THREE.Color(0x275570) });
   readonly rubber = new THREE.MeshStandardMaterial({ color: 0x15191a, roughness: .77 });
   readonly ivory = new THREE.MeshStandardMaterial({ color: 0xe0d3ad, roughness: .31, metalness: .03 });
-  readonly floor = new THREE.MeshStandardMaterial({ color: 0x514843, roughness: .64, map: this.parquetMap });
+  readonly floor = new THREE.MeshStandardMaterial({ color: 0x4b3932, roughness: .83, map: this.parquetMap });
   readonly leather = new THREE.MeshStandardMaterial({ color: 0xbabeb5, map: this.leatherMap, roughness: .54 });
-  readonly wall = new THREE.MeshStandardMaterial({ color: 0x232d2c, roughness: .94 });
+  readonly wall = new THREE.MeshStandardMaterial({ color: 0x304442, emissive: 0x101b1b, roughness: .94 });
   readonly light = new THREE.MeshBasicMaterial({ color: 0xffedca, toneMapped: false });
 
   dispose() {

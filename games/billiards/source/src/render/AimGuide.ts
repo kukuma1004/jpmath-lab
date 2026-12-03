@@ -11,7 +11,7 @@ interface GuidePath {
 /** Aim updates reuse GPU buffers and the two materials; growth only happens for longer paths. */
 export class AimGuide extends THREE.Group {
   private readonly paths: GuidePath[] = [];
-  private readonly primary = new THREE.LineDashedMaterial({ color: 0xe7be61, dashSize: .025, gapSize: .025, transparent: true, opacity: .68, depthWrite: false });
+  private readonly primary = new THREE.LineDashedMaterial({ color: 0xffcf67, dashSize: .020, gapSize: .020, transparent: true, opacity: .96, depthWrite: false });
   private readonly secondary = new THREE.LineDashedMaterial({ color: 0xcbd6d2, dashSize: .025, gapSize: .025, transparent: true, opacity: .46, depthWrite: false });
 
   setPaths(points: readonly Vec2[], secondary: readonly (readonly Vec2[])[]): void {

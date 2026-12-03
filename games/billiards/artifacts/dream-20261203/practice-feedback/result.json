@@ -1,0 +1,18 @@
+{
+  "url": "http://127.0.0.1:5199/games/billiards/?qa=1",
+  "checks": [
+    "Practice editor opens through actual controls",
+    "Invalid placement explains the rejection visibly",
+    "Rejected placement preserves physical balls",
+    "Closing the editor restores the primary shot",
+    "No page errors"
+  ],
+  "feedback": {
+    "text": "공이 겹치거나 테이블을 벗어난 위치에는 놓을 수 없습니다.",
+    "width": 362,
+    "height": 15,
+    "clip": "none"
+  },
+  "errors": [],
+  "limits": "Real touch events on a browser-emulated phone; controlled practice layout."
+}

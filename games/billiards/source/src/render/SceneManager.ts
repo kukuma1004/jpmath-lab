@@ -208,7 +208,7 @@ export class SceneManager {
         mesh.name = `ball-${ball.id}`; mesh.castShadow = true; mesh.receiveShadow = true;
         this.balls.set(ball.id, mesh); this.scene.add(mesh);
         const shadow = new THREE.Mesh(this.shadowGeometry, this.shadowMaterial);
-        shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(this.table.ballRadius * 3.3);
+        shadow.rotation.x = -Math.PI / 2; shadow.scale.setScalar(this.table.ballRadius * 3.8);
         shadow.position.y = .0014; this.shadows.set(ball.id, shadow); this.scene.add(shadow);
       }
       if (mesh.userData.ballColor !== ball.color || mesh.userData.ballNumber !== ball.number) {
@@ -231,7 +231,7 @@ export class SceneManager {
         this.pocketFalls.delete(ball.id); mesh.visible = true;
         mesh.position.set(ball.position.x, this.table.ballRadius, ball.position.z);
         const shadow = this.shadows.get(ball.id)!; shadow.visible = true;
-        shadow.position.set(ball.position.x + .003, .0014, ball.position.z + .002);
+        shadow.position.set(ball.position.x + .009, .0014, ball.position.z + .005);
         if (ball.id === this.selectedId) this.selectedPosition.copy(mesh.position);
       }
       this.lastPocketed.set(ball.id, !!ball.pocketed);
@@ -348,10 +348,14 @@ export class SceneManager {
     this.projectedPoint.copy(ball.position); return this.projectPoint();
   }
 
-  projectPocket(id: string): { x: number; y: number } | null {
+  projectPocket(id: string, railLabel = false): { x: number; y: number } | null {
     const pocket = this.table.pockets?.find(value => value.id === id);
     if (!pocket) return null;
-    this.projectedPoint.set(pocket.x, .078, pocket.z); return this.projectPoint();
+    // Project the label from the outer rail so the leather well stays visible.
+    const offset = railLabel ? pocket.radius * .95 : 0;
+    this.projectedPoint.set(pocket.x + Math.sign(pocket.x) * offset, .078,
+      pocket.z + Math.sign(pocket.z) * offset);
+    return this.projectPoint();
   }
 
   diagnostics() {
@@ -476,7 +480,7 @@ export class SceneManager {
     const aspect = Math.max(.25, this.camera.aspect);
     if (this.mode === 'top') {
       const halfFov = THREE.MathUtils.degToRad(this.camera.fov / 2);
-      const elevation = THREE.MathUtils.clamp(1.24 + this.orbitElevation, .73, 1.5);
+      const elevation = THREE.MathUtils.clamp((this.portraitViewport ? 1.33 : 1.24) + this.orbitElevation, .73, 1.5);
       // Portrait rotates the table's long axis into screen height instead of shrinking all balls.
       const portrait = this.portraitViewport;
       const halfAcross = (portrait ? this.table.height + .48 : this.table.width + .48) / 2;
@@ -492,7 +496,7 @@ export class SceneManager {
         Math.cos(azimuth) * Math.cos(elevation) * distance,
       );
       // Include the near apron when centering the projected cabinet.
-      const framingOffset = portrait ? .025 : .055;
+      const framingOffset = portrait ? .065 : .055;
       this.desiredTarget.set(Math.sin(azimuth) * framingOffset, -.025, Math.cos(azimuth) * framingOffset);
     } else {
       const azimuth = this.angle + this.orbitAzimuth;

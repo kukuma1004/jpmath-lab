@@ -86,8 +86,8 @@ export function createPoolTable(table: TableConfig, mats: MaterialKit) {
   apron.position.y = -.145; root.add(apron);
   const lowerTrim = ring(w + .43, h + .43, w + .39, h + .39, .008, .11, mats.darkBrass);
   lowerTrim.position.y = -.143; root.add(lowerTrim);
-  const upperTrim = ring(w + .44, h + .44, w + .40, h + .40, .008, .11, mats.brass);
-  upperTrim.position.y = -.008; root.add(upperTrim);
+  const upperTrim = ring(w + .432, h + .432, w + .414, h + .414, .005, .11, mats.brass);
+  upperTrim.position.y = .055; root.add(upperTrim);
   root.add(pocketedCap(table, mats));
 
   // Cloth extends under the rails, with six real circular apertures cut through it.
@@ -113,9 +113,9 @@ export function createPoolTable(table: TableConfig, mats: MaterialKit) {
       // The turned leather edge joins the lining even from the low shooting camera.
       const profile = [
         new THREE.Vector2(radius - .004, .040), new THREE.Vector2(radius - .004, .058),
-        new THREE.Vector2(radius - .002, .066), new THREE.Vector2(radius + .003, .070),
-        new THREE.Vector2(radius + .010, .069), new THREE.Vector2(radius + .014, .065),
-        new THREE.Vector2(radius + .014, .058),
+        new THREE.Vector2(radius - .002, .066), new THREE.Vector2(radius + .002, .066),
+        new THREE.Vector2(radius + .006, .066), new THREE.Vector2(radius + .010, .062),
+        new THREE.Vector2(radius + .010, .054),
       ];
       parts = {
         collar: new THREE.LatheGeometry(profile, 48),

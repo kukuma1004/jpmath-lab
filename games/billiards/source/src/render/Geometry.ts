@@ -15,7 +15,10 @@ export function roundedPath(width: number, height: number, radius: number) {
 
 export function ring(width: number, height: number, innerW: number, innerH: number, depth: number, radius: number, material: THREE.Material) {
   const shape = roundedPath(width, height, radius);
-  shape.holes.push(roundedPath(innerW, innerH, .035));
+  // Parallel rounded contours must stay nested even for a very narrow inlay.
+  // A fixed inner radius can cross the outer corners and triangulate across the cloth.
+  const inset = Math.min((width - innerW) / 2, (height - innerH) / 2);
+  shape.holes.push(roundedPath(innerW, innerH, Math.max(0, radius - inset)));
   const geometry = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSegments: 2, steps: 1, bevelSize: .005, bevelThickness: .004, curveSegments: 5 });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.rotation.x = -Math.PI / 2;
@@ -24,7 +27,7 @@ export function ring(width: number, height: number, innerW: number, innerH: numb
 }
 
 export function block(parent: THREE.Object3D, size: [number, number, number], pos: [number, number, number], material: THREE.Material, radius = .008) {
-  const mesh = new THREE.Mesh(new RoundedBoxGeometry(...size, 2, radius), material);
+  const mesh = new THREE.Mesh(radius <= .003 ? new THREE.BoxGeometry(...size) : new RoundedBoxGeometry(...size, 2, radius), material);
   mesh.position.set(...pos); mesh.castShadow = true; mesh.receiveShadow = true; parent.add(mesh); return mesh;
 }
 

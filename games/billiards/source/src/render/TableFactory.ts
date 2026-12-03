@@ -93,7 +93,7 @@ export function createRoom(mats: MaterialKit) {
     block(room, [.025, .59, .035], [x, -.39, -3.06], mats.darkWood, .003);
   }
   for (const sx of [-1, 1]) {
-    const chair = new THREE.Group(); chair.position.set(sx * 2.3, -.79, -.35); chair.rotation.y = sx * -.17;
+    const chair = new THREE.Group(); chair.position.set(sx * 2.98, -.79, -.35); chair.rotation.y = sx * -.17;
     block(chair, [.5, .09, .47], [0, .43, 0], mats.leather, .04);
     block(chair, [.49, .45, .09], [0, .69, -.21], mats.leather, .035);
     for (const x of [-.19, .19]) for (const z of [-.17, .17]) cylinder(chair, .018, .014, .4, [x, .2, z], mats.darkWood, 10);
@@ -102,22 +102,49 @@ export function createRoom(mats: MaterialKit) {
       block(chair, [.009, .007, .36], [x, .473, .01], mats.darkWood, .003);
     }
     room.add(chair);
-    const sideTable = new THREE.Group(); sideTable.position.set(sx * 2.3, -.79, .65);
+    const sideTable = new THREE.Group(); sideTable.position.set(sx * 2.98, -.79, .65);
     cylinder(sideTable, .23, .23, .035, [0, .59, 0], mats.walnut, 32);
     cylinder(sideTable, .026, .04, .56, [0, .3, 0], mats.darkBrass);
     cylinder(sideTable, .18, .19, .025, [0, .025, 0], mats.darkBrass);
     room.add(sideTable);
   }
   // Finish the two end walls seen down the cue. Shared materials are batched below.
+  // Bake the soft pools of sconce light into both end panels.
+  const panelSurface = new THREE.PlaneGeometry(6.3, 3.1, 32, 14);
+  const vertices = panelSurface.getAttribute('position');
+  const colors = new Float32Array(vertices.count * 3);
+  const darkPanel = new THREE.Color(0x334d49);
+  const litPanel = new THREE.Color(0xa78c65);
+  const panelColor = new THREE.Color();
+  for (let i = 0; i < vertices.count; i++) {
+    const dx = (Math.abs(vertices.getX(i)) - 1.25) / .48;
+    const dy = (vertices.getY(i) + .06) / .55;
+    panelColor.copy(darkPanel).lerp(litPanel, .74 * Math.exp(-dx * dx - dy * dy));
+    panelColor.toArray(colors, i * 3);
+  }
+  panelSurface.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  const panelMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .91 });
   for (const side of [-1, 1]) {
     const endWall = new THREE.Group();
     endWall.position.x = side * 3.85;
     endWall.rotation.y = -side * Math.PI / 2;
-    block(endWall, [6.3, 3.1, .10], [0, .65, 0], mats.wall, .002);
+    const panel = new THREE.Mesh(panelSurface, panelMaterial);
+    panel.position.set(0, .65, .05);
+    endWall.add(panel);
     block(endWall, [6.3, .72, .065], [0, -.46, .067], mats.darkWood, .003);
     block(endWall, [6.3, .018, .05], [0, -.09, .104], mats.darkBrass, .002);
     for (const x of [-2.4, -1.6, -.8, 0, .8, 1.6, 2.4]) {
       block(endWall, [.035, .68, .035], [x, -.46, .109], mats.walnut, .003);
+    }
+    // Inset walnut panels and a brass picture rail catch the sconces in the cue view.
+    block(endWall, [6.3, .022, .038], [0, .97, .065], mats.darkBrass, .002);
+    for (const x of [-2.5, -1.25, 0, 1.25, 2.5]) {
+      for (const offset of [-.51, .51]) {
+        block(endWall, [.018, .77, .017], [x + offset, .42, .067], mats.walnut, .002);
+      }
+      for (const y of [.035, .805]) {
+        block(endWall, [1.04, .018, .017], [x, y, .067], mats.walnut, .002);
+      }
     }
     for (const x of [-1.25, 1.25]) {
       block(endWall, [.12, .24, .035], [x, .58, .077], mats.darkBrass, .01);
@@ -136,11 +163,11 @@ export function createRoom(mats: MaterialKit) {
   wallSign.position.set(.7, .95, -3.078); room.add(wallSign);
   // Practical fixtures sit beyond the playing view, never obstructing top camera.
   for (const x of [-.9, .9]) {
-    cylinder(room, .002, .002, .65, [x, 2.25, -1.8], mats.rubber, 8);
+    cylinder(room, .002, .002, .65, [x, 2.25, -2.60], mats.rubber, 8);
     const shade = new THREE.Mesh(new THREE.ConeGeometry(.23, .17, 24, 1, true), mats.darkBrass);
-    shade.position.set(x, 1.85, -1.8); room.add(shade);
+    shade.position.set(x, 1.85, -2.60); room.add(shade);
     const underside = new THREE.Mesh(new THREE.CircleGeometry(.21, 24), mats.light);
-    underside.rotation.x = Math.PI / 2; underside.position.set(x, 1.769, -1.8); room.add(underside);
+    underside.rotation.x = Math.PI / 2; underside.position.set(x, 1.769, -2.60); room.add(underside);
   }
   batchRigidMeshes(room);
   return room;

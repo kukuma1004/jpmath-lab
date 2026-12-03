@@ -116,8 +116,9 @@ function chooseTarget(id:string):void{
 function choosePocket(id:string):void{if(!game.canAim||game.match.state.breakShot)return;game.calledPocket=id;refresh();canvas.focus({preventScroll:true});}
 function renderPoolGuide():void{
  const pool=game.match.config.discipline==='eight-ball'&&game.phase!=='menu';$('pool-guide').hidden=!pool;
- if(!pool){$('pocket-hotspots').hidden=true;scene.setBallHints([]);return;}
+ if(!pool){delete document.body.dataset.poolStage;$('pocket-hotspots').hidden=true;scene.setBallHints([]);return;}
  const c=game.match.config,s=game.match.state,guide=getPoolGuide(c,s,game.engine.balls);
+ document.body.dataset.poolStage=guide.stage;
  if(guide.autoCalledBall&&!game.isAITurn&&['aiming','charging'].includes(game.phase))game.calledBall=guide.autoCalledBall;
  const live=guide.targetIds.includes(selectedTarget??'');if(!live)selectedTarget=null;
  const declaring=guide.requiresCall&&!game.safety&&!s.breakShot,interactive=['aiming','charging'].includes(game.phase)&&!game.isAITurn&&!game.paused;
@@ -136,10 +137,10 @@ function renderPoolGuide():void{
  for(const id of pocketIds)for(const prefix of ['pocket-pick-','pocket-alt-']){const button=$<HTMLButtonElement>(prefix+id);button.setAttribute('aria-pressed',String(game.calledPocket===id));button.disabled=!game.canAim;}
 }
 function setupPocketButtons():void{for(const id of pocketIds)for(const [container,prefix] of [['pocket-hotspots','pocket-pick-'],['pocket-buttons','pocket-alt-']]){const button=document.createElement('button');button.type='button';button.id=prefix+id;button.textContent=getPocketLabel(id);button.setAttribute('aria-label',`${getPocketLabel(id)} 구멍 지정`);button.onclick=()=>choosePocket(id);$(container).append(button);}}
-function updatePocketPositions():void{if($('pocket-hotspots').hidden)return;const rect=canvas.parentElement!.getBoundingClientRect(),points=pocketIds.map(id=>scene.projectPocket(id));for(let i=0;i<pocketIds.length;i++){const point=points[i],button=$('pocket-pick-'+pocketIds[i]);button.hidden=!point||scene.cameraMode!=='top';if(point){const x=`${(point.x-rect.left).toFixed(1)}px`,y=`${(point.y-rect.top).toFixed(1)}px`;if(button.style.left!==x)button.style.left=x;if(button.style.top!==y)button.style.top=y;}}}
+function updatePocketPositions():void{if($('pocket-hotspots').hidden)return;const rect=canvas.parentElement!.getBoundingClientRect(),points=pocketIds.map(id=>scene.projectPocket(id,true));for(let i=0;i<pocketIds.length;i++){const point=points[i],button=$('pocket-pick-'+pocketIds[i]);button.hidden=!point||scene.cameraMode!=='top';if(point){const x=`${(point.x-rect.left).toFixed(1)}px`,y=`${(point.y-rect.top).toFixed(1)}px`;if(button.style.left!==x)button.style.left=x;if(button.style.top!==y)button.style.top=y;}}}
 function refresh():void{
  if(!scene)return;const c=game.match.config,s=game.match.state,playing=game.phase!=='menu',pool=c.discipline==='eight-ball';
- document.body.dataset.screen=playing?'game':'menu';document.body.dataset.phase=game.phase;$('welcome').hidden=playing;
+ document.body.dataset.screen=playing?'game':'menu';document.body.dataset.phase=game.phase;document.body.dataset.editing=String(editing);$('welcome').hidden=playing;
  document.querySelector<HTMLElement>('.cue-console')!.inert=!playing;canvas.tabIndex=playing?0:-1;
  scene.setTable(game.engine.table);scene.sync(game.renderBalls);scene.setPaused(game.paused||screenshotPaused);scene.setCalledPocket(game.calledPocket??null);
  renderPoolGuide();scoreboard();$('discipline-label').textContent=`${titles[c.discipline]} · ${c.mode==='practice'?'자유 연습':pool?c.profile==='wpa'?'정식 WPA':'쉬운 8볼':'캐롬'}`;
