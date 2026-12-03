@@ -143,7 +143,11 @@ function createCamera() {
         if (compactGarage.matches) {
           ahead += 7.2;
           flank += 5.5;
-          aimHeight = -2.76;
+          aimHeight = -2.25;
+        } else {
+          ahead += 3.9;
+          flank += 3.1;
+          aimHeight = innerWidth < 600 ? -.72 : -.12;
         }
         fov = 49;
       } else if (shortGarage.matches) {

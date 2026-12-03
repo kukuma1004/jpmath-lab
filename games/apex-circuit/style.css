@@ -871,14 +871,63 @@ body[data-mode="official"] :is(.rank-stat, .result-place) { display: none; }
   .start-content { --garage-width: var(--column); }
 }
 
-@media (min-height: 621px) and (max-height: 820px) and (orientation: portrait) {
-  .official-entry { grid-template-columns: auto minmax(0, 1fr) auto; }
-  .official-crest { width: 35px; }
-  .official-action { grid-column: auto; min-height: 44px; padding-inline: 7px; font-size: 15px; }
-  #official-spec { display:none; }
-}
 @media (max-height: 395px) and (orientation: landscape) {
   .vehicle-profile dl { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; }
   .vehicle-profile dt { font-size: 9px; }
   .vehicle-profile dd { font-size: 10px; }
+}
+
+/* Weekly grid, with a separate timing strip for the current leader. */
+.official-entry { grid-template-columns:minmax(0,1fr); gap:10px; }
+.official-copy { min-width:0; gap:3px; }
+.official-kicker { flex-wrap:nowrap; }
+.official-crest { width:1.95em; height:1.35em; flex:none; }
+#official-countdown { display:inline-flex; align-items:center; gap:.45em; margin-left:auto; padding:.24em .55em; border:1px solid #49727b; border-radius:5px; color:#77f1e3; background:#102029; font-size:.9em; line-height:1.2; }
+#official-countdown::before { content:""; width:.94em; height:.94em; border:2px solid currentColor; border-radius:50%; background:linear-gradient(currentColor,currentColor) 48% 27% / 1px 35% no-repeat, linear-gradient(35deg,transparent 40%,currentColor 42% 61%,transparent 63%) 69% 62% / 37% 32% no-repeat; }
+.official-leader { margin-top:4px; padding:.32em .55em; min-height:2.2em; border:1px solid #737779; border-radius:6px; background:#10141bef; font-size:.95em; line-height:1.15; }
+.official-leader svg { width:1.35em; height:1.35em; color:#faca52; flex:none; }
+#official-leader-rank { padding:.13em .5em; border-radius:4px; background:#ffc451; color:#251b0a; white-space:nowrap; }
+#official-leader-time { margin-left:auto; padding-left:.8em; border-left:1px solid #687079; font-size:1.18em; line-height:1; color:#fff6e8; }
+@media (orientation:portrait) and (min-height:621px) {
+  .official-entry { padding:8px 10px; gap:6px; }
+  .official-copy { font-size:14px; line-height:1.15; gap:2px; }
+  .official-copy strong { font-size:26px; }
+  .official-action { min-height:40px; }
+  .official-leader { min-height:27px; }
+}
+@media (orientation:portrait) and (max-height:620px) {
+  .official-entry { grid-template-columns:minmax(0,1fr) auto; padding:4px 6px; gap:2px 5px; min-height:44px; }
+  .official-copy { display:contents; }
+  .official-kicker { grid-column:1 / -1; }
+  .official-crest { display:block; width:1.6em; }
+  #official-course { grid-column:1; font-size:17px; }
+  .official-action { grid-column:2; grid-row:2; min-height:23px; padding-inline:8px; font-size:12px; }
+  .official-leader { grid-column:1 / -1; margin:0; min-height:18px; padding-block:1px; }
+}
+@media (orientation:landscape) and (max-height:395px) {
+  .official-entry { grid-template-columns:minmax(0,1fr) auto; gap:3px; }
+  .official-leader { margin:0; }
+  #official-countdown { margin-left:0; }
+}
+
+@media (max-width: 599px) and (min-height: 621px) and (orientation: portrait) {
+  .official-entry { grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px; }
+  .official-copy { display: contents; }
+  .official-kicker { grid-column: 1 / -1; }
+  #official-course { grid-column: 1; grid-row: 2; }
+  #official-spec { grid-column: 1; grid-row: 3; }
+  .official-action { grid-column: 2; grid-row: 2 / 4; min-height: 32px; padding-inline: 9px; font-size: 15px; }
+  .official-leader { grid-column: 1 / -1; grid-row: 4; margin-top: 1px; font-size: 13px; }
+}
+
+@media (max-height: 620px) and (orientation: portrait) {
+  .garage-panel { gap: 3px; padding-block: 4px; }
+}
+
+@media (max-height: 395px) and (orientation: landscape) {
+  .start-screen { --landscape-garage: min(47vw,460px); }
+  .start-content { --garage-width: var(--landscape-garage); }
+  .official-entry { width: calc(100% - var(--landscape-garage) - 9px); }
+  .official-leader { gap: 3px; padding-inline: 4px; font-size: 10px; }
+  #official-leader-time { padding-left: 4px; }
 }
