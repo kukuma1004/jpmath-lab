@@ -672,7 +672,7 @@ const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고
   }
   const added = catalog.problems.filter((p) => p.setId === 4 && p.no >= 7);
   const q30 = added.find((p) => p.code === 'CALC-30');
-  assert.ok(['u=2a-b', 'v=2b-a', '\\int_u^v |f(x)-L(x)|\\,dx=396'].every((piece) => q30.conds.join(' ').includes(piece)),
+  assert.ok(['u=2a-b', 'v=2b-a', 'g(x)=f(x)-L(x)', '\\int_u^v |g(x)|\\,dx=396'].every((piece) => q30.conds.join(' ').includes(piece)),
     'CALC-30의 조건이 부등식 영역 설명 대신 적분 구간과 피적분함수를 보여 주어야 한다.');
   assert.deepEqual(Array.from(added, (p) => [p.code, p.domain, p.difficulty]), [
     ['CALC-18', 'derivative', 'killer'],
