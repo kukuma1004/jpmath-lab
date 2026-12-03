@@ -472,7 +472,7 @@ const addedAnswers = (() => {
   return { 7: ks.reduce((sum, k) => sum + k, 0), 8: F(4), 9: integrate(1, 3), 10: Math.max(...positions) - Math.min(...positions) };
 })();
 
-/* CALC-22~30 · 공식값을 항별 적분·도함수·인수분해와 대조한다. */
+/* CALC-22~36 · 공식값을 항별 적분·도함수·인수분해와 대조한다. */
 const formulaAnswers = (() => {
   const p = (coeffs, x) => coeffs.reduceRight((acc, c) => acc * x + c, 0);
   const I = (coeffs, a, b) => coeffs.reduce((sum, c, i) => sum + c * (b ** (i + 1) - a ** (i + 1)) / (i + 1), 0);
@@ -546,6 +546,64 @@ const formulaAnswers = (() => {
     say(near(areas[0], 5 * areas[1]) && near(areas[2], 5 * areas[1]) && near(areas[1], Math.abs(A) * d ** 3 / 6),
       'CALC-30 · 5:1:5 넓이비는 축의 위치·구간 폭·이차항 계수와 무관');
   }
+  const h10 = Math.cbrt((44 / 3) * 3 / 44);
+  const centers = cubicRoots(0, -3 * h10 ** 2, 0);
+  say(centers.length === 3 && centers.every((m) => {
+    const c = [m * m - h10 * h10, -2 * m, 1];
+    const [l, a, b, r] = [-3, -1, 1, 3].map((v) => m + v * h10);
+    const areas = [[l, a], [a, b], [b, r]].map(([x, y]) => Math.abs(I(c, x, y)));
+    return l < 0 && r > 0 && near(areas.reduce((sum, v) => sum + v, 0), 44 / 3) && near(I(c, l, 0), 6);
+  }), 'CALC-31 · 세 중심을 대입하면 구간 조건·실제 넓이·부호 있는 누적을 모두 만족한다.');
+  const allAt2 = centers.map((m) => (2 - m) ** 2 - h10 * h10);
+
+  const halfWidths = cubicRoots(0, -7, 6).filter((h) => h > 0);
+  say(halfWidths.length === 2 && halfWidths.every((h) => {
+    const f = (t) => t ** 3 + (14 - 3 * h * h) * t;
+    const slope = (t) => 3 * t * t + 14 - 3 * h * h;
+    return near(slope(-h), 14) && near(slope(h), 14) && near(f(h) - f(-h), 24)
+      && near(f(-2 * h), f(h) - 14 * 3 * h) && near(f(2 * h), f(-h) + 14 * 3 * h);
+  }), 'CALC-32 · 두 양의 폭 모두 원래 함수의 높이 차를 만족하고 실제 평행 접선이 다른 점과 만난다.');
+
+  const c12 = [-130, 96, -18, 1], df12 = [96, -36, 3];
+  const changes12 = [[0, 4], [4, 8], [8, 12]].map(([a, b]) => I(df12, a, b));
+  say(changes12.every((v, i) => near(v, [160, -32, 160][i])) && near(changes12.reduce((s, v) => s + Math.abs(v), 0), 352)
+    && p(c12, 2) === p(c12, 8) && p(c12, 10) === p(c12, 4),
+    'CALC-33 · 원함수의 1:2:1 위치와 도함수의 5:1:5 넓이를 독립 계산으로 확인');
+  const heights12 = [3, 4, 8, 10].map((x) => p(c12, x));
+  const rootsAt = (k) => heights12.filter((y) => y === k).length
+    + heights12.slice(1).filter((y, i) => Math.min(y, heights12[i]) < k && k < Math.max(y, heights12[i])).length;
+  say([22, 23, 29, 30].map(rootsAt).join(',') === '2,3,3,2', 'CALC-33 · 닫힌구간 끝점은 포함하고 극대에서 합쳐진 근은 한 번만 센다.');
+  const valid12 = [];
+  for (let k = Math.min(...heights12); k <= Math.max(...heights12); k++) if (rootsAt(k) === 3) valid12.push(k);
+
+  const L13 = (x) => 1 + (16 - 1) / 5 * x;
+  const A13 = (-9 - 3) / ((2 - 0) * (2 - 5));
+  const c13 = [0, 10 * A13, -7 * A13, A13], g13 = (x) => p(c13, x);
+  const area13 = I(c13, 0, 2) - I(c13, 2, 5);
+  say([0, 2, 5].map((x) => g13(x) + L13(x)).join(',') === '1,7,16'
+    && p([c13[1], 2 * c13[2], 3 * c13[3]], 2) + 3 === -9, 'CALC-34 · 세 점의 공선성과 원래 기울기 검산');
+  say(g13(1) > 0 && g13(3.5) < 0 && near(area13, S(g13, 0, 2) - S(g13, 2, 5))
+    && !near(Math.abs(I(c13, 0, 5)), area13), 'CALC-34 · 가운데 근에서 나눈 심프슨 공식만 실제 넓이와 일치');
+
+  const A14 = (48 + 24) / (7 - 1) ** 2;
+  const r14 = 1 + 48 / (6 * A14);
+  const f14 = (x) => A14 * (x - 1) * (x - r14) * (x - 7) + 12;
+  const df14 = (x) => A14 * ((x - 1) * (x - r14) + (x - 1) * (x - 7) + (x - r14) * (x - 7));
+  const s14 = 1 + r14 + 7 - 2 * r14; // 접선을 빼도 삼차·이차항은 그대로이므로 근의 합은 같다.
+  say(f14(1) === f14(7) && df14(1) === 48 && df14(7) === 24 && 1 < r14 && r14 < 7,
+    'CALC-35 · 양쪽 기울기에서 정한 세 번째 근을 원조건에 대입');
+  say(s14 !== r14 && f14(s14) === f14(r14) + df14(r14) * (s14 - r14),
+    'CALC-35 · 근의 합으로 직접 구한 다른 접선 교점');
+
+  const roots15 = cubicRoots(0, -12 / 5, -16 / 5).filter((d) => d > 0);
+  say(roots15.length === 1, 'CALC-36 · 적분값과 함숫값을 결합하면 양의 구간 폭은 하나뿐');
+  const d15 = roots15[0], A15 = 8 / d15 ** 3, q15 = 2 + d15, b15 = 2 + 1.5 * d15;
+  const g15 = (x) => A15 * (x - 2) ** 2 * (x - b15);
+  const cg15 = [6 * A15 * q15, -3 * A15 * (2 + q15), 3 * A15];
+  const areas15 = [[2 - d15, 2], [2, q15], [q15, q15 + d15]].map(([a, b]) => I(cg15, a, b));
+  say(near(p(cg15, 2), 0) && near(p(cg15, q15), 0) && near(g15(0) + 2, -18) && near(g15(b15), 0)
+    && near(areas15.reduce((s, v) => s + Math.abs(v), 0), 44),
+    'CALC-36 · 절댓값 적분과 접선 및 다른 교점 조건을 각각 검산');
   return {
     11: c1[0] + c1[1] * (6 - 3),
     12: integer(area2),
@@ -555,7 +613,13 @@ const formulaAnswers = (() => {
     16: integer((3 - r6) * (3 + r6)),
     17: integer(area7),
     18: integer(t8 ** 2 * (d8 - t8)),
-    19: integer(c9)
+    19: integer(c9),
+    20: integer(allAt2.reduce((s, v) => s + v, 0)),
+    21: integer(halfWidths.reduce((s, v) => s + 4 * v, 0)),
+    22: valid12.reduce((s, v) => s + v, 0),
+    23: integer(6 * area13),
+    24: integer(df14(s14) - df14(r14)),
+    25: integer(5 + p(cg15, b15))
   };
 })();
 
@@ -596,17 +660,20 @@ const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고
   assert.ok(catalog.subjects.some((s) => s.label === '미적분Ⅰ' && s.ready), '미적분Ⅰ 과목 분류가 열려 있어야 한다.');
   assert.ok(catalog.subjects.some((s) => s.label === '대수'), '나중에 대수를 넣을 과목 자리가 있어야 한다.');
   assert.ok(catalog.subjects.some((s) => s.label === '확률과 통계'), '나중에 확률과 통계를 넣을 과목 자리가 있어야 한다.');
-  assert.equal(catalog.problems.length, 30, '현재 AI 킬러문제는 30문항이어야 한다.');
+  assert.equal(catalog.problems.length, 36, '현재 AI 킬러문제는 36문항이어야 한다.');
   assert.equal(new Set(catalog.problems.map((p) => p.code)).size, catalog.problems.length, '문항 코드가 겹친다.');
   assert.deepEqual(
     Object.fromEntries(catalog.domains.map((d) => [d.key, catalog.problems.filter((p) => p.domain === d.key).length])),
-    { limit: 3, derivative: 13, integral: 14 },
+    { limit: 3, derivative: 15, integral: 18 },
     '현재 문항의 대단원별 개수가 예상과 다르다.'
   );
   for (const p of catalog.problems) {
     assert.ok(p.subjectKey && p.domain && p.difficulty && p.href, `${p.code} 의 과목·대단원·난이도·주소 분류가 비었다.`);
   }
   const added = catalog.problems.filter((p) => p.setId === 4 && p.no >= 7);
+  const q30 = added.find((p) => p.code === 'CALC-30');
+  assert.ok(['u=2a-b', 'v=2b-a', '\\int_u^v |f(x)-L(x)|\\,dx=396'].every((piece) => q30.conds.join(' ').includes(piece)),
+    'CALC-30의 조건이 부등식 영역 설명 대신 적분 구간과 피적분함수를 보여 주어야 한다.');
   assert.deepEqual(Array.from(added, (p) => [p.code, p.domain, p.difficulty]), [
     ['CALC-18', 'derivative', 'killer'],
     ['CALC-19', 'integral', 'killer'],
@@ -620,7 +687,13 @@ const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고
     ['CALC-27', 'integral', 'killer'],
     ['CALC-28', 'integral', 'killer'],
     ['CALC-29', 'integral', 'killer'],
-    ['CALC-30', 'integral', 'killer']
+    ['CALC-30', 'integral', 'killer'],
+    ['CALC-31', 'integral', 'killer'],
+    ['CALC-32', 'derivative', 'killer'],
+    ['CALC-33', 'integral', 'killer'],
+    ['CALC-34', 'integral', 'killer'],
+    ['CALC-35', 'derivative', 'killer'],
+    ['CALC-36', 'integral', 'killer']
   ]);
 }
 

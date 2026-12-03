@@ -657,9 +657,88 @@ window.JPKillerFigures = (function () {
     });
   }
 
+  function u20(host) {
+    const H = (t) => 6 + t ** 3 / 3 - t;
+    return formulaBoard(host, { xmin: -3.3, xmax: 3.3, ymin: -1, ymax: 13 }, [1, 1], (b) => {
+      b.curve((t) => Math.abs(t) <= 3 ? H(t) : NaN, CURVE, 3);
+      b.hline(6, HOT, [6, 4]);
+      [-Math.sqrt(3), 0, Math.sqrt(3)].forEach((t, i) => {
+        b.dot(t, 6, HOT);
+        b.text(t, i === 1 ? 4.7 : 7.4, ['−√3', '0', '√3'][i], HOT);
+      });
+      b.dot(-3, 0, COOL);
+    });
+  }
+  function u21(host) {
+    const g = (t) => t ** 3 - 12 * t;
+    return formulaBoard(host, { xmin: -5, xmax: 5, ymin: -27, ymax: 27 }, [1, 8], (b) => {
+      b.curve(g, CURVE, 3);
+      b.hline(16, COOL, [6, 4]);
+      b.hline(-16, HOT, [6, 4]);
+      [-4, -2, 2, 4].forEach((t, i) => {
+        b.dot(t, g(t), i === 0 || i === 2 ? HOT : COOL);
+        b.text(t, g(t) + 4, ['a', 'p', 'q', 'b'][i], i === 0 || i === 2 ? HOT : COOL);
+      });
+      [[-4, -2], [-2, 2], [2, 4]].forEach(([a, c], i) => {
+        b.line(a + .08, -22.5, c - .08, -22.5, i === 1 ? HOT : COOL, [], 2);
+        b.text((a + c) / 2, -25, String(i === 1 ? 2 : 1), INK);
+      });
+    });
+  }
+  function u22(host) {
+    const f = (x) => (x - 6) ** 3 - 12 * (x - 6) + 14;
+    return formulaBoard(host, { xmin: 2.1, xmax: 10.6, ymin: -10, ymax: 40 }, [1, 5], (b) => {
+      b.curve(f, '#9aa3af', 1.5);
+      b.curve((x) => x >= 3 && x <= 10 ? f(x) : NaN, CURVE, 3);
+      b.hline(23, HOT, [6, 4]); b.hline(30, COOL, [5, 5]);
+      b.vline(3, '#9aa3af', [4, 6]);
+      [3, 4, 8, 10].forEach((x) => b.dot(x, f(x), x === 3 ? HOT : COOL));
+      b.text(3.04, 18, '(3, 23)', HOT);
+      b.text(4.35, 34, '극댓값 30', COOL);
+    });
+  }
+
+  function u23(host) {
+    const g = (x) => 2 * x * (x - 2) * (x - 5);
+    return formulaBoard(host, { xmin: -.38, xmax: 5.42, ymin: -20, ymax: 14 }, [1, 5], (b) => {
+      b.shade(g, 0, 2);
+      b.shade(g, 2, 5, 'rgba(220,38,38,.24)');
+      b.curve(g, CURVE, 3);
+      [0, 2, 5].forEach((x) => b.dot(x, 0, COOL));
+      [1, 3.5].forEach((x) => b.dot(x, g(x), HOT));
+      b.text(1.07, 10.4, 'g(1)=8', COOL);
+      b.text(3.5, -18.1, 'g(3.5)=−15.75', HOT);
+    });
+  }
+  function u24(host) {
+    const h = (x) => 2 * (x - 1) * (x - 5) * (x - 7);
+    return formulaBoard(host, { xmin: .38, xmax: 7.57, ymin: -31, ymax: 45 }, [1, 10], (b) => {
+      b.curve(h, CURVE, 3);
+      b.through(5, 0, -16, HOT, [6, 4]);
+      [1, 7].forEach((x) => b.dot(x, 0, COOL));
+      [3, 5].forEach((x) => b.dot(x, h(x), HOT));
+      b.text(3.24, 38, 's=3', HOT);
+      b.text(5.02, 8, 'r=5', HOT);
+    });
+  }
+  function u25(host) {
+    const g = (x) => (x - 2) ** 2 * (x - 5);
+    return formulaBoard(host, { xmin: -.3, xmax: 5.62, ymin: -27, ymax: 12 }, [1, 5], (b) => {
+      b.curve(g, CURVE, 3);
+      b.vline(4, '#9aa3af', [4, 6]);
+      [0, 2, 4, 5].forEach((x) => b.dot(x, g(x), x === 5 ? HOT : COOL));
+      b.through(5, 0, 9, HOT, [5, 4]);
+      b.text(.32, -22, 'g(0)=−20', COOL, 'left');
+      b.text(2, 3, 'p=2', COOL);
+      b.text(4, 3, 'q=4', COOL);
+      b.text(5, 6, 'b=5', HOT);
+    });
+  }
+
   const FIGURES = {
     k01, k02, k03, k04, k05, s01, s02, s03, s04, t01, t02,
-    u01, u02, u03, u04, u05, u06, u07, u08, u09, u10, u11, u12, u13, u14, u15, u16, u17, u18, u19
+    u01, u02, u03, u04, u05, u06, u07, u08, u09, u10, u11, u12, u13, u14, u15, u16, u17, u18, u19, u20, u21, u22,
+    u23, u24, u25
   };
   const CAPTION = {
     k01: 't 를 밀어 보세요. 현이 회전하면서 평행한 접선이 구간 안팎을 드나듭니다 — 개수가 바뀌는 것은 접점이 끝을 지날 때뿐입니다.',
@@ -691,7 +770,13 @@ window.JPKillerFigures = (function () {
     u16: '두 직선에서 포물선을 뺀 높이 차를 그렸습니다. 대칭축은 같고, 청록색 영역의 폭은 보라색 영역 폭의 2/3입니다.',
     u17: '가운데 근이 4라면 양쪽 영역은 가운데 근을 중심으로 점대칭이고 넓이는 각각 64입니다.',
     u18: '접선을 뺀 차함수입니다. x축과 곡선 사이의 넓이가 108이고, 붉은 점이 나타내는 높이 차이가 원래 두 평행 접선의 높이 차이입니다.',
-    u19: '포물선에서 직선을 뺀 차함수입니다. 세 구간의 폭은 모두 6이고, 두 교점 사이만 x축 아래에 있습니다. 실제 넓이 180:36:180은 5:1:5입니다.'
+    u19: '포물선에서 직선을 뺀 차함수입니다. 세 구간의 폭은 모두 6이고, 두 교점 사이만 x축 아래에 있습니다. 실제 넓이 180:36:180은 5:1:5입니다.',
+    u20: '대칭축을 원점으로 옮긴 좌표에서, 왼쪽 끝 −3부터 t까지의 누적 적분을 그렸습니다. 수평선 높이 6과 만나는 세 점이 0을 놓을 수 있는 세 위치입니다.',
+    u21: '기울기 14를 뺀 뒤, 두 폭 후보 중 h=2인 경우를 그렸습니다. a와 q는 아래 수평선에, p와 b는 위 수평선에 있습니다. 두 경우 모두 가로 간격 비는 1:2:1입니다.',
+    u22: '보라색 곡선은 [3,10]에 남은 부분입니다. 높이 23에서는 왼쪽 끝점을 포함해 세 곳에서 만나지만, 높이 30에서는 극대점에 닿으면서 교점이 하나 줄어듭니다.',
+    u23: '세 점을 지나는 직선을 빼면 가로축과 0, 2, 5에서 만납니다. 두 붉은 점은 부호가 다른 두 적분구간의 가운데입니다.',
+    u24: '수평선 y=f(1)을 뺀 그래프입니다. x=5인 점의 접선(붉은 점선)은 x=3에서 곡선과 다시 만납니다.',
+    u25: '직선 y=5x+2를 뺀 차함수의 그래프입니다. x=2에서는 x축에 접하고 x=5에서는 가로지릅니다. 붉은 접선의 기울기 9에 뺀 직선의 기울기 5를 더해야 합니다.'
   };
 
   return {
