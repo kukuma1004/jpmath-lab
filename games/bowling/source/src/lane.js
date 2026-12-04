@@ -525,21 +525,17 @@ class AimGuide {
     });
     this.ribbon = new THREE.Mesh(geometry, material(PALE_MINT, 0.89));
     this.ribbon.frustumCulled = false;
-    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.073, 0.088, 28), material(PALE_MINT, 0.85));
-    this.ring.rotation.x = -Math.PI / 2;
     this.start = new THREE.Mesh(new THREE.RingGeometry(0.135, 0.142, 32), material(PALE_MINT, 0.75));
     this.start.rotation.x = -Math.PI / 2;
-    scene.add(this.ribbon, this.ring, this.start);
+    scene.add(this.ribbon, this.start);
   }
 
   draw(points, color, start) {
     const active = (points?.length ?? 0) > 1;
     this.ribbon.visible = active;
-    this.ring.visible = active;
     this.start.visible = active && Boolean(start);
     if (!active) return;
     this.ribbon.material.color.setHex(color);
-    this.ring.material.color.setHex(color);
     this.start.material.color.setHex(color);
     if (start) this.start.position.set(start[0], 0.017, sceneZ(start[2]));
 
@@ -558,8 +554,9 @@ class AimGuide {
       const gap = Math.min(0.075 / length, 0.22);
       const x2 = x1 + dx * (1 - gap);
       const z2 = startZ + dz * (1 - gap);
-      const nx = dz * 0.013 / length;
-      const nz = -dx * 0.013 / length;
+      const width = 0.013 * (1 - 0.72 * index / points.length);
+      const nx = dz * width / length;
+      const nz = -dx * width / length;
       this.segment[0] = x1 + nx;
       this.segment[1] = 0.014;
       this.segment[2] = startZ + nz;
@@ -579,9 +576,6 @@ class AimGuide {
     }
     this.ribbon.geometry.setDrawRange(0, used);
     this.ribbon.geometry.attributes.position.needsUpdate = true;
-    const last = points[points.length - 1];
-    this.ring.visible = Math.abs(last.x) < 0.56;
-    this.ring.position.set(last.x, 0.013, sceneZ(last.z));
   }
 }
 

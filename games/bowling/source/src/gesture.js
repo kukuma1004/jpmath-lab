@@ -1,11 +1,12 @@
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
-function releaseSpeed(samples, y, time) {
+function releaseMotion(samples, x, y, time) {
   while (samples.length > 1 && samples[0].time < time - 86) samples.shift();
   const first = samples[0];
-  const speed = (first.y - y) / Math.max(26, time - first.time);
-  if (samples.at(-1).time !== time) samples.push({ y, time });
-  return clamp(speed, 0, 1);
+  const forward = first.y - y;
+  const speed = clamp(forward / Math.max(26, time - first.time), 0, 1);
+  if (samples.at(-1).time !== time) samples.push({ x, y, time });
+  return { speed, direction: (x - first.x) / Math.max(18, forward) };
 }
 
 export function ballGesture(button, { canPlay, read, update, unlockSound, release }) {
@@ -50,7 +51,7 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
       const x = event.clientX, y = event.clientY;
       const touch = event.pointerType === 'touch';
       grip = { id: event.pointerId, x, y, originX: x, originY: y,
-        stroke: false, before, distance: 0, samples: [{ y, time: event.timeStamp }],
+        stroke: false, before, distance: 0, samples: [{ x, y, time: event.timeStamp }],
         throwDistance: touch
           ? clamp(Math.min(window.innerWidth * 0.14, window.innerHeight * 0.12), 44, 66)
           : clamp(window.innerHeight * 0.135, 44, 104),
@@ -86,14 +87,17 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     if (!grip.stroke && Math.abs(dy) <= 7 && Math.abs(dx) >= 3 && Math.abs(dx) > Math.abs(dy) * 1.7) {
       next.hook = clamp(next.hook + dx / grip.twistDistance, -1, 1);
       grip.originX = x;
-      grip.samples = [{ y: grip.y, time: event.timeStamp }];
+      grip.samples = [{ x, y, time: event.timeStamp }];
     } else if (grip.stroke || dy > 7) {
       grip.stroke = true;
       grip.distance = Math.max(0, dy);
       const distance = Math.sqrt(clamp(grip.distance / grip.throwDistance, 0, 1));
-      const speed = releaseSpeed(grip.samples, y, event.timeStamp);
-      next.aim = clamp(grip.before.aim + dx / Math.max(32, dy) * 1.25, -0.82, 0.82);
+      const { speed, direction } = releaseMotion(grip.samples, x, y, event.timeStamp);
+      const strokeDirection = dx / Math.max(32, dy);
+      const releaseDirection = clamp(direction - strokeDirection, -0.24, 0.24);
+      next.aim = clamp(grip.before.aim + (strokeDirection + releaseDirection * speed * 0.33) * 1.25, -0.82, 0.82);
       next.power = clamp(0.29 + distance * 0.45 + speed * 0.32, 0.2, 1);
+      next.loft = clamp(0.12 + speed * 0.8, 0, 1);
     }
     grip.x = x; grip.y = y;
     present(next, true, grip.stroke ? (next.power - 0.2) / 0.8 : 0);
@@ -106,7 +110,7 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     if (event.pointerId === twist?.id) {
       twist = null;
       grip.originX = grip.x; grip.originY = grip.y;
-      grip.samples = [{ y: grip.y, time: event.timeStamp }];
+      grip.samples = [{ x: grip.x, y: grip.y, time: event.timeStamp }];
       return;
     }
     if (event.pointerId === grip.id) finish(!twist && grip.distance >= Math.max(14, grip.throwDistance * 0.16));

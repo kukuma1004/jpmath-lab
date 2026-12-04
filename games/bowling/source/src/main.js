@@ -3,13 +3,13 @@ import './gesture.css';
 import { ballGesture } from './gesture.js';
 import { LaneScene } from './lane.js';
 import { FULL_RACK, countPins, createMatch, currentSeat, recordDelivery, scorecard, totalScore } from './rules.js';
-import { FRAME_RATE, aimGuide, physicsReady, restingView, simulateDelivery } from './physics.js';
+import { FRAME_RATE, aimGuide, physicsReady, releaseHeight, restingView, simulateDelivery } from './physics.js';
 
 const $ = id => document.getElementById(id);
 const buttons = selector => Array.from(document.querySelectorAll(selector));
 const shell = document.querySelector('.shell');
-const sessionKey = 'jp-lane-21-invite';
-const defaultIntent = { x: 0, aim: 0, hook: 0, power: 0.78 };
+const sessionKey = 'jp-lane-21-invite-v2';
+const defaultIntent = { x: 0, aim: 0, hook: 0, power: 0.78, loft: 0.28 };
 const seatNames = ['A팀 1번', 'B팀 1번', 'A팀 2번', 'B팀 2번'];
 
 
@@ -173,8 +173,8 @@ function aimChanged() {
   preview = restingView(match?.standing ?? FULL_RACK, intent.x);
   if (held) {
     const halfYaw = intent.hook * 1.55;
-    const halfRoll = -strength * 0.7;
-    preview.ball[1] += 0.04;
+    const halfRoll = -strength * 0.3;
+    preview.ball[1] = releaseHeight(intent.loft);
     preview.ball[2] -= strength * 0.14;
     preview.ball.splice(3, 4, Math.sin(halfRoll) * Math.cos(halfYaw),
       Math.cos(halfRoll) * Math.sin(halfYaw), -Math.sin(halfRoll) * Math.sin(halfYaw),
@@ -242,16 +242,10 @@ function animateDelivery(input, standingBefore, packet) {
   requestPending = false;
   gesture.cancel();
   const replay = simulateDelivery(standingBefore, input);
-  const wristAngle = input.hook * 1.55;
-  const approachRate = 0.94 + 0.38 * input.power;
   const replayDuration = replay.frames.length / FRAME_RATE * 1000;
-  const impactTime = replay.impactFrame < 0 ? replayDuration : replay.impactFrame / FRAME_RATE * 1000;
-  shot = { replay, packet, team: match.side, start: performance.now(), hit: false, banner: false,
-    power: input.power, approachRate, impactTime, approachDuration: impactTime / approachRate,
-    duration: replayDuration - impactTime + impactTime / approachRate,
-    wristSin: Math.sin(wristAngle), wristCos: Math.cos(wristAngle) };
+  shot = { replay, packet, team: match.side, start: performance.now(), landed: false,
+    hit: false, banner: false, power: input.power, duration: replayDuration };
   $('shot-banner').hidden = true;
-  playSound('roll', input.power);
   render();
 }
 
@@ -285,23 +279,18 @@ function tick(now) {
   lastFrame = now;
   const currentShot = shot;
   if (currentShot) {
-    const { replay, start, team, approachRate, approachDuration, impactTime, duration } = currentShot;
+    const { replay, start, team, duration } = currentShot;
     const elapsed = Math.max(0, now - start);
-    const replayTime = elapsed < approachDuration ? elapsed * approachRate : impactTime + elapsed - approachDuration;
-    const index = Math.min(replay.frames.length - 1, Math.floor(replayTime * FRAME_RATE / 1000));
+    const index = Math.min(replay.frames.length - 1, Math.floor(elapsed * FRAME_RATE / 1000));
+    if (!currentShot.landed && replay.landingFrame >= 0 && index >= replay.landingFrame) {
+      currentShot.landed = true;
+      playSound('roll', currentShot.power);
+    }
     if (!currentShot.hit && replay.impactFrame >= 0 && index >= replay.impactFrame) {
       currentShot.hit = true;
       playSound('pins', currentShot.power);
     }
-    const frame = replay.frames[index];
-    const { wristSin: sin, wristCos: cos } = currentShot;
-    let ball = frame.ball;
-    if (ball && sin) {
-      // Keep the wrist rotation visible across release while preserving the physical replay.
-      const [x, y, z, qx, qy, qz, qw] = ball;
-      ball = [x, y, z, qx * cos - qz * sin, qy * cos + qw * sin, qz * cos + qx * sin, qw * cos - qy * sin];
-    }
-    scene?.draw({ ...frame, ball, guide: null, rolling: true, impact: currentShot.hit, team }, dt);
+    scene?.draw({ ...replay.frames[index], guide: null, rolling: true, impact: currentShot.hit, team }, dt);
     if (!currentShot.banner && elapsed >= duration) revealDelivery(currentShot);
     if (elapsed >= duration + 650) {
       shot = null;
@@ -372,7 +361,7 @@ function processPacket(packet) {
 
 function roomSocketUrl() {
   if (import.meta.env.VITE_BOWLING_ROOM_URL) return new URL(import.meta.env.VITE_BOWLING_ROOM_URL);
-  const url = new URL('/ws', location.href);
+  const url = new URL('/ws-v2', location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return url;
 }
@@ -386,7 +375,10 @@ async function wakeRoomServer(socketUrl, signal) {
       const response = await fetch(health, {
         cache: 'no-store', signal: AbortSignal.any([signal, AbortSignal.timeout(9000)]),
       });
-      if (response.ok && (await response.json()).ready === true) return true;
+      if (response.ok) {
+        const { ready, deliveryModel } = await response.json();
+        if (ready === true && deliveryModel === 2) return true;
+      }
     } catch { /* The free hosting service can still be waking. */ }
     if (!signal.aborted) await new Promise(resolve => setTimeout(resolve, 1800));
   }

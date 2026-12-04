@@ -10,6 +10,9 @@ const STEP = 1 / 120;
 const GUTTER_EDGE = 0.567;
 const GUTTER_DEPTH = 0.218;
 const HANDOFF_Z = -17.47;
+const BALL_MASS = 5.44;
+const GRAVITY = 9.81;
+const RELEASE_Z = -0.12;
 const IDENTITY = [0, 0, 0, 1];
 const SPACING = 0.305;
 
@@ -33,13 +36,19 @@ const hull = new Float32Array(PIN_PROFILE.flatMap(([y, radius]) =>
 ));
 
 export function sanitizeIntent(intent) {
-  if (!intent) return null;
-  const { x, aim, hook, power } = intent;
-  return Number.isFinite(x) && Math.abs(x) <= 0.48
+  if (!intent || typeof intent !== 'object' || Array.isArray(intent)) return null;
+  const { x, aim, hook, power, loft } = intent;
+  const valid = Number.isFinite(x) && Math.abs(x) <= 0.48
     && Number.isFinite(aim) && Math.abs(aim) <= 0.82
     && Number.isFinite(hook) && Math.abs(hook) <= 1
     && Number.isFinite(power) && power >= 0.2 && power <= 1
-    ? { x, aim, hook, power } : null;
+    && (loft === undefined || (Number.isFinite(loft) && loft >= 0 && loft <= 1));
+  if (!valid) return null;
+  return loft === undefined ? { x, aim, hook, power } : { x, aim, hook, power, loft };
+}
+
+export function releaseHeight(loft) {
+  return BALL_RADIUS + 0.028 + 0.115 * loft;
 }
 
 function positionAt(intent, z) {
@@ -50,6 +59,14 @@ function positionAt(intent, z) {
 
 export function aimGuide(intent) {
   const guide = [];
+  if (intent.loft !== undefined) {
+    const slope = (intent.aim - intent.x) / (RELEASE_Z - HEAD_PIN_Z);
+    for (let i = 0; i <= 11; i++) {
+      const distance = i * 0.44;
+      guide.push({ x: intent.x + slope * distance, z: RELEASE_Z - distance });
+    }
+    return guide;
+  }
   for (let i = 0; i <= 60; i++) {
     const z = i * HEAD_PIN_Z / 60;
     const x = positionAt(intent, z);
@@ -79,53 +96,109 @@ function stood(body, p) {
   return y > 0.14 && up > 0.85 && Math.abs(x) < GUTTER_EDGE && z > -19.38;
 }
 
+function setRelease(ball, intent, speed) {
+  const slope = (intent.aim - intent.x) / (RELEASE_Z - HEAD_PIN_Z);
+  const revs = speed * (0.46 + 0.14 * intent.power) / BALL_RADIUS;
+  const wrist = intent.hook * 1.55;
+  ball.setRotation({ x: 0, y: Math.sin(wrist), z: 0, w: Math.cos(wrist) }, true);
+  ball.setLinvel({ x: speed * slope, y: -0.32 + 0.62 * intent.loft, z: -speed }, true);
+  ball.setAngvel({ x: -revs, y: 7 * intent.hook, z: -revs * slope - 19 * intent.hook }, true);
+}
+
+function laneTraction(ball, position) {
+  const velocity = ball.linvel();
+  const angular = ball.angvel();
+  const slipX = velocity.x + angular.z * BALL_RADIUS;
+  const slipZ = velocity.z - angular.x * BALL_RADIUS;
+  const slip = Math.hypot(slipX, slipZ);
+  if (slip < 1e-5) return;
+
+  // Grip builds as the oil tapers off. Contact friction trades slip for spin.
+  const dry = Math.max(0, Math.min(1, (-position.z - 9) / 5));
+  const friction = 0.014 + 0.23 * dry * dry * (3 - 2 * dry);
+  const effectiveMass = BALL_MASS / 3.5; // Solid sphere, I = 2mR²/5.
+  const impulse = Math.min(effectiveMass * slip, friction * BALL_MASS * GRAVITY * STEP) / slip;
+  ball.applyImpulseAtPoint({ x: -slipX * impulse, y: 0, z: -slipZ * impulse },
+    { x: position.x, y: position.y - BALL_RADIUS, z: position.z }, true);
+}
+
 export function simulateDelivery(mask, rawIntent) {
   const intent = sanitizeIntent(rawIntent);
   if (!Number.isInteger(mask) || mask < 0 || mask > FULL_RACK || !intent) {
     throw new RangeError('Invalid bowling simulation');
   }
-  const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const physicalRelease = intent.loft !== undefined;
+  const world = new RAPIER.World({ x: 0, y: -GRAVITY, z: 0 });
   world.timestep = STEP;
   world.numSolverIterations = 8;
-  const floor = (halfWidth, x, y) => world.createCollider(RAPIER.ColliderDesc
-    .cuboid(halfWidth, 0.10, 10.2).setTranslation(x, y - 0.1, -9.25)
-    .setFriction(0.38).setRestitution(0.09).setCollisionGroups(0x0001ffff));
+  const floor = (halfWidth, x, y) => {
+    const surface = RAPIER.ColliderDesc.cuboid(halfWidth, 0.10, 10.2).setTranslation(x, y - 0.1, -9.25)
+      .setFriction(physicalRelease ? 0.47 : 0.38).setRestitution(0.09)
+      .setCollisionGroups(physicalRelease ? 0x00010004 : 0x0001ffff);
+    world.createCollider(surface);
+    if (physicalRelease) {
+      world.createCollider(surface.setFriction(0).setFrictionCombineRule(RAPIER.CoefficientCombineRule.Min)
+        .setRestitution(0).setCollisionGroups(0x00010002));
+    }
+  };
   floor(0.55, 0, 0);
   floor(0.19, -0.74, -GUTTER_DEPTH);
   floor(0.19, 0.74, -GUTTER_DEPTH);
+  if (physicalRelease) {
+    for (const side of [-1, 1]) {
+      world.createCollider(RAPIER.ColliderDesc.cuboid(0.05, 0.115, 10.2)
+        .setTranslation(side * 0.94, -0.10, -9.25).setCollisionGroups(0x00010002));
+    }
+  }
 
   const pins = RACK.map(([x, y, z], index) => {
     if (!(mask & (1 << index))) return null;
     const pin = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
-      .setTranslation(x, y, z).setLinearDamping(0.15).setAngularDamping(0.18));
+      .setTranslation(x, y, z).setLinearDamping(physicalRelease ? 0.22 : 0.15)
+      .setAngularDamping(physicalRelease ? 0.27 : 0.18));
     world.createCollider(RAPIER.ColliderDesc.convexHull(hull)
-      .setMass(1.53).setRestitution(0.36).setFriction(0.33).setCollisionGroups(0x0004ffff), pin);
+      .setMass(physicalRelease ? 1.58 : 1.53).setRestitution(physicalRelease ? 0.20 : 0.36).setFriction(0.33)
+      .setCollisionGroups(0x0004ffff), pin);
     return pin;
   });
 
-  const ball = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
-    .setTranslation(intent.x, BALL_RADIUS + 0.001, 0).setCcdEnabled(true).setCanSleep(false));
+  const ball = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(intent.x,
+    physicalRelease ? releaseHeight(intent.loft) : BALL_RADIUS + 0.001, physicalRelease ? RELEASE_Z : 0)
+    .setCcdEnabled(true).setCanSleep(false));
   const collider = world.createCollider(RAPIER.ColliderDesc.ball(BALL_RADIUS)
-    .setMass(6.35).setFriction(0.20).setRestitution(0.22).setCollisionGroups(0x0002ffff), ball);
+    .setMass(physicalRelease ? BALL_MASS : 6.35).setFriction(0.20).setRestitution(0.22)
+    .setCollisionGroups(0x0002ffff), ball);
 
-  const speed = 5.55 + intent.power * 7.45;
+  const speed = physicalRelease ? 3.8 + intent.power * 6.25 : 5.55 + intent.power * 7.45;
+  if (physicalRelease) setRelease(ball, intent, speed);
   const frames = [];
-  const maxTicks = Math.ceil((19 / speed + 1.16) / STEP);
+  const maxTicks = Math.ceil((19 / (physicalRelease ? speed * 0.83 : speed) + 1.16) / STEP);
   let gutter = false;
+  let landingFrame = -1;
   let impactFrame = -1;
   try {
     for (let tick = 0; tick <= maxTicks; tick++) {
       if (tick % 2 === 0) {
         const ballPose = pose(ball);
         const pinPoses = pins.map(pin => pin ? pose(pin) : null);
-        if (impactFrame < 0 && ballPose[2] < -17.65 && pinPoses.some((p, i) =>
+        if (!gutter && impactFrame < 0 && ballPose[2] < -17.65 && pinPoses.some((p, i) =>
           p && (Math.abs(p[0] - RACK[i][0]) + Math.abs(p[2] - RACK[i][2]) > 0.012))) {
           impactFrame = frames.length;
         }
         frames.push({ ball: ballPose[1] > -0.9 ? ballPose : null, pins: pinPoses });
       }
       const position = ball.translation();
-      if (position.z > HANDOFF_Z || gutter) {
+      if (physicalRelease) {
+        if (!gutter && Math.abs(position.x) > GUTTER_EDGE && position.z > HANDOFF_Z) {
+          gutter = true;
+          collider.setCollisionGroups(0x00020001);
+        }
+        const floorY = gutter ? -GUTTER_DEPTH : 0;
+        if (position.y <= floorY + BALL_RADIUS + 0.002 && position.y > floorY) {
+          if (landingFrame < 0) landingFrame = Math.floor(tick / 2);
+          laneTraction(ball, position);
+        }
+      } else if (position.z > HANDOFF_Z || gutter) {
         const nextZ = position.z - speed * STEP;
         const pathX = positionAt(intent, nextZ);
         if (!gutter && Math.abs(pathX) > GUTTER_EDGE) {
@@ -141,7 +214,7 @@ export function simulateDelivery(mask, rawIntent) {
     }
     const standingAfter = gutter ? mask : pins.reduce((standing, pin, index) =>
       stood(pin, pin && pose(pin)) ? standing | (1 << index) : standing, 0);
-    return { standingAfter, frames, impactFrame, gutter };
+    return { standingAfter, frames, impactFrame, landingFrame, gutter };
   } finally {
     world.free();
   }

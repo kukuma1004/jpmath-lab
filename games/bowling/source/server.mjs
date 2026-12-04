@@ -6,7 +6,7 @@ import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocket, WebSocketServer } from 'ws';
 import { createMatch, currentSeat, recordDelivery } from './src/rules.js';
-import { physicsReady, simulateDelivery } from './src/physics.js';
+import { FRAME_RATE, physicsReady, sanitizeIntent, simulateDelivery } from './src/physics.js';
 
 const BASE_PATH = '/games/bowling';
 const DIST = fileURLToPath(new URL('./dist', import.meta.url));
@@ -68,7 +68,7 @@ async function serve(request, response) {
       'Cache-Control': 'no-store',
       'Vary': 'Origin',
     });
-    const status = { ready: true, commit: process.env.RENDER_GIT_COMMIT ?? null };
+    const status = { ready: true, deliveryModel: 2, commit: process.env.RENDER_GIT_COMMIT ?? null };
     response.end(request.method === 'HEAD' ? undefined : JSON.stringify(status));
     return;
   }
@@ -251,6 +251,7 @@ function openRoom(client, mode, frames) {
   }
   const room = {
     code: generateCode(),
+    physicalRelease: client.physicalRelease,
     host: 0,
     mode,
     frames,
@@ -267,6 +268,10 @@ function enterRoom(client, code, token, resume) {
   const room = typeof code === 'string' ? rooms.get(code.trim().toUpperCase()) : null;
   if (!room) {
     sendError(client.socket, '초대 코드에 해당하는 방이 없어요.');
+    return;
+  }
+  if (room.physicalRelease !== client.physicalRelease) {
+    sendError(client.socket, '방을 만든 플레이어와 같은 게임 버전에서 입장해 주세요.');
     return;
   }
   if (resume) {
@@ -315,16 +320,6 @@ function startMatch(client, restart) {
   updateRoom(room);
 }
 
-function readIntent(intent) {
-  if (!intent || typeof intent !== 'object' || Array.isArray(intent)) return null;
-  const { x, aim, hook, power } = intent;
-  const valid = Number.isFinite(x) && Math.abs(x) <= 0.48
-    && Number.isFinite(aim) && Math.abs(aim) <= 0.82
-    && Number.isFinite(hook) && Math.abs(hook) <= 1
-    && Number.isFinite(power) && power >= 0.2 && power <= 1;
-  return valid ? { x, aim, hook, power } : null;
-}
-
 function roll(client, { serial, intent }) {
   const { room, seat, socket } = client;
   const match = room.match;
@@ -340,16 +335,16 @@ function roll(client, { serial, intent }) {
     sendError(socket, '앞선 투구가 끝난 뒤에 던져 주세요.');
     return;
   }
-  const shot = readIntent(intent);
-  if (!shot) {
-    sendError(socket, '투구 위치, 방향, 회전 또는 파워 범위를 확인하세요.');
+  const shot = sanitizeIntent(intent);
+  if (!shot || (shot.loft !== undefined) !== room.physicalRelease) {
+    sendError(socket, '투구 입력을 확인하고 다시 던져 주세요.');
     return;
   }
   const standingBefore = match.standing;
-  const { standingAfter } = simulateDelivery(standingBefore, shot);
+  const { standingAfter, frames } = simulateDelivery(standingBefore, shot);
   const feedback = recordDelivery(match, standingAfter);
   room.touchedAt = Date.now();
-  room.readyAt = room.touchedAt + ROLL_LOCK_MS;
+  room.readyAt = room.touchedAt + (room.physicalRelease ? Math.ceil(frames.length / FRAME_RATE * 1000) : ROLL_LOCK_MS);
   broadcast(room, {
     type: 'roll',
     serial,
@@ -435,7 +430,8 @@ server.on('upgrade', (request, socket, head) => {
   function failUpgrade(code) {
     socket.end(`HTTP/1.1 ${code}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
   }
-  if (request.url !== '/ws') {
+  const physicalRelease = request.url === '/ws-v2';
+  if (!physicalRelease && request.url !== '/ws') {
     failUpgrade('404 Not Found');
     return;
   }
@@ -447,11 +443,11 @@ server.on('upgrade', (request, socket, head) => {
     failUpgrade('503 Service Unavailable');
     return;
   }
-  sockets.handleUpgrade(request, socket, head, (upgraded) => sockets.emit('connection', upgraded));
+  sockets.handleUpgrade(request, socket, head, (upgraded) => sockets.emit('connection', upgraded, physicalRelease));
 });
 
-sockets.on('connection', (socket) => {
-  const client = { socket, room: null, seat: -1, live: true, windowStart: Date.now(), messages: 0 };
+sockets.on('connection', (socket, physicalRelease) => {
+  const client = { socket, physicalRelease, room: null, seat: -1, live: true, windowStart: Date.now(), messages: 0 };
   clients.set(socket, client);
   socket.on('pong', () => { client.live = true; });
   socket.on('error', () => socket.terminate());

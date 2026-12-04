@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countPins, createMatch, currentSeat, FULL_RACK, recordDelivery, scorecard, totalScore } from '../src/rules.js';
-import { aimGuide, physicsReady, RACK, sanitizeIntent, simulateDelivery } from '../src/physics.js';
+import { aimGuide, BALL_RADIUS, physicsReady, RACK, sanitizeIntent, simulateDelivery } from '../src/physics.js';
 
 function drop(mask, count) {
   while (count--) mask &= mask - 1;
@@ -102,4 +102,42 @@ test('hook moves the guide and ball in both directions and inputs reject non-fin
   }
   assert.equal(sanitizeIntent({ ...input, hook: Infinity }), null);
   assert.equal(sanitizeIntent({ ...input, power: 0.19 }), null);
+});
+
+test('physical releases land under gravity and develop their hook late in either direction', async () => {
+  await physicsReady;
+  const input = { x: 0, aim: 0, hook: 0, power: 0.78, loft: 0 };
+  const low = simulateDelivery(FULL_RACK, input);
+  const high = simulateDelivery(FULL_RACK, { ...input, loft: 1 });
+  assert.ok(low.landingFrame > 0 && high.landingFrame > low.landingFrame);
+  assert.ok(high.frames[0].ball[1] > low.frames[0].ball[1] + 0.1);
+  assert.ok(Math.abs(high.frames[high.landingFrame].ball[1] - BALL_RADIUS) < 0.02);
+  for (const side of [-1, 1]) {
+    const spun = { ...input, hook: side * 0.45, loft: 0.35 };
+    const slow = simulateDelivery(FULL_RACK, spun);
+    const fast = simulateDelivery(FULL_RACK, { ...spun, power: 1 });
+    const boardAt = (replay, distance) => replay.frames.find(frame => frame.ball?.[2] <= -distance).ball[0];
+    assert.ok(Math.abs(boardAt(slow, 5)) < 0.01);
+    assert.ok(side * (boardAt(slow, 17) - boardAt(slow, 12)) > 0.1);
+    assert.ok(side * boardAt(slow, 17) > side * boardAt(fast, 17));
+    assert.ok(fast.impactFrame < slow.impactFrame);
+    assert.deepEqual(aimGuide(spun), aimGuide({ ...spun, hook: 0 }));
+    assert.ok(aimGuide(spun).at(-1).z > -6);
+  }
+  assert.equal(sanitizeIntent({ ...input, loft: null }), null);
+  assert.equal(sanitizeIntent({ ...input, loft: 1.01 }), null);
+});
+
+test('physical releases reward pocket accuracy, still clear a corner spare and keep gutters scoreless', async () => {
+  await physicsReady;
+  const input = { x: 0, aim: -0.13, hook: 0.45, power: 0.78, loft: 0.35 };
+  const pocket = simulateDelivery(FULL_RACK, input);
+  assert.equal(pocket.standingAfter, 0);
+  assert.deepEqual(simulateDelivery(FULL_RACK, input), pocket);
+  assert.notEqual(simulateDelivery(FULL_RACK, { ...input, aim: 0, hook: 0, power: 1 }).standingAfter, 0);
+  assert.equal(simulateDelivery(1 << 9, { ...input, aim: RACK[9][0], hook: 0 }).standingAfter, 0);
+  const gutter = simulateDelivery(FULL_RACK, { ...input, aim: 0.8, hook: 0 });
+  assert.equal(gutter.gutter, true);
+  assert.equal(gutter.standingAfter, FULL_RACK);
+  assert.equal(gutter.impactFrame, -1);
 });

@@ -254,6 +254,7 @@ try {
     assert.equal(host.outbound.length, 1);
     assert.ok(host.outbound[0].hook * Math.sign(twist) >= 0.3, 'the room receives the same hook direction as the wrist twist');
     assert.ok(host.outbound[0].power >= 0.65, 'a short forward flick produces a strong delivery');
+    assert.ok(host.outbound[0].loft > 0 && host.outbound[0].loft <= 1, 'the room receives the release loft');
     const marks = await Promise.all(clients.map(client => client.page.locator('#shot-banner').textContent()));
     assert.ok(marks.every(mark => mark === marks[0]));
     const resumed = clients.at(-1).page;
