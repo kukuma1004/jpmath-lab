@@ -415,7 +415,10 @@ async function openInvite(action) {
   const connection = new WebSocket(url);
   socket = connection;
   connection.addEventListener('open', () => {
-    if (socket === connection && actionOnOpen) send(actionOnOpen);
+    if (socket === connection && actionOnOpen) {
+      notice();
+      send(actionOnOpen);
+    }
   });
   connection.addEventListener('message', event => {
     if (socket === connection) processPacket(JSON.parse(event.data));
