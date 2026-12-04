@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countPins, createMatch, currentSeat, FULL_RACK, recordDelivery, scorecard, totalScore } from '../src/rules.js';
 import { aimGuide, BALL_RADIUS, physicsReady, RACK, sanitizeIntent, simulateDelivery } from '../src/physics.js';
+import { CameraSwing } from '../src/camera-swing.js';
+import { measureStroke } from '../src/stroke.js';
 
 function drop(mask, count) {
   while (count--) mask &= mask - 1;
@@ -140,4 +142,41 @@ test('physical releases reward pocket accuracy, still clear a corner spare and k
   assert.equal(gutter.gutter, true);
   assert.equal(gutter.standingAfter, FULL_RACK);
   assert.equal(gutter.impactFrame, -1);
+});
+
+test('a one-stroke flick distinguishes a curved ending from diagonal aim', () => {
+  const points = (dx, curve) => Array.from({ length: 11 }, (_, i) => {
+    const t = i / 10;
+    return { x: dx * t + curve * Math.max(0, t * 2 - 1) ** 2, y: -65 * t, time: i * 14 };
+  });
+  const diagonal = measureStroke(points(26, 0), 55);
+  assert.equal(diagonal.hook, 0);
+  assert.ok(diagonal.aim > 0.4);
+  assert.equal(measureStroke([{ x: -16, y: 0, time: -40 }, ...points(0, 0)], 55).hook, 0);
+  for (const side of [-1, 1]) {
+    const curve = measureStroke(points(0, side * 15), 55);
+    assert.ok(side * curve.hook > 0.5);
+    assert.ok(Math.abs(curve.aim) < 0.05);
+  }
+  const flick = points(0, 14);
+  assert.ok(measureStroke(flick, 55, 300).power < measureStroke(flick, 55).power);
+});
+
+test('camera motion waits for a low hand, sends one swing, and resets after tracking loss', () => {
+  const track = new CameraSwing();
+  const move = (x, y, time) => track.track({ x, y, time, size: 0.13 }, time);
+  assert.equal(move(0.5, 0.70, 0).phase, 'seek');
+  assert.equal(move(0.5, 0.70, 80).phase, 'seek');
+  assert.equal(move(0.5, 0.70, 140).phase, 'ready');
+  assert.equal(move(0.5, 0.65, 185).released, false);
+  assert.equal(move(0.5, 0.60, 230).released, false);
+  assert.equal(move(0.51, 0.565, 275).released, false);
+  const shot = move(0.55, 0.51, 320);
+  assert.equal(shot.released, true);
+  assert.ok(shot.stroke.hook > 0.3);
+  assert.equal(move(0.56, 0.48, 365).released, undefined);
+  assert.equal(move(0.5, 0.70, 600).phase, 'seek');
+  assert.equal(move(0.5, 0.70, 740).phase, 'ready');
+  assert.equal(track.track(null, 950).phase, 'seek');
+  assert.equal(move(0.5, 0.52, 970).released, undefined);
 });

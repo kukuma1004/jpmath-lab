@@ -1,6 +1,7 @@
 import './styles.css';
 import './gesture.css';
 import { ballGesture } from './gesture.js';
+import { cameraControl } from './camera.js';
 import { LaneScene } from './lane.js';
 import { FULL_RACK, countPins, createMatch, currentSeat, recordDelivery, scorecard, totalScore } from './rules.js';
 import { FRAME_RATE, aimGuide, physicsReady, releaseHeight, restingView, simulateDelivery } from './physics.js';
@@ -135,7 +136,6 @@ function renderGame() {
     : room && (!connectedToRoom() || !room.seats.every(Boolean)) ? '참가자의 연결을 기다리는 중'
     : room && !isMine ? seatName(match.mode, seat) + '의 투구를 기다리는 중'
     : held ? '공을 잡았습니다.' : '투구 준비';
-  $('ball-grab').disabled = !mayPlay();
   renderScore();
   if (match.winner !== null) {
     const [a, b] = match.cards.map(card => totalScore(card, match.limit));
@@ -157,7 +157,12 @@ function render() {
   $('scores').hidden = !match;
   $('match-hud').hidden = !match;
   $('exit').hidden = !match && !room;
-  $('ball-grab').hidden = !mayPlay();
+  $('camera-toggle').hidden = !match || Boolean(finished);
+  if (!match || finished) {
+    camera.stop();
+    $('camera-panel').hidden = true;
+  }
+  syncInputMode();
   if (room && !match) renderLobby();
   else if (match) renderGame();
   else renderSetup();
@@ -167,6 +172,11 @@ function resetAim() {
   $('ball-grab').dataset.spin = 'none';
   intent = { ...defaultIntent };
   aimChanged();
+}
+
+function syncInputMode() {
+  const manual = mayPlay() && !camera.active;
+  $('ball-grab').hidden = $('ball-grab').disabled = !manual;
 }
 
 function aimChanged() {
@@ -303,7 +313,7 @@ function tick(now) {
     scene?.draw({ ...preview, guide: !match || match.winner === null ? guide : null,
       interaction: { held, strength, spin: intent.hook }, rolling: false, impact: false, team: match?.side ?? 0 }, dt);
   }
-  if (mayPlay()) gesture.position(scene?.ballScreenPosition?.());
+  if (!$('ball-grab').hidden) gesture.position(scene?.ballScreenPosition?.());
   requestAnimationFrame(tick);
 }
 
@@ -523,19 +533,51 @@ $('mute').addEventListener('click', () => {
   $('mute').setAttribute('aria-pressed', muted);
   if (!muted) unlockSound();
 });
+function updateAim(next, grabbing, amount) {
+  intent = next;
+  held = grabbing;
+  strength = amount;
+  aimChanged();
+}
+
 const gesture = ballGesture($('ball-grab'), {
-  canPlay: mayPlay,
+  canPlay: () => mayPlay() && !camera.active,
   read: () => ({ ...intent }),
   update(next, grabbing, amount, label) {
-    intent = next;
-    held = grabbing;
-    strength = amount;
-    aimChanged();
+    updateAim(next, grabbing, amount);
     $('turn-note').textContent = label;
   },
   unlockSound,
   release: throwBall,
 });
+const cameraButton = $('camera-toggle');
+const camera = cameraControl({
+  video: $('camera-video'), panel: $('camera-panel'), marker: $('camera-marker'),
+  status: $('camera-status'), toggle: cameraButton, canPlay: mayPlay,
+  onStroke({ aim, hook, power, loft }, released) {
+    updateAim({ x: 0, aim, hook, power, loft }, !released, (power - 0.2) / 0.8);
+    if (released) throwBall();
+  },
+  onCancel() {
+    if (held) {
+      held = false;
+      resetAim();
+    }
+  },
+  onChange: syncInputMode,
+});
+cameraButton.addEventListener('click', () => {
+  if (camera.active) camera.stop();
+  else {
+    gesture.cancel();
+    unlockSound();
+    void camera.start();
+  }
+});
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) camera.stop();
+});
+window.addEventListener('pagehide', () => camera.stop());
 
 try {
   scene = new LaneScene($('lane'));

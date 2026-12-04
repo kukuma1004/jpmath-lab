@@ -1,19 +1,9 @@
-const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-
-function releaseMotion(samples, x, y, time) {
-  while (samples.length > 1 && samples[0].time < time - 86) samples.shift();
-  const first = samples[0];
-  const forward = first.y - y;
-  const speed = clamp(forward / Math.max(26, time - first.time), 0, 1);
-  if (samples.at(-1).time !== time) samples.push({ x, y, time });
-  return { speed, direction: (x - first.x) / Math.max(18, forward) };
-}
+import { clamp, measureStroke } from './stroke.js';
 
 export function ballGesture(button, { canPlay, read, update, unlockSound, release }) {
   const stage = button.parentElement;
   const cue = button.querySelector('#spin-cue');
   let grip = null;
-  let twist = null;
 
   function present(next, held, amount = 0) {
     const spin = next.hook > 0.04 ? '오른쪽 회전' : next.hook < -0.04 ? '왼쪽 회전' : '직진';
@@ -21,7 +11,7 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     button.dataset.spin = next.hook > 0.04 ? 'right' : next.hook < -0.04 ? 'left' : 'none';
     button.style.setProperty('--spin-sweep', (Math.abs(next.hook) * 0.8) + 'turn');
     cue.textContent = spin === '직진' ? '↑ 밀기' : (next.hook > 0 ? '↻ ' : '↺ ') + spin;
-    update(next, held, amount, held ? spin + ' · 앞으로 밀어 놓으세요.' : '투구 준비');
+    update(next, held, amount, held ? (spin === '직진' ? '밀면서 끝을 휘면 훅이 걸려요.' : spin) : '투구 준비');
   }
 
   function dropCapture(id) {
@@ -31,93 +21,54 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
   function finish(shoot) {
     if (!grip) return;
     const hand = grip;
-    const second = twist?.id;
-    grip = twist = null;
+    grip = null;
     dropCapture(hand.id);
-    dropCapture(second);
     present(shoot ? read() : hand.before, false);
     if (shoot && canPlay()) release();
   }
 
-  const angle = (x, y) => Math.atan2(y - grip.y, x - grip.x);
   button.addEventListener('pointerdown', event => {
-    if (!canPlay() || event.button !== 0) return;
+    if (!canPlay() || grip || event.button !== 0) return;
     event.preventDefault();
-    if (grip) {
-      if (twist || grip.stroke || event.pointerType !== 'touch') return;
-      twist = { id: event.pointerId, angle: angle(event.clientX, event.clientY), x: event.clientX, y: event.clientY };
-    } else {
-      const before = read();
-      const x = event.clientX, y = event.clientY;
-      const touch = event.pointerType === 'touch';
-      grip = { id: event.pointerId, x, y, originX: x, originY: y,
-        stroke: false, before, distance: 0, samples: [{ x, y, time: event.timeStamp }],
-        throwDistance: touch
-          ? clamp(Math.min(window.innerWidth * 0.14, window.innerHeight * 0.12), 44, 66)
-          : clamp(window.innerHeight * 0.135, 44, 104),
-        twistDistance: touch ? 32 : clamp(window.innerWidth * 0.03, 32, 44) };
-      unlockSound();
-      button.focus({ preventScroll: true });
-      present(before, true);
-    }
+    const before = read();
+    grip = {
+      id: event.pointerId, before, forward: 0, furthest: 0,
+      samples: [{ x: event.clientX, y: event.clientY, time: event.timeStamp }],
+      throwDistance: event.pointerType === 'touch'
+        ? clamp(Math.min(window.innerWidth * 0.14, window.innerHeight * 0.12), 44, 66)
+        : clamp(window.innerHeight * 0.135, 44, 104),
+    };
+    unlockSound();
+    button.focus({ preventScroll: true });
+    present({ ...before, hook: 0 }, true);
     button.setPointerCapture(event.pointerId);
   });
 
   function move(event) {
-    if (!grip) return;
-    const x = event.clientX, y = event.clientY;
-    const next = read();
-    if (twist) {
-      if (event.pointerId === twist.id) {
-        twist.x = x; twist.y = y;
-      } else if (event.pointerId === grip.id) {
-        grip.x = x; grip.y = y;
-        grip.originX = x; grip.originY = y;
-      } else return;
-      const a = angle(twist.x, twist.y);
-      const delta = a - twist.angle;
-      next.hook = clamp(next.hook + Math.atan2(Math.sin(delta), Math.cos(delta)) * 1.32, -1, 1);
-      twist.angle = a;
-      present(next, true);
-      return;
+    if (event.pointerId !== grip?.id) return;
+    const { clientX: x, clientY: y, timeStamp: time } = event;
+    const last = grip.samples.at(-1);
+    if (x !== last.x || y !== last.y) {
+      if (grip.samples.length >= 160) grip.samples.splice(1, 1);
+      grip.samples.push({ x, y, time });
     }
-    if (event.pointerId !== grip.id) return;
-    const dx = x - grip.originX;
-    const dy = grip.originY - y;
-    if (!grip.stroke && Math.abs(dy) <= 7 && Math.abs(dx) >= 3 && Math.abs(dx) > Math.abs(dy) * 1.7) {
-      next.hook = clamp(next.hook + dx / grip.twistDistance, -1, 1);
-      grip.originX = x;
-      grip.samples = [{ x, y, time: event.timeStamp }];
-    } else if (grip.stroke || dy > 7) {
-      grip.stroke = true;
-      grip.distance = Math.max(0, dy);
-      const distance = Math.sqrt(clamp(grip.distance / grip.throwDistance, 0, 1));
-      const { speed, direction } = releaseMotion(grip.samples, x, y, event.timeStamp);
-      const strokeDirection = dx / Math.max(32, dy);
-      const releaseDirection = clamp(direction - strokeDirection, -0.24, 0.24);
-      next.aim = clamp(grip.before.aim + (strokeDirection + releaseDirection * speed * 0.33) * 1.25, -0.82, 0.82);
-      next.power = clamp(0.29 + distance * 0.45 + speed * 0.32, 0.2, 1);
-      next.loft = clamp(0.12 + speed * 0.8, 0, 1);
-    }
-    grip.x = x; grip.y = y;
-    present(next, true, grip.stroke ? (next.power - 0.2) / 0.8 : 0);
+    const { forward, aim, hook, power, loft } = measureStroke(grip.samples, grip.throwDistance, time);
+    grip.forward = forward;
+    grip.furthest = Math.max(grip.furthest, forward);
+    if (grip.furthest < 8) return;
+    present({ x: grip.before.x, aim, hook, power, loft }, true, (power - 0.2) / 0.8);
   }
 
   button.addEventListener('pointermove', move);
   button.addEventListener('pointerup', event => {
-    if (!grip) return;
+    if (event.pointerId !== grip?.id) return;
     move(event);
-    if (event.pointerId === twist?.id) {
-      twist = null;
-      grip.originX = grip.x; grip.originY = grip.y;
-      grip.samples = [{ x: grip.x, y: grip.y, time: event.timeStamp }];
-      return;
-    }
-    if (event.pointerId === grip.id) finish(!twist && grip.distance >= Math.max(14, grip.throwDistance * 0.16));
+    finish(grip.forward >= Math.max(14, grip.throwDistance * 0.16)
+      && grip.forward >= grip.furthest * 0.72);
   });
   for (const type of ['pointercancel', 'lostpointercapture']) {
     button.addEventListener(type, event => {
-      if (event.pointerId === grip?.id || event.pointerId === twist?.id) finish(false);
+      if (event.pointerId === grip?.id) finish(false);
     });
   }
   window.addEventListener('blur', () => finish(false));

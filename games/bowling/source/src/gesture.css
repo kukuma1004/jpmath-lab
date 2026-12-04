@@ -35,3 +35,29 @@
   pointer-events:none;
 }
 #ball-grab[data-spin="left"]::before { transform:scaleX(-1); }
+
+#camera-toggle[aria-pressed="true"] { color:#d6ffa9; border-color:#b5de88; background:#23391e; }
+.shell:has(#camera-toggle[aria-pressed="true"]) .play-help { visibility:hidden; }
+.camera-panel {
+  position:absolute; z-index:4; inset:10px 10px auto auto;
+  width:min(196px, 44%); overflow:hidden; border:1px solid #a79268; border-radius:9px;
+  background:#121e1b; color:#edf6df; box-shadow:0 4px 18px #0009;
+}
+.camera-preview { position:relative; background:#07100e; }
+.camera-preview::after {
+  content:""; position:absolute; inset:53% 0 0; border-top:1px dashed #f0ffe98a;
+  background:#aef78214; pointer-events:none;
+}
+.camera-preview video { display:block; width:100%; aspect-ratio:4 / 3; transform:scaleX(-1); }
+.camera-marker {
+  position:absolute; z-index:1; translate:-50% -50%; width:10px; height:10px; border-radius:50%;
+  border:2px solid #f2ffe7; background:#192b22; box-shadow:0 0 6px #122d;
+}
+.camera-panel:is([data-phase="ready"], [data-phase="swing"]) .camera-marker { background:#a9f778; }
+.camera-panel[data-phase="error"] :is(.camera-preview,.camera-privacy) { display:none; }
+.camera-panel p { margin:0; padding:5px 8px; font-size:11px; line-height:1.38; }
+.camera-panel .camera-privacy { padding-top:0; color:#bbcebb; font-size:10px; }
+
+@media (max-width:370px) {
+  .shell[data-screen="play"] .brand-sport { display:none; }
+}

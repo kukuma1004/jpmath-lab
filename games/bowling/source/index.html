@@ -17,6 +17,7 @@
         <span class="brand-sport">3D 볼링</span>
       </div>
       <div class="top-actions">
+        <button type="button" id="camera-toggle" class="quiet" aria-label="카메라 모션 베타" aria-pressed="false" aria-controls="camera-panel" hidden>카메라</button>
         <button type="button" id="mute" class="quiet" aria-pressed="false">소리 켜짐</button>
         <button type="button" id="exit" class="quiet" hidden>나가기</button>
       </div>
@@ -48,6 +49,14 @@
           <span id="spin-cue" aria-hidden="true"></span>
         </button>
         <div id="shot-banner" class="shot-banner" aria-live="polite" hidden></div>
+        <section id="camera-panel" class="camera-panel" aria-label="카메라 미리보기" data-phase="idle" hidden>
+          <div class="camera-preview">
+            <video id="camera-video" autoplay muted playsinline aria-hidden="true"></video>
+            <span id="camera-marker" class="camera-marker" aria-hidden="true" hidden></span>
+          </div>
+          <p id="camera-status" role="status"></p>
+          <p class="camera-privacy">영상은 이 기기에서만 처리돼요.</p>
+        </section>
         <p id="lane-error" class="lane-error" role="alert" hidden></p>
       </section>
       <aside class="rail">
@@ -91,7 +100,7 @@
           <button type="button" id="retry" class="action">다시 경기</button>
         </section>
         <div class="play-help">
-          <p id="gesture-help" class="gesture-help">공을 비틀어 회전을 주고 앞으로 밀어 놓으세요. 회전은 레인 끝에서 더 크게 걸려요.</p>
+          <p id="gesture-help" class="gesture-help">공을 잡고 앞으로 밀어 던지세요. 마지막에 손을 휘면 훅이 걸려요.</p>
           <p id="keyboard-help" class="keyboard-help">키보드 · ← → 방향 · Shift + ← → 회전 · ↑ ↓ 세기 · Enter 투구</p>
         </div>
       </aside>

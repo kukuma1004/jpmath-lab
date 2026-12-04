@@ -77,10 +77,14 @@ async function release(page, options = {}) {
   const bounds = await target.boundingBox();
   assert.ok(bounds, 'the live ball has a pointer target');
   const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
-  const twist = options.twist ?? 0;
+  const curve = options.curve ?? 0;
   const dx = options.dx ?? 0;
   const dy = Math.min(options.distance ?? 112, center.y - 12);
   assert.ok(dy >= 38);
+  const pointAt = step => ({
+    x: center.x + dx * step + curve * Math.max(0, step * 2 - 1) ** 2,
+    y: center.y - dy * step,
+  });
 
   if (options.touch) {
     const client = await page.context().newCDPSession(page);
@@ -90,13 +94,10 @@ async function release(page, options = {}) {
     try {
       await dispatch('touchStart', center);
       assert.equal(await ball.getAttribute('data-state'), 'held');
-      if (twist) {
-        for (let i = 1; i <= 6; i++) await dispatch('touchMove', { x: center.x + twist * i / 6, y: center.y });
+      for (let i = 1; i <= 8; i++) {
+        await dispatch('touchMove', pointAt(i / 8));
       }
       if (options.held) await options.held(page);
-      for (let i = 1; i <= 8; i++) {
-        await dispatch('touchMove', { x: center.x + twist + dx * i / 8, y: center.y - dy * i / 8 });
-      }
       await dispatch(options.cancel ? 'touchCancel' : 'touchEnd');
     } finally {
       await client.detach();
@@ -107,13 +108,15 @@ async function release(page, options = {}) {
   await page.mouse.move(center.x, center.y);
   await page.mouse.down();
   assert.equal(await ball.getAttribute('data-state'), 'held');
-  if (twist) await page.mouse.move(center.x + twist, center.y, { steps: 7 });
+  for (let i = 1; i <= 12; i++) {
+    const point = pointAt(i / 12);
+    await page.mouse.move(point.x, point.y);
+  }
   if (options.held) await options.held(page);
-  await page.mouse.move(center.x + twist + dx, center.y - dy, { steps: 8 });
   await page.mouse.up();
 }
 
-async function twistAndCancel(page) {
+async function curveAndCancel(page) {
   const ball = page.locator('#ball-grab');
   await waitEnabled(ball);
   const bounds = await ball.boundingBox();
@@ -122,9 +125,12 @@ async function twistAndCancel(page) {
   const send = (type, touchPoints) => client.send('Input.dispatchTouchEvent', { type, touchPoints });
   try {
     await send('touchStart', [anchor]);
-    await send('touchStart', [anchor, { x: anchor.x + 17, y: anchor.y, id: 2 }]);
-    await send('touchMove', [anchor, { x: anchor.x + 8, y: anchor.y + 15, id: 2 }]);
-    assert.equal(await ball.getAttribute('data-spin'), 'right');
+    for (let i = 1; i <= 9; i++) {
+      const t = i / 9;
+      await send('touchMove', [{ ...anchor, y: anchor.y - 48 * t,
+        x: anchor.x + 14 * Math.max(0, t * 2 - 1) ** 2 }]);
+    }
+    await page.waitForFunction(() => document.querySelector('#ball-grab').dataset.spin === 'right');
     await send('touchCancel', []);
     assert.equal(await ball.getAttribute('data-state'), 'ready');
     assert.equal(await ball.getAttribute('data-spin'), 'none');
@@ -159,7 +165,9 @@ async function roomHost(format) {
 
 async function join(code, useQuery = false) {
   const client = await open({ viewport: { width: 890, height: 650 } });
-  await go(client.page, useQuery ? base + '?room=' + code : base);
+  const inviteUrl = new URL(base);
+  if (useQuery) inviteUrl.searchParams.set('room', code);
+  await go(client.page, inviteUrl.href);
   if (!useQuery) {
     await client.page.locator('[data-place="invite"]').click();
     await client.page.locator('#room-input').fill(code.toLowerCase());
@@ -209,13 +217,28 @@ try {
   assert.ok(ballBounds.y + ballBounds.height <= 568);
   assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth), 320);
   results.push({ mobileAim: await capture(mobile.page, 'mobile-aim'), ballBounds });
-  await twistAndCancel(mobile.page);
-  await release(mobile.page, { touch: true, twist: 16, distance: 44, cue: true });
+  await curveAndCancel(mobile.page);
+  await release(mobile.page, { touch: true, curve: 10, distance: 44, cue: true });
   await mobile.page.locator('#shot-banner').waitFor({ state: 'visible' });
   assert.match(await mobile.page.locator('#shot-banner').textContent(), /스트라이크|[1-9]핀/);
   await waitEnabled(mobile.page.locator('#ball-grab'));
   await mobile.context.close();
-  results.push('320×568 touch drag from the ball label, two-finger twist, cancellation and score');
+  results.push('320×568 one-stroke touch hook from the ball label, cancellation and score');
+
+  const denied = await open({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
+  await denied.page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Test denial', 'NotAllowedError'); };
+  });
+  await go(denied.page);
+  await denied.page.locator('#start').tap();
+  assert.equal(await denied.page.locator('#camera-panel').isVisible(), false);
+  await denied.page.locator('#camera-toggle').tap();
+  await denied.page.getByText('카메라 권한이 꺼져 있어요.', { exact: false }).waitFor();
+  await waitEnabled(denied.page.locator('#ball-grab'));
+  assert.equal(await denied.page.locator('#camera-toggle').getAttribute('aria-pressed'), 'false');
+  assert.equal(await denied.page.evaluate(() => document.documentElement.scrollWidth), 320);
+  await denied.context.close();
+  results.push('Camera is opt-in and permission denial restores manual input');
 
   const full = await open({ viewport: { width: 980, height: 670 }, reducedMotion: 'reduce' });
   await full.page.clock.install();
@@ -248,11 +271,11 @@ try {
     await Promise.all(clients.map(client => client.page.locator('#play').waitFor({ state: 'visible' })));
     assert.match(await host.page.locator('#turn').textContent(), /내 차례/);
     assert.equal(await clients[1].page.locator('#ball-grab').isDisabled(), true);
-    const twist = format === 'duel' ? -16 : 16;
-    await release(host.page, { twist, distance: 54, held: page => capture(page, 'desktop-held') });
+    const curve = format === 'duel' ? -13 : 13;
+    await release(host.page, { curve, distance: 70, held: page => capture(page, 'desktop-held') });
     await Promise.all(clients.map(client => client.page.locator('#shot-banner').waitFor({ state: 'visible' })));
     assert.equal(host.outbound.length, 1);
-    assert.ok(host.outbound[0].hook * Math.sign(twist) >= 0.3, 'the room receives the same hook direction as the wrist twist');
+    assert.ok(host.outbound[0].hook * Math.sign(curve) >= 0.3, 'the room receives the same hook direction as the curved release');
     assert.ok(host.outbound[0].power >= 0.65, 'a short forward flick produces a strong delivery');
     assert.ok(host.outbound[0].loft > 0 && host.outbound[0].loft <= 1, 'the room receives the release loft');
     const marks = await Promise.all(clients.map(client => client.page.locator('#shot-banner').textContent()));
