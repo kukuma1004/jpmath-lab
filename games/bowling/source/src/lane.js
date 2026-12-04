@@ -66,8 +66,9 @@ function mapleTexture() {
 }
 
 function ballTexture(team) {
-  const light = new THREE.Color(team === 0 ? 0x77e4c0 : 0xffa789);
-  const dark = new THREE.Color(team === 0 ? 0x062b31 : 0x512139);
+  const light = new THREE.Color(team === 0 ? 0x4aa784 : 0xd16a62);
+  const pearl = new THREE.Color(team === 0 ? 0xb8ce84 : 0xffc39a);
+  const dark = new THREE.Color(team === 0 ? 0x07342f : 0x512139);
   const shade = new THREE.Color();
   return texture(512, 256, (ctx) => {
     const image = ctx.createImageData(512, 256);
@@ -75,10 +76,11 @@ function ballTexture(team) {
       const v = y / 256;
       for (let x = 0; x < 512; x++) {
         const u = x / 512 * 2 * Math.PI;
-        const wave = Math.sin(4 * u + 8 * v + 3.1 * Math.sin(u - 14 * v));
-        const curls = Math.sin(7 * u - 12 * v + 2.4 * Math.cos(u + 15 * v));
-        const veins = Math.pow((wave * 0.60 + curls * 0.40 + 1) / 2, 2.2);
-        shade.copy(dark).lerp(light, 0.065 + veins * 0.86).convertLinearToSRGB();
+        const flow = 12 * v + 1.45 * Math.sin(u + 4 * v) + 0.52 * Math.sin(3 * u - 5 * v);
+        const layer = (1 + Math.sin(flow)) / 2;
+        const thread = Math.pow((1 + Math.cos(flow * 8 + 0.8 * Math.sin(u))) / 2, 5);
+        shade.copy(dark).lerp(light, 0.04 + 0.54 * layer)
+          .lerp(pearl, layer ** 2.8 * (0.25 + 0.75 * thread)).convertLinearToSRGB();
         const offset = (y * 512 + x) * 4;
         image.data[offset] = shade.r * 255;
         image.data[offset + 1] = shade.g * 255;
@@ -256,9 +258,9 @@ function addFixtureLight(scene) {
     for (let bay = 0; bay < 5; bay++) {
       const z = -1.45 - bay * 2.50;
       const x = center + (lane < 0 ? -1 : 1) * (0.15 + 0.10 * Math.sin(bay + lane));
-      add(x, 0.003, z, 0.59, 2.95, 0.10);
-      add(x, 0.004, z, 0.17, 2.18, 0.14);
-      add(x, 0.005, z, 0.049, 1.47, 0.15);
+      add(x, 0.003, z, 0.58, 3.35, 0.065);
+      add(x, 0.004, z, 0.12, 2.55, 0.095);
+      add(x, 0.005, z, 0.035, 1.83, 0.11);
     }
   }
   const lights = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, matrices.length);
@@ -273,8 +275,8 @@ function buildAlley(scene) {
   const maple = mapleTexture();
   maple.anisotropy = 4;
   const brightWood = new THREE.MeshPhysicalMaterial({
-    color: 0xead4bb, map: maple, roughness: 0.38, clearcoat: 0.32,
-    clearcoatRoughness: 0.34, specularIntensity: 0.67,
+    color: 0xc7ac90, map: maple, roughness: 0.41, clearcoat: 0.25,
+    clearcoatRoughness: 0.38, specularIntensity: 0.53,
   });
   const sideWood = new THREE.MeshPhysicalMaterial({
     color: 0x928f88, map: maple, roughness: 0.41, clearcoat: 0.24, specularIntensity: 0.34,
@@ -333,7 +335,7 @@ function buildAlley(scene) {
     }
   }
   for (let level = 0; level < 5; level++) {
-    const z = 0.65 - level * 3.3;
+    const z = level === 4 ? -13.45 : 0.65 - level * 3.3;
     box.add(darkMetal, 7.8, 0.085, 0.21, 0, 2.82, z);
     box.add(brass, 3.82, 0.065, 0.93, 0, 2.77, z - 0.18);
     box.add(panel, 3.73, 0.032, 0.85, 0, 2.727, z - 0.18);
@@ -631,8 +633,26 @@ export class LaneScene {
       ctx.ellipse(16, 53, 9, 51, 0, 0, 2 * Math.PI);
       ctx.fill();
     });
+    const pinMirror = texture(48, 128, (ctx) => {
+      ctx.filter = 'blur(1.7px)';
+      const glaze = ctx.createLinearGradient(0, 0, 0, 128);
+      glaze.addColorStop(0, '#f6d6a7b8');
+      glaze.addColorStop(0.46, '#fff0cb91');
+      glaze.addColorStop(0.67, '#c15b424e');
+      glaze.addColorStop(0.76, '#eed3aa5e');
+      glaze.addColorStop(1, '#ffdfba00');
+      ctx.fillStyle = glaze;
+      ctx.beginPath();
+      ctx.moveTo(13, 0);
+      ctx.bezierCurveTo(-1, 31, 9, 48, 17, 65);
+      ctx.bezierCurveTo(23, 81, 15, 94, 16, 108);
+      ctx.bezierCurveTo(16, 129, 32, 129, 32, 108);
+      ctx.bezierCurveTo(33, 94, 25, 81, 31, 65);
+      ctx.bezierCurveTo(39, 48, 49, 31, 35, 0);
+      ctx.fill();
+    });
     const reflection = new THREE.MeshBasicMaterial({
-      map: reflectionMap, transparent: true, depthWrite: false, opacity: 0.63,
+      map: pinMirror, transparent: true, depthWrite: false, opacity: 0.73,
     });
     this.pinReflections = new THREE.InstancedMesh(new THREE.PlaneGeometry(), reflection, 10);
     this.pinReflections.frustumCulled = false;
@@ -640,6 +660,29 @@ export class LaneScene {
     this.reflectionStamp.rotation.x = -Math.PI / 2;
     this.scene.add(this.pinReflections);
     this.ballShadow = plane(this.scene, 0.36, 0.27, shadow, 0, 0.005, 0);
+    this.ballReflection = plane(this.scene, 1, 1, new THREE.MeshBasicMaterial({
+      map: reflectionMap, color: PALE_MINT, transparent: true, opacity: 0.7, depthWrite: false,
+    }), 0, 0.006, 0);
+    // Sample the actual roll so the brief oil glint follows the bowler's break.
+    const ribbon = new THREE.BufferGeometry();
+    const segments = 14;
+    const positions = new Float32Array((segments + 1) * 6);
+    const uvs = [];
+    const indices = [];
+    for (let i = 0; i <= segments; i++) {
+      uvs.push(0, 1 - i / segments, 1, 1 - i / segments);
+      const k = i * 2;
+      if (i < segments) indices.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+    }
+    ribbon.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+    ribbon.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    ribbon.setIndex(indices);
+    this.rollGlint = new THREE.Mesh(ribbon, new THREE.MeshBasicMaterial({
+      map: reflectionMap, color: PALE_MINT, transparent: true, opacity: 0.94, toneMapped: false,
+      depthWrite: false, side: THREE.DoubleSide,
+    }));
+    this.rollGlint.frustumCulled = false;
+    this.scene.add(this.rollGlint);
     this.guide = new AimGuide(this.scene);
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.width = 0;
@@ -668,6 +711,35 @@ export class LaneScene {
     return true;
   }
 
+  updateRollGlint(view, team) {
+    const glint = this.rollGlint;
+    glint.visible = false;
+    if (!view.rollFrames || !this.ballShadow.visible || this.reducedMotion.matches) return;
+    const start = view.rollStart;
+    let cursor = view.rollIndex;
+    if (cursor <= start) return;
+    const position = glint.geometry.attributes.position;
+    const segments = position.count / 2 - 1;
+    const headZ = this.ball.position.z;
+    const tailZ = Math.min(headZ + 1.14, sceneZ(view.rollFrames[start].ball[2]));
+    for (let i = 0; i <= segments; i++) {
+      const t = i / segments;
+      const z = THREE.MathUtils.lerp(headZ, tailZ, t);
+      while (cursor > start + 1 && sceneZ(view.rollFrames[cursor - 1].ball[2]) < z) cursor--;
+      const a = view.rollFrames[cursor].ball;
+      const b = view.rollFrames[cursor - 1].ball;
+      const az = sceneZ(a[2]);
+      const blend = THREE.MathUtils.clamp((z - az) / Math.max(0.00001, sceneZ(b[2]) - az), 0, 1);
+      const x = THREE.MathUtils.lerp(a[0], b[0], blend);
+      const width = 0.067 * (1 - 0.73 * t);
+      position.setXYZ(i * 2, x - width, 0.007, z);
+      position.setXYZ(i * 2 + 1, x + width, 0.007, z);
+    }
+    position.needsUpdate = true;
+    glint.material.color.setHex(team ? CORAL : PALE_MINT);
+    glint.visible = true;
+  }
+
   draw(view, dt = 1 / 60) {
     if (!this.resize()) return;
     const delta = Math.max(0, Math.min(dt, 0.1));
@@ -675,13 +747,18 @@ export class LaneScene {
     const activeTeam = view.team === 1 ? 1 : 0;
     this.ballShell.material = this.ballCoats[activeTeam];
     applyPose(this.ball, view.ball);
-    const ballScale = this.width < 500 ? 1.22 : 1;
+    const ballScale = this.width < 500 ? 1.22 : 1.19;
     this.ball.scale.setScalar(ballScale);
     if (view.ball) this.ball.position.y += BALL_RADIUS * (ballScale - 1);
     this.ballShadow.visible = this.ball.visible &&
       Math.abs(this.ball.position.x) < 0.56 && this.ball.position.y > 0.02;
     this.ballShadow.position.x = this.ball.position.x + 0.024;
     this.ballShadow.position.z = this.ball.position.z + 0.018;
+    this.updateRollGlint(view, activeTeam);
+    this.ballReflection.visible = this.ballShadow.visible && this.ball.position.y < 0.25;
+    this.ballReflection.material.color.setHex(activeTeam ? CORAL : PALE_MINT);
+    this.ballReflection.scale.set(0.20 * ballScale, 0.46 * ballScale, 1);
+    this.ballReflection.position.set(this.ball.position.x, 0.006, this.ball.position.z + 0.22 * ballScale);
     for (let index = 0; index < this.pins.length; index++) {
       const pin = this.pins[index];
       const shadow = this.pinShadows[index];
@@ -702,12 +779,14 @@ export class LaneScene {
 
     const animate = !this.reducedMotion.matches;
     const tracking = animate && view.rolling && (view.ball || view.impact);
-    const targetZ = tracking ? Math.max(DECK_FRONT + 2.85, this.ball.position.z + 2.85) : 2.90;
+    const chaseDistance = this.width < 500 ? 2.32 : 1.72;
+    const targetZ = tracking ? Math.max(DECK_FRONT + 3.14, this.ball.position.z + chaseDistance) : 2.90;
     const proximity = Math.min(1, Math.max(0, (2.90 - targetZ) / 12));
-    const follow = this.rendered && animate ? 1 - Math.exp(-delta * (tracking ? 6.8 : 4.9)) : 1;
+    const follow = this.rendered && animate ? 1 - Math.exp(-delta * (tracking ? 9 : 4.9)) : 1;
     const camera = this.camera;
     camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, follow);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, 1.40 + 0.10 * proximity, follow);
+    const chaseHeight = this.width < 500 ? 1.04 : 0.78;
+    camera.position.y = THREE.MathUtils.lerp(camera.position.y, tracking ? chaseHeight + 0.06 * proximity : 1.40, follow);
     camera.position.x = THREE.MathUtils.lerp(camera.position.x, tracking ? this.ball.position.x * 0.31 : 0, follow);
     if (view.impact && !this.lastImpact) this.impactEnergy = 1;
     this.lastImpact = view.impact;
@@ -715,7 +794,7 @@ export class LaneScene {
     this.deckLight.intensity = 2.35 + (animate ? this.impactEnergy * 1.05 : 0);
     const sway = animate ? Math.sin(this.frameTime * 47) * this.impactEnergy * 0.011 : 0;
     const focusZ = Math.max(-13.25, camera.position.z - 8.35);
-    camera.lookAt(sway, 0.17, focusZ);
+    camera.lookAt(sway + camera.position.x * 0.62, 0.17, focusZ);
     this.renderer.render(this.scene, camera);
     this.rendered = true;
   }

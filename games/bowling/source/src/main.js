@@ -132,7 +132,7 @@ function renderGame() {
   const turnLabel = seatName(match.mode, seat) + (isMine ? ' · 내 차례' : '');
   $('turn').textContent = turnLabel;
   $('delivery').textContent = delivery + '번째 투구 · ' + standing + '핀';
-  $('turn-note').textContent = shot ? '핀 낙하 확인 중' : requestPending ? '투구 전송 중'
+  $('turn-note').textContent = shot ? shot.note : requestPending ? '투구 전송 중'
     : room && (!connectedToRoom() || !room.seats.every(Boolean)) ? '참가자의 연결을 기다리는 중'
     : room && !isMine ? seatName(match.mode, seat) + '의 투구를 기다리는 중'
     : held ? '공을 잡았습니다.' : '투구 준비';
@@ -254,7 +254,7 @@ function animateDelivery(input, standingBefore, packet) {
   const replay = simulateDelivery(standingBefore, input);
   const replayDuration = replay.frames.length / FRAME_RATE * 1000;
   shot = { replay, packet, team: match.side, start: performance.now(), landed: false,
-    hit: false, banner: false, power: input.power, duration: replayDuration };
+    hit: false, inGutter: false, banner: false, note: '공을 놓았습니다', power: input.power, duration: replayDuration };
   $('shot-banner').hidden = true;
   render();
 }
@@ -300,7 +300,18 @@ function tick(now) {
       currentShot.hit = true;
       playSound('pins', currentShot.power);
     }
-    scene?.draw({ ...replay.frames[index], guide: null, rolling: true, impact: currentShot.hit, team }, dt);
+    const frame = replay.frames[index];
+    const onLane = currentShot.landed || replay.landingFrame < 0;
+    currentShot.inGutter ||= replay.gutter && (!frame.ball || Math.abs(frame.ball[0]) >= 0.567);
+    const { inGutter } = currentShot;
+    const note = currentShot.hit ? '핀 낙하 확인 중' : inGutter ? '거터' : onLane ? '공이 구르는 중' : '공을 놓았습니다';
+    if (note !== currentShot.note) {
+      currentShot.note = note;
+      $('turn-note').textContent = note;
+    }
+    scene?.draw({ ...frame, guide: null, rolling: true, impact: currentShot.hit, team,
+      rollFrames: onLane && !inGutter && !currentShot.hit ? replay.frames : null,
+      rollIndex: index, rollStart: Math.max(0, replay.landingFrame) }, dt);
     if (!currentShot.banner && elapsed >= duration) revealDelivery(currentShot);
     if (elapsed >= duration + 650) {
       shot = null;

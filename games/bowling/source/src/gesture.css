@@ -60,4 +60,6 @@
 
 @media (max-width:370px) {
   .shell[data-screen="play"] .brand-sport { display:none; }
+  .camera-panel { width:min(112px, 37%); }
+  .camera-panel[data-phase="wait"] :is(.camera-preview,.camera-privacy) { display:none; }
 }
