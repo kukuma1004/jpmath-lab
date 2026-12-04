@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101918">
+  <meta name="description" content="한 기기 또는 초대방에서 만나는 1대1·2대2 3D 볼링.">
+  <link rel="icon" type="image/png" href="/favicon.png">
+  <title>레인 21 · 3D 볼링</title>
+</head>
+<body>
+  <div class="shell" data-screen="setup">
+    <header class="masthead">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <h1>레인 <b>21</b></h1>
+        <span class="brand-sport">3D 볼링</span>
+      </div>
+      <div class="top-actions">
+        <button type="button" id="mute" class="quiet" aria-pressed="false">소리 켜짐</button>
+        <button type="button" id="exit" class="quiet" hidden>나가기</button>
+      </div>
+    </header>
+    <main class="layout">
+      <section class="stage" aria-label="볼링 레인">
+        <canvas id="lane" aria-label="공의 위치와 투구 경로, 남아 있는 핀"></canvas>
+        <button id="ball-grab" type="button" aria-label="볼링공 잡기" aria-describedby="gesture-help keyboard-help" data-state="ready" data-spin="none" hidden>
+          <span id="grab-cue" aria-hidden="true">공 잡기</span>
+          <span id="spin-cue" aria-hidden="true"></span>
+        </button>
+        <div id="match-hud" class="hud" hidden>
+          <div class="hud-team team-a"><span id="hud-a-name">A</span><strong id="hud-a">0</strong></div>
+          <span id="hud-frame">1 / 4 프레임</span>
+          <div class="hud-team team-b"><strong id="hud-b">0</strong><span id="hud-b-name">B</span></div>
+        </div>
+        <div id="shot-banner" class="shot-banner" aria-live="polite" hidden></div>
+        <p id="lane-error" class="lane-error" role="alert" hidden></p>
+      </section>
+      <aside class="rail">
+        <p id="notice" class="notice" role="status" hidden></p>
+        <section id="setup" class="panel">
+          <h2>경기 선택</h2>
+          <div class="segmented" role="group" aria-label="접속 방식">
+            <button type="button" data-place="local" aria-pressed="true">한 기기</button>
+            <button type="button" data-place="invite" aria-pressed="false">초대방</button>
+          </div>
+          <div id="format">
+            <p class="field-label" id="mode-label">대전 방식</p>
+            <div class="mode-options" role="group" aria-labelledby="mode-label">
+              <button type="button" data-mode="duel" aria-pressed="true"><strong>1:1</strong><span>개인전</span></button>
+              <button type="button" data-mode="doubles" aria-pressed="false"><strong>2:2</strong><span>팀 릴레이</span></button>
+            </div>
+            <p id="mode-note" class="mode-note">두 사람이 한 프레임씩 번갈아 던집니다.</p>
+            <div class="segmented lengths" role="group" aria-label="경기 길이">
+              <button type="button" data-frames="4" aria-pressed="true">4 프레임</button>
+              <button type="button" data-frames="10" aria-pressed="false">10 프레임</button>
+            </div>
+            <button type="button" id="start" class="action" disabled>경기 시작 <span aria-hidden="true">↗</span></button>
+          </div>
+          <form id="join" class="join" hidden>
+            <label for="room-input">초대 코드</label>
+            <div><input id="room-input" type="text" maxlength="6" placeholder="6자리 코드" autocomplete="off" autocapitalize="characters" spellcheck="false" required>
+            <button type="submit" class="secondary">입장</button></div>
+          </form>
+        </section>
+        <section id="lobby" class="panel" hidden>
+          <h2>초대방</h2>
+          <div class="invite-code"><strong id="room-code"></strong><button type="button" id="copy-code" class="secondary">코드 복사</button></div>
+          <p id="lobby-format" class="mode-note"></p>
+          <ol id="lobby-seats" class="seats"></ol>
+          <button type="button" id="lobby-start" class="action" disabled>경기 시작</button>
+          <p id="lobby-note" class="mode-note"></p>
+        </section>
+        <section id="play" class="panel play" hidden>
+          <div class="turn-line"><h2 id="turn">A 선수</h2><span id="delivery"></span></div>
+          <p id="turn-note" class="turn-note" aria-live="polite"></p>
+          <p id="gesture-help" class="gesture-help">공을 잡고 핀 쪽으로 밀어 놓으세요. 공을 잡은 채 좌우로 비틀면 그쪽으로 휘어요.</p>
+          <p id="keyboard-help" class="keyboard-help">키보드 · ← → 방향 · Shift + ← → 회전 · ↑ ↓ 세기 · Enter 투구</p>
+
+        </section>
+        <section id="result" class="panel" hidden>
+          <p class="field-label">경기 결과</p>
+          <h2 id="winner"></h2>
+          <p id="result-score" class="result-score"></p>
+          <button type="button" id="retry" class="action">다시 경기</button>
+        </section>
+        <section id="scores" class="scoreboard" hidden>
+          <h2>스코어카드</h2>
+          <div id="score-table"></div>
+          <p id="score-note" class="mode-note">스트라이크와 스페어의 보너스는 다음 투구 뒤에 반영됩니다.</p>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
