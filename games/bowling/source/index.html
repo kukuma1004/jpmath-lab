@@ -22,22 +22,35 @@
       </div>
     </header>
     <main class="layout">
+      <p id="notice" class="notice" role="status" hidden></p>
+      <section id="match-hud" class="match-hud" aria-label="경기 점수와 차례" hidden>
+        <div class="hud-scoreline">
+          <div class="hud-team team-a"><span id="hud-a-name">A</span><strong id="hud-a">0</strong></div>
+          <span id="hud-frame">1 / 4 프레임</span>
+          <div class="hud-team team-b"><strong id="hud-b">0</strong><span id="hud-b-name">B</span></div>
+          <details id="scores" class="scoreboard" hidden>
+            <summary>스코어카드</summary>
+            <div class="scorecard-panel">
+              <div id="score-table"></div>
+              <p id="score-note" class="mode-note">스트라이크와 스페어의 보너스는 다음 투구 뒤에 반영됩니다.</p>
+            </div>
+          </details>
+        </div>
+        <section id="play" class="hud-turn" hidden>
+          <div class="turn-line"><h2 id="turn">A 선수</h2><span id="delivery"></span></div>
+          <p id="turn-note" class="turn-note" aria-live="polite"></p>
+        </section>
+      </section>
       <section class="stage" aria-label="볼링 레인">
         <canvas id="lane" aria-label="공의 위치와 투구 경로, 남아 있는 핀"></canvas>
         <button id="ball-grab" type="button" aria-label="볼링공 잡기" aria-describedby="gesture-help keyboard-help" data-state="ready" data-spin="none" hidden>
           <span id="grab-cue" aria-hidden="true">공 잡기</span>
           <span id="spin-cue" aria-hidden="true"></span>
         </button>
-        <div id="match-hud" class="hud" hidden>
-          <div class="hud-team team-a"><span id="hud-a-name">A</span><strong id="hud-a">0</strong></div>
-          <span id="hud-frame">1 / 4 프레임</span>
-          <div class="hud-team team-b"><strong id="hud-b">0</strong><span id="hud-b-name">B</span></div>
-        </div>
         <div id="shot-banner" class="shot-banner" aria-live="polite" hidden></div>
         <p id="lane-error" class="lane-error" role="alert" hidden></p>
       </section>
       <aside class="rail">
-        <p id="notice" class="notice" role="status" hidden></p>
         <section id="setup" class="panel">
           <h2>경기 선택</h2>
           <div class="segmented" role="group" aria-label="접속 방식">
@@ -71,24 +84,16 @@
           <button type="button" id="lobby-start" class="action" disabled>경기 시작</button>
           <p id="lobby-note" class="mode-note"></p>
         </section>
-        <section id="play" class="panel play" hidden>
-          <div class="turn-line"><h2 id="turn">A 선수</h2><span id="delivery"></span></div>
-          <p id="turn-note" class="turn-note" aria-live="polite"></p>
-          <p id="gesture-help" class="gesture-help">공을 잡고 핀 쪽으로 밀어 놓으세요. 공을 잡은 채 좌우로 비틀면 그쪽으로 휘어요.</p>
-          <p id="keyboard-help" class="keyboard-help">키보드 · ← → 방향 · Shift + ← → 회전 · ↑ ↓ 세기 · Enter 투구</p>
-
-        </section>
         <section id="result" class="panel" hidden>
           <p class="field-label">경기 결과</p>
           <h2 id="winner"></h2>
           <p id="result-score" class="result-score"></p>
           <button type="button" id="retry" class="action">다시 경기</button>
         </section>
-        <section id="scores" class="scoreboard" hidden>
-          <h2>스코어카드</h2>
-          <div id="score-table"></div>
-          <p id="score-note" class="mode-note">스트라이크와 스페어의 보너스는 다음 투구 뒤에 반영됩니다.</p>
-        </section>
+        <div class="play-help">
+          <p id="gesture-help" class="gesture-help">공을 잡고 핀 쪽으로 밀어 놓으세요. 옆으로 비틀면 훅이 걸려요.</p>
+          <p id="keyboard-help" class="keyboard-help">키보드 · ← → 방향 · Shift + ← → 회전 · ↑ ↓ 세기 · Enter 투구</p>
+        </div>
       </aside>
     </main>
   </div>

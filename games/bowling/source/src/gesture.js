@@ -48,10 +48,13 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     } else {
       const before = read();
       const x = event.clientX, y = event.clientY;
+      const touch = event.pointerType === 'touch';
       grip = { id: event.pointerId, x, y, originX: x, originY: y,
         stroke: false, before, distance: 0, samples: [{ y, time: event.timeStamp }],
-        throwDistance: clamp(stage.clientHeight * 0.16, 44, 104),
-        twistDistance: clamp(stage.clientWidth * 0.045, 32, 44) };
+        throwDistance: touch
+          ? clamp(Math.min(window.innerWidth * 0.14, window.innerHeight * 0.12), 44, 66)
+          : clamp(window.innerHeight * 0.135, 44, 104),
+        twistDistance: touch ? 32 : clamp(window.innerWidth * 0.03, 32, 44) };
       unlockSound();
       button.focus({ preventScroll: true });
       present(before, true);
@@ -138,9 +141,13 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     cancel: () => finish(false),
     position(point) {
       const rect = stage.getBoundingClientRect();
-      button.style.left = ((point?.x ?? rect.left + rect.width / 2) - rect.left - stage.clientLeft) + 'px';
-      button.style.top = ((point?.y ?? rect.top + rect.height * 0.82) - rect.top - stage.clientTop) + 'px';
-      button.style.width = Math.max(52, (point?.radius ?? 19) * 2 + 16) + 'px';
+      const x = (point?.x ?? rect.left + rect.width / 2) - rect.left - stage.clientLeft;
+      const y = (point?.y ?? rect.top + rect.height * 0.82) - rect.top - stage.clientTop;
+      const hitSize = Math.max(52, (point?.radius ?? 19) * 2 + 16);
+      const margin = hitSize / 2;
+      button.style.left = clamp(x, margin, stage.clientWidth - margin) + 'px';
+      button.style.top = clamp(y, margin, stage.clientHeight - margin) + 'px';
+      button.style.width = hitSize + 'px';
     },
   };
 }

@@ -50,6 +50,22 @@ async function capture(page, name) {
   return { width, height, colors: colors.size };
 }
 
+async function checkScoreAboveLane(page) {
+  const hud = await page.locator('#match-hud').boundingBox();
+  const lane = await page.locator('.stage').boundingBox();
+  assert.ok(hud && lane && hud.y + hud.height <= lane.y, 'the score stays above the lane');
+  assert.ok(lane.width >= page.viewportSize().width * 0.9, 'active play uses the available width');
+
+  const scorecard = page.locator('#scores');
+  const summary = scorecard.locator('summary');
+  assert.equal(await scorecard.getAttribute('open'), null);
+  await summary.click();
+  await scorecard.locator('table').waitFor({ state: 'visible' });
+  assert.equal(await scorecard.locator('tbody tr').count(), 2);
+  await summary.click();
+  await scorecard.locator('table').waitFor({ state: 'hidden' });
+}
+
 async function turn(page, label) {
   await page.waitForFunction(value => document.querySelector('#turn').textContent.includes(value), label);
 }
@@ -161,6 +177,7 @@ try {
   results.push({ desktopMenu: await capture(desktop.page, 'desktop-menu') });
   await desktop.page.locator('#start').click();
   await turn(desktop.page, 'A 선수');
+  await checkScoreAboveLane(desktop.page);
   results.push({ desktopAim: await capture(desktop.page, 'desktop-aim') });
   await release(desktop.page);
   await desktop.page.waitForFunction(() => document.querySelector('#turn-note').textContent === '핀 낙하 확인 중');
@@ -186,6 +203,7 @@ try {
   await mobile.page.locator('[data-mode="doubles"]').tap();
   await mobile.page.locator('#start').tap();
   await turn(mobile.page, 'A팀 1번');
+  await checkScoreAboveLane(mobile.page);
   await waitEnabled(mobile.page.locator('#ball-grab'));
   const ballBounds = await mobile.page.locator('#ball-grab').boundingBox();
   assert.ok(ballBounds.y + ballBounds.height <= 568);

@@ -184,6 +184,7 @@ function aimChanged() {
 }
 
 function beginMatch(next) {
+  scores.open = false;
   match = next;
   shot = null;
   requestPending = false;
@@ -256,6 +257,7 @@ function animateDelivery(input, standingBefore, packet) {
 
 function throwBall() {
   if (!mayPlay()) return;
+  scores.open = false;
   unlockSound();
   const input = { ...intent };
   if (room) {
