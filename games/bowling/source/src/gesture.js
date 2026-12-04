@@ -1,5 +1,13 @@
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 
+function releaseSpeed(samples, y, time) {
+  while (samples.length > 1 && samples[0].time < time - 86) samples.shift();
+  const first = samples[0];
+  const speed = (first.y - y) / Math.max(26, time - first.time);
+  if (samples.at(-1).time !== time) samples.push({ y, time });
+  return clamp(speed, 0, 1);
+}
+
 export function ballGesture(button, { canPlay, read, update, unlockSound, release }) {
   const stage = button.parentElement;
   const cue = button.querySelector('#spin-cue');
@@ -10,6 +18,7 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     const spin = next.hook > 0.04 ? '오른쪽 회전' : next.hook < -0.04 ? '왼쪽 회전' : '직진';
     button.dataset.state = held ? 'held' : 'ready';
     button.dataset.spin = next.hook > 0.04 ? 'right' : next.hook < -0.04 ? 'left' : 'none';
+    button.style.setProperty('--spin-sweep', (Math.abs(next.hook) * 0.8) + 'turn');
     cue.textContent = spin === '직진' ? '↑ 밀기' : (next.hook > 0 ? '↻ ' : '↺ ') + spin;
     update(next, held, amount, held ? spin + ' · 앞으로 밀어 놓으세요.' : '투구 준비');
   }
@@ -40,8 +49,9 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
       const before = read();
       const x = event.clientX, y = event.clientY;
       grip = { id: event.pointerId, x, y, originX: x, originY: y,
-        start: event.timeStamp, stroke: false, before, distance: 0,
-        scale: clamp(stage.clientHeight * 0.28, 52, 140) };
+        stroke: false, before, distance: 0, samples: [{ y, time: event.timeStamp }],
+        throwDistance: clamp(stage.clientHeight * 0.16, 44, 104),
+        twistDistance: clamp(stage.clientWidth * 0.045, 32, 44) };
       unlockSound();
       button.focus({ preventScroll: true });
       present(before, true);
@@ -62,7 +72,7 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
       } else return;
       const a = angle(twist.x, twist.y);
       const delta = a - twist.angle;
-      next.hook = clamp(next.hook + Math.atan2(Math.sin(delta), Math.cos(delta)), -1, 1);
+      next.hook = clamp(next.hook + Math.atan2(Math.sin(delta), Math.cos(delta)) * 1.32, -1, 1);
       twist.angle = a;
       present(next, true);
       return;
@@ -71,19 +81,19 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     const dx = x - grip.originX;
     const dy = grip.originY - y;
     if (!grip.stroke && Math.abs(dy) <= 7 && Math.abs(dx) >= 3 && Math.abs(dx) > Math.abs(dy) * 1.7) {
-      next.hook = clamp(next.hook + dx / (grip.scale * 0.68), -1, 1);
+      next.hook = clamp(next.hook + dx / grip.twistDistance, -1, 1);
       grip.originX = x;
-      grip.start = event.timeStamp;
+      grip.samples = [{ y: grip.y, time: event.timeStamp }];
     } else if (grip.stroke || dy > 7) {
       grip.stroke = true;
       grip.distance = Math.max(0, dy);
-      const distance = clamp(dy / grip.scale, 0, 1);
-      const speed = clamp(dy / Math.max(45, event.timeStamp - grip.start), 0, 1.4);
+      const distance = Math.sqrt(clamp(grip.distance / grip.throwDistance, 0, 1));
+      const speed = releaseSpeed(grip.samples, y, event.timeStamp);
       next.aim = clamp(grip.before.aim + dx / Math.max(32, dy) * 1.25, -0.82, 0.82);
-      next.power = clamp(0.20 + distance * 0.55 + speed * 0.23, 0.2, 1);
+      next.power = clamp(0.29 + distance * 0.45 + speed * 0.32, 0.2, 1);
     }
     grip.x = x; grip.y = y;
-    present(next, true, clamp(grip.distance / grip.scale, 0, 1));
+    present(next, true, grip.stroke ? (next.power - 0.2) / 0.8 : 0);
   }
 
   button.addEventListener('pointermove', move);
@@ -93,10 +103,10 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     if (event.pointerId === twist?.id) {
       twist = null;
       grip.originX = grip.x; grip.originY = grip.y;
-      grip.start = event.timeStamp;
+      grip.samples = [{ y: grip.y, time: event.timeStamp }];
       return;
     }
-    if (event.pointerId === grip.id) finish(!twist && grip.distance >= Math.max(18, grip.scale * 0.23));
+    if (event.pointerId === grip.id) finish(!twist && grip.distance >= Math.max(14, grip.throwDistance * 0.16));
   });
   for (const type of ['pointercancel', 'lostpointercapture']) {
     button.addEventListener(type, event => {

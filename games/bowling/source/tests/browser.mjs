@@ -63,8 +63,8 @@ async function release(page, options = {}) {
   const center = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   const twist = options.twist ?? 0;
   const dx = options.dx ?? 0;
-  const dy = Math.min(112, center.y - 12);
-  assert.ok(dy >= 65);
+  const dy = Math.min(options.distance ?? 112, center.y - 12);
+  assert.ok(dy >= 38);
 
   if (options.touch) {
     const client = await page.context().newCDPSession(page);
@@ -192,7 +192,7 @@ try {
   assert.equal(await mobile.page.evaluate(() => document.documentElement.scrollWidth), 320);
   results.push({ mobileAim: await capture(mobile.page, 'mobile-aim'), ballBounds });
   await twistAndCancel(mobile.page);
-  await release(mobile.page, { touch: true, twist: 16, cue: true });
+  await release(mobile.page, { touch: true, twist: 16, distance: 44, cue: true });
   await mobile.page.locator('#shot-banner').waitFor({ state: 'visible' });
   assert.match(await mobile.page.locator('#shot-banner').textContent(), /스트라이크|[1-9]핀/);
   await waitEnabled(mobile.page.locator('#ball-grab'));
@@ -230,11 +230,12 @@ try {
     await Promise.all(clients.map(client => client.page.locator('#play').waitFor({ state: 'visible' })));
     assert.match(await host.page.locator('#turn').textContent(), /내 차례/);
     assert.equal(await clients[1].page.locator('#ball-grab').isDisabled(), true);
-    const twist = format === 'duel' ? -20 : 20;
-    await release(host.page, { twist, held: page => capture(page, 'desktop-held') });
+    const twist = format === 'duel' ? -16 : 16;
+    await release(host.page, { twist, distance: 54, held: page => capture(page, 'desktop-held') });
     await Promise.all(clients.map(client => client.page.locator('#shot-banner').waitFor({ state: 'visible' })));
     assert.equal(host.outbound.length, 1);
-    assert.ok(host.outbound[0].hook * Math.sign(twist) >= 0.1, 'the room receives the same hook direction as the wrist twist');
+    assert.ok(host.outbound[0].hook * Math.sign(twist) >= 0.3, 'the room receives the same hook direction as the wrist twist');
+    assert.ok(host.outbound[0].power >= 0.65, 'a short forward flick produces a strong delivery');
     const marks = await Promise.all(clients.map(client => client.page.locator('#shot-banner').textContent()));
     assert.ok(marks.every(mark => mark === marks[0]));
     const resumed = clients.at(-1).page;

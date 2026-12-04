@@ -202,7 +202,7 @@ function unlockSound() {
   } catch { /* The silent game remains playable. */ }
 }
 
-function playSound(kind) {
+function playSound(kind, power) {
   if (muted || audio?.state !== 'running') return;
   const start = audio.currentTime;
   if (kind === 'pins') {
@@ -222,15 +222,15 @@ function playSound(kind) {
     filter.type = 'bandpass';
     filter.frequency.value = 1020;
     const gain = audio.createGain();
-    gain.gain.value = 0.24;
+    gain.gain.value = 0.16 + 0.13 * power;
     noise.connect(filter).connect(gain).connect(audio.destination);
     noise.start(start);
   }
   const tone = audio.createOscillator();
   const gain = audio.createGain();
-  tone.frequency.setValueAtTime(kind === 'pins' ? 135 :  80, start);
+  tone.frequency.setValueAtTime(kind === 'pins' ? 135 : 74 + power * 39, start);
   tone.frequency.exponentialRampToValueAtTime(45, start + 0.18);
-  gain.gain.setValueAtTime(0.15, start);
+  gain.gain.setValueAtTime(0.1 + 0.12 * power, start);
   gain.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
   tone.connect(gain).connect(audio.destination);
   tone.start(start);
@@ -242,10 +242,15 @@ function animateDelivery(input, standingBefore, packet) {
   gesture.cancel();
   const replay = simulateDelivery(standingBefore, input);
   const wristAngle = input.hook * 1.55;
+  const approachRate = 0.94 + 0.38 * input.power;
+  const replayDuration = replay.frames.length / FRAME_RATE * 1000;
+  const impactTime = replay.impactFrame < 0 ? replayDuration : replay.impactFrame / FRAME_RATE * 1000;
   shot = { replay, packet, team: match.side, start: performance.now(), hit: false, banner: false,
+    power: input.power, approachRate, impactTime, approachDuration: impactTime / approachRate,
+    duration: replayDuration - impactTime + impactTime / approachRate,
     wristSin: Math.sin(wristAngle), wristCos: Math.cos(wristAngle) };
   $('shot-banner').hidden = true;
-  playSound('roll');
+  playSound('roll', input.power);
   render();
 }
 
@@ -278,12 +283,13 @@ function tick(now) {
   lastFrame = now;
   const currentShot = shot;
   if (currentShot) {
-    const { replay, start, team } = currentShot;
+    const { replay, start, team, approachRate, approachDuration, impactTime, duration } = currentShot;
     const elapsed = Math.max(0, now - start);
-    const index = Math.min(replay.frames.length - 1, Math.floor(elapsed * FRAME_RATE / 1000));
+    const replayTime = elapsed < approachDuration ? elapsed * approachRate : impactTime + elapsed - approachDuration;
+    const index = Math.min(replay.frames.length - 1, Math.floor(replayTime * FRAME_RATE / 1000));
     if (!currentShot.hit && replay.impactFrame >= 0 && index >= replay.impactFrame) {
       currentShot.hit = true;
-      playSound('pins');
+      playSound('pins', currentShot.power);
     }
     const frame = replay.frames[index];
     const { wristSin: sin, wristCos: cos } = currentShot;
@@ -294,7 +300,6 @@ function tick(now) {
       ball = [x, y, z, qx * cos - qz * sin, qy * cos + qw * sin, qz * cos + qx * sin, qw * cos - qy * sin];
     }
     scene?.draw({ ...frame, ball, guide: null, rolling: true, impact: currentShot.hit, team }, dt);
-    const duration = replay.frames.length / FRAME_RATE * 1000;
     if (!currentShot.banner && elapsed >= duration) revealDelivery(currentShot);
     if (elapsed >= duration + 650) {
       shot = null;

@@ -25,3 +25,13 @@
 #ball-grab[data-state="held"] #grab-cue { display:none; }
 #ball-grab[data-state="held"][data-spin="left"] #spin-cue { border-left:3px solid #ffc67e; }
 #ball-grab[data-state="held"][data-spin="right"] #spin-cue { border-right:3px solid #ffc67e; }
+
+#ball-grab[data-state="held"]:not([data-spin="none"])::before {
+  content:"";
+  position:absolute; inset:5px;
+  border-radius:50%;
+  background:conic-gradient(#fff0c7 0turn, #ffc87c var(--spin-sweep, 0turn), transparent var(--spin-sweep, 0turn));
+  mask:radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px));
+  pointer-events:none;
+}
+#ball-grab[data-spin="left"]::before { transform:scaleX(-1); }
