@@ -162,6 +162,20 @@ test('a one-stroke flick distinguishes a curved ending from diagonal aim', () =>
   assert.ok(measureStroke(flick, 55, 300).power < measureStroke(flick, 55).power);
 });
 
+test('release power follows recent speed across screen sizes and falls when the hand pauses', () => {
+  const points = (distance, duration) => Array.from({ length: 7 }, (_, i) => ({
+    x: 0, y: -distance * i / 6, time: duration * i / 6,
+  }));
+  const fast = measureStroke(points(42, 74), 72);
+  const slow = measureStroke(points(83, 380), 72);
+  const paused = measureStroke(points(42, 74), 72, 190);
+  assert.ok(fast.power > slow.power + 0.12);
+  assert.ok(fast.loft > slow.loft + 0.28);
+  assert.ok(paused.power < slow.power);
+  const touch = measureStroke(points(28, 74), 48);
+  assert.ok(Math.abs(touch.power - fast.power) < 0.000001);
+});
+
 test('camera motion waits for a low hand, sends one swing, and resets after tracking loss', () => {
   const track = new CameraSwing();
   const move = (x, y, time) => track.track({ x, y, time, size: 0.13 }, time);

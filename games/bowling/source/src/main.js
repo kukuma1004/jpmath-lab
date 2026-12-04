@@ -29,6 +29,8 @@ let shot = null;
 let requestPending = false;
 let muted = false;
 let audio = null;
+let rollNoise = null;
+let rollSound = null;
 let lastFrame = performance.now();
 
 let room = null;
@@ -195,6 +197,7 @@ function aimChanged() {
 
 function beginMatch(next) {
   scores.open = false;
+  stopRollSound();
   match = next;
   shot = null;
   requestPending = false;
@@ -211,6 +214,42 @@ function unlockSound() {
     audio ??= new AudioContext();
     if (audio.state === 'suspended') audio.resume().catch(() => {});
   } catch { /* The silent game remains playable. */ }
+}
+
+function stopRollSound() {
+  if (!rollSound) return;
+  const now = audio.currentTime;
+  rollSound.gain.gain.setTargetAtTime(0, now, 0.018);
+  rollSound.source.stop(now + 0.095);
+  rollSound = null;
+}
+
+function updateRollSound(speed) {
+  if (muted || document.hidden || audio?.state !== 'running') return;
+  const now = audio.currentTime;
+  if (!rollSound) {
+    if (!rollNoise) {
+      rollNoise = audio.createBuffer(1, Math.ceil(audio.sampleRate * 0.8), audio.sampleRate);
+      const samples = rollNoise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    const source = audio.createBufferSource();
+    const filter = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    source.buffer = rollNoise;
+    source.loop = true;
+    filter.type = 'bandpass';
+    filter.Q.value = 0.85;
+    gain.gain.value = 0;
+    source.connect(filter).connect(gain).connect(audio.destination);
+    source.start(now);
+    rollSound = { source, filter, gain, updatedAt: -Infinity };
+  }
+  if (now - rollSound.updatedAt < 0.045) return;
+  rollSound.updatedAt = now;
+  const pace = Math.min(1, speed / 10);
+  rollSound.filter.frequency.setTargetAtTime(105 + pace * 150, now, 0.045);
+  rollSound.gain.gain.setTargetAtTime(0.17 * pace, now, 0.05);
 }
 
 function playSound(kind, power) {
@@ -239,9 +278,9 @@ function playSound(kind, power) {
   }
   const tone = audio.createOscillator();
   const gain = audio.createGain();
-  tone.frequency.setValueAtTime(kind === 'pins' ? 135 : 74 + power * 39, start);
+  tone.frequency.setValueAtTime(kind === 'pins' ? 135 : kind === 'gutter' ? 62 : 74 + power * 39, start);
   tone.frequency.exponentialRampToValueAtTime(45, start + 0.18);
-  gain.gain.setValueAtTime(0.1 + 0.12 * power, start);
+  gain.gain.setValueAtTime((kind === 'gutter' ? 0.055 : 0.10) + 0.10 * power, start);
   gain.gain.exponentialRampToValueAtTime(0.001, start + 0.2);
   tone.connect(gain).connect(audio.destination);
   tone.start(start);
@@ -291,7 +330,10 @@ function tick(now) {
   if (currentShot) {
     const { replay, start, team, duration } = currentShot;
     const elapsed = Math.max(0, now - start);
-    const index = Math.min(replay.frames.length - 1, Math.floor(elapsed * FRAME_RATE / 1000));
+    const frameTime = elapsed * FRAME_RATE / 1000;
+    const index = Math.min(replay.frames.length - 1, Math.floor(frameTime));
+    const frame = replay.frames[index];
+    const nextFrame = replay.frames[index + 1];
     if (!currentShot.landed && replay.landingFrame >= 0 && index >= replay.landingFrame) {
       currentShot.landed = true;
       playSound('roll', currentShot.power);
@@ -300,18 +342,24 @@ function tick(now) {
       currentShot.hit = true;
       playSound('pins', currentShot.power);
     }
-    const frame = replay.frames[index];
     const onLane = currentShot.landed || replay.landingFrame < 0;
-    currentShot.inGutter ||= replay.gutter && (!frame.ball || Math.abs(frame.ball[0]) >= 0.567);
+    if (!currentShot.inGutter && replay.gutter && (!frame.ball || Math.abs(frame.ball[0]) >= 0.567)) {
+      currentShot.inGutter = true;
+      playSound('gutter', currentShot.power);
+    }
     const { inGutter } = currentShot;
+    const rollingOnLane = onLane && !inGutter && !currentShot.hit && frame.ball && nextFrame?.ball;
+    if (rollingOnLane) {
+      updateRollSound(Math.hypot(frame.ball[0] - nextFrame.ball[0], frame.ball[2] - nextFrame.ball[2]) * FRAME_RATE);
+    } else stopRollSound();
     const note = currentShot.hit ? '핀 낙하 확인 중' : inGutter ? '거터' : onLane ? '공이 구르는 중' : '공을 놓았습니다';
     if (note !== currentShot.note) {
       currentShot.note = note;
       $('turn-note').textContent = note;
     }
-    scene?.draw({ ...frame, guide: null, rolling: true, impact: currentShot.hit, team,
-      rollFrames: onLane && !inGutter && !currentShot.hit ? replay.frames : null,
-      rollIndex: index, rollStart: Math.max(0, replay.landingFrame) }, dt);
+    scene?.draw({ ...frame, nextFrame, blend: frameTime - index, guide: null, rolling: true, impact: currentShot.hit, team,
+      rollFrames: rollingOnLane ? replay.frames : null,
+      rollIndex: index + 1, rollStart: Math.max(0, replay.landingFrame) }, dt);
     if (!currentShot.banner && elapsed >= duration) revealDelivery(currentShot);
     if (elapsed >= duration + 650) {
       shot = null;
@@ -542,7 +590,8 @@ $('mute').addEventListener('click', () => {
   muted = !muted;
   $('mute').textContent = muted ? '소리 꺼짐' : '소리 켜짐';
   $('mute').setAttribute('aria-pressed', muted);
-  if (!muted) unlockSound();
+  if (muted) stopRollSound();
+  else unlockSound();
 });
 function updateAim(next, grabbing, amount) {
   intent = next;
@@ -586,9 +635,15 @@ cameraButton.addEventListener('click', () => {
   }
 });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) camera.stop();
+  if (document.hidden) {
+    camera.stop();
+    stopRollSound();
+  }
 });
-window.addEventListener('pagehide', () => camera.stop());
+window.addEventListener('pagehide', () => {
+  camera.stop();
+  stopRollSound();
+});
 
 try {
   scene = new LaneScene($('lane'));

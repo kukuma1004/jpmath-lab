@@ -276,7 +276,7 @@ try {
     await Promise.all(clients.map(client => client.page.locator('#shot-banner').waitFor({ state: 'visible' })));
     assert.equal(host.outbound.length, 1);
     assert.ok(host.outbound[0].hook * Math.sign(curve) >= 0.3, 'the room receives the same hook direction as the curved release');
-    assert.ok(host.outbound[0].power >= 0.65, 'a short forward flick produces a strong delivery');
+    assert.ok(host.outbound[0].power >= 0.45, 'pausing for the held screenshot still allows a soft delivery');
     assert.ok(host.outbound[0].loft > 0 && host.outbound[0].loft <= 1, 'the room receives the release loft');
     const marks = await Promise.all(clients.map(client => client.page.locator('#shot-banner').textContent()));
     assert.ok(marks.every(mark => mark === marks[0]));

@@ -12,6 +12,20 @@ function xAtHeight(points, y) {
   return points.at(-1).x;
 }
 
+function releaseSpeed(points, distance, time) {
+  const first = points[0];
+  const end = points.at(-1);
+  const start = Math.max(first.time, time - 84);
+  if (start >= end.time) return 0;
+  let i = points.length - 1;
+  while (i > 0 && points[i - 1].time > start) i--;
+  const from = points[Math.max(0, i - 1)];
+  const to = points[i];
+  const fraction = (start - from.time) / Math.max(1, to.time - from.time);
+  const startY = from.y + (to.y - from.y) * fraction;
+  return clamp((startY - end.y) * 78 / (distance * Math.max(24, time - start)), 0, 1);
+}
+
 export function measureStroke(points, throwDistance, releaseTime = points.at(-1).time) {
   const start = points[0];
   const end = points.at(-1);
@@ -27,18 +41,12 @@ export function measureStroke(points, throwDistance, releaseTime = points.at(-1)
   const curvature = bend - clamp(bend, -deadZone, deadZone);
   const hook = clamp(curvature / 0.62, -1, 1) * clamp((forward - 12) / 18, 0, 1);
 
-  const cutoff = releaseTime - 100;
-  let sample = start;
-  for (let i = points.length - 2; i > 0; i--) {
-    sample = points[i];
-    if (sample.time <= cutoff) break;
-  }
-  const speed = clamp((sample.y - end.y) / Math.max(26, releaseTime - sample.time), 0, 1);
+  const speed = releaseSpeed(points, throwDistance, releaseTime);
   const stretch = Math.sqrt(clamp(forward / throwDistance, 0, 1));
   return {
     forward, hook,
     aim: clamp(early * 1.25 + clamp(late - early, -0.45, 0.45) * 0.075, -0.82, 0.82),
-    power: clamp(0.29 + stretch * 0.45 + speed * 0.32, 0.2, 1),
-    loft: 0.12 + speed * 0.8,
+    power: 0.31 + stretch * 0.21 + speed * 0.48,
+    loft: 0.10 + speed * 0.80,
   };
 }

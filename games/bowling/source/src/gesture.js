@@ -44,17 +44,22 @@ export function ballGesture(button, { canPlay, read, update, unlockSound, releas
     button.setPointerCapture(event.pointerId);
   });
 
-  function move(event) {
-    if (event.pointerId !== grip?.id) return;
+  function sample(event) {
     const { clientX: x, clientY: y, timeStamp: time } = event;
     const last = grip.samples.at(-1);
-    if (x !== last.x || y !== last.y) {
+    if (time >= last.time && (x !== last.x || y !== last.y)) {
       if (grip.samples.length >= 160) grip.samples.splice(1, 1);
       grip.samples.push({ x, y, time });
+      grip.furthest = Math.max(grip.furthest, grip.samples[0].y - y);
     }
-    const { forward, aim, hook, power, loft } = measureStroke(grip.samples, grip.throwDistance, time);
+  }
+
+  function move(event) {
+    if (event.pointerId !== grip?.id) return;
+    for (const coalesced of event.getCoalescedEvents?.() ?? []) sample(coalesced);
+    sample(event);
+    const { forward, aim, hook, power, loft } = measureStroke(grip.samples, grip.throwDistance, event.timeStamp);
     grip.forward = forward;
-    grip.furthest = Math.max(grip.furthest, forward);
     if (grip.furthest < 8) return;
     present({ x: grip.before.x, aim, hook, power, loft }, true, (power - 0.2) / 0.8);
   }

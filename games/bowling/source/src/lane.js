@@ -581,11 +581,19 @@ class AimGuide {
   }
 }
 
-function applyPose(mesh, pose) {
+const nextRotation = new THREE.Quaternion();
+
+function applyPose(mesh, pose, next, blend) {
   mesh.visible = Boolean(pose);
   if (!pose) return;
   mesh.position.set(pose[0], pose[1], sceneZ(pose[2]));
   mesh.quaternion.set(pose[3], pose[4], pose[5], pose[6]);
+  if (next && blend > 0) {
+    mesh.position.x = THREE.MathUtils.lerp(mesh.position.x, next[0], blend);
+    mesh.position.y = THREE.MathUtils.lerp(mesh.position.y, next[1], blend);
+    mesh.position.z = THREE.MathUtils.lerp(mesh.position.z, sceneZ(next[2]), blend);
+    mesh.quaternion.slerp(nextRotation.set(next[3], next[4], next[5], next[6]), blend);
+  }
 }
 
 export class LaneScene {
@@ -746,7 +754,7 @@ export class LaneScene {
     this.frameTime += delta;
     const activeTeam = view.team === 1 ? 1 : 0;
     this.ballShell.material = this.ballCoats[activeTeam];
-    applyPose(this.ball, view.ball);
+    applyPose(this.ball, view.ball, view.nextFrame?.ball, view.blend);
     const ballScale = this.width < 500 ? 1.22 : 1.19;
     this.ball.scale.setScalar(ballScale);
     if (view.ball) this.ball.position.y += BALL_RADIUS * (ballScale - 1);
@@ -762,7 +770,7 @@ export class LaneScene {
     for (let index = 0; index < this.pins.length; index++) {
       const pin = this.pins[index];
       const shadow = this.pinShadows[index];
-      applyPose(pin, view.pins[index]);
+      applyPose(pin, view.pins[index], view.nextFrame?.pins[index], view.blend);
       shadow.visible = pin.visible && pin.position.y > -0.09 && Math.abs(pin.position.x) < 0.71;
       shadow.position.x = pin.position.x + 0.015;
       shadow.position.z = pin.position.z + 0.021;
