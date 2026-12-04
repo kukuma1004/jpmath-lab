@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W_MAX, VIEW_W_MIN } from './config/constants';
 import { ALIEN, CHARACTERS } from './data/characters';
 import { resolveLocalCharacterPicks } from './data/randomRoster';
+import { mineConfig } from './collapse/course';
 import { MAPS } from './data/maps';
 import { makePortrait } from './art/characters';
 import { bodyArt, makeArtPortrait } from './art/artAssets';
@@ -48,6 +49,7 @@ export class App {
       startBattle: (mode, picks, mapId, freeForAll) => this.startBattle(mode, picks, mapId, false, freeForAll),
       quickBattle: () => this.startBattle('ai', ['general', 'archer'], 'quarry', true),
       targetRange: () => this.openTargetRange(),
+      collapse: () => this.startCollapse(),
       online: this.online ? () => this.openOnline() : undefined,
       onlineGroups: this.online?.groups,
       toTitle: () => this.toTitle(),
@@ -67,6 +69,7 @@ export class App {
 
   private rematch(): void {
     if (this.onlinePlaying) { this.leaveOnline(true); return; }
+    if (this.battleScene()?.battle.cfg.collapse) { this.startCollapse(); return; }
     if (!this.last) return;
     const {mode, picks, mapId, starterMatch, freeForAll} = this.last;
     this.startBattle(mode, picks, mapId, starterMatch, freeForAll);
@@ -214,6 +217,15 @@ export class App {
       starterMatch,
       freeForAll,
     };
+    this.playBattle(cfg, mode);
+  }
+
+  private startCollapse(): void {
+    this.mode = this.ui.mode = 'local';
+    this.playBattle(mineConfig, 'local');
+  }
+
+  private playBattle(cfg: BattleConfig, mode: Mode): void {
     this.ui.hideResult();
     this.ui.show('pause', false);
     const sm = this.game.scene;

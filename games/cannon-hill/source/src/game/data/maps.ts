@@ -1,6 +1,7 @@
 import { CELL, COLS, ROWS, WORLD_H, WORLD_W } from '../config/constants';
 import { Mat, Terrain } from '../terrain/terrain';
 import { Rng, clamp, noise1, noise2 } from '../utils/rng';
+import { MINE_ID } from '../collapse/course';
 
 export interface MatColor {
   base: string;
@@ -493,11 +494,40 @@ const windgate: MapDef = {
   },
 };
 
+const hangingMine: MapDef = {
+  id: MINE_ID, name: '매달린 광산',
+  desc: '천장에 달린 작업대의 지지대를 끊어 둘을 떨어뜨리세요.',
+  features: '붕괴 도전 전용', voidBottom: true, ringOutY: 955, spawn: [320, 430], windBias: 0,
+  sky: ['#172936', '#334c62', '#697284'],
+  colors: {
+    ...quarry.colors,
+    [Mat.Wood]: { base: '#bf8552', dark: '#493255', crust: '#f5c58b' },
+    [Mat.Rock]: { base: '#5b6678', dark: '#293040', crust: '#aeb8c0' },
+    [Mat.Core]: { base: '#465767', dark: '#23303f' },
+  },
+  generate(t, _rng, seed) {
+    fillColumns(t, x => x < 295 ? 622 + noise1(x, seed) * 19 : 650,
+      (_x, _y, depth) => depth > 120 ? Mat.Core : Mat.Rock, 25, 590,
+      x => 833 + noise1(x * 0.85, seed + 1) * 21 - Math.max(0, x - 480) * .49);
+    // All three supports meet the roof through the narrow central joint.
+    fillColumns(t, () => 0, () => Mat.Core, 1240, 1740,
+      x => 394 - Math.max(0, Math.abs(x - 1500) - 80) * .3);
+    rect(t, 1464, 378, 1536, 522, Mat.Wood);
+    rect(t, 1064, 514, 1878, 550, Mat.Wood);
+    rect(t, 1358, 464, 1580, 533, Mat.Rock);
+    rect(t, 1084, 539, 1120, 756, Mat.Wood);
+    rect(t, 1632, 539, 1668, 834, Mat.Wood);
+    rect(t, 1052, 742, 1320, 778, Mat.Wood);
+    rect(t, 1588, 820, 1888, 856, Mat.Wood);
+  },
+};
+
 // The index order is part of the online invite's deterministic map choice.
 export const RANKED_MAPS: readonly MapDef[] = [quarry, windrift, bridge, sanseong, baekdu, forest, cloud, underworld, meadow];
 export const MAPS: readonly MapDef[] = [...RANKED_MAPS, windgate];
 
 export function mapDef(id: string): MapDef {
+  if (id === MINE_ID) return hangingMine;
   const m = MAPS.find((x) => x.id === id);
   if (!m) throw new Error(`알 수 없는 전장: ${id}`);
   return m;
@@ -507,7 +537,7 @@ export function generateTerrain(def: MapDef, seed: number): Terrain {
   const t = new Terrain();
   def.generate(t, new Rng(seed ^ 0x5eed), seed);
   // 충돌 지형도 중앙을 기준으로 반사한다. 높이뿐 아니라 발판 두께·재질·지지점도 같다.
-  for (let cy=0;cy<ROWS;cy++) {
+  if (def.id !== MINE_ID) for (let cy=0;cy<ROWS;cy++) {
     const row=cy*COLS;
     for(let cx=0;cx<COLS/2;cx++) t.cells[row+COLS-1-cx]=t.cells[row+cx]!;
   }

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { collapseRecord, keepCollapseBest, MINE_JOINTS } from '../collapse/course';
 import { CHAR_CENTER_Y, DT, VIEW_H, WORLD_H, WORLD_W } from '../config/constants';
 import { Battle } from '../combat/battle';
 import { AimAdvisor } from '../combat/aimAdvisor';
@@ -87,6 +88,7 @@ export class BattleScene extends Phaser.Scene {
   private rockSfxT = 0;
   private advisor = new AimAdvisor();
   private shotReview = new ShotReview();
+  private mineJoints: Phaser.GameObjects.Graphics | null = null;
 
   constructor() {
     super('battle');
@@ -98,7 +100,8 @@ export class BattleScene extends Phaser.Scene {
     this.battle = new Battle(data.cfg);
     this.online=data.online??null;
     this.online?.prepare(this.battle);
-    this.names = this.online?.room?.names ?? this.battle.fighters.map(f => playerLabel(data.mode, f.team, !!data.cfg.freeForAll));
+    this.names = data.cfg.collapse ? ['포수', '1번', '2번']
+      : this.online?.room?.names ?? this.battle.fighters.map(f => playerLabel(data.mode, f.team, !!data.cfg.freeForAll));
     this.paused = false;
     this.firePresses = 0;
     this.pendingFire = null;
@@ -107,7 +110,8 @@ export class BattleScene extends Phaser.Scene {
     this.acc = 0;
     this.t = 0;
     this.free = false;
-    this.camMode = 'auto';
+    this.camMode = data.cfg.collapse ? 'all' : 'auto';
+    this.mineJoints = null;
     this.lastPhase = '';
     this.followId = null;
     this.followShot = null;
@@ -150,6 +154,11 @@ export class BattleScene extends Phaser.Scene {
       this.world.add([line,this.ringOutLabel]);
     }
     this.terrainView = new TerrainView(this, this.world, b.terrain, def, b.cfg.seed);
+    if (b.cfg.collapse) {
+      this.mineJoints = this.add.graphics().setDepth(18);
+      this.world.add(this.mineJoints);
+      this.paintMineJoints();
+    }
     const density = particleScale(s.quality, this.app.touchGraphics);
     this.bodies = new BodiesView(this, this.world, this.terrainView.painter, density);
     audio.pauseFlight(false);
@@ -299,6 +308,10 @@ export class BattleScene extends Phaser.Scene {
 
   /** 살아 있는 장수가 모두 보이게 */
   private overview(): { x: number; y: number; z: number } {
+    if (this.battle.cfg.collapse && this.camMode === 'all')
+      return this.app.portraitBattle
+        ? { x: 1100, y: 606, z: this.app.viewWidth / 1690 }
+        : { x: 995, y: 593, z: Math.min(this.app.viewWidth / 1950, VIEW_H / 865) };
     const live = this.battle.fighters.filter((f) => f.alive && f.y < WORLD_H);
     const fs = live.length ? live : this.battle.fighters;
     const x0 = Math.min(...fs.map((f) => f.x)), x1 = Math.max(...fs.map((f) => f.x));
@@ -476,7 +489,8 @@ export class BattleScene extends Phaser.Scene {
     if (cssScale > 0) {
       const showIdentity = this.camMode === 'all' || cssScale < .4;
       const markerScale = showIdentity ? Phaser.Math.Clamp(.88 / cssScale, 1, 6) : Phaser.Math.Clamp(.72 / cssScale, 1, 3.6);
-      for (const fighter of this.fighters) fighter.setMarkerScale(markerScale, showIdentity);
+      for (const fighter of this.fighters) fighter.setMarkerScale(this.battle.cfg.collapse ? Math.min(markerScale, 2) : markerScale,
+        showIdentity && !this.battle.cfg.collapse);
       this.ringOutLabel?.setScale(Phaser.Math.Clamp(.55 / cssScale, 1, 4));
     }
   }
@@ -659,9 +673,10 @@ export class BattleScene extends Phaser.Scene {
       this.shotReview.record(b, e);
       switch (e.type) {
         case 'battleStart':
-          ui.battleIntro(b, this.names, e.first);
+          if (b.cfg.collapse) ui.banner('매달린 광산', '4발 안에 작업대를 끊어 둘을 떨어뜨리세요');
+          else ui.battleIntro(b, this.names, e.first);
           audio.ready();
-          if (b.fighters.length > 2) {
+          if (b.fighters.length > 2 && !b.cfg.collapse) {
             this.time.delayedCall(2700, () => ui.toast(b.cfg.freeForAll ? '개인전 · 마지막 한 명이 이겨요'
               : this.mode === 'ai' ? '2:2 · 내 편 장수 둘을 번갈아 조종해요' : '2:2 · 편마다 장수 둘이 번갈아 쏩니다'));
           }
@@ -673,7 +688,7 @@ export class BattleScene extends Phaser.Scene {
           const w = e.wind === 0 ? '바람 잔잔' : `바람 ${e.wind > 0 ? '→' : '←'} ${Math.abs(e.wind)}`;
           const pf = b.fighters[e.player]!;
           const who = b.fighters.length > 2 ? `${this.names[e.player]} · ${character(pf.charId).name}` : this.names[e.player]!;
-          if (e.turnNo > 1) ui.banner(`${who} 차례`, w, `p${pf.team + 1}`);
+          if (e.turnNo > 1 && !b.cfg.collapse) ui.banner(`${who} 차례`, w, `p${pf.team + 1}`);
           if (e.turnNo > 1) audio.turn(this.humanTurn());
           if (e.wind !== e.prevWind && Math.abs(e.wind - e.prevWind) >= 3) audio.wind();
           break;
@@ -828,16 +843,41 @@ export class BattleScene extends Phaser.Scene {
         }
         case 'gameOver': {
           const w = e.winner;
-          for (const f of b.fighters) if (f.team === w && f.alive) this.effects.confetti(f.x, f.y - 40);
+          if (!b.cfg.collapse || w === 0)
+            for (const f of b.fighters) if (f.team === w && f.alive) this.effects.confetti(f.x, f.y - 40);
           const you = this.online?.room?.you;
-          const iWon = you !== undefined ? w===b.fighters[you]?.team : this.mode === 'local' ? w !== -1 : w === 0;
+          const iWon = b.cfg.collapse ? w === 0 : you !== undefined ? w===b.fighters[you]?.team : this.mode === 'local' ? w !== -1 : w === 0;
           this.time.delayedCall(220, () => (w === -1 ? audio.draw() : iWon ? audio.victory() : audio.defeat()));
-          this.resultTimer = this.time.delayedCall(900, () => this.app.ui.showResult(b, this.names, this.online?.room??undefined));
+          if (b.cfg.collapse) {
+            const record = collapseRecord(b.fighters, b.terrain);
+            const saved = keepCollapseBest(record);
+            this.resultTimer = this.time.delayedCall(900, () => ui.showCollapseResult(record, saved));
+          } else this.resultTimer = this.time.delayedCall(900, () => ui.showResult(b, this.names, this.online?.room??undefined));
           break;
         }
         default:
           break;
       }
+    }
+  }
+
+  private paintMineJoints(): void {
+    const guide = this.mineJoints;
+    if (!guide) return;
+    guide.clear();
+    const b = this.battle;
+    for (const { x0, y0, x1, y1, seat } of MINE_JOINTS) {
+      if (seat !== null && !b.fighters[seat]?.alive) continue;
+      const y = (y0 + y1) / 2;
+      let wood = false;
+      for (let x = x0 + 3; x < x1; x += 6) {
+        if (b.terrain.matAt(x, y) === Mat.Wood) { wood = true; break; }
+      }
+      if (!wood) continue;
+      guide.lineStyle(6, 0x302139, .96);
+      guide.strokeRoundedRect(x0 - 7, y0 - 5, x1 - x0 + 14, y1 - y0 + 10, 7);
+      guide.lineStyle(2.5, seat === null ? 0xffdc82 : 0xffb16e, .96);
+      guide.strokeRoundedRect(x0 - 7, y0 - 5, x1 - x0 + 14, y1 - y0 + 10, 7);
     }
   }
 
@@ -934,6 +974,7 @@ export class BattleScene extends Phaser.Scene {
 
     // 그리기
     const terrainChanged = b.terrain.dirty.length > 0;
+    if (terrainChanged && b.cfg.collapse) this.paintMineJoints();
     const tileLimit = this.app.touchGraphics ? 3 : this.app.settings.quality === 'low' ? 6 : 12;
     this.terrainView.flush(tileLimit, this.online || this.app.touchGraphics ? 3 : Infinity);
     this.terrainView.updateWindFlags(b.wind);
@@ -958,7 +999,10 @@ export class BattleScene extends Phaser.Scene {
         b.isPlayerPhase() && this.online.room.connectedSeats?.[b.current] === false ? `${this.names[b.current]} 님의 재접속을 기다리는 중…` :
         b.isPlayerPhase() && !this.humanTurn() ? `${this.names[b.current]} 님이 조준하는 중…` : '')
       : '';
-    const status = onlineStatus || (actor && b.isPlayerPhase()
+    const status = b.cfg.collapse
+      ? b.isPlayerPhase() ? '금빛 지지대를 끊으세요 · 가운데를 끊으면 둘이 함께 떨어져요'
+        : b.phase === 'TERRAIN_COLLAPSE' ? '작업대가 무너지는 중…' : ''
+      : onlineStatus || (actor && b.isPlayerPhase()
       ? actor.stage === 'think' ? `${character(b.cur.charId).name} AI가 궁리하는 중…` : actor.stage === 'walk' ? '자리를 옮기는 중…' : '조준하는 중…'
       : b.phase === 'TERRAIN_COLLAPSE' ? '땅이 무너지는 중…'
       : !b.isPlayerPhase() && (b.shotDamage.get(b.shotNo) ?? 0) > 0 ? `이번 포격: 상대에게 합계 ${b.shotDamage.get(b.shotNo)} 피해`
@@ -975,7 +1019,7 @@ export class BattleScene extends Phaser.Scene {
       : b.isPlayerPhase() && b.cur.charId === 'driller' && b.cur.slot === 0 ? '엄폐 뒤 출구 폭발 · 벽을 관통해 뒤에 숨은 적을 노리세요'
       : b.isPlayerPhase() && b.steadyReady(b.cur) ? '자리 잡은 포격 — 움직이지 않고 쏘면 피해 +15%'
       : ''));
-    const aimHint=this.advisor.update(b,this.app.settings.aimHints&&this.humanTurn());
+    const aimHint=this.advisor.update(b,!b.cfg.collapse&&this.app.settings.aimHints&&this.humanTurn());
     const firePending = this.chargePreview?.released || this.pendingFire?.kind === 'start' && this.pendingFire.releaseQueued ? 'release' : this.pendingFire?.kind;
     this.app.ui.updateHud(b, { names: this.names, humanTurn: this.humanTurn(), status, aimHint, firePending, lockedPower, ranks:onlineRoom?.ranks });
   }

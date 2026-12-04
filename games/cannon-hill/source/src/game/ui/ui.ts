@@ -1,6 +1,7 @@
 import { GAME_SUBTITLE, GAME_TITLE, MOVE_BUDGET, WIND_MAX } from '../config/constants';
 import { CHARACTERS, character } from '../data/characters';
 import { RANDOM_CHARACTER } from '../data/randomRoster';
+import { COLLAPSE_SHOTS, countFalls, type CollapseRecord } from '../collapse/course';
 import { MAPS, mapDef } from '../data/maps';
 import { weapon } from '../data/weapons';
 import type { Battle } from '../combat/battle';
@@ -26,6 +27,7 @@ export interface UIHooks {
   startBattle(mode: Mode, picks: string[], mapId: string, freeForAll: boolean): void;
   quickBattle(): void;
   targetRange(): void;
+  collapse(): void;
   online?: () => void;
   onlineGroups?: boolean;
   toTitle(): void;
@@ -135,6 +137,7 @@ export class UI {
           <div class="menu" data-online="${!!this.hooks.online}">
             <button class="btn primary quick" data-act="quick">바로 한 판<small>쉬운 AI · 내가 먼저 발사</small></button>
             <button class="btn jade target-entry" data-act="target">표적 10발<small>각도와 힘으로 누적 순위 도전</small></button>
+            <button class="btn jade collapse-entry" data-act="collapse">붕괴 도전<small>매달린 광산 · 4발</small></button>
             ${this.hooks.online ? `<button class="btn jade online-entry" data-act="online">1:1 랭크전<small>${this.hooks.onlineGroups?'온라인 대전':'온라인 1:1'} · 친선전</small></button>` : ''}
             <button class="btn" data-act="ai">AI와 겨루기<small>장수·전장 고르기</small></button>
             <button class="btn jade" data-act="local">함께 하기<small>한 기기로 2~4명</small></button>
@@ -149,6 +152,7 @@ export class UI {
       if (act === 'ai' || act === 'local') this.openChars(act);
       else if (act === 'quick') this.hooks.quickBattle();
       else if (act === 'target') this.hooks.targetRange();
+      else if (act === 'collapse') this.hooks.collapse();
       else if (act === 'online') this.hooks.online?.();
       else if (act === 'howto') this.show('howto');
       else if (act === 'settings') this.openSettings();
@@ -447,11 +451,15 @@ export class UI {
     this.hudCache.clear();
     const el = this.screens.get('hud')!;
     const format = el.querySelector<HTMLElement>('.match-format')!;
-    format.hidden = !online;
+    el.toggleAttribute('data-collapse', !!b.cfg.collapse);
+    format.hidden = !online && !b.cfg.collapse;
     if (online) {
       format.textContent = matchLabel(online.kind,online.mode);
       format.dataset.kind = online.kind;
-    } else delete format.dataset.kind;
+    } else {
+      delete format.dataset.kind;
+      if (b.cfg.collapse) format.textContent = '붕괴 도전';
+    }
     const mini = b.fighters.length > 2;
     for (const team of [0, 1] as const) {
       const box = el.querySelector<HTMLElement>(`.team.t${team + 1}`)!;
@@ -460,7 +468,7 @@ export class UI {
         return `
         <div class="pcard p${team + 1}${mini ? ' mini' : ''}" data-f="${f.idx}" data-team="${f.team + 1}">
           <div class="who"><img alt="" src="${this.portraits[c.id]?.[team === 1 ? 'bustFlip' : 'bust'] ?? ''}"><i>${online ? f.idx === online.you ? '나' : f.team === b.fighters[online.you]?.team ? '아군' : '상대' : esc(names[f.idx] ?? '')}</i></div>
-          <div><div class="name"><span class="nm">${mini && !b.cfg.freeForAll && !online ? c.name : `${esc(names[f.idx] ?? '')} · ${c.name}`}</span><span data-rank-badge></span><small class="hpn"></small></div>
+          <div><div class="name"><span class="nm">${b.cfg.collapse ? (f.idx === 0 ? c.name : `작업대 ${f.idx}`) : mini && !b.cfg.freeForAll && !online ? c.name : `${esc(names[f.idx] ?? '')} · ${c.name}`}</span><span data-rank-badge></span><small class="hpn"></small></div>
           <div class="bar"><b></b><i></i><span></span></div>
           </div>
         </div>`;
@@ -533,16 +541,21 @@ export class UI {
       timer.classList.toggle('hurry', playerPhase && tl <= 5);
       if (playerPhase && tl <= 5 && tl > 0 && b.phase !== 'TURN_START') audio.tick();
     });
-    this.set('tp', `${b.current}|${b.turnNo}`, () => {
+    const shots = b.cfg.collapse ? b.fighters[0]!.stats.shots : 0;
+    const falls = b.cfg.collapse ? countFalls(b.fighters) : 0;
+    this.set('tp', `${b.current}|${b.turnNo}|${shots}|${falls}`, () => {
       const tp = el.querySelector<HTMLElement>('.tp')!;
-      if (this.onlineSeat !== undefined) {
+      if (b.cfg.collapse) {
+        tp.textContent = `${falls}/2명 낙사`;
+        el.querySelector('.tno')!.textContent = `남은 탄 ${COLLAPSE_SHOTS - shots}발`;
+      } else if (this.onlineSeat !== undefined) {
         const ally = !b.cfg.freeForAll && b.cur.team === b.fighters[this.onlineSeat]?.team;
         tp.textContent = b.current === this.onlineSeat ? '내 차례' : ally ? '아군 차례' : '상대 차례';
       } else {
         tp.textContent = b.fighters.length > 2 ? `${opts.names[b.current]} · ${character(b.cur.charId).name}` : `${opts.names[b.current]} 차례`;
       }
       tp.dataset.team = String(b.cur.team + 1);
-      el.querySelector('.tno')!.textContent = b.cfg.turnLimit > 0 ? `${Math.max(1, b.turnNo)} / ${b.cfg.turnLimit}턴` : `${Math.max(1, b.turnNo)}턴 · 끝장전`;
+      if (!b.cfg.collapse) el.querySelector('.tno')!.textContent = b.cfg.turnLimit > 0 ? `${Math.max(1, b.turnNo)} / ${b.cfg.turnLimit}턴` : `${Math.max(1, b.turnNo)}턴 · 끝장전`;
     });
     this.set('wind', `${b.wind}`, () => {
       const w = el.querySelector<HTMLElement>('.wind')!;
@@ -703,6 +716,7 @@ export class UI {
 
   showResult(b: Battle, names: string[], online?: OnlineRoom): void {
     const el = this.screens.get('result')!.querySelector('.res')!;
+    el.removeAttribute('data-collapse-record');
     const w = b.winner;
     const four = b.fighters.length > 2;
     const freeForAll = b.cfg.freeForAll;
@@ -764,6 +778,28 @@ export class UI {
     (el as HTMLElement).dataset.outcome = w === -1 || w === null ? 'draw' : cls ? 'loss' : 'win';
     this.show('result');
     this.updateRankResult(online);
+  }
+
+  showCollapseResult(record: CollapseRecord, { best, improved }: { best: CollapseRecord; improved: boolean }): void {
+    const line = (r: CollapseRecord) => `${r.falls}명 낙사 · ${r.shots}발 사용${r.falls < 2 ? ` · 지지부 ${(r.support / 100).toFixed(2)}%` : ''}`;
+    const el = this.screens.get('result')!.querySelector('.res')!;
+    el.removeAttribute('data-outcome');
+    el.setAttribute('data-collapse-record', '');
+    el.innerHTML = `
+      <div class="collapse-summary">
+        <p>매달린 광산</p>
+        <h2>${improved ? '새 최고 기록' : '붕괴 도전 결과'}</h2>
+        <dl>
+          <div><dt>이번 기록</dt><dd>${line(record)}</dd></div>
+          <div><dt>이 브라우저 최고 기록</dt><dd>${line(best)}</dd></div>
+        </dl>
+        <p class="why">낙사가 많을수록, 탄을 적게 쓸수록, 남은 지지부를 많이 부술수록 높은 기록이에요.</p>
+      </div>
+      <div class="actions">
+        <button class="btn primary" data-act="rematch">다시 도전</button>
+        <button class="btn ghost" data-act="home">처음 화면으로</button>
+      </div>`;
+    this.show('result');
   }
 
   updateRankResult(online?: OnlineRoom):void {

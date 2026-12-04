@@ -380,8 +380,8 @@ export class FighterView {
     this.hpFill.fillColor = hpk > 0.5 ? 0x6ad07a : hpk > 0.25 ? 0xffb36a : 0xff6a5a;
     const show = f.alive;
     this.tag.setVisible(show);
-    this.hpBg.setVisible(show);
-    this.hpFill.setVisible(show);
+    this.hpBg.setVisible(show && !b.cfg.collapse);
+    this.hpFill.setVisible(show && !b.cfg.collapse);
     this.tag.setAlpha(isCurrent || this.overviewIdentity ? 1 : 0.8);
     this.arrow.setVisible(showArrow && f.alive);
     if (showArrow) this.arrow.y = this.tag.y - this.tag.displayHeight - 9 + (animate ? Math.sin(t * 6) * 4 : 0);

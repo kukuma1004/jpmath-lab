@@ -6,6 +6,7 @@ import {
 } from '../config/constants';
 import { ALIEN, CHARACTERS, TRAIT, character } from '../data/characters';
 import { rollAlienLoadout } from '../data/randomRoster';
+import { COLLAPSE_SHOTS, countFalls, MINE_SPAWNS } from '../collapse/course';
 import { findSpawnPoints, generateTerrain, mapDef } from '../data/maps';
 import { WEAPONS, weapon, type WeaponDef } from '../data/weapons';
 import { Mat, Terrain, type Component } from '../terrain/terrain';
@@ -104,7 +105,7 @@ export class Battle {
     }
     const def = mapDef(cfg.mapId);
     this.terrain = generateTerrain(def, cfg.seed);
-    const spawns = findSpawnPoints(this.terrain, def, this.rng, cfg.chars.length > 2 ? 4 : 2);
+    const spawns = cfg.collapse ? MINE_SPAWNS : findSpawnPoints(this.terrain, def, this.rng, cfg.chars.length > 2 ? 4 : 2);
     if (cfg.freeForAll) {
       for (let i = spawns.length - 1; i > 0; i--) {
         const j = this.rng.int(0, i);
@@ -118,8 +119,8 @@ export class Battle {
     });
     for (const f of this.fighters) f.angle = this.nearestEnemy(f).x > f.x ? 50 : 130;
     // 먼저 쏠 편을 고른다(그 편의 첫 장수부터)
-    this.current = cfg.starterMatch ? 0 : cfg.freeForAll ? this.rng.int(0, this.fighters.length - 1) : this.rng.next() < 0.5 ? 0 : 1;
-    this.wind = cfg.starterMatch ? 0 : def.gustStrength
+    this.current = cfg.starterMatch || cfg.collapse ? 0 : cfg.freeForAll ? this.rng.int(0, this.fighters.length - 1) : this.rng.next() < 0.5 ? 0 : 1;
+    this.wind = cfg.starterMatch || cfg.collapse ? 0 : def.gustStrength
       ? this.rng.int(...def.gustStrength) * (this.rng.next() < .5 ? -1 : 1)
       : Math.round(this.rng.gauss() * 6 * (0.5 + def.windBias));
     this.emit({ type: 'battleStart', first: this.current });
@@ -128,7 +129,7 @@ export class Battle {
   private makeFighter(idx: number, charId: string, x: number): Fighter {
     const def = character(charId);
     const y = x > 0 ? this.terrain.topSurface(x) : 0;
-    const team = (this.cfg.freeForAll ? idx : idx % 2) as Team;
+    const team = (this.cfg.collapse ? Math.min(idx, 1) : this.cfg.freeForAll ? idx : idx % 2) as Team;
     return {
       idx, team, charId, x, y: Math.max(0, y), vx: 0, vy: 0, onGround: true,
       angle: team === 0 ? 50 : 130, power: 0, lastPower: 70, chargeDir: 1, slot: 0,
@@ -249,6 +250,7 @@ export class Battle {
 
   selectWeapon(slot: WeaponSlot): void {
     if (!this.isPlayerPhase() || this.phase === 'CHARGE') return;
+    if (this.cfg.collapse && slot !== 0) return;
     if (slot === 2 && !this.ultimateReady(this.cur)) return;
     this.rec('slot', [slot]);
     this.cur.slot = slot;
@@ -396,7 +398,7 @@ export class Battle {
     if (!first) this.turnNo++;
     else this.turnNo = 1;
     const f = this.cur;
-    f.moveLeft = MOVE_BUDGET * character(f.charId).moveMul;
+    f.moveLeft = this.cfg.collapse ? 0 : MOVE_BUDGET * character(f.charId).moveMul;
     f.moved = false;
     // 무당: 차례가 시작되면 자신과 가까운 같은 편을 조금 채운다
     if (this.traitOf(f) === 'blessing' && f.alive) {
@@ -414,7 +416,7 @@ export class Battle {
     f.power = 0;
     this.timeLeft = this.cfg.turnTime;
     const prevWind = this.wind;
-    if (!first) {
+    if (!first && !this.cfg.collapse) {
       const def = mapDef(this.cfg.mapId);
       if (def.gustStrength) {
         if (this.turnNo % 2 === 1) this.wind = this.rng.int(...def.gustStrength) * (prevWind > 0 ? -1 : 1);
@@ -434,9 +436,10 @@ export class Battle {
       this.toTurnEnd();
       return;
     }
-    this.timeLeft -= dt;
+    if (!this.cfg.collapse) this.timeLeft -= dt;
     if (this.phase === 'CHARGE') {
-      const chargeTime = this.cfg.controllers[f.idx] === 'human' ? (this.cfg.starterMatch ? 2.8 : PLAYER_CHARGE_TIME) : CHARGE_TIME;
+      const chargeTime = this.cfg.collapse ? 3.2
+        : this.cfg.controllers[f.idx] === 'human' ? (this.cfg.starterMatch ? 2.8 : PLAYER_CHARGE_TIME) : CHARGE_TIME;
       f.power += (f.chargeDir * 100 * dt) / chargeTime;
       if (f.power >= 100) { f.power = 100; f.chargeDir = -1; }
       if (f.power <= 0) { f.power = 0; f.chargeDir = 1; }
@@ -1030,7 +1033,7 @@ export class Battle {
     }
     this.lastBlastT = this.time;
     this.emit({ type: 'explode', x, y, radius, weaponId, big });
-    for (const f of this.fighters) {
+    if (!this.cfg.collapse) for (const f of this.fighters) {
       if (!f.alive) continue;
       const direct = f.idx === target;
       const dmg = this.blastDamageTo(f, x, y, radius, damage, directBonus, direct);
@@ -1096,7 +1099,7 @@ export class Battle {
   }
 
   applyDamage(f: Fighter, dmg: number, x: number, y: number, crit: boolean, cause: DamageCause, from: number, shot = 0): void {
-    if (!f.alive || dmg <= 0) return;
+    if (this.cfg.collapse || !f.alive || dmg <= 0) return;
     // 거북선 장수: 떨어짐·깔림·낙석 피해 절반
     if ((cause === 'fall' || cause === 'crush' || cause === 'rock') && this.traitOf(f) === 'ironclad') dmg *= TRAIT.ironEnv;
     if (cause === 'fall' && this.traitOf(f) === 'foxstep') dmg *= TRAIT.foxFall;
@@ -1605,6 +1608,11 @@ export class Battle {
   }
 
   private resolveTurnEnd(): void {
+    if (this.cfg.collapse) {
+      if (countFalls(this.fighters) === 2) return this.endGame(0, 'fall');
+      if (this.fighters[0]!.stats.shots >= COLLAPSE_SHOTS || !this.fighters[0]!.alive) return this.endGame(1, 'limit');
+      return this.startTurn(0);
+    }
     const alive = this.sides.filter(team => this.teamAlive(team));
     if (alive.length === 0) return this.endGame(-1, 'draw');
     if (alive.length === 1) {
