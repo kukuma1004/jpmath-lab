@@ -1,11 +1,11 @@
 import { courseScenery } from './course-scenery.js?v=28';
 import { portTerminal } from './port-terminal.js?v=24';
-import { frontier } from './world-frontiers.js?v=33';
+import { frontier } from './world-frontiers.js?v=34';
 import { buildJunctions } from './junctions.js?v=18';
 import * as T from './vendor/three.module.min.js';
-import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=33';
-import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=33';
-import { expansion } from './world-expansion.js?v=33';
+import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=34';
+import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=34';
+import { expansion } from './world-expansion.js?v=34';
 import { courseFrame, coursePoint, track } from './track.js?v=27';
 
 const box = new T.BoxGeometry();
@@ -199,7 +199,8 @@ function road(scene, track, theme) {
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${dustColor})*(.60+.95*grit),shoulder*.72);
         ${theme === 'summit' ? `
         float aggregate = dot(diffuseColor.rgb,vec3(.24,.59,.17));
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(aggregate),.68)*vec3(.79,.88,1.04);
+        diffuseColor.rgb = vec3(.025,.028,.032) + mix(diffuseColor.rgb,vec3(aggregate),.84)*vec3(.64,.65,.66);
+        diffuseColor.rgb *= 1.-.14*wear;
         ` : ''}
         ${track.id === 'sunset' ? `
         float treadOffset = .23*sin(longitudinal*.41)+.12*sin(longitudinal*.96);
@@ -700,7 +701,7 @@ function sky(scene, night, mountain, theme, sunsetPier) {
         vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)))+vec4(0.,127.1,311.7,438.8))*43758.54);
         return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
       }
-      ${sunsetPier ? `
+      ${sunsetPier || mountain ? `
       // Hash each shared lattice corner independently so clouds stay continuous
       // on mobile renderers where the older sine hash loses precision.
       float pierHash(vec2 key) {
@@ -766,7 +767,11 @@ function sky(scene, night, mountain, theme, sunsetPier) {
         vec3 evening = mix(vec3(.37,.40,.56),vec3(.040,.096,.205),dusk);
         float warmBelt = exp(-pow(abs(ray.y-.17)/.047,2.)) * (.32+.68*pow(sun,3.));
         evening += vec3(.55,.19,.082)*warmBelt;
-        evening += vec3(.085,.065,.075)*(band-.50)*(1.-dusk);
+        vec2 shelfPlane=vec2(ray.x*9.+ray.z*6.,ray.y*65.);
+        float cloudShelf=pierNoise(shelfPlane)*.67+.33*pierNoise(shelfPlane*.46+18.);
+        float shelfMask=smoothstep(.45,.73,cloudShelf)*exp(-pow((ray.y-.20)/.11,2.));
+        evening=mix(evening,vec3(.23,.25,.36),shelfMask*.44);
+        evening+=vec3(.22,.087,.045)*smoothstep(.57,.81,cloudShelf)*warmBelt;
         float relief = dot(photograph,vec3(.26,.58,.16));
         vec3 distant = mix(vec3(.048,.095,.166),vec3(.25,.34,.46),clamp(relief,0.,1.));
         col = mix(evening,distant,uPanoramaReady*edgeFade*(1.-smoothstep(.47,.82,latitude)));

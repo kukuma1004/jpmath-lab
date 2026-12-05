@@ -101,13 +101,22 @@ export function buildRoadCar(id) {
     // Catch the narrow twilight band on the painted roof edge and rear shoulders.
     paint.onBeforeCompile = shader => {
       shader.uniforms.alpinePaint = motion.alpine;
-      shader.fragmentShader = 'uniform float alpinePaint;\n' + shader.fragmentShader.replace(
+      shader.vertexShader = 'varying vec3 vHatchPanel;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>', '#include <begin_vertex>\nvHatchPanel = position;');
+      shader.fragmentShader = 'varying vec3 vHatchPanel; uniform float alpinePaint;\n' + shader.fragmentShader.replace(
         '#include <opaque_fragment>', `#ifdef USE_ENVMAP
         vec3 viewRay = normalize(vViewPosition);
         vec3 reflection = inverseTransformDirection(reflect(-viewRay, normal), viewMatrix);
         float evening = exp(-abs(reflection.y-.19)*9.);
         float rim = pow(1.-clamp(dot(viewRay,normal),0.,1.),2.);
-        outgoingLight += alpinePaint * rim * mix(vec3(.038,.070,.123),vec3(.32,.15,.069),evening);
+        float shoulder = exp(-abs(reflection.y-.26)*15.);
+        float flank = smoothstep(.74,.99,abs(vHatchPanel.x));
+        float belt = exp(-pow((vHatchPanel.y-.91)*5.3,2.));
+        float skyFill = .42 + .58 * max(0., reflection.y);
+        outgoingLight += alpinePaint * flank * skyFill *
+          (vec3(.042,.057,.076) + vec3(.17,.103,.069)*belt*(.42+.58*rim));
+        outgoingLight += alpinePaint * ((.10+.54*rim)*mix(vec3(.055,.084,.12),vec3(.37,.185,.09),evening)
+          + vec3(.11,.14,.17)*shoulder);
         #endif
         #include <opaque_fragment>`);
     };
@@ -144,7 +153,9 @@ export function buildRoadCar(id) {
       float horizon = exp(-abs(direction.y-.13)*13.);
       float grazing = pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
       vec3 dusk = mix(vec3(.05,.13,.27),vec3(.48,.25,.14),horizon);
-      outgoingLight += alpineGlazing * dusk * (.15+.65*grazing);
+      float ridge=.105+.055*sin(bearing*7.)+.028*sin(bearing*15.+.9);
+      float sky=smoothstep(ridge-.018,ridge+.018,direction.y);
+      outgoingLight=mix(outgoingLight,outgoingLight*(.69+.31*sky)+dusk*(.09+.52*grazing)*sky,alpineGlazing);
       #endif
       #include <opaque_fragment>
     `);

@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import {instances, matrix, random} from './world-landmarks.js?v=33';
+import {instances, matrix, random} from './world-landmarks.js?v=34';
 
 // Each course-facing terrace is a glazed drum. Shared indexed buffers keep the
 // illuminated reveals, curved curtain walls and deep balcony edges inexpensive.

@@ -2,11 +2,11 @@ import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
 import { createRace, vehicleSpecs } from './race.js?v=29';
-import { buildWorld } from './world.js?v=33';
-import { buildCars, driveCar, selectVehicle } from './cars.js?v=33';
+import { buildWorld } from './world.js?v=34';
+import { buildCars, driveCar, selectVehicle } from './cars.js?v=34';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
 import { createAudio } from './audio.js?v=23';
-import { createEffects, createBoostStreaks } from './effects.js?v=33';
+import { createEffects, createBoostStreaks } from './effects.js?v=34';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=27';
 import { getOfficialRound, officialEvent } from './official-event.js?v=29';
@@ -176,7 +176,9 @@ function createCamera() {
           dropView = Math.max(dropView, entry * exit);
         }
       }
-      const follow = portrait ? 9.6 : track.id === 'summit' ? 8.75 : 7.7;
+      const summitPortrait = track.id === 'summit' && portrait;
+      const compactChase = summitPortrait && compactGarage.matches;
+      const follow = compactChase ? 11.6 : portrait ? 9.6 : track.id === 'summit' ? 8.75 : 7.7;
       const shoulder = portrait ? .15 : .32;
       const height = portrait ? 4.25 : 2.95;
       const laneFollow = player.lane * (portrait ? 1 : .8);
@@ -187,9 +189,8 @@ function createCamera() {
         trailing.z + trailing.dx * (laneFollow - shoulder));
       const upcoming = T.MathUtils.clamp(preview.y + .95, carY - 5.6, carY + 9);
       const thrustFraming = !reduced && state === 'racing' && race.boosting ? (portrait ? .58 : .80) : 0;
-      const summitPortrait = track.id === 'summit' && portrait;
       const summitTablet = summitPortrait && tabletChase.matches;
-      const sightLine = summitPortrait ? (summitTablet ? -.26 : -.96) : portrait ? .32 : .55;
+      const sightLine = summitPortrait ? (compactChase || summitTablet ? -.26 : -.96) : portrait ? .32 : .55;
       const aimY = T.MathUtils.lerp(upcoming + sightLine - thrustFraming,
         carY - height * .68, dropView);
       // Shorten horizontal lookahead on portrait screens to keep the car in view through hairpins.

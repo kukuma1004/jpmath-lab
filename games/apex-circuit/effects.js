@@ -35,12 +35,12 @@ export function createEffects(scene) {
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d');
   for (const [x, y, radius, opacity] of [
-    [29, 34, 29, .37], [40, 30, 22, .27], [19, 32, 17, .25],
-    [28, 22, 14, .23], [46, 39, 14, .17], [25, 44, 16, .25]
+    [29, 34, 29, .49], [40, 30, 22, .31], [19, 32, 17, .29],
+    [28, 22, 14, .23], [46, 39, 14, .22], [25, 44, 16, .30]
   ]) {
     const gradient = ctx.createRadialGradient(x, y, 1, x, y, radius);
-    gradient.addColorStop(0, `rgba(178,194,215,${opacity})`);
-    gradient.addColorStop(1, 'rgba(178,194,215,0)');
+    gradient.addColorStop(0, `rgba(199,213,229,${opacity})`);
+    gradient.addColorStop(1, 'rgba(199,213,229,0)');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 64, 64);
   }
@@ -73,7 +73,9 @@ export function createEffects(scene) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   }
   const particles = Array.from({ length: sparkCount }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
-  const clouds = Array.from({ length: smokeCount }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, power: 0 }));
+  const clouds = Array.from({ length: smokeCount }, () => ({
+    life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, rise: 0, power: 0
+  }));
   const lastTread = [];
   let sparkIndex = 0, trailIndex = 0, cloudIndex = 0, trailStep = 0, timer = 0, jetTimer = 0;
   const p = {};
@@ -176,11 +178,17 @@ export function createEffects(scene) {
             skid.instanceMatrix.needsUpdate = true;
           }
           if (driver === car || (side === Math.sign(p.curve) && (trailStep + index) % 2 === 0)) {
+            const phase = cloudIndex * 2.399963;
+            const carry = driver === car ? driver.speed * .61 : 3.7;
+            const spread = side * 1.35 - driver.lateralSpeed * .14 + Math.sin(phase) * .65;
+            const vx = p.dx * carry + dz * spread;
+            const vz = p.dz * carry - dx * spread;
+            // Carry the wake along the local road plane so it stays visible on grades and banking.
+            const grade = p.slope * (p.dx * vx + p.dz * vz) + p.bank * (-p.dz * vx + p.dx * vz);
             Object.assign(clouds[cloudIndex++ % smokeCount], {
-              life: 1, x, y: surface + .31, z,
-              vx: p.dx * 3.7 + dz * side * 1.2,
-              vz: p.dz * 3.7 - dx * side * 1.2,
-              power: driver === car ? (race.drifting ? 1.22 : .47) : .36
+              life: 1, x, y: surface + .36, z,
+              vx, vy: grade, vz, rise: .47 + Math.cos(phase) * .16,
+              power: driver === car ? (race.drifting ? .98 + Math.abs(driver.slip) * .44 : .39) : .26
             });
           }
         }
@@ -200,20 +208,24 @@ export function createEffects(scene) {
       dummy.updateMatrix();
       sparks.setMatrixAt(i, dummy.matrix);
     });
+    const airDrag = Math.exp(-dt * 3.8);
     clouds.forEach((cloud, i) => {
       if (cloud.life <= 0) return;
       cloud.life = Math.max(0, cloud.life - dt * 1.18);
       cloud.x += cloud.vx * dt;
-      cloud.y += dt * .39;
+      cloud.y += (cloud.vy + cloud.rise) * dt;
       cloud.z += cloud.vz * dt;
+      cloud.vx *= airDrag;
+      cloud.vy *= airDrag;
+      cloud.vz *= airDrag;
       const age = 1 - cloud.life;
-      const size = .76 + age * 3.4;
+      const size = 1.28 + age * 4.35;
       dummy.position.set(cloud.x, cloud.y, cloud.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(size, size * (.37 + age * .08), size);
+      dummy.scale.set(size, size * (.52 + age * .11), size);
       dummy.updateMatrix();
       smoke.setMatrixAt(i, dummy.matrix);
-      smokeOpacity.setX(i, cloud.power * cloud.life * T.MathUtils.smoothstep(age, 0, .085));
+      smokeOpacity.setX(i, Math.min(1, cloud.power * T.MathUtils.smoothstep(cloud.life, 0, .72) * T.MathUtils.smoothstep(age, 0, .10)));
     });
     sparks.instanceMatrix.needsUpdate = true;
     smoke.instanceMatrix.needsUpdate = true;

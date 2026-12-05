@@ -113,7 +113,11 @@ function alpineField(x,z,path,width) {
   let terrain = -32 + (42 + 10*noise(x*.014,z*.014) + stone)*lip;
   let peak=0;
   for(const [px,pz,h,r] of ridges){
-    const dist=Math.hypot(x-px,(z-pz)*1.15);
+    const dx=x-px, dz=(z-pz)*1.15;
+    if(dx*dx+dz*dz>r*r*1.92) continue;
+    const azimuth=Math.atan2(dz,dx);
+    const buttress=.91+.11*Math.sin(azimuth*5+px)+.075*Math.cos(azimuth*9+pz);
+    const dist=Math.hypot(dx,dz)*buttress;
     peak=Math.max(peak,h*Math.max(0,1-dist/r));
   }
   terrain+=peak*(.72+.19*noise(x*.036,z*.036)) + stone*.4 + foldedRock(x,z);
@@ -263,6 +267,14 @@ export function alpine(scene,course,time) {
       float fissure=texture2D(map,vMapUv*.31+vec2(.31,.47)).g;
       diffuseColor.rgb*=.80+fissure*1.05;
       diffuseColor.rgb*=.76+rock*2.15;
+      // Wind deposits snow on ledges, leaving exposed stone between the gullies.
+      vec3 groundNormal=normalize(cross(dFdx(vAlpineGround),dFdy(vAlpineGround)));
+      float ledge=smoothstep(.40,.83,groundNormal.y+.12*groundNormal.z);
+      float altitude=smoothstep(61.,102.,vAlpineGround.y);
+      float bedding=sin(vAlpineGround.y*.53+vAlpineGround.x*.13+fissure*9.);
+      float deposit=altitude*smoothstep(.45,.80,ledge*.65+fissure*.40+rock*.28+.13*bedding);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.40,.47,.56)*(.83+.3*rock),deposit*.82);
+      diffuseColor.rgb*=1.-altitude*.23*(1.-ledge);
     `).replace('#include <fog_fragment>', `
       #include <fog_fragment>
       #ifdef USE_FOG
@@ -381,7 +393,7 @@ function canyonSpurs(scene, course, path, surfaceHeight) {
       Math.abs(alpineField(x,z+2,path,course.halfWidth)-sampled))*.5;
     if(gradient<.49 || y < -22 || noise(x*.064,z*.054)<.34)continue;
     const h=1.7+rng()*4.8+Math.min(gradient,2)*1.7;
-    const m=matrix(x,y-.38*h,z,h*(.36+rng()*.18),h,h*(.52+rng()*.42),rng()*.45-.6);
+    const m=matrix(x,y-.44*h,z,h*(.42+rng()*.29),h*.85,h*(.98+rng()*.64),rng()*.45-.6);
     spurs.push(m);
   }
   const material=new T.MeshStandardMaterial({color:0x87878a,vertexColors:true,map:grain('slate-rock'),roughness:.93,side:T.DoubleSide});
