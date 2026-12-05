@@ -18,8 +18,8 @@ const profiles = {
     roof: [[-.96,.04,.90],[-.47,.37,.88],[-.05,.76,.83],[.69,.01,.91]],
     noseSweep: .105, tailSweep: .025, wheel: 7 },
   'ioniq-5-n': { color: 0x90c9e0, w: 1.08, l: 4.26, h: .98, r: .39, ax: 1.40,
-    roof: [[-.98,.04,.84],[-.81,.54,.84],[-.63,.63,.82],[-.02,.65,.80],[.17,.61,.78],[.54,.04,.86]],
-    noseSweep: .095, tailSweep: .080, wheel: 10 },
+    roof: [[-.98,.04,.82],[-.81,.53,.82],[-.62,.63,.81],[-.02,.65,.80],[.17,.60,.78],[.54,.04,.85]],
+    noseSweep: .166, tailSweep: .123, wheel: 10 },
   'rs-etron-gt': { color: 0x26705d, w: 1.12, l: 4.76, h: .84, r: .40, ax: 1.46,
     roof: [[-.89,.025,.73],[-.61,.20,.76],[-.35,.48,.76],[-.07,.55,.73],[.14,.48,.72],[.43,.028,.84]],
     noseSweep: .27, tailSweep: .145, wheel: 5 }
@@ -196,26 +196,41 @@ export function buildRoadCar(id) {
   // Station rings form the bumper corners, rolled shoulder and hood. The lower
   // edge rises around each axle, leaving an actual opening over the tires.
   const stations = new Set([-1,-.965,-.88,-.75,-.5,-.2,0,.3,.52,.76,.9,.97,1].map(n=>n*half));
+  const hatchArch = p.r + .042;
+  const hatchArchBlend = .054;
   for (const axle of [-p.ax,p.ax]) for(let i=0;i<=12;i++) stations.add(axle+(p.r+.065)*Math.cos(Math.PI*i/12));
+  if (hatch) {
+    for (const end of [-1,1]) {
+      for (const u of [.80,.85,.91,.937,.956,.982,.993]) stations.add(end*u*half);
+      const axle = end * p.ax;
+      for (let i = 0; i <= 24; i++) stations.add(axle + hatchArch * Math.cos(Math.PI * i / 24));
+      for (const side of [-1,1]) {
+        stations.add(axle + side * (hatchArch + hatchArchBlend * .5));
+        stations.add(axle + side * (hatchArch + hatchArchBlend));
+      }
+    }
+  }
   const sectionZ = [...stations].sort((a,b)=>a-b);
   const rings = sectionZ.map(z=>{
     const u=z/half, end=Math.abs(u);
     const rounding = Math.pow(Math.max(0,(end-.69)/.31),2);
     const waist=truck?0:(hatch?.018:.036)*Math.exp(-Math.pow(u/.44,2));
-    const width=w*(1-waist-(truck?.065:hatch?.085:gt?.16:.16)*rounding);
+    const width=w*(1-waist-(truck?.065:hatch?.125:.16)*rounding);
     const dz=Math.min(Math.abs(z-p.ax),Math.abs(z+p.ax));
-    const arch=p.r+.034;
+    const arch=hatch?hatchArch:p.r+.034;
     const floor=truck?.30:gt?.19:.22;
-    const lower=dz<=arch ? p.r+Math.sqrt(Math.max(0,arch*arch-dz*dz)) : floor;
+    const archHeight=p.r+Math.sqrt(Math.max(0,arch*arch-dz*dz));
+    const lower=hatch ? T.MathUtils.lerp(archHeight,floor,T.MathUtils.smoothstep(dz,arch,arch+hatchArchBlend))
+      : dz<=arch ? archHeight : floor;
     const top=p.h+(truck ? -.115*u : -.145*Math.max(0,u))-(truck?.046:.105)*Math.pow(end,5);
     const fender = truck ? 0 : (gt?.113:.093)*Math.exp(-Math.pow(dz/.52,2));
     const shoulder=Math.max(lower+.026,top-.07+fender);
     const archBlend=1-T.MathUtils.smoothstep(dz,arch,arch+.10);
-    const skirtWidth=T.MathUtils.lerp(truck?.95:.955,.995,archBlend);
-    const corners=[[skirtWidth,lower],[T.MathUtils.lerp(truck?.982:hatch?.96:.923,.998,archBlend),lower*.51+shoulder*.49],[1,shoulder],
-      [.945,Math.max(top+fender,shoulder+.026)],[.74,top+.040+fender*.55],[.46,top+.060],[0,top+.064]];
+    const skirtWidth=T.MathUtils.lerp(truck?.95:hatch?.925:.955,.995,archBlend);
+    const corners=[[skirtWidth,lower],[T.MathUtils.lerp(truck?.982:hatch?.987:.923,.998,archBlend),lower*.51+shoulder*.49],[1,shoulder],
+      [hatch?.962:.945,Math.max(top+fender,shoulder+.026)],[.74,top+.040+fender*.55],[.46,top+.060],[0,top+.064]];
     function panel(sign,[x,y]) {
-      const sweep = truck || hatch ? Math.max(0,(x-.64)/.36) : Math.pow(x,2.4);
+      const sweep = truck ? Math.max(0,(x-.64)/.36) : Math.pow(x,hatch?4:2.4);
       const inset = (u>=0?p.noseSweep:p.tailSweep)*sweep*Math.pow(end,10);
       return [sign*x*width,y,z-Math.sign(u)*inset];
     }
@@ -261,7 +276,7 @@ export function buildRoadCar(id) {
       const [,top,z]=crossPoint(row,u);
       // The low edge tucks under; the narrow bevel catches the key light.
       const section=truck ? (v<=.78 ? T.MathUtils.lerp(-.12,.048,v/.78) : T.MathUtils.lerp(.048,0,(v-.78)/.22))
-        : -.088*(1-v)**3 + .043*Math.sin(Math.PI*v);
+        : -(hatch?.121:.088)*(1-v)**3 + (hatch?.067:.043)*Math.sin(Math.PI*v);
       return [u*width*(.94+.06*v),T.MathUtils.lerp(.27,top,v),z+direction*(section+lift)];
     }
     function band(m,profile,lift=.010) {
@@ -299,14 +314,30 @@ export function buildRoadCar(id) {
     }
     for(const side of [-1,1]) {
       const [lower,mid,shoulder]=side<0?ring:ring.slice().reverse();
-      const bottom=point(side,0,0), bevel=point(side,.78,0);
-      quad(paint,lower,mid,bevel,bottom);
-      triangle(paint,mid,shoulder,bevel);
+      if(hatch) {
+        const middle = (mid[1]-lower[1]) / (shoulder[1]-lower[1]);
+        const levels = [0,middle*.5,middle,(middle+1)*.5,.88,1];
+        const rows = levels.map(v=>{
+          const shell = v <= middle ? blend(lower,mid,v/middle) : blend(mid,shoulder,(v-middle)/(1-middle));
+          const face = point(side,v,0);
+          return [0,.25,.5,.75,1].map(t=>{
+            const corner = blend(shell,face,t);
+            corner[0] += side*.022*Math.sin(Math.PI*t)*(1-v);
+            return corner;
+          });
+        });
+        smoothPanel(paint,rows);
+      } else {
+        const bottom=point(side,0,0), bevel=point(side,.78,0);
+        quad(paint,lower,mid,bevel,bottom);
+        triangle(paint,mid,shoulder,bevel);
+      }
     }
     const lipUs=[...new Set([-1,...knots,1])].sort((a,b)=>a-b);
     for(let j=1;j<lipUs.length;j++){
       const a=point(lipUs[j-1],0,.003), b=point(lipUs[j],0,.003);
-      const edge=pt=>[pt[0]*1.012,pt[1]-.038,pt[2]+direction*.036];
+      const edge=pt=>[pt[0]*(hatch?1.003:1.012),pt[1]-.038,
+        pt[2]+direction*(hatch?.035*(1-.65*Math.abs(pt[0]/width)**4):.036)];
       const under=pt=>[pt[0]*.94,pt[1]-.039,pt[2]-direction*.18];
       quad(black,a,b,edge(b),edge(a));
       quad(black,edge(a),edge(b),under(b),under(a));
@@ -347,9 +378,10 @@ export function buildRoadCar(id) {
     const z=u*half, base=p.h+.021-.137*Math.max(0,u);
     const height=rise*(truck?.88:hatch?.96:xModel||yModel?.94:.85);
     const belt=truck?.929:.919-.065*Math.pow(Math.abs(u),2);
-    const bow=truck?0:.095*Math.sin(u*Math.PI*.78);
-    return [[-belt*w,base,z],[-roofW*w,base+height,z],[-roofW*w*.75,base+height+(truck?0:.043),z+bow],
-      [roofW*w*.75,base+height+(truck?0:.043),z+bow],[roofW*w,base+height,z],[belt*w,base,z]];
+    const bow=truck?0:(hatch?.135:.095)*Math.sin(u*Math.PI*.78);
+    const crown=truck?0:hatch?.061:.043;
+    return [[-belt*w,base,z],[-roofW*w,base+height,z],[-roofW*w*.75,base+height+crown,z+bow],
+      [roofW*w*.75,base+height+crown,z+bow],[roofW*w,base+height,z],[belt*w,base,z]];
   }
   const roofProfile=[];
   const roofCurve=new T.CatmullRomCurve3(p.roof.map(([u,r,x])=>new T.Vector3(u,r,x)),false,'centripetal');
@@ -385,6 +417,7 @@ export function buildRoadCar(id) {
   }
   for(const side of [-1,1]){
     const low=side<0?0:5,high=side<0?1:4;
+    const roofRail=[];
     const sideRows=canopy.map((row,i)=>{
       const bot=row[low],top=row[high],rise=roofProfile[i][1];
       return [0,.33,.70,1].map(t=>{
@@ -404,10 +437,23 @@ export function buildRoadCar(id) {
       const lower=(row,t)=>{const pt=blend(row[high],row[low],t);pt[0]+=side*.010;return pt;};
       const inner=row=>blend(row[high],row[side<0?2:3],truck?.09:.22);
       const edge=row=>[row[high][0]+side*.005,row[high][1]+.006,row[high][2]];
-      quad(paint,inner(a),inner(b),edge(b),edge(a));
-      quad(paint,edge(a),edge(b),lower(b,pillarDepth),lower(a,pillarDepth));
+      if(hatch) {
+        const railSection=row=>{
+          const top=inner(row), outer=edge(row), bottom=lower(row,pillarDepth);
+          const shoulder=blend(top,bottom,.25);
+          shoulder[0]=outer[0]-side*.009;
+          shoulder[1]=outer[1]-.006;
+          return [top,outer,shoulder,bottom];
+        };
+        if(i===1) roofRail.push(railSection(a));
+        roofRail.push(railSection(b));
+      } else {
+        quad(paint,inner(a),inner(b),edge(b),edge(a));
+        quad(paint,edge(a),edge(b),lower(b,pillarDepth),lower(a,pillarDepth));
+      }
       rod(truck||hatch?black:alloy,a[low],b[low],truck?.007:.009);
     }
+    if(hatch) smoothPanel(paint,roofRail);
     const pillarAt=truck?-.04:hatch?-.18:-.19;
     if(!truck){
       let k=roofProfile.findIndex(v=>v[0]>pillarAt);
@@ -533,7 +579,25 @@ export function buildRoadCar(id) {
       wheel.mode = 2;
       const lip=new T.TorusGeometry(p.r*.714,.011,5,28).rotateY(Math.PI/2);
       collect(truck?black:alloy,lip.translate(outer+side*.018,p.r,axle));
-      if(truck || hatch || xModel || yModel) {
+      if(hatch) {
+        wheel = null;
+        // Follow the actual opening so the arch moulding wraps into the painted fender.
+        const archRows = [];
+        const edgeIndex = side < 0 ? 0 : n - 1;
+        for (let i = 0; i < sectionZ.length; i++) {
+          const z = sectionZ[i];
+          const distance = Math.abs(z - axle);
+          if (distance > hatchArch + hatchArchBlend + .00001) continue;
+          const rim = rings[i][edgeIndex];
+          const width = .060 * (1 - T.MathUtils.smoothstep(distance,hatchArch-.030,hatchArch+hatchArchBlend));
+          archRows.push([
+            [rim[0]-side*.014,rim[1]+.004,rim[2]],
+            sidePoint(side,rim[1]+width*.35,z,.008),
+            sidePoint(side,rim[1]+width,z,.004)
+          ]);
+        }
+        smoothPanel(black,archRows);
+      } else if(truck || xModel || yModel) {
         wheel = null;
         const count=truck?4:18;
         const arc=(i,radius,shift)=>[x*1.005+side*shift,p.r+radius*Math.sin(Math.PI*i/count),axle+radius*Math.cos(Math.PI*i/count)];
@@ -633,7 +697,18 @@ export function buildRoadCar(id) {
     front.band(black,[[-.63,.30,.36],[-.48,.29,.51],[.48,.29,.51],[.63,.30,.36]],.017);
     front.stripe(trim,-.91,.91,.045,.105,.022);
     rear.stripe(trim,-.74,.74,.105,.146,.021);
-    box(paint,0,p.h+.55,-half*.84,w*1.63,.042,.21);
+    const wing = new T.Shape();
+    const span = w*.80;
+    wing.moveTo(-span+.07,-.105);
+    wing.quadraticCurveTo(0,-.134,span-.07,-.105);
+    wing.quadraticCurveTo(span,-.100,span,-.045);
+    wing.quadraticCurveTo(span,.028,span-.09,.067);
+    wing.quadraticCurveTo(0,.127,-span+.09,.067);
+    wing.quadraticCurveTo(-span,.028,-span,-.045);
+    wing.quadraticCurveTo(-span,-.100,-span+.07,-.105);
+    collect(paint,new T.ExtrudeGeometry(wing,{depth:.023,bevelEnabled:true,bevelSegments:2,
+      bevelSize:.009,bevelThickness:.009,curveSegments:8})
+      .rotateX(Math.PI/2).translate(0,p.h+.565,-half*.84));
   } else if(gt) {
     front.band(black,[[-.60,.24,.56],[-.46,.19,.70],[.46,.19,.70],[.60,.24,.56]],.022);
     front.stripe(paint,-.50,.50,.334,.362,.034);
