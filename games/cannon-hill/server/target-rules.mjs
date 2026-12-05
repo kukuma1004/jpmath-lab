@@ -5,6 +5,7 @@ import {
   BANDS, WALL_POSITION_PERCENT, WALL_POSITION_SPREAD, WALL_HEIGHT_RANGE_PERCENT, WALL_HEIGHT_TARGET_PERCENT, TARGET_RANK_BRANCH,
   FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FINAL_TARGET_TICK_MS, FLIGHT_DELAY_MS, FLIGHT_TRAVEL_BASE_MS,
 } from '../source/src/game/target/course.ts';
+import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES } from '../source/src/game/target/ladder.ts';
 
 export const BRANCH = TARGET_RANK_BRANCH;
 const owner = "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous'";
@@ -32,21 +33,24 @@ function courseFields(index) {
   };
 }
 
-function proofShot(index) {
-  const [distance, height, wind, wallX, wallY] = ['distance', 'height', 'wind', 'wallX', 'wallY'].map(field);
+function proofShot(index, stage = null) {
+  const [distance, height, wind, wallX, wallY] = stage
+    ? [stage.distance, stage.height, stage.wind, stage.wall?.distance, stage.wall?.height].map(value => `(${value ?? 0})`)
+    : ['distance', 'height', 'wind', 'wallX', 'wallY'].map(field);
   const power = field('power');
-  const moving = index === COURSE_LENGTH - 1;
+  const moving = !stage && index === COURSE_LENGTH - 1;
   const slope = "(newData.parent().child('slope').val() / " + SLOPE_SCALE + ")";
   const strength = `(${power} / ${MAX_POWER})`;
   const curvature = `((1 + ${slope} * ${slope}) / (2 * (${BASE_RANGE} + ${WIND_RANGE} * ${wind}) * ${strength} * ${strength}))`;
   const arcAt = x => `(${x} * ${slope} - ${x} * ${x} * ${curvature})`;
   const targetHeight = arcAt(distance);
-  const clearWall = `${arcAt(wallX)} > ${wallY} && ${arcAt(`(${wallX} + ${WALL_SPAN})`)} > ${wallY}`;
+  const clearWall = stage && !stage.wall ? 'true' : `${arcAt(wallX)} > ${wallY} && ${arcAt(`(${wallX} + ${WALL_SPAN})`)} > ${wallY}`;
   const reachable = `(${power} > 0 && ${targetHeight} >= ${FLOOR_HEIGHT} && ${clearWall})`;
   const value = "newData.val()";
-  const factor = COURSE_LENGTH + 1;
-  const center = `(${value} % ${factor})`;
-  const points = `((${value} - ${center}) / ${factor})`;
+  const factor = stage ? LADDER_RANK_FACTOR : COURSE_LENGTH + 1;
+  const remainder = `(${value} % ${factor})`;
+  const quotient = `((${value} - ${remainder}) / ${factor})`;
+  const [points, center] = stage ? [remainder, quotient] : [quotient, remainder];
   const delta = `(${targetHeight} - (${height}${moving ? ` + ${field('lift')}` : ''}))`;
   // Each rounded tenth has a half-tenth boundary. Check both sides of the reported score.
   const within = minimum => {
@@ -54,15 +58,18 @@ function proofShot(index) {
     return `(${delta} > 0 - ${threshold} && ${delta} < ${threshold})`;
   };
   const consistent = `(!${reachable} && ${points} == 0) || (${reachable} && (${points} == 0 || ${within(points)}) && !${within(`${points} + 1`)})`;
-  const centered = `((${points} >= ${CENTER_SCORE} && ${center} == 1) || (${points} < ${CENTER_SCORE} && ${center} == 0))`;
-  const requiredFields = ['power', 'slope', 'value', 'distance', 'height', 'wind', 'wallX', 'wallY'];
+  const threshold = stage?.passPoints ?? CENTER_SCORE;
+  const centered = `((${points} >= ${threshold} && ${center} == 1) || (${points} < ${threshold} && ${center} == 0))`;
+  const requiredFields = stage ? ['power', 'slope', 'value'] : ['power', 'slope', 'value', 'distance', 'height', 'wind', 'wallX', 'wallY'];
   if (moving) requiredFields.push('phase', 'lift');
   const arrival = `((${field('phase')} + ${FLIGHT_DELAY_MS + FLIGHT_TRAVEL_BASE_MS} + ${power}) % ${FINAL_TARGET_PERIOD_MS})`;
   const tick = floorDiv(arrival, FINAL_TARGET_TICK_MS);
   const limit = FINAL_TARGET_AMPLITUDE;
   return {
-    '.validate': `newData.hasChildren(${JSON.stringify(requiredFields)})`,
-    ...courseFields(index),
+    '.validate': `newData.hasChildren(${JSON.stringify(requiredFields)})` + (stage && index > 0
+      ? ` && (newData.parent().child('s${index - 1}/value').val() >= ${LADDER_RANK_FACTOR} || (newData.child('power').val() == 0 && newData.child('slope').val() == 0))`
+      : ''),
+    ...(stage ? {} : courseFields(index)),
     power: {'.validate': `newData.isNumber() && ${value} % 1 == 0 && ${value} >= 0 && ${value} <= ${MAX_POWER}`},
     slope: {'.validate': `newData.isNumber() && ${value} % 1 == 0 && ${value} >= ${MIN_SLOPE} && ${value} <= ${MAX_SLOPE}`},
     value: {'.validate': `newData.isNumber() && ${value} % 1 == 0 && ${value} >= 0 && ${points} <= ${MAX_SHOT_SCORE} && ${centered} && (${consistent})`},
@@ -75,10 +82,20 @@ function proofShot(index) {
 }
 
 export function targetRules() {
-  const maxRank = MAX_SCORE * (COURSE_LENGTH + 1) + COURSE_LENGTH;
+  return { [BRANCH]: recordRules(MAX_SCORE * (COURSE_LENGTH + 1) + COURSE_LENGTH,
+    shots, shots.map((_, index) => proofShot(index)), true) };
+}
+
+export function ladderRules() {
+  const keys = LADDER_STAGES.map((_, index) => `s${index}`);
+  return { [LADDER_RANK_BRANCH]: recordRules(LADDER_STAGES.length * LADDER_RANK_FACTOR + LADDER_MAX_SCORE,
+    keys, LADDER_STAGES.map((stage, index) => proofShot(index, stage)), false) };
+}
+
+function recordRules(maxRank, shotKeys, shotRules, seeded) {
   const rankRule = {'.validate': `newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= ${maxRank}`};
   const ownWrite = (peer, condition) => `${owner} && ((!newData.exists() && !${peer}.exists()) || (newData.exists() && (${condition})))`;
-  return { [BRANCH]: {
+  return {
     board: {
       '.read': "query.orderByChild == 'rank' && query.limitToLast >= 1 && query.limitToLast <= 100",
       '.indexOn': ['rank'],
@@ -95,11 +112,11 @@ export function targetRules() {
     proof: { '$uid': {
       '.read': owner,
       '.write': ownWrite(board, `!data.exists() || ${rank} > data.child('rank').val()`),
-      '.validate': `newData.hasChildren(${JSON.stringify(['rank', 'seed', ...shots])}) && ${rank} == ${board}.child('rank').val() && ${rank} == ${shots.map(key => `newData.child('${key}/value').val()`).join(' + ')}`,
+      '.validate': `newData.hasChildren(${JSON.stringify(['rank', ...(seeded ? ['seed'] : []), ...shotKeys])}) && ${rank} == ${board}.child('rank').val() && ${rank} == ${shotKeys.map(key => `newData.child('${key}/value').val()`).join(' + ')}`,
       rank: rankRule,
-      seed: {'.validate': `newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= ${MAX_COURSE_SEED}`},
-      ...Object.fromEntries(shots.map((key, index) => [key, proofShot(index)])),
+      ...(seeded ? { seed: {'.validate': `newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= ${MAX_COURSE_SEED}`} } : {}),
+      ...Object.fromEntries(shotKeys.map((key, index) => [key, shotRules[index]])),
       '$other': {'.validate': false},
     }},
-  }};
+  };
 }

@@ -49,6 +49,7 @@ export class App {
       startBattle: (mode, picks, mapId, freeForAll) => this.startBattle(mode, picks, mapId, false, freeForAll),
       quickBattle: () => this.startBattle('ai', ['general', 'archer'], 'quarry', true),
       targetRange: () => this.openTargetRange(),
+      ladder: () => this.openTargetRange(true),
       collapse: () => this.startCollapse(),
       online: this.online ? () => this.openOnline() : undefined,
       onlineGroups: this.online?.groups,
@@ -236,15 +237,15 @@ export class App {
     audio.playBgm('battle');
   }
 
-  private openTargetRange(): void {
+  private openTargetRange(ladder = false): void {
     if (this.target) return;
     this.game.scene.stop('title');
     this.ui.only();
     const gunner = makeArtPortrait(this.game.textures, 'general', 192, { bodyOnly: true });
     this.target = new TargetRange(this.ui.root, gunner ?? this.ui.portraits.general?.normal ?? '', () => {
       this.toTitle();
-      this.ui.root.querySelector<HTMLButtonElement>('.target-entry')?.focus();
-    });
+      this.ui.root.querySelector<HTMLButtonElement>(ladder ? '.ladder-entry' : '.target-entry')?.focus();
+    }, ladder);
     audio.playBgm('range');
   }
 

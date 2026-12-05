@@ -1,7 +1,8 @@
 import { COURSE_LENGTH, MAX_SCORE, TARGET_RANK_BRANCH, courseFromSeed, isCenter, movingTargetOffset, shotFlightMs, summarize, validNickname, type TargetResult } from './course';
 import { firebaseProject } from '../online/firebaseConfig';
+import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES, ladderShotValue, summarizeLadder, type LadderResult } from './ladder';
 
-const boardBase = `${firebaseProject.databaseURL}/${TARGET_RANK_BRANCH}`;
+const base = (ladder: boolean) => `${firebaseProject.databaseURL}/${ladder ? LADDER_RANK_BRANCH : TARGET_RANK_BRANCH}`;
 const SDK = 'https://www.gstatic.com/firebasejs/12.16.0';
 const config = firebaseProject;
 const rankFactor = COURSE_LENGTH + 1;
@@ -18,13 +19,15 @@ export interface RecordRow {
   submittedAt: number;
 }
 
-function decode(uid: string, raw: unknown): RecordRow | null {
+function decode(uid: string, raw: unknown, ladder = false): RecordRow | null {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !raw || typeof raw !== 'object') return null;
   const {rank, nickname, submittedAt} = raw as Record<string, unknown>;
-  if (typeof rank !== 'number' || !Number.isSafeInteger(rank) || rank < 1 || rank > MAX_SCORE * rankFactor + COURSE_LENGTH ||
+  const maxRank = ladder ? LADDER_STAGES.length * LADDER_RANK_FACTOR + LADDER_MAX_SCORE : MAX_SCORE * rankFactor + COURSE_LENGTH;
+  if (typeof rank !== 'number' || !Number.isSafeInteger(rank) || rank < 1 || rank > maxRank ||
       typeof nickname !== 'string' || !validNickname(nickname) || typeof submittedAt !== 'number' ||
       !Number.isSafeInteger(submittedAt) || submittedAt <= 0) return null;
-  return {uid, nickname, rank, submittedAt, score:Math.floor(rank / rankFactor), centers:rank % rankFactor};
+  return {uid, nickname, rank, submittedAt, score:ladder ? rank % LADDER_RANK_FACTOR : Math.floor(rank / rankFactor),
+    centers:ladder ? Math.floor(rank / LADDER_RANK_FACTOR) : rank % rankFactor};
 }
 
 async function identity(create: boolean): Promise<User | null> {
@@ -56,12 +59,12 @@ async function request(endpoint: string, init?: RequestInit): Promise<Response> 
   return response;
 }
 
-export async function loadBoard(): Promise<RecordRow[]> {
+export async function loadBoard(ladder = false): Promise<RecordRow[]> {
   const params = new URLSearchParams({orderBy: JSON.stringify('rank'), limitToLast:'50'});
-  const raw: unknown = await (await request(`${boardBase}/board.json?${params}`)).json();
+  const raw: unknown = await (await request(`${base(ladder)}/board.json?${params}`)).json();
   if (raw === null) return [];
   if (typeof raw !== 'object' || Array.isArray(raw)) throw new Error('순위 목록을 읽지 못했어요.');
-  return Object.entries(raw).map(([uid, value]) => decode(uid, value)).filter((row): row is RecordRow => row !== null)
+  return Object.entries(raw).map(([uid, value]) => decode(uid, value, ladder)).filter((row): row is RecordRow => row !== null)
     .sort((a, b) => b.rank - a.rank || a.submittedAt - b.submittedAt || a.uid.localeCompare(b.uid));
 }
 
@@ -70,15 +73,6 @@ export async function publishScore(result: TargetResult, nickname: string): Prom
   if (seed === undefined) throw new Error('포격 코스 10발을 완료한 기록을 등록할 수 있어요.');
   const verified = summarize(result.shots, seed);
   if (!verified || verified.rank < 1 || verified.rank !== result.rank) throw new Error('10발을 마친 득점 기록을 등록할 수 있어요.');
-  if (!validNickname(nickname)) throw new Error('별명은 한글, 영문, 숫자, 공백, _ . - 로 1~12자 입력해 주세요.');
-
-  const user = (await identity(true))!;
-  const token = encodeURIComponent(await user.getIdToken());
-  const rowUrl = `${boardBase}/board/${encodeURIComponent(user.uid)}.json?auth=${token}`;
-  const previous = decode(user.uid, await (await request(rowUrl)).json());
-  // Firebase rejects concurrent lower scores atomically. This read avoids unnecessary writes.
-  if (previous && previous.rank >= verified.rank) return {uid:user.uid, kept:true};
-
   const targets = courseFromSeed(seed);
   const proof = Object.fromEntries(verified.shots.map((shot, index) => {
     const {distance, height, wind, wall} = targets[index]!;
@@ -88,20 +82,43 @@ export async function publishScore(result: TargetResult, nickname: string): Prom
       ...(shot.phase === undefined ? {} : {phase:shot.phase, lift:movingTargetOffset(shot.phase + shotFlightMs(shot.power))}),
     }];
   }));
+  return publishRecord(false, nickname, verified.rank, {seed, ...proof});
+}
+
+export async function publishLadder(result: LadderResult, nickname: string): Promise<{uid: string; kept: boolean}> {
+  const verified = summarizeLadder(result.shots);
+  if (!verified || verified.rank < 1 || verified.rank !== result.rank) throw new Error('완료한 승급전 기록을 등록할 수 있어요.');
+  const proof = Object.fromEntries(LADDER_STAGES.map((stage, index) => {
+    const shot = verified.shots[index];
+    return [`s${index}`, shot
+      ? {power:shot.power, slope:shot.slope, value:ladderShotValue(shot, stage)}
+      : {power:0, slope:0, value:0}];
+  }));
+  return publishRecord(true, nickname, verified.rank, proof);
+}
+
+async function publishRecord(ladder: boolean, nickname: string, rank: number, proof: object): Promise<{uid: string; kept: boolean}> {
+  if (!validNickname(nickname)) throw new Error('별명은 한글, 영문, 숫자, 공백, _ . - 로 1~12자 입력해 주세요.');
+  const user = (await identity(true))!;
+  const token = encodeURIComponent(await user.getIdToken());
+  const boardBase = base(ladder);
+  const rowUrl = `${boardBase}/board/${encodeURIComponent(user.uid)}.json?auth=${token}`;
+  const previous = decode(user.uid, await (await request(rowUrl)).json(), ladder);
+  if (previous && previous.rank >= rank) return {uid:user.uid, kept:true};
   await request(`${boardBase}.json?auth=${token}`, {
     method:'PATCH', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
-      [`proof/${user.uid}`]:{rank:verified.rank, seed, ...proof},
-      [`board/${user.uid}`]:{nickname, rank:verified.rank, submittedAt:{'.sv':'timestamp'}},
+      [`proof/${user.uid}`]:{rank, ...proof},
+      [`board/${user.uid}`]:{nickname, rank, submittedAt:{'.sv':'timestamp'}},
     }),
   });
   return {uid:user.uid, kept:false};
 }
 
-export async function deleteScore(): Promise<void> {
+export async function deleteScore(ladder = false): Promise<void> {
   const user = await identity(false);
   if (!user) throw new Error('기록을 등록한 브라우저에서 삭제할 수 있어요.');
   const token = encodeURIComponent(await user.getIdToken());
-  await request(`${boardBase}.json?auth=${token}`, {
+  await request(`${base(ladder)}.json?auth=${token}`, {
     method:'PATCH', headers:{'Content-Type':'application/json'},
     body:JSON.stringify({[`proof/${user.uid}`]:null, [`board/${user.uid}`]:null}),
   });

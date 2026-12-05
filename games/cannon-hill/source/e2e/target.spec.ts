@@ -204,13 +204,14 @@ test('열 발을 마치고 다시 도전하면 새 코스가 열리고 현재 �
   }
   await expect(page.locator('[data-hit]')).toHaveCount(10);
   await expect(page.locator('[data-total]')).toHaveText(/\/ 1000.0점/);
-  await page.locator('[data-action=retry]').click();
-  await expect(page.locator('[data-hit]')).toHaveCount(0);
-  await expect(page.locator('[data-round]')).toHaveText('1 / 10');
-  await expect(target).not.toHaveText(first!);
   const request = page.waitForRequest(url => url.url().includes(`/${TARGET_RANK_BRANCH}/board.json`));
   await page.getByRole('button', { name: '누적 순위' }).click();
   await expect(page.getByRole('dialog', { name: '누적 순위' })).toBeVisible();
   await expect(page.getByLabel('순위 코스')).toHaveCount(0);
   await request;
+  await page.getByRole('button', {name:'닫기', exact:true}).click();
+  await page.locator('[data-action=retry]').click();
+  await expect(page.locator('[data-hit]')).toHaveCount(0);
+  await expect(page.locator('[data-round]')).toHaveText('1 / 10');
+  await expect(target).not.toHaveText(first!);
 });

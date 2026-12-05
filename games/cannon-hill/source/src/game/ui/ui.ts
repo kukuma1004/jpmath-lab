@@ -27,6 +27,7 @@ export interface UIHooks {
   startBattle(mode: Mode, picks: string[], mapId: string, freeForAll: boolean): void;
   quickBattle(): void;
   targetRange(): void;
+  ladder(): void;
   collapse(): void;
   online?: () => void;
   onlineGroups?: boolean;
@@ -137,6 +138,7 @@ export class UI {
           <div class="menu" data-online="${!!this.hooks.online}">
             <button class="btn primary quick" data-act="quick">바로 한 판<small>쉬운 AI · 내가 먼저 발사</small></button>
             <button class="btn jade target-entry" data-act="target">표적 10발<small>각도와 힘으로 누적 순위 도전</small></button>
+            <button class="btn jade ladder-entry" data-act="ladder">포격 승급전<small>한 발씩 12단계 · 누적 순위</small></button>
             <button class="btn jade collapse-entry" data-act="collapse">붕괴 도전<small>매달린 광산 · 4발</small></button>
             ${this.hooks.online ? `<button class="btn jade online-entry" data-act="online">1:1 랭크전<small>${this.hooks.onlineGroups?'온라인 대전':'온라인 1:1'} · 친선전</small></button>` : ''}
             <button class="btn" data-act="ai">AI와 겨루기<small>장수·전장 고르기</small></button>
@@ -152,6 +154,7 @@ export class UI {
       if (act === 'ai' || act === 'local') this.openChars(act);
       else if (act === 'quick') this.hooks.quickBattle();
       else if (act === 'target') this.hooks.targetRange();
+      else if (act === 'ladder') this.hooks.ladder();
       else if (act === 'collapse') this.hooks.collapse();
       else if (act === 'online') this.hooks.online?.();
       else if (act === 'howto') this.show('howto');
