@@ -2,11 +2,11 @@ import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
 import { createRace, vehicleSpecs } from './race.js?v=29';
-import { buildWorld } from './world.js?v=28';
-import { buildCars, driveCar, selectVehicle } from './cars.js?v=27';
+import { buildWorld } from './world.js?v=33';
+import { buildCars, driveCar, selectVehicle } from './cars.js?v=33';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
 import { createAudio } from './audio.js?v=23';
-import { createEffects, createBoostStreaks } from './effects.js?v=26';
+import { createEffects, createBoostStreaks } from './effects.js?v=33';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=27';
 import { getOfficialRound, officialEvent } from './official-event.js?v=29';
@@ -118,6 +118,7 @@ function createCamera() {
   const shortGarage = window.matchMedia('(max-height: 620px) and (orientation: landscape)');
   const compactGarage = window.matchMedia('(max-height: 620px) and (orientation: portrait)');
   const tallGarage = window.matchMedia('(min-height: 700px)');
+  const tabletChase = window.matchMedia('(min-width: 680px) and (orientation: portrait)');
   let ready = false;
   function update(track, race, vehicle, state, animateTime, dt, reduced, snap = false, player = race.cars[0]) {
     const portrait = camera.aspect < .95;
@@ -175,7 +176,7 @@ function createCamera() {
           dropView = Math.max(dropView, entry * exit);
         }
       }
-      const follow = portrait ? 9.6 : 7.7;
+      const follow = portrait ? 9.6 : track.id === 'summit' ? 8.75 : 7.7;
       const shoulder = portrait ? .15 : .32;
       const height = portrait ? 4.25 : 2.95;
       const laneFollow = player.lane * (portrait ? 1 : .8);
@@ -186,14 +187,20 @@ function createCamera() {
         trailing.z + trailing.dx * (laneFollow - shoulder));
       const upcoming = T.MathUtils.clamp(preview.y + .95, carY - 5.6, carY + 9);
       const thrustFraming = !reduced && state === 'racing' && race.boosting ? (portrait ? .58 : .80) : 0;
-      const aimY = T.MathUtils.lerp(upcoming + (portrait ? .32 : .55) - thrustFraming,
+      const summitPortrait = track.id === 'summit' && portrait;
+      const summitTablet = summitPortrait && tabletChase.matches;
+      const sightLine = summitPortrait ? (summitTablet ? -.26 : -.96) : portrait ? .32 : .55;
+      const aimY = T.MathUtils.lerp(upcoming + sightLine - thrustFraming,
         carY - height * .68, dropView);
-      // A narrow portrait frustum needs a closer subject anchor in hairpins.
-      // Keep the same camera distance/FOV; reduce only the horizontal lookahead.
+      // Shorten horizontal lookahead on portrait screens to keep the car in view through hairpins.
       const lookahead = portrait ? .45 : 1;
       aim.set(T.MathUtils.lerp(p.x, preview.x, lookahead) - p.dz * laneFollow, aimY,
         T.MathUtils.lerp(p.z, preview.z, lookahead) + p.dx * laneFollow);
-      fov = portrait ? 54 : 49;
+      fov = summitPortrait ? (summitTablet ? 59 : 60) : portrait ? 54 : 49;
+      if (track.id === 'summit' && state === 'racing' && !reduced) {
+        // Gradual lens breathing keeps more of the verge in view at downhill speed.
+        fov += T.MathUtils.smoothstep(player.speed,25,57) * (portrait ? .9 : 2.3);
+      }
     }
     const blend = snap || !ready ? 1 : 1 - Math.exp(-(isMenu ? 3.6 : 14.2) * dt);
     if (!isMenu && ready && !snap) {
@@ -205,7 +212,7 @@ function createCamera() {
     camera.lookAt(target);
     if (!isMenu) {
       // Keep the close chase view safe through tight bends and branch merges.
-      // Correct the aim, never the field of view or the player's steering.
+      // Correct the aim before applying the chase camera's lens movement.
       subject.set(p.x - p.dz * player.lane, p.y + p.bank * player.lane + player.air + .55,
         p.z + p.dx * player.lane);
       for (let guard = 0; guard < 4; guard++) {
@@ -337,7 +344,7 @@ function setup() {
   function captureCourseLighting(scene, course) {
     // Cache a probe at driver height. Reflections cost no extra scene pass during play.
     const cube = new T.WebGLCubeRenderTarget(course.id === 'metro' ? 256 : 128, { type: T.HalfFloatType });
-    const probe = new T.CubeCamera(.3, 780, cube);
+    const probe = new T.CubeCamera(.3, course.id === 'summit' ? 1200 : 780, cube);
     probe.position.copy(course.point(0, 0, 1.45));
     // Photograph long, luminous facade strips into the metro environment probe.
     // Their high dynamic range produces narrow moving highlights on curved panels.
@@ -379,7 +386,7 @@ function setup() {
       probe.update(renderer, scene);
       const filtered = reflectionFilter.fromCubemap(cube.texture);
       scene.environment = filtered.texture;
-      scene.environmentIntensity = course.id === 'metro' ? 1.18 : .58;
+      scene.environmentIntensity = course.id === 'metro' ? 1.18 : course.id === 'summit' ? .94 : .58;
       return filtered;
     } finally {
       practicals.removeFromParent();
@@ -807,9 +814,12 @@ function setup() {
     }
     garageKey.visible = state === 'menu';
     if (garageKey.visible) {
+      const alpine = (track.theme || track.id) === 'summit';
+      garageKey.color.setHex(alpine ? 0xffd2a1 : 0xffe2c2);
+      garageKey.intensity = alpine ? 2.85 : 2.1;
       garageKey.target.position.copy(track.point(race.cars[0].distance));
       garageKey.target.updateMatrixWorld();
-      garageKey.position.copy(track.point(race.cars[0].distance + 8, 6, 12));
+      garageKey.position.copy(track.point(race.cars[0].distance + (alpine ? 4 : 8), alpine ? 9 : 6, alpine ? 6 : 12));
     }
     if (state !== 'racing') fraction = 1;
     const player = screenPose(race.cars[0], 0, fraction);
@@ -822,7 +832,7 @@ function setup() {
         index === 0 ? boosting : state === 'racing' && car.boosting, motion.matches ? 0 : worldTime, track,
         motion.matches ? 0 : effectsDelta);
     });
-    effects.update(race, effectsDelta, worldTime, motion.matches, state === 'racing', track, vehicle.boostColor, vehicles[0].jets);
+    effects.update(race, effectsDelta, worldTime, motion.matches, state === 'racing', track, vehicle.boostColor, vehicles[0].jets, vehicles);
     if (state !== 'paused' || snap) view.update(track, race, vehicle, state === 'paused' ? pausedState : state, worldTime, dt, motion.matches, snap, player);
     reflectRoad(scene, view.camera, player, snap || state !== lastStateRendered);
     snap = false;

@@ -34,7 +34,13 @@ export function buildRoadCar(id) {
   const half = p.l / 2, w = p.w;
   const group = new T.Group();
   group.name = id;
+  const motion = {
+    steering: { value: 0 }, spin: { value: 0 }, alpine: { value: 0 },
+    rearAxle: -p.ax, trackHalf: w * .895, radius: p.r
+  };
+  group.userData.wheelMotion = motion;
   const batches = new Map();
+  let wheel = null;
   function material(color, metalness, roughness, emissive, clearcoat) {
     const options = { color, metalness, roughness, side: T.DoubleSide };
     const m = clearcoat
@@ -91,6 +97,22 @@ export function buildRoadCar(id) {
       diffuseColor.rgb *= 1. + shoulder * (.14 - .51 * seam);
     `);
   }
+  if (hatch) {
+    // Catch the narrow twilight band on the painted roof edge and rear shoulders.
+    paint.onBeforeCompile = shader => {
+      shader.uniforms.alpinePaint = motion.alpine;
+      shader.fragmentShader = 'uniform float alpinePaint;\n' + shader.fragmentShader.replace(
+        '#include <opaque_fragment>', `#ifdef USE_ENVMAP
+        vec3 viewRay = normalize(vViewPosition);
+        vec3 reflection = inverseTransformDirection(reflect(-viewRay, normal), viewMatrix);
+        float evening = exp(-abs(reflection.y-.19)*9.);
+        float rim = pow(1.-clamp(dot(viewRay,normal),0.,1.),2.);
+        outgoingLight += alpinePaint * rim * mix(vec3(.038,.070,.123),vec3(.32,.15,.069),evening);
+        #endif
+        #include <opaque_fragment>`);
+    };
+    paint.customProgramCacheKey = () => 'hatch-twilight-clearcoat';
+  }
   glass.envMapIntensity = 1.55;
   glass.clearcoatRoughness = .075;
   if (!truck) paint.envMapIntensity = 1.8;
@@ -102,6 +124,8 @@ export function buildRoadCar(id) {
   const applyGlassFinish = glass.onBeforeCompile;
   glass.onBeforeCompile = shader => {
     applyGlassFinish(shader);
+    shader.uniforms.alpineGlazing = motion.alpine;
+    shader.fragmentShader = 'uniform float alpineGlazing;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       #ifdef USE_ENVMAP
       vec3 direction = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
@@ -116,15 +140,23 @@ export function buildRoadCar(id) {
       float roofline = 4.+3.*sin(floor(facade.x*.18)*5.13);
       float tower = smoothstep(-1.3,-.5,facade.y)*(1.-smoothstep(roofline,roofline+.3,facade.y));
       vec3 reflectedWindow = mix(vec3(.14,.24,.38),vec3(.76,.46,.21),smoothstep(.52,.86,occupancy));
-      outgoingLight += reflectedWindow*frame.x*frame.y*tower*(.05+.38*smoothstep(.51,.86,occupancy))*smoothstep(.7,1.15,envMapIntensity);
+      outgoingLight += reflectedWindow*frame.x*frame.y*tower*(.05+.38*smoothstep(.51,.86,occupancy))*smoothstep(.7,1.15,envMapIntensity)*(1.-alpineGlazing);
+      float horizon = exp(-abs(direction.y-.13)*13.);
+      float grazing = pow(1.-abs(dot(normalize(vViewPosition),normal)),3.);
+      vec3 dusk = mix(vec3(.05,.13,.27),vec3(.48,.25,.14),horizon);
+      outgoingLight += alpineGlazing * dusk * (.15+.65*grazing);
       #endif
       #include <opaque_fragment>
     `);
   };
-  glass.customProgramCacheKey = () => 'laminated-window-bays-v1';
+  glass.customProgramCacheKey = () => 'laminated-window-bays-v2';
   function collect(mat, geom) {
     const g = geom.index ? geom.toNonIndexed() : geom;
     const batch = batches.get(mat);
+    if (wheel) {
+      batch.wheels ??= [];
+      batch.wheels.push({ start: batch.pos.length / 3, count: g.attributes.position.count, ...wheel });
+    }
     batch.pos.push(...g.attributes.position.array);
     batch.normal.push(...g.attributes.normal.array);
     g.dispose();
@@ -475,6 +507,7 @@ export function buildRoadCar(id) {
     collect(truck?black:paint,new T.SphereGeometry(1,12,6).scale(.091,.048,.103).translate(x*1.039,p.h+.151,.59));
     for(const axle of [-p.ax,p.ax]) {
       const center=x*.895, outer=x*1.006;
+      wheel = { x: center, z: axle, mode: 2 };
       const disk=(m,rad,depth,cx,segments=28)=>collect(m,new T.CylinderGeometry(rad,rad,depth,segments).rotateZ(Math.PI/2).translate(cx,p.r,axle));
       const crossSection=[[.69,-.125],[.88,-.130],[.974,-.101],[1,-.055],[1,.064],[.973,.103],[.872,.128],[.69,.135]];
       const rubber=new T.LatheGeometry(crossSection.map(([r,dx])=>new T.Vector2(r*p.r,dx)),32);
@@ -483,11 +516,14 @@ export function buildRoadCar(id) {
       disk(rotor,p.r*.555,.012,outer+side*.018,32);
       const discRing=new T.TorusGeometry(p.r*.488,.006,4,32).rotateY(Math.PI/2);
       collect(black,discRing.translate(outer+side*.028,p.r,axle));
+      wheel.mode = 1;
       collect(caliper,new T.SphereGeometry(1,10,6).scale(.014,p.r*.225,p.r*.090)
         .translate(outer+side*.028,p.r+.035,axle-p.r*.45));
+      wheel.mode = 2;
       const lip=new T.TorusGeometry(p.r*.714,.011,5,28).rotateY(Math.PI/2);
       collect(truck?black:alloy,lip.translate(outer+side*.018,p.r,axle));
       if(truck || hatch || xModel || yModel) {
+        wheel = null;
         const count=truck?4:18;
         const arc=(i,radius,shift)=>[x*1.005+side*shift,p.r+radius*Math.sin(Math.PI*i/count),axle+radius*Math.cos(Math.PI*i/count)];
         for(let i=0;i<count;i++) {
@@ -499,6 +535,7 @@ export function buildRoadCar(id) {
             arc(i+1,innerRadius,-.045),arc(i,innerRadius,-.045));
         }
       }
+      wheel = { x: center, z: axle, mode: 2 };
       const point=(r,a,offset)=>[outer+side*offset,p.r+r*Math.sin(a),axle+r*Math.cos(a)];
       for(let i=0;i<p.wheel;i++){
         const a=i*Math.PI*2/p.wheel;
@@ -524,6 +561,7 @@ export function buildRoadCar(id) {
         collect(alloy,new T.CylinderGeometry(.009,.009,.012,6).rotateZ(Math.PI/2)
           .translate(outer+side*.066,p.r+.043*Math.sin(a),axle+.043*Math.cos(a)));
       }
+      wheel = null;
     }
   }
   // Hood reveals run along the fender break, turning inward as the bumper rolls away.
@@ -714,12 +752,55 @@ export function buildRoadCar(id) {
       rod(rotor,left,center,.0018,3);rod(rotor,center,right,.0018,3);
     }
   }
-  // One draw call per finish, shared across wheels, lamps and body details.
+  // Animate wheel geometry inside its existing material batch.
   for(const [mat,data] of batches) {
     if(!data.pos.length) { mat.dispose(); continue; }
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(data.pos,3));
     geo.setAttribute('normal',new T.Float32BufferAttribute(data.normal,3));
+    if (data.wheels) {
+      const pivots = new Float32Array(data.pos.length);
+      for (const { start, count, x, z, mode } of data.wheels) {
+        for (let i = start; i < start + count; i++) {
+          pivots[i*3] = x;
+          pivots[i*3+1] = z;
+          pivots[i*3+2] = mode;
+        }
+      }
+      geo.setAttribute('wheelPivot',new T.BufferAttribute(pivots,3));
+      const finish = mat.onBeforeCompile;
+      const finishKey = mat.customProgramCacheKey();
+      mat.onBeforeCompile = shader => {
+        finish(shader);
+        shader.uniforms.wheelSteering = motion.steering;
+        shader.uniforms.wheelSpin = motion.spin;
+        shader.vertexShader = `
+          attribute vec3 wheelPivot;
+          uniform float wheelSteering;
+          uniform float wheelSpin;
+          vec3 turnWheel(vec3 point) {
+            float spin = wheelPivot.z > 1.5 ? wheelSpin : 0.;
+            float steer = wheelPivot.y > 0. ? wheelSteering : 0.;
+            float s = sin(spin), c = cos(spin);
+            point.yz = mat2(c,s,-s,c) * point.yz;
+            s = sin(steer);
+            c = cos(steer);
+            point.xz = mat2(c,-s,s,c) * point.xz;
+            return point;
+          }
+        ` + shader.vertexShader.replace('#include <beginnormal_vertex>', `
+          #include <beginnormal_vertex>
+          if (wheelPivot.z > .5) objectNormal = turnWheel(objectNormal);
+        `).replace('#include <begin_vertex>', `
+          #include <begin_vertex>
+          if (wheelPivot.z > .5) {
+            vec3 center = vec3(wheelPivot.x,${p.r},wheelPivot.y);
+            transformed = center + turnWheel(transformed-center);
+          }
+        `);
+      };
+      mat.customProgramCacheKey = () => `wheels-${p.r}-${finishKey}`;
+    }
     geo.computeBoundingSphere();
     group.add(new T.Mesh(geo,mat));
   }

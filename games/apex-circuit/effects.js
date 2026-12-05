@@ -18,20 +18,54 @@ export function createEffects(scene) {
   const sparks = new T.InstancedMesh(new T.SphereGeometry(1, 4, 3), sparkMat, sparkCount);
   sparks.renderOrder = 4;
   const flat = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const rubber = new T.MeshBasicMaterial({ color: 0x15141b, transparent: true, opacity: .33, depthWrite: false });
+  const rubber = new T.MeshBasicMaterial({ color: 0x101117, transparent: true, opacity: .46, depthWrite: false });
+  rubber.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec2 vTread;\n' + shader.vertexShader.replace(
+      '#include <uv_vertex>', '#include <uv_vertex>\nvTread=uv;');
+    shader.fragmentShader = 'varying vec2 vTread;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>', `#include <color_fragment>
+      float edge = abs(vTread.x-.5);
+      float feather = 1.-smoothstep(.24,.49,edge);
+      float grooves = .84+.16*cos(vTread.x*44.);
+      diffuseColor.a *= feather*grooves;
+    `);
+  };
   const skid = new T.InstancedMesh(flat, rubber, 180);
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 64;
   const ctx = canvas.getContext('2d');
-  const gradient = ctx.createRadialGradient(32, 32, 1, 32, 32, 32);
-  gradient.addColorStop(0, 'rgba(222,213,200,.5)');
-  gradient.addColorStop(1, 'rgba(222,213,200,0)');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, 64, 64);
+  for (const [x, y, radius, opacity] of [
+    [29, 34, 29, .37], [40, 30, 22, .27], [19, 32, 17, .25],
+    [28, 22, 14, .23], [46, 39, 14, .17], [25, 44, 16, .25]
+  ]) {
+    const gradient = ctx.createRadialGradient(x, y, 1, x, y, radius);
+    gradient.addColorStop(0, `rgba(178,194,215,${opacity})`);
+    gradient.addColorStop(1, 'rgba(178,194,215,0)');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const smokeGeometry = new T.PlaneGeometry(1, 1);
+  const smokeOpacity = new T.InstancedBufferAttribute(new Float32Array(smokeCount), 1);
+  smokeOpacity.setUsage(T.DynamicDrawUsage);
+  smokeGeometry.setAttribute('smokeOpacity', smokeOpacity);
+  const smokeMap = new T.CanvasTexture(canvas);
+  smokeMap.colorSpace = T.SRGBColorSpace;
   const haze = new T.MeshBasicMaterial({
-    map: new T.CanvasTexture(canvas), transparent: true, depthWrite: false
+    map: smokeMap, transparent: true, depthWrite: false
   });
-  const smoke = new T.InstancedMesh(flat, haze, smokeCount);
+  haze.onBeforeCompile = shader => {
+    shader.vertexShader = 'attribute float smokeOpacity; varying float vSmokeOpacity;\n' +
+      shader.vertexShader.replace('#include <project_vertex>', `
+        vSmokeOpacity = smokeOpacity;
+        vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
+        mvPosition.xy += position.xy * vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+        gl_Position = projectionMatrix * mvPosition;
+      `);
+    shader.fragmentShader = 'varying float vSmokeOpacity;\n' + shader.fragmentShader.replace(
+      '#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.a *= vSmokeOpacity;');
+  };
+  const smoke = new T.InstancedMesh(smokeGeometry, haze, smokeCount);
+  smoke.renderOrder = 3;
   root.add(sparks, skid, smoke);
   const pools = [sparks, skid, smoke];
   for (const mesh of pools) {
@@ -39,8 +73,9 @@ export function createEffects(scene) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
   }
   const particles = Array.from({ length: sparkCount }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
-  const clouds = Array.from({ length: smokeCount }, () => ({ life: 0, x: 0, y: 0, z: 0 }));
-  let sparkIndex = 0, trailIndex = 0, cloudIndex = 0, timer = 0, jetTimer = 0;
+  const clouds = Array.from({ length: smokeCount }, () => ({ life: 0, x: 0, y: 0, z: 0, vx: 0, vz: 0, power: 0 }));
+  const lastTread = [];
+  let sparkIndex = 0, trailIndex = 0, cloudIndex = 0, trailStep = 0, timer = 0, jetTimer = 0;
   const p = {};
   function event(name, car, reduced, track) {
     if (reduced || !sparkEvents.has(name)) return;
@@ -90,7 +125,7 @@ export function createEffects(scene) {
     }
     sparks.instanceColor.needsUpdate = true;
   }
-  function update(race, dt, time, reduced, active, track, boostColor, outlets) {
+  function update(race, dt, time, reduced, active, track, boostColor, outlets, visuals) {
     root.visible = active && !reduced;
     if (!root.visible) return;
     const car = race.cars[0];
@@ -100,30 +135,55 @@ export function createEffects(scene) {
       jetTimer = .058;
     }
     timer += dt;
-    if (timer > .032) {
-      timer = 0;
-      for (const driver of race.cars) {
-        if (driver.air >= .25 || driver.speed < 18) continue;
-        sampleDriver(track, driver, driver.distance - 1.5, p);
-        const sliding = driver === car
+    if (timer >= .032) {
+      timer %= .032;
+      trailStep++;
+      for (const [index, driver] of race.cars.entries()) {
+        sampleDriver(track, driver, driver.distance, p);
+        const slide = driver === car
           ? race.drifting || Math.abs(driver.slip) > .23
           : Math.abs(p.curve) * driver.speed * driver.speed > 29;
-        if (!sliding) continue;
-        for (const side of [-1, 1]) {
-          const lane = driver.lane + side * .94;
-          const x = p.x - p.dz * lane;
-          const z = p.z + p.dx * lane;
-          const surface = p.y + p.bank * lane;
-          dummy.position.set(x, surface + .038, z);
-          dummy.rotation.set(-Math.atan(p.slope), Math.atan2(p.dx, p.dz) - driver.slip, Math.atan(-p.bank), 'YXZ');
-          dummy.scale.set(.18, 1, driver.speed * .047);
-          dummy.updateMatrix();
-          skid.setMatrixAt(trailIndex++ % skid.count, dummy.matrix);
-          if (driver === car || side === Math.sign(p.curve)) {
-            Object.assign(clouds[cloudIndex++ % smokeCount], { life: 1, x, y: surface + .24, z });
+        const heading = Math.atan2(p.dx, p.dz) - driver.slip;
+        const dx = Math.sin(heading), dz = Math.cos(heading);
+        const wheels = visuals[index]?.roadBody?.userData.wheelMotion;
+        const axle = wheels?.rearAxle ?? -1.5, halfWidth = wheels?.trackHalf ?? .94;
+        for (let wheel = 0; wheel < 2; wheel++) {
+          const side = wheel * 2 - 1;
+          const key = index * 2 + wheel;
+          if (!slide || driver.air >= .25 || driver.speed < 18) {
+            lastTread[key] = null;
+            continue;
+          }
+          const offsetX = dx * axle + dz * side * halfWidth;
+          const offsetZ = dz * axle - dx * side * halfWidth;
+          const x = p.x - p.dz * driver.lane + offsetX;
+          const z = p.z + p.dx * driver.lane + offsetZ;
+          const surface = p.y + p.slope * (p.dx * offsetX + p.dz * offsetZ)
+            + p.bank * (driver.lane - p.dz * offsetX + p.dx * offsetZ);
+          const previous = lastTread[key];
+          const span = previous ? Math.hypot(x - previous.x, z - previous.z) : 0;
+          lastTread[key] = { x, z, surface };
+          if (span > .15 && span < 4) {
+            const segmentX = (x - previous.x) / span, segmentZ = (z - previous.z) / span;
+            const crossfall = p.slope * (p.dx * segmentZ - p.dz * segmentX)
+              - p.bank * (p.dz * segmentZ + p.dx * segmentX);
+            dummy.position.set((x+previous.x)*.5, (surface+previous.surface)*.5+.052, (z+previous.z)*.5);
+            dummy.rotation.set(-Math.atan2(surface-previous.surface,span),
+              Math.atan2(segmentX,segmentZ), Math.atan(crossfall), 'YXZ');
+            dummy.scale.set(driver === car ? .27 : .20, 1, span + .08);
+            dummy.updateMatrix();
+            skid.setMatrixAt(trailIndex++ % skid.count, dummy.matrix);
+            skid.instanceMatrix.needsUpdate = true;
+          }
+          if (driver === car || (side === Math.sign(p.curve) && (trailStep + index) % 2 === 0)) {
+            Object.assign(clouds[cloudIndex++ % smokeCount], {
+              life: 1, x, y: surface + .31, z,
+              vx: p.dx * 3.7 + dz * side * 1.2,
+              vz: p.dz * 3.7 - dx * side * 1.2,
+              power: driver === car ? (race.drifting ? 1.22 : .47) : .36
+            });
           }
         }
-        skid.instanceMatrix.needsUpdate = true;
       }
     }
     particles.forEach((particle, i) => {
@@ -142,22 +202,28 @@ export function createEffects(scene) {
     });
     clouds.forEach((cloud, i) => {
       if (cloud.life <= 0) return;
-      cloud.life = Math.max(0, cloud.life - dt * 1.6);
-      cloud.y += dt * .35;
-      const size = cloud.life > 0 ? (1 - cloud.life) * 2 + .4 : 0;
+      cloud.life = Math.max(0, cloud.life - dt * 1.18);
+      cloud.x += cloud.vx * dt;
+      cloud.y += dt * .39;
+      cloud.z += cloud.vz * dt;
+      const age = 1 - cloud.life;
+      const size = .76 + age * 3.4;
       dummy.position.set(cloud.x, cloud.y, cloud.z);
-      dummy.rotation.set(0, i, 0);
-      dummy.scale.set(size, cloud.life, size);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(size, size * (.37 + age * .08), size);
       dummy.updateMatrix();
       smoke.setMatrixAt(i, dummy.matrix);
+      smokeOpacity.setX(i, cloud.power * cloud.life * T.MathUtils.smoothstep(age, 0, .085));
     });
     sparks.instanceMatrix.needsUpdate = true;
     smoke.instanceMatrix.needsUpdate = true;
+    smokeOpacity.needsUpdate = true;
   }
   function reset() {
     for (const particle of particles) particle.life = 0;
     for (const cloud of clouds) cloud.life = 0;
-    sparkIndex = trailIndex = cloudIndex = timer = jetTimer = 0;
+    lastTread.length = 0;
+    sparkIndex = trailIndex = cloudIndex = trailStep = timer = jetTimer = 0;
     dummy.position.set(0, 0, 0);
     dummy.scale.setScalar(0);
     dummy.updateMatrix();

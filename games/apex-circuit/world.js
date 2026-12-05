@@ -1,11 +1,11 @@
 import { courseScenery } from './course-scenery.js?v=28';
 import { portTerminal } from './port-terminal.js?v=24';
-import { frontier } from './world-frontiers.js?v=24';
+import { frontier } from './world-frontiers.js?v=33';
 import { buildJunctions } from './junctions.js?v=18';
 import * as T from './vendor/three.module.min.js';
-import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=24';
-import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=24';
-import { expansion } from './world-expansion.js?v=24';
+import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=33';
+import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=33';
+import { expansion } from './world-expansion.js?v=33';
 import { courseFrame, coursePoint, track } from './track.js?v=27';
 
 const box = new T.BoxGeometry();
@@ -197,6 +197,10 @@ function road(scene, track, theme) {
         float drift = abs(lane-${width.toFixed(2)}) + .27*sin(longitudinal*2.+lane*.6) + .25*repairTint;
         float shoulder = smoothstep(${(width-1.48).toFixed(2)},${(width-.12).toFixed(2)},drift);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(${dustColor})*(.60+.95*grit),shoulder*.72);
+        ${theme === 'summit' ? `
+        float aggregate = dot(diffuseColor.rgb,vec3(.24,.59,.17));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(aggregate),.68)*vec3(.79,.88,1.04);
+        ` : ''}
         ${track.id === 'sunset' ? `
         float treadOffset = .23*sin(longitudinal*.41)+.12*sin(longitudinal*.96);
         float tread = abs(fract((lane+treadOffset)/3.8)-.5);
@@ -240,6 +244,8 @@ function road(scene, track, theme) {
       const p = track.sample(distance);
       if (Math.abs(p.curve) > .017 || distance < 65)
         curbs[Math.floor(i / 2) % 2].push(at(distance, side * (width-.23), .07, .44, .12, 1.48));
+      if (theme === 'summit' && i % 6 === 0)
+        reflectors.push(at(distance, side * (width+.5), .86, .13, .21, .17));
       if (track.id === 'sunset' && i % 3 === 0)
         reflectors.push(at(distance, side * (width+.33), .72, .085, .17, .24));
       if (i % 3 === 0) posts.push(at(distance, side * (width+.5), .37, .24, .78, .24));
@@ -262,7 +268,7 @@ function road(scene, track, theme) {
   batch(scene, curb, curbs[0]);
   batch(scene, curbWhite, curbs[1]);
   batch(scene, concrete, posts);
-  if (reflectors.length) batch(scene, new T.MeshBasicMaterial({color:0xff6045}), reflectors);
+  if (reflectors.length) batch(scene, new T.MeshBasicMaterial({color:theme === 'summit' ? new T.Color(0xffca88).multiplyScalar(2.3) : 0xff6045}), reflectors);
   batch(scene, surface(0x9cabb1), seams);
   batch(scene, surface(0x8f9291), piers);
   batch(scene, steel, crossbeams);
@@ -754,6 +760,17 @@ function sky(scene, night, mountain, theme, sunsetPier) {
         twilight += vec3(3.6,3.,1.8)*(1.-smoothstep(.009,.011,separation));
         col = mix(col,twilight,smoothstep(-.054,-.009,ray.y));
         ` : ''}
+        ${mountain ? `
+        // The photographed mountain relief sits in blue evening haze under a narrow sunset.
+        float dusk = smoothstep(-.06,.46,ray.y);
+        vec3 evening = mix(vec3(.37,.40,.56),vec3(.040,.096,.205),dusk);
+        float warmBelt = exp(-pow(abs(ray.y-.17)/.047,2.)) * (.32+.68*pow(sun,3.));
+        evening += vec3(.55,.19,.082)*warmBelt;
+        evening += vec3(.085,.065,.075)*(band-.50)*(1.-dusk);
+        float relief = dot(photograph,vec3(.26,.58,.16));
+        vec3 distant = mix(vec3(.048,.095,.166),vec3(.25,.34,.46),clamp(relief,0.,1.));
+        col = mix(evening,distant,uPanoramaReady*edgeFade*(1.-smoothstep(.47,.82,latitude)));
+        ` : ''}
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -770,18 +787,18 @@ export function buildWorld(scene, course = track) {
   const night = theme === 'metro', mountain = theme === 'summit';
   const extra = theme === 'frost' || theme === 'redrock';
   const expanded = theme === 'windway' || theme === 'foundry';
-  scene.fog = new T.FogExp2(theme === 'foundry' ? 0xa6a29a : theme === 'windway' ? 0xb5c6ca : theme === 'frost' ? 0xc4d9e5 : theme === 'redrock' ? 0xe1ab85 : night ? 0x343854 : mountain ? 0xabb9bf : 0xd4aa92, night ? .0041 : mountain ? .0026 : .00125);
+  scene.fog = new T.FogExp2(theme === 'foundry' ? 0xa6a29a : theme === 'windway' ? 0xb5c6ca : theme === 'frost' ? 0xc4d9e5 : theme === 'redrock' ? 0xe1ab85 : night ? 0x343854 : mountain ? 0x7089ae : 0xd4aa92, night ? .0041 : mountain ? .0038 : .00125);
   scene.background = new T.Color(0xd4bfa8);
   // New kits deliberately share existing photographic skies; no unprovided assets.
   const horizon = theme === 'windway' ? 'sunset' : theme === 'foundry' ? 'redrock' : theme;
   sky(scene, night, mountain, horizon, sunsetPier);
   const waves = extra || night || mountain || theme === 'foundry' ? {value: 0} : water(scene, course.official, theme === 'windway', sunsetPier);
   scene.userData.worldTime = waves;
-  scene.add(new T.HemisphereLight(night ? 0x97c2ff : extra ? 0xd4e8ff : 0xffe8ca, night ? 0x71628b : 0x639aaf, course.official ? 1.16 : 1.05));
-  const sun = new T.DirectionalLight(night ? 0xb3dcff : theme === 'frost' ? 0xf9f2df : theme === 'redrock' ? 0xffdfb8 : mountain ? 0xffe3bf : course.official ? 0xffdabe : 0xffcb8d, night ? 1.7 : course.official ? 2.55 : 3.4);
+  scene.add(new T.HemisphereLight(night ? 0x97c2ff : mountain ? 0xa9c8ff : extra ? 0xd4e8ff : 0xffe8ca, night ? 0x71628b : mountain ? 0x727e9b : 0x639aaf, course.official ? 1.16 : 1.05));
+  const sun = new T.DirectionalLight(night ? 0xb3dcff : theme === 'frost' ? 0xf9f2df : theme === 'redrock' ? 0xffdfb8 : mountain ? 0xffc4a0 : course.official ? 0xffdabe : 0xffcb8d, night ? 1.7 : mountain ? 1.52 : course.official ? 2.55 : 3.4);
   sun.target.position.set(-21, 0, -18);
   sun.position.copy(sun.target.position).addScaledVector(sunDirection, 115);
-  sun.position.y = 99;
+  sun.position.y = mountain ? 48 : 99;
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -123, right: 123, top: 97, bottom: -97, near: 15, far: 290 });
@@ -790,7 +807,7 @@ export function buildWorld(scene, course = track) {
   sun.shadow.autoUpdate = false;
   sun.shadow.needsUpdate = true;
   scene.add(sun, sun.target);
-  const rim = new T.DirectionalLight(night ? 0xffd3a1 : 0xb5dfff, night ? 1.65 : 1.00);
+  const rim = new T.DirectionalLight(night ? 0xffd3a1 : 0xb5dfff, night ? 1.65 : mountain ? 1.42 : 1.00);
   rim.position.set(-85, 48, 90);
   scene.add(rim);
   if (expanded) expansion(scene, course, {block,surface,placard,grain}, waves);

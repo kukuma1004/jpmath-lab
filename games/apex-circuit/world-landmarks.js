@@ -52,7 +52,7 @@ export function spruceGrove(scene,transforms,snowy=false) {
   g.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));g.setIndex(indices);
   const map=grain(snowy?'spruce-snow':'spruce-summer');
   map.wrapS=map.wrapT=T.ClampToEdgeWrapping;
-  const material=new T.MeshBasicMaterial({map,alphaTest:.43,side:T.DoubleSide,color:snowy?0xe6f0fc:0xc3c8a9});
+  const material=new T.MeshBasicMaterial({map,alphaTest:.43,side:T.DoubleSide,color:snowy?0xe6f0fc:0x728993});
   return instances(scene,g,material,transforms);
 }
 const mat = (color, roughness=.78) => new T.MeshStandardMaterial({color,roughness});
@@ -156,8 +156,8 @@ function distantAlps(scene,compact) {
     shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `
       float folds=texture2D(map,vMapUv).g;
       float ravine=texture2D(map,vMapUv*vec2(.32,.92)).r;
-      float snow=smoothstep(.22,.62,vColor.r+(folds-.30)*.78+(ravine-.35)*.42);
-      diffuseColor.rgb=mix(vec3(.13,.17,.22)*(.72+folds),vec3(.84,.92,1.)*(.83+.25*folds),snow);
+      float snow=smoothstep(.43,.78,vColor.r+(folds-.32)*.72+(ravine-.39)*.49);
+      diffuseColor.rgb=mix(vec3(.049,.076,.119)*(.62+folds),vec3(.52,.63,.79)*(.83+.25*folds),snow);
     `);
   };
   const peaks=new T.Mesh(geo,stone);peaks.userData.distant=true;scene.add(peaks);
@@ -232,31 +232,51 @@ export function alpine(scene,course,time) {
     positions.setY(i,heights[i]);
   }
   geo.computeVertexNormals();
-  const base=new T.Color(), rock=new T.Color(0x818187), grass=new T.Color(0x849161), snow=new T.Color(0xe2e8e8);
+  function surfaceHeight(x,z) {
+    // Sample the rendered triangle, including at the coarser mobile resolution.
+    const u=(x+290)*resolution/580,v=(z+290)*resolution/580;
+    const col=Math.floor(u),row=Math.floor(v),stride=resolution+1;
+    const a=heights[row*stride+col], b=heights[(row+1)*stride+col];
+    const c=heights[(row+1)*stride+col+1], d=heights[row*stride+col+1];
+    const fu=u-col,fv=v-row;
+    return fu+fv<=1 ? a+(d-a)*fu+(b-a)*fv : c+(b-c)*(1-fu)+(d-c)*(1-fv);
+  }
+  const base=new T.Color(), rock=new T.Color(0x647283), grass=new T.Color(0x62755c), snow=new T.Color(0xe2e8e8);
   for(let i=0;i<positions.count;i++){
     const x=positions.getX(i),z=positions.getZ(i),y=heights[i],normal=geo.attributes.normal.getY(i);
     const breakup=noise(x*.1,z*.1);
     const stratum=Math.sin(y*1.15+x*.13+z*.08);
     base.copy(rock).lerp(grass,T.MathUtils.smoothstep(normal,.72,.96)*.8)
       .multiplyScalar(.67+.34*breakup+.10*stratum)
-      .lerp(snow,T.MathUtils.smoothstep(y+breakup*16+(normal-.65)*82,68,87));
+      .lerp(snow,T.MathUtils.smoothstep(y+breakup*12+(normal-.65)*61,78,102)*.81);
     base.toArray(colors,i*3);
     geo.attributes.uv.setXY(i,(x*.82+z*.58)/11,(y*.89+z*.56-x*.32)/11);
   }
   geo.setAttribute('color',new T.BufferAttribute(colors,3));
   const terrain=new T.Mesh(geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.99,map:grain('slate-rock')}));
   terrain.material.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `
+    shader.vertexShader='varying vec3 vAlpineGround;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nvAlpineGround=position;');
+    shader.fragmentShader='varying vec3 vAlpineGround;\n'+shader.fragmentShader.replace('#include <map_fragment>', `
       vec3 grit=texture2D(map,vMapUv).rgb;
       float rock=dot(grit,vec3(.299,.587,.114));
       float fissure=texture2D(map,vMapUv*.31+vec2(.31,.47)).g;
       diffuseColor.rgb*=.80+fissure*1.05;
       diffuseColor.rgb*=.76+rock*2.15;
+    `).replace('#include <fog_fragment>', `
+      #include <fog_fragment>
+      #ifdef USE_FOG
+      float valley = vAlpineGround.y + sin(vAlpineGround.z*.028)*7. + cos(vAlpineGround.x*.035)*5.;
+      float cloud = .67 + .23*sin(vAlpineGround.x*.092+vAlpineGround.z*.047)
+        + .10*sin(vAlpineGround.x*.21-vAlpineGround.z*.11);
+      float mist = exp(-abs(valley-39.)*.083)*.51 + exp(-abs(valley-15.)*.12)*.34;
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(.37,.47,.59),mist*cloud*smoothstep(35.,132.,vFogDepth));
+      #endif
     `);
   };
   terrain.userData.distant=true;
   scene.add(terrain);
-  canyonSpurs(scene,course,path);
+  canyonSpurs(scene,course,path,surfaceHeight);
   const river=[],ripple=[],vapor=[];
   for(let z=-190;z<=185;z+=3){
     const center=3+Math.sin((z+66)*.035)*10;
@@ -287,7 +307,7 @@ export function alpine(scene,course,time) {
   for(let i=0;i<(compact?1020:1670);i++){
     const x=(rng()-.5)*340,z=(rng()-.5)*330;
     if(nearest(x,z,path).distance<course.halfWidth+4) continue;
-    const y=alpineField(x,z,path,course.halfWidth),h=3.4+rng()*7.8;
+    const y=surfaceHeight(x,z),h=3.4+rng()*7.8;
     if(y<2 || y>59 || noise(x*.034,z*.034)<.30) continue;
     trunks.push(matrix(x,y+.24*h,z,.06*h,.6*h,.06*h));
     needles.push(matrix(x,y+.57*h,z,.25*h,.90*h,.25*h,rng()*6));
@@ -299,7 +319,7 @@ export function alpine(scene,course,time) {
       for(let j=0;j<cluster;j++){
         const p=course.point(d+rng()*10,side*(course.halfWidth+7+rng()*18));
         if(nearest(p.x,p.z,path).distance<course.halfWidth+5) continue;
-        const y=alpineField(p.x,p.z,path,course.halfWidth),h=2.6+rng()*6.5;
+        const y=surfaceHeight(p.x,p.z),h=2.6+rng()*6.5;
         if(y<0 || y>58) continue;
         needles.push(matrix(p.x,y+h*.48,p.z,h*.26,h*.92,h*.26,rng()*6));
       }
@@ -328,7 +348,7 @@ export function alpine(scene,course,time) {
   instances(scene,cube,new T.MeshStandardMaterial({color:0xc3b9aa,map:grain('concrete-grain')}),steel);
   instances(scene,cube,mat(0x535966),struts);
 }
-function canyonSpurs(scene, course, path) {
+function canyonSpurs(scene, course, path, surfaceHeight) {
   const rng=random(7648), spurs=[], positions=[],colors=[],uvs=[];
   const ring=Array.from({length:9},(_,i)=>[Math.cos(i*.698)*(.74+rng()*.24),Math.sin(i*.698)*(.72+rng()*.28)]);
   const levels=[[-.50,.88],[-.22,.96],[.18,.96],[.40,.67],[.50,.36]];
@@ -355,12 +375,13 @@ function canyonSpurs(scene, course, path) {
     const x=(rng()-.5)*282,z=(rng()-.5)*266;
     const proximity=nearest(x,z,path);
     if(proximity.distance<course.halfWidth+8)continue;
-    const y=alpineField(x,z,path,course.halfWidth);
-    const gradient=Math.max(Math.abs(alpineField(x+2,z,path,course.halfWidth)-y),
-      Math.abs(alpineField(x,z+2,path,course.halfWidth)-y))*.5;
+    const y=surfaceHeight(x,z);
+    const sampled=alpineField(x,z,path,course.halfWidth);
+    const gradient=Math.max(Math.abs(alpineField(x+2,z,path,course.halfWidth)-sampled),
+      Math.abs(alpineField(x,z+2,path,course.halfWidth)-sampled))*.5;
     if(gradient<.49 || y < -22 || noise(x*.064,z*.054)<.34)continue;
     const h=1.7+rng()*4.8+Math.min(gradient,2)*1.7;
-    const m=matrix(x,y-.35*h,z,h*(.16+rng()*.16),h,h*(.62+rng()*.62),rng()*.45-.6);
+    const m=matrix(x,y-.38*h,z,h*(.36+rng()*.18),h,h*(.52+rng()*.42),rng()*.45-.6);
     spurs.push(m);
   }
   const material=new T.MeshStandardMaterial({color:0x87878a,vertexColors:true,map:grain('slate-rock'),roughness:.93,side:T.DoubleSide});

@@ -1,7 +1,7 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { track } from './track.js?v=27';
-import { buildRoadCar } from './road-cars.js?v=26';
+import { buildRoadCar } from './road-cars.js?v=33';
 
 const box = new T.BoxGeometry();
 const tire = new T.CylinderGeometry(.37, .37, .22, 28);
@@ -395,7 +395,15 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
       Math.atan(touchdown.slope), T.MathUtils.smoothstep(flightProgress, .76, 1));
   }
   visual.model.position.set(x, y + car.air + .02, z);
-  visual.model.rotation.set(-pitch, heading, Math.atan(-p.bank) - car.slip * .025, 'YXZ');
+  const wheels = visual.roadBody?.userData.wheelMotion;
+  if (wheels) {
+    wheels.alpine.value = Number((course.theme || course.id) === 'summit');
+    const steering = dt && car.air < .24 ? T.MathUtils.clamp(car.slip * 1.05, -.28, .28) : 0;
+    wheels.steering.value = dt ? T.MathUtils.damp(wheels.steering.value, steering, 17, dt) : 0;
+    if (dt) wheels.spin.value = (wheels.spin.value + car.speed * dt / wheels.radius) % (2 * Math.PI);
+  }
+  const weightTransfer = wheels && dt ? wheels.steering.value * .11 : 0;
+  visual.model.rotation.set(-pitch, heading, Math.atan(-p.bank) - car.slip * .025 + weightTransfer, 'YXZ');
   const marker = (car.distance % course.length + course.length) % course.length;
   visual.shadow.visible = !course.gaps.some(gap => gap.start <= marker && marker < gap.end);
   const cast = .12 + car.air * .72;
