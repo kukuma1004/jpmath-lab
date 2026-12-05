@@ -143,7 +143,7 @@ async function curveAndCancel(page) {
 async function timedGutter(page) {
   const previous = await page.locator('#score-table').textContent();
   await release(page, { dx: 185 });
-  await page.clock.fastForward(5700);
+  await page.clock.fastForward(6500);
   await page.waitForFunction(score => document.querySelector('#score-table').textContent !== score, previous);
 }
 
@@ -190,7 +190,11 @@ try {
   await release(desktop.page);
   await desktop.page.waitForFunction(() => document.querySelector('#turn-note').textContent === '핀 낙하 확인 중');
   await desktop.page.locator('#shot-banner').waitFor({ state: 'visible' });
-  assert.match(await desktop.page.locator('#shot-banner').textContent(), /스트라이크|[1-9]핀/);
+  const mark = await desktop.page.locator('#shot-banner').textContent();
+  assert.match(mark, /스트라이크|[1-9]핀/);
+  await desktop.page.locator('#pin-map').waitFor({ state: 'visible' });
+  const knockedDown = mark === '스트라이크!' ? 10 : Number.parseInt(mark, 10);
+  assert.equal(await desktop.page.locator('#pin-map .standing').count(), 10 - knockedDown);
   results.push({ desktopImpact: await capture(desktop.page, 'desktop-impact') });
   await waitEnabled(desktop.page.locator('#ball-grab'));
   assert.match(await desktop.page.locator('#scores tbody tr').first().textContent(), /X|[1-9]/);
@@ -280,6 +284,8 @@ try {
     assert.ok(host.outbound[0].loft > 0 && host.outbound[0].loft <= 1, 'the room receives the release loft');
     const marks = await Promise.all(clients.map(client => client.page.locator('#shot-banner').textContent()));
     assert.ok(marks.every(mark => mark === marks[0]));
+    const racks = await Promise.all(clients.map(client => client.page.locator('#pin-map').getAttribute('aria-label')));
+    assert.ok(racks[0] && racks.every(rack => rack === racks[0]), 'all players see the same standing pin numbers');
     const resumed = clients.at(-1).page;
     await resumed.reload();
     await resumed.locator('#play').waitFor({ state: 'visible' });

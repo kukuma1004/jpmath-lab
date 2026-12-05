@@ -4,7 +4,7 @@ import { ballGesture } from './gesture.js';
 import { cameraControl } from './camera.js';
 import { LaneScene } from './lane.js';
 import { FULL_RACK, countPins, createMatch, currentSeat, recordDelivery, scorecard, totalScore } from './rules.js';
-import { FRAME_RATE, aimGuide, physicsReady, releaseHeight, restingView, simulateDelivery } from './physics.js';
+import { FRAME_RATE, aimGuide, physicsReady, pinIsStanding, releaseHeight, restingView, simulateDelivery } from './physics.js';
 
 const $ = id => document.getElementById(id);
 const buttons = selector => Array.from(document.querySelectorAll(selector));
@@ -13,6 +13,30 @@ const sessionKey = 'jp-lane-21-invite-v2';
 const defaultIntent = { x: 0, aim: 0, hook: 0, power: 0.78, loft: 0.28 };
 const seatNames = ['A팀 1번', 'B팀 1번', 'A팀 2번', 'B팀 2번'];
 
+
+const pinMap = $('pin-map');
+const pinLamps = Array.from({ length: 10 }, (_, i) => {
+  const row = Math.floor((Math.sqrt(8 * i + 1) - 1) / 2);
+  const column = i - row * (row + 1) / 2;
+  const lamp = document.createElement('i');
+  lamp.style.gridRow = 4 - row;
+  lamp.style.gridColumn = (4 - row + column * 2) + ' / span 2';
+  pinMap.append(lamp);
+  return lamp;
+});
+let shownMask = -1;
+function showRack(mask) {
+  pinMap.hidden = false;
+  if (shownMask === mask) return;
+  shownMask = mask;
+  const remaining = [];
+  pinLamps.forEach((lamp, i) => {
+    const lit = Boolean(mask & (1 << i));
+    lamp.classList.toggle('standing', lit);
+    if (lit) remaining.push(i + 1);
+  });
+  pinMap.setAttribute('aria-label', remaining.length ? '남은 핀 번호 ' + remaining.join(', ') : '남은 핀 없음');
+}
 
 let scene;
 let ready = false;
@@ -151,6 +175,7 @@ function renderGame() {
 
 function render() {
   const finished = match && match.winner !== null;
+  if (!shot) pinMap.hidden = true;
   shell.dataset.screen = match ? finished ? 'result' : 'play' : room ? 'lobby' : 'setup';
   $('setup').hidden = Boolean(room || match);
   $('lobby').hidden = !room || Boolean(match);
@@ -320,6 +345,11 @@ function revealDelivery(currentShot) {
   const banner = $('shot-banner');
   banner.textContent = feedback.mark === 'X' ? '스트라이크!'
     : feedback.mark === '/' ? '스페어!' : replay.gutter ? '거터' : feedback.pins + '핀';
+  const standingAfter = packet?.standingAfter ?? replay.standingAfter;
+  const remaining = countPins(standingAfter);
+  showRack(standingAfter);
+  currentShot.note = remaining ? `남은 핀 ${remaining}개` : '모든 핀을 쓰러뜨렸습니다';
+  $('turn-note').textContent = currentShot.note;
   banner.hidden = false;
 }
 
@@ -348,12 +378,17 @@ function tick(now) {
       playSound('gutter', currentShot.power);
     }
     const { inGutter } = currentShot;
+    if (!currentShot.banner && (currentShot.hit || inGutter)) {
+      const mask = index === replay.frames.length - 1 || inGutter ? replay.standingAfter
+        : frame.pins.reduce((bits, pin, i) => pinIsStanding(pin) ? bits | (1 << i) : bits, 0);
+      showRack(mask);
+    }
     const rollingOnLane = onLane && !inGutter && !currentShot.hit && frame.ball && nextFrame?.ball;
     if (rollingOnLane) {
       updateRollSound(Math.hypot(frame.ball[0] - nextFrame.ball[0], frame.ball[2] - nextFrame.ball[2]) * FRAME_RATE);
     } else stopRollSound();
     const note = currentShot.hit ? '핀 낙하 확인 중' : inGutter ? '거터' : onLane ? '공이 구르는 중' : '공을 놓았습니다';
-    if (note !== currentShot.note) {
+    if (!currentShot.banner && note !== currentShot.note) {
       currentShot.note = note;
       $('turn-note').textContent = note;
     }
@@ -361,7 +396,7 @@ function tick(now) {
       rollFrames: rollingOnLane ? replay.frames : null,
       rollIndex: index + 1, rollStart: Math.max(0, replay.landingFrame) }, dt);
     if (!currentShot.banner && elapsed >= duration) revealDelivery(currentShot);
-    if (elapsed >= duration + 650) {
+    if (elapsed >= duration + 1050) {
       shot = null;
       $('shot-banner').hidden = true;
       if (room?.match && room.match.serial > match.serial) match = room.match;

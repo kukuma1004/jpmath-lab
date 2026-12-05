@@ -89,8 +89,8 @@ function pose(body) {
   return [p.x, p.y, p.z, q.x, q.y, q.z, q.w];
 }
 
-function stood(body, p) {
-  if (!body) return false;
+export function pinIsStanding(p) {
+  if (!p) return false;
   const [x, y, z, qx, , qz] = p;
   const up = 1 - 2 * (qx * qx + qz * qz);
   return y > 0.14 && up > 0.85 && Math.abs(x) < GUTTER_EDGE && z > -19.38;
@@ -151,14 +151,16 @@ export function simulateDelivery(mask, rawIntent) {
     }
   }
 
+  const pinHandles = new Set();
   const pins = RACK.map(([x, y, z], index) => {
     if (!(mask & (1 << index))) return null;
     const pin = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic()
       .setTranslation(x, y, z).setLinearDamping(physicalRelease ? 0.22 : 0.15)
       .setAngularDamping(physicalRelease ? 0.27 : 0.18));
-    world.createCollider(RAPIER.ColliderDesc.convexHull(hull)
+    const collider = world.createCollider(RAPIER.ColliderDesc.convexHull(hull)
       .setMass(physicalRelease ? 1.58 : 1.53).setRestitution(physicalRelease ? 0.20 : 0.36).setFriction(0.33)
       .setCollisionGroups(0x0004ffff), pin);
+    pinHandles.add(collider.handle);
     return pin;
   });
 
@@ -167,7 +169,7 @@ export function simulateDelivery(mask, rawIntent) {
     .setCcdEnabled(true).setCanSleep(false));
   const collider = world.createCollider(RAPIER.ColliderDesc.ball(BALL_RADIUS)
     .setMass(physicalRelease ? BALL_MASS : 6.35).setFriction(0.20).setRestitution(0.22)
-    .setCollisionGroups(0x0002ffff), ball);
+    .setCollisionGroups(0x0002ffff).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), ball);
 
   const speed = physicalRelease ? 3.8 + intent.power * 6.25 : 5.55 + intent.power * 7.45;
   if (physicalRelease) setRelease(ball, intent, speed);
@@ -176,15 +178,17 @@ export function simulateDelivery(mask, rawIntent) {
   let gutter = false;
   let landingFrame = -1;
   let impactFrame = -1;
+  const contactEvents = new RAPIER.EventQueue(true);
+  const onContact = (a, b, started) => {
+    if (started && ((a === collider.handle && pinHandles.has(b)) || (b === collider.handle && pinHandles.has(a)))) {
+      impactFrame = frames.length;
+    }
+  };
   try {
     for (let tick = 0; tick <= maxTicks; tick++) {
       if (tick % 2 === 0) {
         const ballPose = pose(ball);
         const pinPoses = pins.map(pin => pin ? pose(pin) : null);
-        if (!gutter && impactFrame < 0 && ballPose[2] < -17.65 && pinPoses.some((p, i) =>
-          p && (Math.abs(p[0] - RACK[i][0]) + Math.abs(p[2] - RACK[i][2]) > 0.012))) {
-          impactFrame = frames.length;
-        }
         frames.push({ ball: ballPose[1] > -0.9 ? ballPose : null, pins: pinPoses });
       }
       const position = ball.translation();
@@ -210,12 +214,16 @@ export function simulateDelivery(mask, rawIntent) {
         ball.setLinvel({ x: vx, y: ball.linvel().y, z: -speed }, true);
         ball.setAngvel({ x: -speed / BALL_RADIUS, y: intent.hook * 9, z: -vx / BALL_RADIUS }, true);
       }
-      world.step();
+      if (!gutter && impactFrame < 0 && position.z < HANDOFF_Z) {
+        world.step(contactEvents);
+        contactEvents.drainCollisionEvents(onContact);
+      } else world.step();
     }
     const standingAfter = gutter ? mask : pins.reduce((standing, pin, index) =>
-      stood(pin, pin && pose(pin)) ? standing | (1 << index) : standing, 0);
-    return { standingAfter, frames, impactFrame, landingFrame, gutter };
+      pinIsStanding(pin && pose(pin)) ? standing | (1 << index) : standing, 0);
+    return { standingAfter, frames, impactFrame: Math.min(impactFrame, frames.length - 1), landingFrame, gutter };
   } finally {
+    contactEvents.free();
     world.free();
   }
 }

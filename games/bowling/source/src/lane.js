@@ -124,10 +124,14 @@ function panelTexture(number, central) {
     ctx.lineWidth = 2;
     ctx.strokeRect(12, 12, 488, 232);
     ctx.fillStyle = central ? '#ffdf9a' : '#989380';
-    ctx.font = '600 104px Georgia, sans-serif';
+    ctx.font = central ? '700 121px Georgia, serif' : '600 82px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(number, 256, central ? 151 : 126);
+    ctx.save();
+    ctx.translate(256, central ? 158 : 130);
+    ctx.scale(0.84, 1);
+    ctx.fillText(number, 0, 0);
+    ctx.restore();
     if (central) {
       ctx.fillStyle = '#f5ce9f';
       ctx.font = '700 29px Arial, sans-serif';
@@ -259,9 +263,24 @@ function addFixtureLight(scene) {
       const z = -1.45 - bay * 2.50;
       const x = center + (lane < 0 ? -1 : 1) * (0.15 + 0.10 * Math.sin(bay + lane));
       add(x, 0.003, z, 0.58, 3.35, 0.065);
-      add(x, 0.004, z, 0.12, 2.55, 0.095);
-      add(x, 0.005, z, 0.035, 1.83, 0.11);
+      add(x, 0.004, z, 0.17, 2.55, 0.065);
+      add(x, 0.005, z, 0.063, 1.83, 0.065);
     }
+    const deckGain = lane === 0 ? 1 : 0.75;
+    add(center - 0.08, 0.006, -12.13, 0.73, 1.85, 0.13 * deckGain);
+    add(center - 0.08, 0.007, -11.91, 0.22, 1.48, 0.16 * deckGain);
+    for (const side of [-1, 1]) {
+      add(center + side * 0.695, 0.005, -11.93, 0.038, 1.56, 0.28 * deckGain);
+    }
+  }
+  // Spill on the pinsetter valance and pit gives each practical lamp a visible source.
+  stamp.rotation.set(0, 0, 0);
+  for (let lane = -2; lane <= 2; lane++) {
+    const x = lane * 1.50;
+    const gain = lane === 0 ? 1 : 0.52;
+    add(x, 0.609, -13.627, 0.94, 0.14, 0.37 * gain);
+    add(x, 0.609, -13.624, 0.52, 0.046, 0.80 * gain);
+    add(x, 0.29, -14.105, 1.22, 0.52, 0.105 * gain);
   }
   const lights = new THREE.InstancedMesh(new THREE.PlaneGeometry(), material, matrices.length);
   matrices.forEach((matrix, index) => {
@@ -275,11 +294,11 @@ function buildAlley(scene) {
   const maple = mapleTexture();
   maple.anisotropy = 4;
   const brightWood = new THREE.MeshPhysicalMaterial({
-    color: 0xc7ac90, map: maple, roughness: 0.41, clearcoat: 0.25,
+    color: 0xb2a48f, map: maple, roughness: 0.48, clearcoat: 0.19,
     clearcoatRoughness: 0.38, specularIntensity: 0.53,
   });
   const sideWood = new THREE.MeshPhysicalMaterial({
-    color: 0x928f88, map: maple, roughness: 0.41, clearcoat: 0.24, specularIntensity: 0.34,
+    color: 0x746b60, map: maple, roughness: 0.41, clearcoat: 0.24, specularIntensity: 0.34,
   });
   const approach = new THREE.MeshStandardMaterial({ color: 0x8c7968, map: maple, roughness: 0.57 });
   new THREE.TextureLoader().load(import.meta.env.BASE_URL + 'maple-albedo.webp', (albedo) => {
@@ -355,7 +374,7 @@ function buildAlley(scene) {
     box.add(pit, 1.28, 0.08, 1.10, center, -0.058, -13.57);
     box.add(pit, 1.25, 0.50, 0.12, center, 0.17, -14.18);
     box.add(facing, 1.38, 0.19, 0.15, center, 0.70, -13.75);
-    box.add(central ? mint : dimMint, 1.21, 0.013, 0.027, center, 0.60, -13.647);
+    box.add(central ? mint : dimMint, central ? 0.49 : 0.31, 0.019, 0.027, center, 0.60, -13.647);
     box.add(facing, 1.44, 1.02, 0.14, center, 1.31, -13.88);
     box.add(rearPanel, 1.32, 0.31, 0.065, center, 1.97, -13.91);
     box.add(darkMetal, 1.36, 0.054, 0.13, center, 2.13, -13.87);
@@ -367,10 +386,10 @@ function buildAlley(scene) {
       box.add(brass, 0.022, 2.05, 0.075, center + x, 1.07, -13.765);
     }
     box.add(brass, 1.40, 0.026, 0.08, center, 1.802, -13.765);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.90), new THREE.MeshBasicMaterial({
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.63), new THREE.MeshBasicMaterial({
       map: panelTexture(String(21 + lane), central),
     }));
-    sign.position.set(center, 1.32, -13.799);
+    sign.position.set(center, 1.115, -13.799);
     scene.add(sign);
 
     for (const side of [-1, 1]) {
@@ -463,9 +482,11 @@ function pinFactory() {
     ctx.fillStyle = '#e64b50';
     ctx.fillRect(0, 181, 16, 4);
     ctx.fillRect(0, 109, 16, 4);
+    ctx.fillStyle = '#b5a191';
+    ctx.fillRect(0, 498, 16, 9);
   });
-  const geometry = new THREE.LatheGeometry(profile, 20);
-  const porcelain = new THREE.MeshStandardMaterial({ map, color: 0xfffaf1, roughness: 0.29 });
+  const geometry = new THREE.LatheGeometry(profile, 32);
+  const porcelain = new THREE.MeshPhysicalMaterial({ map, color: 0xf7e8d4, roughness: 0.27, clearcoat: 0.64, clearcoatRoughness: 0.19 });
   return () => new THREE.Mesh(geometry, porcelain);
 }
 
@@ -507,8 +528,8 @@ function buildBall() {
 function contactMaterial() {
   const map = texture(64, 64, (ctx) => {
     const gradient = ctx.createRadialGradient(32, 32, 4, 32, 32, 31);
-    gradient.addColorStop(0, 'rgba(12, 16, 21, 0.71)');
-    gradient.addColorStop(0.42, 'rgba(12, 16, 21, 0.44)');
+    gradient.addColorStop(0, 'rgba(23, 15, 10, 0.84)');
+    gradient.addColorStop(0.42, 'rgba(30, 19, 12, 0.55)');
     gradient.addColorStop(1, 'rgba(12, 16, 21, 0)');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, 64, 64);
@@ -609,13 +630,13 @@ export class LaneScene {
     this.scene.environmentIntensity = 0.36;
     this.camera = new THREE.PerspectiveCamera(46, 1, 0.035, 65);
     this.camera.position.set(0, 1.40, 2.9);
-    const ambient = new THREE.HemisphereLight(0xfff2db, 0x788486, 1.30);
+    const ambient = new THREE.HemisphereLight(0xfff2db, 0x655947, 1.00);
     const key = new THREE.DirectionalLight(0xffe8c8, 1.14);
     key.position.set(-2.2, 4.5, 3.8);
     const rim = new THREE.DirectionalLight(0xffdbb2, 0.42);
     rim.position.set(3.2, 6.5, -3.2);
     this.deckLight = new THREE.PointLight(0xffe4c7, 2.35, 3.8, 2);
-    this.deckLight.position.set(0, 0.67, -12.7);
+    this.deckLight.position.set(-0.12, 0.89, -12.91);
     this.scene.add(ambient, key, rim, this.deckLight);
     buildAlley(this.scene);
     const makePin = pinFactory();
@@ -644,9 +665,12 @@ export class LaneScene {
     const pinMirror = texture(48, 128, (ctx) => {
       ctx.filter = 'blur(1.7px)';
       const glaze = ctx.createLinearGradient(0, 0, 0, 128);
-      glaze.addColorStop(0, '#f6d6a7b8');
-      glaze.addColorStop(0.46, '#fff0cb91');
-      glaze.addColorStop(0.67, '#c15b424e');
+      glaze.addColorStop(0, '#f6d6a700');
+      glaze.addColorStop(0.12, '#f6d6a7c9');
+      glaze.addColorStop(0.43, '#fff0cbaa');
+      glaze.addColorStop(0.56, '#c15b427a');
+      glaze.addColorStop(0.65, '#eed3aa84');
+      glaze.addColorStop(0.71, '#c15b425e');
       glaze.addColorStop(0.76, '#eed3aa5e');
       glaze.addColorStop(1, '#ffdfba00');
       ctx.fillStyle = glaze;
@@ -664,10 +688,13 @@ export class LaneScene {
     });
     this.pinReflections = new THREE.InstancedMesh(new THREE.PlaneGeometry(), reflection, 10);
     this.pinReflections.frustumCulled = false;
+    this.pinReflections.renderOrder = 1;
+    this.pinShadows.forEach((mesh) => { mesh.renderOrder = 2; });
     this.reflectionStamp = new THREE.Object3D();
     this.reflectionStamp.rotation.x = -Math.PI / 2;
     this.scene.add(this.pinReflections);
     this.ballShadow = plane(this.scene, 0.36, 0.27, shadow, 0, 0.005, 0);
+    this.ballShadow.renderOrder = 2;
     this.ballReflection = plane(this.scene, 1, 1, new THREE.MeshBasicMaterial({
       map: reflectionMap, color: PALE_MINT, transparent: true, opacity: 0.7, depthWrite: false,
     }), 0, 0.006, 0);
@@ -759,7 +786,7 @@ export class LaneScene {
     this.ball.scale.setScalar(ballScale);
     if (view.ball) this.ball.position.y += BALL_RADIUS * (ballScale - 1);
     this.ballShadow.visible = this.ball.visible &&
-      Math.abs(this.ball.position.x) < 0.56 && this.ball.position.y > 0.02;
+      Math.abs(this.ball.position.x) < 0.56 && this.ball.position.y > 0.02 && this.ball.position.z > -13.1;
     this.ballShadow.position.x = this.ball.position.x + 0.024;
     this.ballShadow.position.z = this.ball.position.z + 0.018;
     this.updateRollGlint(view, activeTeam);
@@ -771,14 +798,22 @@ export class LaneScene {
       const pin = this.pins[index];
       const shadow = this.pinShadows[index];
       applyPose(pin, view.pins[index], view.nextFrame?.pins[index], view.blend);
-      shadow.visible = pin.visible && pin.position.y > -0.09 && Math.abs(pin.position.x) < 0.71;
-      shadow.position.x = pin.position.x + 0.015;
-      shadow.position.z = pin.position.z + 0.021;
+      const onDeck = pin.visible && Math.abs(pin.position.x) < 0.56 && pin.position.z > -13.1;
+      const elevation = Math.max(0, pin.position.y - PIVOT_HEIGHT);
+      shadow.visible = onDeck && pin.position.y > -0.09;
       const upright = Math.abs(1 - 2 * (pin.quaternion.x ** 2 + pin.quaternion.z ** 2));
-      const length = 0.12 + 0.38 * upright;
+      const axisX = 2 * (pin.quaternion.x * pin.quaternion.y - pin.quaternion.w * pin.quaternion.z);
+      const axisZ = 2 * (pin.quaternion.z * pin.quaternion.y + pin.quaternion.w * pin.quaternion.x);
+      const tilt = Math.hypot(axisX, axisZ);
+      shadow.position.x = pin.position.x + axisX * 0.052 + 0.018;
+      shadow.position.z = pin.position.z + axisZ * 0.052 + 0.041;
+      shadow.rotation.z = Math.atan2(axisX, -axisZ);
+      shadow.scale.set(0.96 + elevation, 1.20 + 1.72 * tilt + elevation, 1);
+      const length = 0.33 + 0.19 * upright;
       const stamp = this.reflectionStamp;
-      stamp.position.set(pin.position.x, 0.0025, pin.position.z + length / 2);
-      stamp.scale.set(shadow.visible && pin.position.z > -13.1 ? 0.15 : 0, length, 1);
+      stamp.position.set(pin.position.x + axisX * 0.06, 0.0075, pin.position.z + 0.15 + 0.08 * upright);
+      stamp.rotation.z = Math.atan2(axisX * 0.62, 0.75 - axisZ * 0.38);
+      stamp.scale.set(onDeck && elevation < 0.14 ? 0.17 - 0.03 * tilt : 0, length, 1);
       stamp.updateMatrix();
       this.pinReflections.setMatrixAt(index, stamp.matrix);
     }
@@ -788,12 +823,12 @@ export class LaneScene {
     const animate = !this.reducedMotion.matches;
     const tracking = animate && view.rolling && (view.ball || view.impact);
     const chaseDistance = this.width < 500 ? 2.32 : 1.72;
-    const targetZ = tracking ? Math.max(DECK_FRONT + 3.14, this.ball.position.z + chaseDistance) : 2.90;
+    const targetZ = tracking ? Math.max(DECK_FRONT + (this.width < 500 ? 2.48 : 1.98), this.ball.position.z + chaseDistance) : 2.90;
     const proximity = Math.min(1, Math.max(0, (2.90 - targetZ) / 12));
     const follow = this.rendered && animate ? 1 - Math.exp(-delta * (tracking ? 9 : 4.9)) : 1;
     const camera = this.camera;
     camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, follow);
-    const chaseHeight = this.width < 500 ? 1.04 : 0.78;
+    const chaseHeight = this.width < 500 ? 0.80 : 0.57;
     camera.position.y = THREE.MathUtils.lerp(camera.position.y, tracking ? chaseHeight + 0.06 * proximity : 1.40, follow);
     camera.position.x = THREE.MathUtils.lerp(camera.position.x, tracking ? this.ball.position.x * 0.31 : 0, follow);
     if (view.impact && !this.lastImpact) this.impactEnergy = 1;

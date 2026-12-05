@@ -142,6 +142,11 @@ test('physical releases reward pocket accuracy, still clear a corner spare and k
   assert.equal(gutter.gutter, true);
   assert.equal(gutter.standingAfter, FULL_RACK);
   assert.equal(gutter.impactFrame, -1);
+  const split = (1 << 3) | (1 << 5) | (1 << 6) | (1 << 9);
+  const miss = simulateDelivery(split, { ...input, aim: 0, hook: 0 });
+  assert.equal(miss.gutter, false);
+  assert.equal(miss.standingAfter, split);
+  assert.equal(miss.impactFrame, -1);
 });
 
 test('a one-stroke flick distinguishes a curved ending from diagonal aim', () => {
