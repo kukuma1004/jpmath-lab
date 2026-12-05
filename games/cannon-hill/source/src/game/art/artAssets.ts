@@ -84,6 +84,7 @@ export const artKey = {
 };
 
 export function preloadArt(load: Phaser.Loader.LoaderPlugin): void {
+  load.image('mine-structure', 'art/mine-structure.webp');
   for (const id of Object.keys(ART.chars)) load.image(artKey.char(id), `art/char_${id}.webp`);
   for (const id of Object.keys(ART.weapons)) load.image(artKey.wpn(id), `art/wpn_${id}.webp`);
   for (const id of Object.keys(ART.bgs)) load.image(artKey.bg(id), `art/bg_${id}.webp`);

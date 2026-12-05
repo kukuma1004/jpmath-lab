@@ -46,6 +46,26 @@ function smooth(a: number, b: number, x: number): number {
  * 잔 점무늬 대신 큰 붓자국 같은 색 얼룩, 배경 안개 빛을 조금 섞는다.
  */
 export class TerrainPainter {
+  mineSurface?: ImageData;
+
+  /** Sample the painted surface only where the simulation still has a solid cell. */
+  private stampMineSurface(dst: ImageData, worldX: number, worldY: number): void {
+    const art = this.mineSurface;
+    if (!art) return;
+    const width = Math.min(dst.width, art.width - worldX);
+    const height = Math.min(dst.height, art.height - worldY);
+    for (let y = 0; y < height; y++) {
+      let src = ((worldY + y) * art.width + worldX) * 4;
+      let out = y * dst.width * 4;
+      for (let x = 0; x < width; x++, src += 4, out += 4) {
+        if (!dst.data[out + 3] || !art.data[src + 3]) continue;
+        dst.data[out] = art.data[src]!;
+        dst.data[out + 1] = art.data[src + 1]!;
+        dst.data[out + 2] = art.data[src + 2]!;
+      }
+    }
+  }
+
   private surfaceLight: SurfaceLight | undefined;
   private _relief?: CliffRelief;
   private get relief(): CliffRelief {
@@ -195,6 +215,7 @@ export class TerrainPainter {
         }
       }
     }
+    if (this.mineSurface) this.stampMineSurface(dst, px0, py0);
   }
 
   private paintSurfaceDepth(dst: ImageData, x0: number, y0: number, cx: number, cy: number, light: SurfaceLight): void {
@@ -570,7 +591,7 @@ export class TerrainPainter {
     const autumn = this.def.id === 'sanseong';
     ctx.save();
     ctx.translate(-x0, -y0);
-    paintRockPlanes(ctx, this.terrain, this.def.id, this.seed, x0, y0, size);
+    if (!this.mineSurface) paintRockPlanes(ctx, this.terrain, this.def.id, this.seed, x0, y0, size);
     paintRimBevel(ctx, this.terrain, this.def.id, x0, y0, size, CELL);
     for (let x = Math.max(0, Math.floor((x0-22)/8)*8); x < Math.min(WORLD_W, x0+size+22); x += 8) {
       const cx = x / CELL;
@@ -701,6 +722,7 @@ export class TerrainPainter {
         }
       }
     }
+    if (this.mineSurface) this.stampMineSurface(img, minX * CELL, minY * CELL);
     return img;
   }
 

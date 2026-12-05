@@ -32,6 +32,15 @@ export class TerrainView {
 
   constructor(private scene: Phaser.Scene, private layer: Phaser.GameObjects.Layer, public terrain: Terrain, def: MapDef, seed: number) {
     this.painter = new TerrainPainter(terrain, def, seed);
+    if (def.id === 'hanging-mine' && scene.textures.exists('mine-structure')) {
+      const source = scene.textures.get('mine-structure').getSourceImage() as HTMLImageElement;
+      const canvas = document.createElement('canvas');
+      canvas.width = source.width;
+      canvas.height = source.height;
+      const context = canvas.getContext('2d')!;
+      context.drawImage(source, 0, 0);
+      this.painter.mineSurface = context.getImageData(0, 0, canvas.width, canvas.height);
+    }
     this.img = new ImageData(TILE, TILE);
     for (let i = 0; i < this.cols * this.rows; i++) this.drawTile(i);
     if(def.id==='bridge'){

@@ -452,13 +452,16 @@ export class UI {
     const el = this.screens.get('hud')!;
     const format = el.querySelector<HTMLElement>('.match-format')!;
     el.toggleAttribute('data-collapse', !!b.cfg.collapse);
+    const ammo = el.querySelector<HTMLElement>('.tno')!;
+    ammo.removeAttribute('aria-label');
+    ammo.removeAttribute('title');
     format.hidden = !online && !b.cfg.collapse;
     if (online) {
       format.textContent = matchLabel(online.kind,online.mode);
       format.dataset.kind = online.kind;
     } else {
       delete format.dataset.kind;
-      if (b.cfg.collapse) format.textContent = '붕괴 도전';
+      if (b.cfg.collapse) format.textContent = '매달린 광산';
     }
     const mini = b.fighters.length > 2;
     for (const team of [0, 1] as const) {
@@ -547,7 +550,11 @@ export class UI {
       const tp = el.querySelector<HTMLElement>('.tp')!;
       if (b.cfg.collapse) {
         tp.textContent = `${falls}/2명 낙사`;
-        el.querySelector('.tno')!.textContent = `남은 탄 ${COLLAPSE_SHOTS - shots}발`;
+        const ammo = el.querySelector<HTMLElement>('.tno')!;
+        const remaining = Math.max(0, COLLAPSE_SHOTS - shots);
+        ammo.innerHTML = Array.from({ length: COLLAPSE_SHOTS }, (_, i) => `<i class="mine-shell${i < remaining ? '' : ' spent'}"></i>`).join('');
+        ammo.setAttribute('aria-label', `남은 탄 ${remaining}발`);
+        ammo.title = `남은 탄 ${remaining}발`;
       } else if (this.onlineSeat !== undefined) {
         const ally = !b.cfg.freeForAll && b.cur.team === b.fighters[this.onlineSeat]?.team;
         tp.textContent = b.current === this.onlineSeat ? '내 차례' : ally ? '아군 차례' : '상대 차례';
@@ -787,7 +794,10 @@ export class UI {
     el.setAttribute('data-collapse-record', '');
     el.innerHTML = `
       <div class="collapse-summary">
-        <p>매달린 광산</p>
+        <header class="mine-record-heading">
+          <svg viewBox="0 0 60 60" aria-hidden="true"><path fill="#986236" stroke="#edc287" stroke-width="2" d="M30 2 54 12v27L30 57 6 39V12Z"/><path fill="#252e2f" stroke="#65452f" stroke-width="2" d="m30 7 19 8v22L30 51 11 37V15Z"/><g stroke-linecap="round"><path stroke="#ca8953" stroke-width="4" d="m19 39 21-22m1 22L20 17"/><path fill="#ebb568" d="M11 23q5-15 16-12l5 5-9-1Zm38 0q-5-15-16-12l-5 5 9-1Z"/></g></svg>
+          <p>매달린 광산</p>
+        </header>
         <h2>${improved ? '새 최고 기록' : '붕괴 도전 결과'}</h2>
         <dl>
           <div><dt>이번 기록</dt><dd>${line(record)}</dd></div>

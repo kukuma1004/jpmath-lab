@@ -11,6 +11,7 @@ import { mapDef } from '../data/maps';
 import { weapon } from '../data/weapons';
 import { TRAIT, character } from '../data/characters';
 import { Mat } from '../terrain/terrain';
+import { MineFixtures } from '../render/mineFixtures';
 import { TerrainView } from '../render/terrainView';
 import { BackgroundView } from '../render/backgroundView';
 import { FighterView, PLAYER_COLORS } from '../render/fighterView';
@@ -78,6 +79,8 @@ export class BattleScene extends Phaser.Scene {
   private camMode: 'auto' | 'enemy' | 'all' = 'auto';
   private followId: number | null = null;
   private followShot: Projectile | null = null;
+  private mineLabelScale = 1;
+  private mineLabels: Phaser.GameObjects.Text[] = [];
   private ringOutLabel: Phaser.GameObjects.Text | null = null;
   private userZoom = 1;
   private lastPhase = '';
@@ -88,6 +91,7 @@ export class BattleScene extends Phaser.Scene {
   private rockSfxT = 0;
   private advisor = new AimAdvisor();
   private shotReview = new ShotReview();
+  private mineFixtures?: MineFixtures;
   private mineJoints: Phaser.GameObjects.Graphics | null = null;
 
   constructor() {
@@ -111,7 +115,10 @@ export class BattleScene extends Phaser.Scene {
     this.t = 0;
     this.free = false;
     this.camMode = data.cfg.collapse ? 'all' : 'auto';
+    this.mineFixtures = undefined;
     this.mineJoints = null;
+    this.mineLabelScale = 1;
+    this.mineLabels = [];
     this.lastPhase = '';
     this.followId = null;
     this.followShot = null;
@@ -148,15 +155,26 @@ export class BattleScene extends Phaser.Scene {
     this.makeBottom(def.id);
     if (def.ringOutY !== undefined) {
       const line = this.add.graphics().setDepth(8);
-      line.lineStyle(2,0xffb589,0.5);
+      line.lineStyle(b.cfg.collapse ? 3 : 2,b.cfg.collapse ? 0xffbc51 : 0xffb589,b.cfg.collapse ? .93 : .5);
       for(let x=0;x<WORLD_W;x+=48) line.lineBetween(x,def.ringOutY,x+24,def.ringOutY);
-      this.ringOutLabel = this.add.text(WORLD_W/2,def.ringOutY+12,'추락 시 탈락',{fontFamily:'sans-serif',fontSize:'18px',color:'#ffd1ac',stroke:'#302339',strokeThickness:5}).setOrigin(0.5,0).setDepth(8).setResolution(2);
+      this.ringOutLabel = this.add.text(b.cfg.collapse ? 1000 : WORLD_W/2,def.ringOutY+(b.cfg.collapse ? -12 : 12),b.cfg.collapse ? ' 추락선 ' : '추락 시 탈락',{fontFamily:'sans-serif',fontSize:'18px',color:'#ffd1ac',stroke:'#302339',strokeThickness:5}).setOrigin(0.5,0).setDepth(8).setResolution(2);
+      if (b.cfg.collapse) this.ringOutLabel.setBackgroundColor('#282326').setColor('#ffdc99');
       this.world.add([line,this.ringOutLabel]);
     }
     this.terrainView = new TerrainView(this, this.world, b.terrain, def, b.cfg.seed);
     if (b.cfg.collapse) {
+      this.mineFixtures = new MineFixtures(this, this.world);
+      this.mineFixtures.sync(b);
       this.mineJoints = this.add.graphics().setDepth(18);
       this.world.add(this.mineJoints);
+      this.mineLabels = MINE_JOINTS.map(({ seat }) => {
+        const label = this.add.text(0, 0, seat === null ? '중앙 연결부' : `${seat}번 지지대`, {
+          fontFamily: 'sans-serif', fontSize: '19px', fontStyle: 'bold', color: '#ffe3ae',
+          backgroundColor: '#242126', padding: { x: 7, y: 4 },
+        }).setOrigin(.5).setResolution(2).setDepth(19);
+        this.world.add(label);
+        return label;
+      });
       this.paintMineJoints();
     }
     const density = particleScale(s.quality, this.app.touchGraphics);
@@ -489,8 +507,15 @@ export class BattleScene extends Phaser.Scene {
     if (cssScale > 0) {
       const showIdentity = this.camMode === 'all' || cssScale < .4;
       const markerScale = showIdentity ? Phaser.Math.Clamp(.88 / cssScale, 1, 6) : Phaser.Math.Clamp(.72 / cssScale, 1, 3.6);
-      for (const fighter of this.fighters) fighter.setMarkerScale(this.battle.cfg.collapse ? Math.min(markerScale, 2) : markerScale,
+      for (const fighter of this.fighters) fighter.setMarkerScale(this.battle.cfg.collapse ? Phaser.Math.Clamp(.64 / cssScale, 1, 4) : markerScale,
         showIdentity && !this.battle.cfg.collapse);
+      if (this.mineJoints) {
+        const scale = Phaser.Math.Clamp(.65 / cssScale, 1, 4);
+        if (Math.abs(scale - this.mineLabelScale) > .025) {
+          this.mineLabelScale = scale;
+          this.paintMineJoints();
+        }
+      }
       this.ringOutLabel?.setScale(Phaser.Math.Clamp(.55 / cssScale, 1, 4));
     }
   }
@@ -866,7 +891,9 @@ export class BattleScene extends Phaser.Scene {
     if (!guide) return;
     guide.clear();
     const b = this.battle;
-    for (const { x0, y0, x1, y1, seat } of MINE_JOINTS) {
+    for (const [index, { x0, y0, x1, y1, seat }] of MINE_JOINTS.entries()) {
+      const label = this.mineLabels[index]!;
+      label.setVisible(false);
       if (seat !== null && !b.fighters[seat]?.alive) continue;
       const y = (y0 + y1) / 2;
       let wood = false;
@@ -874,10 +901,20 @@ export class BattleScene extends Phaser.Scene {
         if (b.terrain.matAt(x, y) === Mat.Wood) { wood = true; break; }
       }
       if (!wood) continue;
-      guide.lineStyle(6, 0x302139, .96);
-      guide.strokeRoundedRect(x0 - 7, y0 - 5, x1 - x0 + 14, y1 - y0 + 10, 7);
-      guide.lineStyle(2.5, seat === null ? 0xffdc82 : 0xffb16e, .96);
-      guide.strokeRoundedRect(x0 - 7, y0 - 5, x1 - x0 + 14, y1 - y0 + 10, 7);
+      const scale = this.mineLabelScale;
+      // Keep the callouts inside the arena and clear of the fighters on small screens.
+      const narrow = scale > 1.35;
+      const compact = narrow && this.scale.displaySize.width <= 360;
+      const direction = seat === 1 || (narrow && seat === 2) || (compact && seat === null) ? -1 : 1;
+      const start = direction < 0 ? x0 : x1;
+      const end = start + direction * (compact && seat === 2 ? 27 : 49);
+      const top = y + (compact && seat === 2 ? 35 : -26);
+      label.setScale(scale).setVisible(true);
+      label.setPosition(end + direction * (label.displayWidth / 2 + 5), top);
+      guide.lineStyle(3, 0x553927).lineBetween(start, y + 2, end, top + 2);
+      guide.lineStyle(2.5, 0xffbb5c).lineBetween(start, y, end, top);
+      guide.strokeRoundedRect(label.x - label.displayWidth / 2 - 2, top - label.displayHeight / 2 - 2, label.displayWidth + 4, label.displayHeight + 4, 5);
+      guide.fillStyle(0xffbd65).fillCircle(start, y, 4);
     }
   }
 
@@ -920,7 +957,7 @@ export class BattleScene extends Phaser.Scene {
       for (let i = 2; i < pts.length; i += 3) {
         const p = pts[i]!;
         const k = 1 - i / pts.length;
-        g.fillStyle(0xffffff, 0.15 + k * 0.6);
+        g.fillStyle(0xffffff, b.cfg.collapse ? .60 + k * .36 : .15 + k * .6);
         g.fillCircle(p.x, p.y, 1.6 + k * 1.8);
       }
     }
@@ -979,6 +1016,7 @@ export class BattleScene extends Phaser.Scene {
     this.terrainView.flush(tileLimit, this.online || this.app.touchGraphics ? 3 : Infinity);
     this.terrainView.updateWindFlags(b.wind);
     this.bodies.sync(b, this.t);
+    this.mineFixtures?.sync(b);
     for (const p of b.projectiles) audio.whistleUpdate(p.id, p.vy);
     const showArrow = b.isPlayerPhase() || b.phase === 'TURN_START';
     this.fighters.forEach((v, i) => v.update(b, dt, b.current === i, showArrow && b.current === i));
@@ -1000,7 +1038,7 @@ export class BattleScene extends Phaser.Scene {
         b.isPlayerPhase() && !this.humanTurn() ? `${this.names[b.current]} 님이 조준하는 중…` : '')
       : '';
     const status = b.cfg.collapse
-      ? b.isPlayerPhase() ? '금빛 지지대를 끊으세요 · 가운데를 끊으면 둘이 함께 떨어져요'
+      ? b.isPlayerPhase() ? ''
         : b.phase === 'TERRAIN_COLLAPSE' ? '작업대가 무너지는 중…' : ''
       : onlineStatus || (actor && b.isPlayerPhase()
       ? actor.stage === 'think' ? `${character(b.cur.charId).name} AI가 궁리하는 중…` : actor.stage === 'walk' ? '자리를 옮기는 중…' : '조준하는 중…'
