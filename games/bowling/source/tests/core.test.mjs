@@ -196,6 +196,7 @@ test('camera motion waits for a low hand, sends one swing, and resets after trac
   assert.equal(move(0.56, 0.48, 365).released, undefined);
   assert.equal(move(0.5, 0.70, 600).phase, 'arming');
   assert.equal(move(0.5, 0.70, 740).phase, 'ready');
+  assert.equal(track.track(null, 770).phase, 'lost');
   assert.equal(track.track(null, 950).phase, 'seek');
   assert.equal(move(0.5, 0.52, 970).released, undefined);
 });
@@ -218,4 +219,44 @@ test('short swings release from their highest point and survive one missing came
   assert.deepEqual(shot.stroke, apex.stroke);
   assert.equal(move(310, 0.58).phase, 'return');
   assert.equal(move(450, 0.66).phase, 'arming');
+});
+
+test('a delayed frame does not count toward hand occlusion before the camera misses a hand', () => {
+  const track = new CameraSwing();
+  const move = (time, y) => track.track({ x: 0.5, y, time, size: 0.13 }, time);
+  move(0, 0.70);
+  move(75, 0.70);
+  move(140, 0.70);
+  move(175, 0.652);
+  const apex = move(220, 0.577);
+  assert.equal(track.track(null, 405).phase, 'lost');
+  const shot = move(452, 0.61);
+  assert.equal(shot.released, true);
+  assert.deepEqual(shot.stroke, apex.stroke);
+});
+
+test('an advancing swing tolerates slow capture while a stalled partial swing resets', () => {
+  for (const completes of [true, false]) {
+    const track = new CameraSwing();
+    const move = (time, y) => track.track({ x: 0.5, y, time, size: 0.13 }, time);
+    move(0, 0.72);
+    move(80, 0.72);
+    move(155, 0.72);
+    move(280, 0.68);
+    move(450, 0.66);
+    const partial = move(620, 0.645);
+    assert.equal(partial.released, false);
+    if (completes) {
+      move(790, 0.62);
+      const apex = move(980, 0.601);
+      const shot = move(1120, 0.601);
+      assert.equal(shot.released, true);
+      assert.deepEqual(shot.stroke, apex.stroke);
+    } else {
+      move(800, 0.645);
+      const stalled = move(980, 0.645);
+      assert.equal(stalled.released, undefined);
+      assert.equal(stalled.phase, 'seek');
+    }
+  }
 });

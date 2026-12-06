@@ -2,7 +2,10 @@ import { clamp, measureStroke } from './stroke.js';
 
 export const READY_LINE = 0.53;
 const LOST_GRACE = 150;
+const MAX_FRAME_GAP = 350;
 const FULL_SWING = 70;
+const MAX_SWING_TIME = 1250;
+const MAX_SWING_IDLE = 300;
 
 export function handSample(landmarks, aspect, time) {
   if (!landmarks?.length) return null;
@@ -22,6 +25,7 @@ export class CameraSwing {
   peak = null;
   lastRise = 0;
   returnLine = null;
+  missingSince = null;
 
   reset() {
     this.anchor = this.last = null;
@@ -30,13 +34,17 @@ export class CameraSwing {
     this.peak = null;
     this.lastRise = 0;
     this.returnLine = null;
+    this.missingSince = null;
   }
 
   track(hand, now) {
     if (!hand) {
       if (this.returnLine !== null) return { phase: 'return', progress: 1 };
-      if (this.ready && this.last && now - this.last.time <= LOST_GRACE) {
-        return { phase: 'lost', progress: clamp((this.peak?.forward ?? 0) / FULL_SWING, 0, 1) };
+      if (this.ready && this.last && now - this.last.time <= MAX_FRAME_GAP) {
+        this.missingSince ??= now;
+        if (now - this.missingSince <= LOST_GRACE) {
+          return { phase: 'lost', progress: clamp((this.peak?.forward ?? 0) / FULL_SWING, 0, 1) };
+        }
       }
       this.reset();
       return { phase: 'seek' };
@@ -49,9 +57,11 @@ export class CameraSwing {
       const gap = now - this.last.time;
       const jump = Math.hypot(hand.x - this.last.x, hand.y - this.last.y);
       const maxJump = Math.max(this.last.size, hand.size) * 0.85 + Math.min(0.24, gap * 0.0024);
-      if (gap > LOST_GRACE || jump > maxJump) this.reset();
+      const missedTooLong = this.missingSince !== null && now - this.missingSince > LOST_GRACE;
+      if (gap > MAX_FRAME_GAP || missedTooLong || jump > maxJump) this.reset();
     }
     this.last = hand;
+    this.missingSince = null;
 
     if (!this.ready) {
       if (hand.y < READY_LINE) this.anchor = null;
@@ -90,13 +100,13 @@ export class CameraSwing {
     const released = peak.index >= 2 && peak.rise > 19
       && (peak.forward >= FULL_SWING || (peak.forward >= 43 && atApex));
     const progress = clamp(peak.forward / FULL_SWING, 0, 1);
-    if (released && now - startTime <= 850) {
+    if (released && now - startTime <= MAX_SWING_TIME) {
       const stroke = measureStroke(this.samples.slice(0, peak.index + 1), 66);
       this.reset();
       this.returnLine = Math.max(READY_LINE, anchor.y - 0.075);
       return { phase: 'return', stroke, released: true, progress: 1 };
     }
-    if (now - startTime > 850 || forward < peak.forward - 19) {
+    if (now - startTime > MAX_SWING_TIME || now - this.lastRise > MAX_SWING_IDLE || forward < peak.forward - 19) {
       this.reset();
       return { phase: 'seek' };
     }
