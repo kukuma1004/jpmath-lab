@@ -184,8 +184,8 @@ test('release power follows recent speed across screen sizes and falls when the 
 test('camera motion waits for a low hand, sends one swing, and resets after tracking loss', () => {
   const track = new CameraSwing();
   const move = (x, y, time) => track.track({ x, y, time, size: 0.13 }, time);
-  assert.equal(move(0.5, 0.70, 0).phase, 'seek');
-  assert.equal(move(0.5, 0.70, 80).phase, 'seek');
+  assert.equal(move(0.5, 0.70, 0).phase, 'arming');
+  assert.equal(move(0.5, 0.70, 80).phase, 'arming');
   assert.equal(move(0.5, 0.70, 140).phase, 'ready');
   assert.equal(move(0.5, 0.65, 185).released, false);
   assert.equal(move(0.5, 0.60, 230).released, false);
@@ -194,8 +194,28 @@ test('camera motion waits for a low hand, sends one swing, and resets after trac
   assert.equal(shot.released, true);
   assert.ok(shot.stroke.hook > 0.3);
   assert.equal(move(0.56, 0.48, 365).released, undefined);
-  assert.equal(move(0.5, 0.70, 600).phase, 'seek');
+  assert.equal(move(0.5, 0.70, 600).phase, 'arming');
   assert.equal(move(0.5, 0.70, 740).phase, 'ready');
   assert.equal(track.track(null, 950).phase, 'seek');
   assert.equal(move(0.5, 0.52, 970).released, undefined);
+});
+
+test('short swings release from their highest point and survive one missing camera frame', () => {
+  const track = new CameraSwing();
+  const move = (time, y, x = 0.5) => track.track({ x, y, time, size: 0.13 }, time);
+  move(0, 0.70);
+  move(80, 0.70);
+  assert.equal(move(140, 0.70).phase, 'ready');
+  move(175, 0.652);
+  const apex = move(210, 0.577, 0.521);
+  assert.equal(apex.released, false);
+  const missing = track.track(null, 243);
+  assert.equal(missing.phase, 'lost');
+  assert.equal(missing.progress, apex.progress);
+  assert.equal(missing.released, undefined);
+  const shot = move(278, 0.61, 0.52);
+  assert.equal(shot.released, true);
+  assert.deepEqual(shot.stroke, apex.stroke);
+  assert.equal(move(310, 0.58).phase, 'return');
+  assert.equal(move(450, 0.66).phase, 'arming');
 });

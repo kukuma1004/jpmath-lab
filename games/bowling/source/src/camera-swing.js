@@ -1,5 +1,9 @@
 import { clamp, measureStroke } from './stroke.js';
 
+export const READY_LINE = 0.53;
+const LOST_GRACE = 150;
+const FULL_SWING = 70;
+
 export function handSample(landmarks, aspect, time) {
   if (!landmarks?.length) return null;
   const wrist = landmarks[0];
@@ -15,26 +19,42 @@ export class CameraSwing {
   ready = false;
   samples = [];
   last = null;
-  peak = 0;
+  peak = null;
+  lastRise = 0;
+  returnLine = null;
 
   reset() {
     this.anchor = this.last = null;
     this.ready = false;
     this.samples = [];
-    this.peak = 0;
+    this.peak = null;
+    this.lastRise = 0;
+    this.returnLine = null;
   }
 
   track(hand, now) {
     if (!hand) {
-      if (this.last && now - this.last.time > 175) this.reset();
+      if (this.returnLine !== null) return { phase: 'return', progress: 1 };
+      if (this.ready && this.last && now - this.last.time <= LOST_GRACE) {
+        return { phase: 'lost', progress: clamp((this.peak?.forward ?? 0) / FULL_SWING, 0, 1) };
+      }
+      this.reset();
       return { phase: 'seek' };
     }
-    if (this.last && (now - this.last.time > 175 || Math.hypot(hand.x - this.last.x, hand.y - this.last.y) >
-      Math.max(this.last.size, hand.size) * 1.55)) this.reset();
+    if (this.returnLine !== null) {
+      if (hand.y < this.returnLine) return { phase: 'return', progress: 1 };
+      this.reset();
+    }
+    if (this.last) {
+      const gap = now - this.last.time;
+      const jump = Math.hypot(hand.x - this.last.x, hand.y - this.last.y);
+      const maxJump = Math.max(this.last.size, hand.size) * 0.85 + Math.min(0.24, gap * 0.0024);
+      if (gap > LOST_GRACE || jump > maxJump) this.reset();
+    }
     this.last = hand;
 
     if (!this.ready) {
-      if (hand.y < 0.53) this.anchor = null;
+      if (hand.y < READY_LINE) this.anchor = null;
       else if (!this.anchor || Math.hypot(hand.x - this.anchor.x, hand.y - this.anchor.y) > this.anchor.size * 0.30) {
         this.anchor = hand;
       } else if (now - this.anchor.time >= 125) {
@@ -42,7 +62,7 @@ export class CameraSwing {
         this.ready = true;
         this.samples = [{ x: 0, y: 0, time: now }];
       }
-      return { phase: this.ready ? 'ready' : 'seek' };
+      return { phase: this.ready ? 'ready' : this.anchor ? 'arming' : 'seek' };
     }
 
     const { anchor } = this;
@@ -58,19 +78,28 @@ export class CameraSwing {
     }
 
     const startTime = this.samples[0].time;
-    const last = this.samples.at(-1);
-    const velocity = (last.y + forward) / Math.max(1, now - last.time);
     this.samples.push({ x, y: -forward, time: now });
-    this.peak = Math.max(this.peak, forward);
-    if (now - startTime > 850 || forward < this.peak - 16) {
+    if (!this.peak || forward > this.peak.forward + 1.5) {
+      this.peak = { forward, rise, index: this.samples.length - 1 };
+      this.lastRise = now;
+    }
+
+    // Use the upward stroke at its apex, even if we recognize the release on the way down.
+    const peak = this.peak;
+    const atApex = peak.forward - forward >= 8 || now - this.lastRise >= 70;
+    const released = peak.index >= 2 && peak.rise > 19
+      && (peak.forward >= FULL_SWING || (peak.forward >= 43 && atApex));
+    const progress = clamp(peak.forward / FULL_SWING, 0, 1);
+    if (released && now - startTime <= 850) {
+      const stroke = measureStroke(this.samples.slice(0, peak.index + 1), 66);
+      this.reset();
+      this.returnLine = Math.max(READY_LINE, anchor.y - 0.075);
+      return { phase: 'return', stroke, released: true, progress: 1 };
+    }
+    if (now - startTime > 850 || forward < peak.forward - 19) {
       this.reset();
       return { phase: 'seek' };
     }
-
-    const stroke = measureStroke(this.samples, 66);
-    const released = this.samples.length >= 3 && rise > 19 && (forward >= 70
-      || (forward >= 44 && velocity < 0.12 && now - startTime > 100));
-    if (released) this.reset();
-    return { phase: 'swing', stroke, released };
+    return { phase: 'swing', stroke: measureStroke(this.samples, 66), released: false, progress };
   }
 }

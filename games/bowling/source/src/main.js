@@ -202,7 +202,7 @@ function resetAim() {
 }
 
 function syncInputMode() {
-  const manual = mayPlay() && !camera.active;
+  const manual = mayPlay() && !camera.tracking;
   $('ball-grab').hidden = $('ball-grab').disabled = !manual;
 }
 
@@ -636,7 +636,7 @@ function updateAim(next, grabbing, amount) {
 }
 
 const gesture = ballGesture($('ball-grab'), {
-  canPlay: () => mayPlay() && !camera.active,
+  canPlay: () => mayPlay() && !camera.tracking,
   read: () => ({ ...intent }),
   update(next, grabbing, amount, label) {
     updateAim(next, grabbing, amount);
@@ -648,7 +648,7 @@ const gesture = ballGesture($('ball-grab'), {
 const cameraButton = $('camera-toggle');
 const camera = cameraControl({
   video: $('camera-video'), panel: $('camera-panel'), marker: $('camera-marker'),
-  status: $('camera-status'), toggle: cameraButton, canPlay: mayPlay,
+  progressBar: $('camera-swing-progress'), status: $('camera-status'), toggle: cameraButton, canPlay: mayPlay,
   onStroke({ aim, hook, power, loft }, released) {
     updateAim({ x: 0, aim, hook, power, loft }, !released, (power - 0.2) / 0.8);
     if (released) throwBall();
@@ -659,6 +659,7 @@ const camera = cameraControl({
       resetAim();
     }
   },
+  onTracking: gesture.cancel,
   onChange: syncInputMode,
 });
 cameraButton.addEventListener('click', () => {

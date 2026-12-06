@@ -231,18 +231,23 @@ try {
 
   const denied = await open({ viewport: { width: 320, height: 568 }, isMobile: true, hasTouch: true });
   await denied.page.addInitScript(() => {
-    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Test denial', 'NotAllowedError'); };
+    navigator.mediaDevices.getUserMedia = () => new Promise((_, reject) => {
+      window.denyCamera = () => reject(new DOMException('Test denial', 'NotAllowedError'));
+    });
   });
   await go(denied.page);
   await denied.page.locator('#start').tap();
   assert.equal(await denied.page.locator('#camera-panel').isVisible(), false);
   await denied.page.locator('#camera-toggle').tap();
+  await denied.page.locator('#camera-panel[data-phase="loading"]').waitFor();
+  await waitEnabled(denied.page.locator('#ball-grab'));
+  await denied.page.evaluate(() => window.denyCamera());
   await denied.page.getByText('카메라 권한이 꺼져 있어요.', { exact: false }).waitFor();
   await waitEnabled(denied.page.locator('#ball-grab'));
   assert.equal(await denied.page.locator('#camera-toggle').getAttribute('aria-pressed'), 'false');
   assert.equal(await denied.page.evaluate(() => document.documentElement.scrollWidth), 320);
   await denied.context.close();
-  results.push('Camera is opt-in and permission denial restores manual input');
+  results.push('Camera is opt-in and manual input stays available during permission and after denial');
 
   const full = await open({ viewport: { width: 980, height: 670 }, reducedMotion: 'reduce' });
   await full.page.clock.install();

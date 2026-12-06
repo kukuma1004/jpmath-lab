@@ -1,16 +1,21 @@
-import { CameraSwing, handSample } from './camera-swing.js';
+import { CameraSwing, handSample, READY_LINE } from './camera-swing.js';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const labels = {
-  seek: '미리보기 아래쪽에 손을 두세요.',
-  ready: '준비됐어요. 아래에서 위로 팔을 뻗으세요.',
-  swing: '손의 곡선으로 회전을 주고 있어요.',
+  seek: '손을 프레임 안 아래쪽에 두세요.',
+  arming: '손이 보여요. 잠깐 유지하세요.',
+  ready: '준비 완료. 아래에서 위로 팔을 뻗으세요.',
+  swing: '스윙 중',
+  lost: '손이 잠깐 가려졌어요.',
+  return: '투구 완료. 손을 다시 아래로 내려 주세요.',
+  wait: '다음 투구를 기다리는 중이에요.',
 };
 
-export function cameraControl({ video, panel, marker, status, toggle, canPlay, onStroke, onCancel, onChange }) {
+export function cameraControl({ video, panel, marker, progressBar, status, toggle, canPlay, onStroke, onCancel, onTracking, onChange }) {
   const swing = new CameraSwing();
   let active = false;
+  let tracking = false;
   let generation = 0;
   let frameId = 0;
   let stream = null;
@@ -19,6 +24,8 @@ export function cameraControl({ video, panel, marker, status, toggle, canPlay, o
   let aspect = 1;
   let lastCheck = -Infinity;
   let lastVideoTime = -1;
+  let confirmedUntil = 0;
+  panel.style.setProperty('--ready-line', READY_LINE * 100 + '%');
 
   function stop(message = '') {
     if (!active) {
@@ -26,6 +33,8 @@ export function cameraControl({ video, panel, marker, status, toggle, canPlay, o
       return;
     }
     active = false;
+    const wasTracking = tracking;
+    tracking = false;
     generation++;
     cancelAnimationFrame(frameId);
     stream?.getTracks().forEach(track => track.stop());
@@ -35,18 +44,20 @@ export function cameraControl({ video, panel, marker, status, toggle, canPlay, o
     landmarker = null;
     swing.reset();
     wasPlaying = false;
+    confirmedUntil = 0;
     marker.hidden = true;
     panel.hidden = !message;
-    panel.dataset.phase = message ? 'error' : 'idle';
+    panel.dataset.tracking = 'false';
+    show(message ? 'error' : 'idle', message);
     toggle.setAttribute('aria-pressed', 'false');
-    status.textContent = message;
-    onCancel();
+    if (wasTracking) onCancel();
     onChange();
   }
 
-  function show(phase, message) {
-    panel.dataset.phase = phase;
+  function show(phase, message = labels[phase], progress = 0) {
+    if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
     if (message !== status.textContent) status.textContent = message;
+    progressBar.style.setProperty('--swing-progress', progress);
   }
 
   function frame(now) {
@@ -56,13 +67,14 @@ export function cameraControl({ video, panel, marker, status, toggle, canPlay, o
       if (wasPlaying) {
         swing.reset();
         marker.hidden = true;
-        show('wait', '내 차례가 되면 손을 아래에 두세요.');
+        onCancel();
         wasPlaying = false;
       }
+      if (now >= confirmedUntil && panel.dataset.phase !== 'wait') show('wait');
       return;
     }
     wasPlaying = true;
-    if (now - lastCheck < 42 || video.readyState < 2 || video.currentTime === lastVideoTime) return;
+    if (now - lastCheck < 27 || video.readyState < 2 || video.currentTime === lastVideoTime) return;
     lastCheck = now;
     lastVideoTime = video.currentTime;
 
@@ -74,10 +86,11 @@ export function cameraControl({ video, panel, marker, status, toggle, canPlay, o
         marker.style.left = hand.marker.x * 100 + '%';
         marker.style.top = hand.marker.y * 100 + '%';
       }
-      const { phase, stroke, released } = swing.track(hand, now);
-      show(phase, labels[phase]);
+      const { phase, stroke, released, progress } = swing.track(hand, now);
+      show(phase, labels[phase], progress);
+      if (released) confirmedUntil = now + 650;
       if (stroke) onStroke(stroke, released);
-      else onCancel();
+      else if (phase !== 'lost') onCancel();
     } catch {
       stop('손을 인식할 수 없어요. 카메라를 다시 켜거나 공을 직접 밀어 주세요.');
     }
@@ -99,7 +112,8 @@ export function cameraControl({ video, panel, marker, status, toggle, canPlay, o
 
     try {
       const opened = await navigator.mediaDevices.getUserMedia({
-        audio: false, video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 } },
+        audio: false, video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 360 },
+          frameRate: { ideal: 30, max: 30 } },
       });
       if (request !== generation) {
         opened.getTracks().forEach(track => track.stop());
@@ -130,17 +144,24 @@ export function cameraControl({ video, panel, marker, status, toggle, canPlay, o
         return;
       }
       landmarker = detector;
+      tracking = true;
+      panel.dataset.tracking = 'true';
+      onTracking();
+      onChange();
       lastCheck = -Infinity;
       lastVideoTime = -1;
-      show(canPlay() ? 'seek' : 'wait', canPlay() ? labels.seek : '내 차례가 되면 손을 아래에 두세요.');
+      show(canPlay() ? 'seek' : 'wait');
       frameId = requestAnimationFrame(frame);
     } catch (error) {
       if (request !== generation) return;
-      const blocked = error.name === 'NotAllowedError';
-      stop(blocked ? '카메라 권한이 꺼져 있어요. 브라우저에서 허용하거나 공을 직접 밀어 주세요.'
-        : '카메라를 열 수 없어요. 연결을 확인하거나 공을 직접 밀어 주세요.');
+      const failures = {
+        NotAllowedError: '카메라 권한이 꺼져 있어요. 브라우저에서 허용하거나 공을 직접 밀어 주세요.',
+        NotFoundError: '카메라가 연결되지 않았어요. 공을 직접 밀어 던질 수 있어요.',
+        NotReadableError: '카메라를 읽을 수 없어요. 다른 앱의 카메라를 끄고 다시 시도해 주세요.',
+      };
+      stop(failures[error.name] ?? '손 인식을 시작할 수 없어요. 연결을 확인하거나 공을 직접 밀어 주세요.');
     }
   }
 
-  return { get active() { return active; }, start, stop };
+  return { get active() { return active; }, get tracking() { return tracking; }, start, stop };
 }
