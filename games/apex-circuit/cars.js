@@ -1,7 +1,7 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { track } from './track.js?v=27';
-import { buildRoadCar } from './road-cars.js?v=35';
+import { buildRoadCar } from './road-cars.js?v=36';
 
 const box = new T.BoxGeometry();
 const tire = new T.CylinderGeometry(.37, .37, .22, 28);
@@ -22,7 +22,7 @@ function loft(rows, section) {
   const centers = new T.CatmullRomCurve3(rows.map(([z, w, base]) => new T.Vector3(w, base, z)), false, 'catmullrom', .36);
   const heights = new T.CatmullRomCurve3(rows.map(([z, , , top], i) => new T.Vector3(i, top, z)), false, 'catmullrom', .36);
   const vertices = [], indices = [];
-  const steps = (rows.length - 1) * 4, n = section.length;
+  const steps = (rows.length - 1) * 5, n = section.length;
   for (let i = 0; i <= steps; i++) {
     const mid = centers.getPoint(i / steps), high = heights.getPoint(i / steps).y;
     for (const [x, y] of section) vertices.push(x * mid.x, mid.y + (high - mid.y) * y, mid.z);
@@ -43,6 +43,7 @@ function loft(rows, section) {
 }
 const bodySection = [[-.76,0],[.76,0],[.97,.14],[1,.39],[.97,.62],[.87,.81],[.67,.94],[.37,.99],[0,1],[-.37,.99],[-.67,.94],[-.87,.81],[-.97,.62],[-1,.39],[-.97,.14]];
 const dome = [[-.92,0],[.92,0],[1,.1],[.96,.35],[.84,.60],[.65,.82],[.38,.96],[0,1],[-.38,.96],[-.65,.82],[-.84,.60],[-.96,.35],[-1,.1]];
+const wingSection = [[-.80,.10],[.55,0],[.91,.11],[1,.32],[.88,.57],[.58,.80],[.06,1],[-.42,.78],[-.82,.45],[-1,.23]];
 const dark = new T.MeshStandardMaterial({color:0x181e24, roughness:.36, metalness:.4});
 const rubber = new T.MeshStandardMaterial({color:0x101114, roughness:.93});
 const metal = new T.MeshStandardMaterial({color:0x888e94, roughness:.28, metalness:.67});
@@ -71,12 +72,19 @@ function buildBody(model, d, envMap) {
     part(mat,g,x,0,z);
     g.dispose();
   }
-  const power=d.id==='raptor', compact=d.id==='nova';
-  skin(dark,[[-2.09,1.01,.15,.43],[-1.53,1.09,.13,.48],[-.25,.99,.13,.40],[1.34,1.07,.13,.43],[2.12,.97,.13,.22]]);
-  skin(paint,[[-2.01,.96,.44,.73],[-1.77,1.04,.39,.80],[-1.15,1.01,.35,.82],[-.42,.88,.26,.76],[.45,.82,.29,.67],[1.20,.98,.29,power?.71:.57],[1.85,.97,.22,.43],[2.06,.82,.20,.31]]);
+  const power=d.id==='raptor', compact=d.id==='nova', vector=d.id==='vector';
+  const nose = compact ? 1.98 : vector ? 2.10 : 2.04;
+  const splitterWidth = power ? .90 : vector ? .78 : .85;
+  skin(dark,[[-2.09,.92,.16,.43],[-1.94,1.04,.14,.47],[-1.53,1.09,.13,.48],[-.25,.99,.13,.40],
+    [1.34,1.07,.13,.43],[nose-.16,1.01,.13,.24],[nose+.06,splitterWidth,.14,.21]]);
+  skin(paint,[[-2.02,.90,.445,.68],[-1.90,1.00,.42,.76],[-1.68,1.04,.38,.81],[-1.15,1.01,.35,.82],[-.42,.88,.26,.76],
+    [.45,.82,.29,.67],[1.20,.98,.29,power?.71:.57],[nose-.23,.95,.22,.42],[nose-.06,.86,.215,.34],[nose,.77,.225,.29]]);
   // Long separate wheel fairings leave deep venturi channels alongside the cockpit.
   for (const side of [-1,1]) {
-    skin(paint,[[-2.03,.17,.44,.68],[-1.79,.27,.43,.88],[-1.36,.31,.54,power?1.02:.98],[-1.03,.29,.47,.94],[-.62,.19,.27,.78],[-.16,.10,.24,.51],[.39,.085,.27,.48],[.76,.18,.40,.71],[1.16,.275,.55,compact?.99:.92],[1.46,.28,.53,.89],[1.81,.23,.30,.69],[2.02,.16,.23,.48]],dome,side*.866);
+    skin(paint,[[-2.04,.12,.46,.64],[-1.90,.22,.435,.79],[-1.72,.285,.44,.92],[-1.36,.31,.54,power?1.02:.98],
+      [-1.03,.29,.47,.94],[-.62,.19,.27,.78],[-.16,.10,.24,.51],[.39,.085,.27,.48],[.76,.18,.40,.71],
+      [1.16,.275,.55,compact?.99:.92],[1.46,.28,.53,.89],[1.81,.23,.30,.69],[1.95,.176,.26,.55],
+      [2.02,.12,.26,.46]],dome,side*.866);
     block(dark,side*1.025,.245,0,.15,.095,1.30,0,side*.045);
     for (const z of [-1.31,1.23]) {
       part(rubber,tire,side*1.015,.38,z,1,1,1,0,0,Math.PI/2);
@@ -107,11 +115,19 @@ function buildBody(model, d, envMap) {
   skin(stripe,[[-2.019,.187,.733,.738],[-1.77,.19,.802,.807],[-1.49,.188,.818,.824],[-1.25,.175,.824,.829],[-1.08,.13,.817,.822]]);
   if(power || compact || d.id==='vortex') {
     const h=power?1.12:compact?1.03:.98;
+    const span=power?1.08:compact?.98:1.02;
+    const chord=power?.195:.133;
     for (const side of [-1,1]) {
       block(dark,side*.63,(h+.73)/2,-1.75,.046,h-.72,.20,-.22);
-      block(paint,side*1.055,h,-1.79,.046,.16,.40,-.11);
+      const tip=loft([[-.19,.020,h-.026,h+.014],[-.11,.026,h-.060,h+.081],
+        [.07,.026,h-.058,h+.074],[.17,.018,h-.037,h+.036]],dome);
+      part(paint,tip,side*span,0,-1.79,1,1,1,-.10);
+      tip.dispose();
     }
-    block(dark,0,h,-1.78,2.1,.055,power?.39:.26,-.10);
+    const wing=loft([[-span,chord*.63,h-.018,h+.022],[-span*.78,chord*.91,h-.031,h+.029],
+      [0,chord,h-.037,h+.030],[span*.78,chord*.91,h-.031,h+.029],[span,chord*.63,h-.018,h+.022]],wingSection);
+    part(dark,wing,0,0,-1.78,1,1,1,0,Math.PI/2);
+    wing.dispose();
   }
   const decalCanvas=document.createElement('canvas');
   decalCanvas.width=128; decalCanvas.height=96;

@@ -3,7 +3,7 @@ import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
 import { createRace, vehicleSpecs } from './race.js?v=29';
 import { buildWorld } from './world.js?v=34';
-import { buildCars, driveCar, selectVehicle } from './cars.js?v=35';
+import { buildCars, driveCar, selectVehicle } from './cars.js?v=36';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
 import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=34';
@@ -177,7 +177,7 @@ function createCamera() {
         }
       }
       const summitPortrait = track.id === 'summit' && portrait;
-      const compactChase = summitPortrait && compactGarage.matches;
+      const compactChase = portrait && compactGarage.matches;
       const follow = compactChase ? 11.6 : portrait ? 9.6 : track.id === 'summit' ? 8.75 : 7.7;
       const shoulder = portrait ? .15 : .32;
       const height = portrait ? 4.25 : 2.95;
@@ -190,14 +190,14 @@ function createCamera() {
       const upcoming = T.MathUtils.clamp(preview.y + .95, carY - 5.6, carY + 9);
       const thrustFraming = !reduced && state === 'racing' && race.boosting ? (portrait ? .58 : .80) : 0;
       const summitTablet = summitPortrait && tabletChase.matches;
-      const sightLine = summitPortrait ? (compactChase || summitTablet ? -.26 : -.96) : portrait ? .32 : .55;
+      const sightLine = compactChase || summitTablet ? -.26 : summitPortrait ? -.96 : portrait ? .32 : .55;
       const aimY = T.MathUtils.lerp(upcoming + sightLine - thrustFraming,
         carY - height * .68, dropView);
       // Shorten horizontal lookahead on portrait screens to keep the car in view through hairpins.
       const lookahead = portrait ? .45 : 1;
       aim.set(T.MathUtils.lerp(p.x, preview.x, lookahead) - p.dz * laneFollow, aimY,
         T.MathUtils.lerp(p.z, preview.z, lookahead) + p.dx * laneFollow);
-      fov = summitPortrait ? (summitTablet ? 59 : 60) : portrait ? 54 : 49;
+      fov = summitPortrait ? (summitTablet ? 59 : 60) : compactChase ? 58 : portrait ? 54 : 49;
       if (track.id === 'summit' && state === 'racing' && !reduced) {
         // Gradual lens breathing keeps more of the verge in view at downhill speed.
         fov += T.MathUtils.smoothstep(player.speed,25,57) * (portrait ? .9 : 2.3);
