@@ -10,8 +10,8 @@ const HERO_GROWTH:Record<HeroId,{support:string;signature:string;charge:string[]
   rin:{support:'홍련 꽃불',signature:'추적 홍련',charge:['꽃잎 부채','홍련 부채','연화 난무','홍련 추적','쌍련 추적','비전 만개','극의 화무','천뢰 홍련'],every:.76},
   golem:{support:'철갑 포대',signature:'폭쇄 관통창',charge:['광선 축포','기운 광포','연계 광창','폭쇄 광창','쌍성 광창','비전 천공','극의 멸창','천뢰 천공'],every:.7},
   ryu:{support:'폭뢰 권령',signature:'파성 충격파',charge:['권기 파동','폭뢰 파동','연타 파동','파성 폭권','쌍성 폭권','비전 진각','극의 패권','천뢰 패왕'],every:.74},
-  hanui:{support:'바람 깃궁',signature:'창천 화살비',charge:['바람 시위','기운 강궁','연계 천궁','창천 화살비','쌍성 화살비','비전 풍림','극의 천궁','천뢰 신궁'],every:.8},
-  arang:{support:'동행 도깨비불',signature:'혼령 삼킴',charge:['원혼 채찍','기운 흑발','연계 원혼','혼령 삼킴','쌍성 원혼','비전 곡성','극의 해원','천뢰 해원'],every:.82}
+  hanui:{support:'바람 깃궁',signature:'창천 화살비',charge:['바람 시위','기운 강궁','연계 천궁','창천 일격','쌍성 관일','비전 풍림','극의 천궁','천뢰 신궁'],every:.8},
+  arang:{support:'동행 도깨비불',signature:'혼령 삼킴',charge:['원혼 추적','기운 혼불','연계 원혼','혼령 삼킴','쌍성 원혼','비전 곡성','극의 해원','천뢰 해원'],every:.82}
 };
 
 function unlockAt(hero:HeroId,rank:number):string {

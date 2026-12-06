@@ -50,8 +50,8 @@ test('owned bullets and active lasers stop when the firing source is defeated',(
  const e=new Engine();e.start('rin','normal');const src=e.ctx.enemy('turret',900,180,{type:'line',speed:0},{hp:100});const other=e.ctx.enemy('drone',1000,600,{type:'line',speed:0},{hp:100});
  e.ctx.bullet(800,180,Math.PI,100,{owner:src});e.ctx.bullet(800,600,Math.PI,100,{owner:other});e.ctx.laser(880,180,Math.PI,{owner:src,warn:1.25,life:1});e.updateLasers(1.4);assert.equal(e.state.lasers.length,1);src.hp=0;e.state.enemies=e.state.enemies.filter(v=>v!==src);e.updateBullets(.01);e.updateLasers(.01);assert.equal(e.state.lasers.length,0);assert.equal(e.state.bullets.length,1);assert.equal(e.state.bullets[0].owner,other.id);
 });
-test('charge progression changes projectile patterns or contact effects for every hero',()=>{
- for(const hero of heroes){const pattern=rank=>{const e=new Engine();e.start(hero,'normal');e.state.player.awakening=rank;e.state.player.charge=1.2;e.chargeShot();return {shots:e.state.shots.map(s=>({kind:s.kind,r:s.r,x:Math.round(s.x),y:Math.round(s.y),pierce:s.pierce})),effects:[...e.shotEffects.values()]};};assert.notDeepEqual(pattern(1),pattern(8),`${hero} needs a real charge evolution`);}
+test('charge progression changes contact damage or projectile behavior for every hero',()=>{
+ for(const hero of heroes){const pattern=rank=>{const e=new Engine();e.start(hero,'normal');e.state.player.awakening=rank;e.state.player.charge=1.2;const target=e.ctx.enemy('brute',440,360,{type:'line',speed:0},{hp:1e6});e.chargeShot();const shots=e.state.shots.map(s=>({kind:s.kind,r:s.r,x:Math.round(s.x),y:Math.round(s.y),pierce:s.pierce,damage:s.damage}));for(let t=0;t<2;t+=1/120){e.updateShots(1/120);e.flushClears();}return {shots,damage:target.maxHp-target.hp};};const first=pattern(1),last=pattern(8);assert(last.damage>first.damage,`${hero} charge must become stronger`);assert.notDeepEqual(first,last,`${hero} needs a real charge evolution`);}
 });
 test('all eight stages have their own opening, goals and paced boss schedule',()=>{
  assert.equal(STAGES.length,8);assert.equal(new Set(STAGE_TACTICS.map(t=>t.objective)).size,8);const signatures=[];

@@ -437,8 +437,8 @@ export class GameRenderer {
       case 'perfect':this.add('ring',{x:e.x,y:e.y,life:.5,size:30,grow:420,color:col('#9ffcff')});this.add('ring',{x:e.x,y:e.y,life:.35,size:20,grow:240,color:WHITE});this.flash=.25;this.flashColor.set('#7fe9ff');break;
       case 'dash':this.ghostData.push({x:e.x,y:e.y,life:.25});for(let i=0;i<10;i++)this.add('spark',{x:e.x,y:e.y,vx:-Math.cos(e.value??0)*(200+Math.random()*300),vy:-Math.sin(e.value??0)*(200+Math.random()*300)+(Math.random()-.5)*120,life:.25,size:10,color:hc,stretch:3});break;
       case 'charge':this.add('flash',{x:e.x,y:e.y,life:.2,size:80,grow:200,color:hc});this.shake=Math.max(this.shake,4);
-        // Arang's charge is a sweeping lash of hair in front of her.
-        if(state.hero==='arang'){const p=state.player;for(let i=0;i<3;i++)this.swings.push({x:p.x+150+i*60,y:p.y+(i-1)*50,life:.32+i*.06,max:.32+i*.06,a:(i-1)*.35,n:i,s:1.2+.6*(e.value??0)});this.shake=Math.max(this.shake,8);}
+        // Mujin releases his gathered force at close range.
+        if(state.hero==='ryu'){const p=state.player;for(let i=0;i<3;i++)this.swings.push({x:p.x+65+i*52,y:p.y+(i-1)*50,life:.32+i*.06,max:.32+i*.06,a:(i-1)*.35,n:i,s:1.2+.6*(e.value??0)});this.shake=Math.max(this.shake,8);}
         break;
       case 'near':{
         // Each hero swings differently: a fan sweep, an iron fist, a flurry of thunder punches.
@@ -553,12 +553,17 @@ export class GameRenderer {
     const bright=col(hero.glow);
     for(const s of state.shots){
       const a=Math.atan2(s.vy,s.vx);
-      const charged=s.kind==='charge';
+      const charged=s.kind==='charge'||s.chargedSeeker;
       const wake=charged?46:21;
       this.b.shotGlow.push(s.x-Math.cos(a)*wake*.7,s.y-Math.sin(a)*wake*.7,wake*2,charged?13:7,a,bright,charged?.38:.25);
       if(state.hero==='arang'||s.kind==='homing'){
         const flutter=Math.sin(s.age*19+s.id*2.4);
-        this.b.spiritShot.push(s.x,s.y,s.r*(2.85+.17*flutter),s.r*(2.35-.12*flutter),a+.1*flutter,WHITE);
+        const wingspan=s.chargedSeeker?4.4:2.35;
+        this.b.spiritShot.push(s.x,s.y,s.r*(2.85+.17*flutter),s.r*(wingspan-.12*flutter),a+.1*flutter,WHITE);
+        if(s.chargedSeeker){
+          const dx=Math.cos(a),dy=Math.sin(a);
+          for(const side of [-1,1])this.b.shotGlow.push(s.x-23*dx-side*9*dy,s.y-23*dy+side*9*dx,48,5,a-side*.28,bright,.64);
+        }
       }
       else if(state.hero==='hanui')this.b.shotArrow.push(s.x-12*Math.cos(a),s.y-12*Math.sin(a),charged?104:65,charged?24:17,a,WHITE);
       else if(state.hero==='rin')this.b.shotPetal.push(s.x,s.y,charged?68:39,charged?25:16,a,WHITE);

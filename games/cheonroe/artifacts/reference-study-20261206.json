@@ -1,0 +1,233 @@
+{
+  "schemaVersion": 1,
+  "reviewedDateKst": "2026-12-06",
+  "purpose": "천뢰에 적용할 GitHub 구현 구조와 출시작 설계 조사",
+  "scope": {
+    "status": "research_and_design_completed",
+    "basis": "실제 소스와 개발자/배급사 공식 자료를 읽고 현재 천뢰 코드와 대조",
+    "commercialGamesPlayedDuringStudy": false,
+    "productionCodeChanged": false,
+    "deploymentPerformed": false
+  },
+  "checkout": {
+    "head": "4523a5f663dc9bc8f6dc7305a4a7bb4e942ff7a5",
+    "originMain": "1f045de68ffa426066c7887c02b1f8db11485d4f",
+    "gameSourceMatchesOriginMain": true
+  },
+  "references": [
+    {
+      "id": "taisei",
+      "kind": "GitHub game source",
+      "repo": "taisei-project/taisei",
+      "sha": "88924bb24631f04ffb337e4c04f4fc0a9b87908c",
+      "files": [
+        {
+          "path": "COPYING.txt",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/COPYING.txt",
+          "bytes": 2478
+        },
+        {
+          "path": "doc/GAME.rst",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/doc/GAME.rst",
+          "bytes": 10821
+        },
+        {
+          "path": "src/difficulty.h",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/difficulty.h",
+          "bytes": 1273
+        },
+        {
+          "path": "src/menu/spellpractice.c",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/menu/spellpractice.c",
+          "bytes": 7008
+        },
+        {
+          "path": "src/stages/stage6/spells/maxwell.c",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/stages/stage6/spells/maxwell.c",
+          "bytes": 2948
+        },
+        {
+          "path": "src/stages/stage6/spells/lhc.c",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/stages/stage6/spells/lhc.c",
+          "bytes": 4119
+        },
+        {
+          "path": "src/stages/stage1/spells/crystal_rain.c",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/stages/stage1/spells/crystal_rain.c",
+          "bytes": 2189
+        },
+        {
+          "path": "src/stages/stage1/spells/icicle_cascade.c",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/stages/stage1/spells/icicle_cascade.c",
+          "bytes": 1596
+        },
+        {
+          "path": "src/stages/stage6/nonspells/boss_nonspell_4.c",
+          "url": "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/stages/stage6/nonspells/boss_nonspell_4.c",
+          "bytes": 1524
+        }
+      ],
+      "observed": "crystal_rain.c는 탄 수·가속·간격을 난도별 값으로 분리하고, common_charge와 WAIT 구간으로 발사와 재배치를 구성한다. lhc.c는 laser_charge와 주기를 분리한다. 게임 매뉴얼과 spellpractice.c는 개별 공격 연습을 제공한다.",
+      "proposedApplication": "보스별/공격별 세부 난도표와 예고→공격→회복 단계를 설계하고, 패턴 연습을 플레이 메뉴에서 제공한다.",
+      "directEvidence": [
+        "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/stages/stage1/spells/crystal_rain.c",
+        "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/stages/stage6/spells/lhc.c",
+        "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/src/menu/spellpractice.c",
+        "https://github.com/taisei-project/taisei/blob/88924bb24631f04ffb337e4c04f4fc0a9b87908c/doc/GAME.rst"
+      ]
+    },
+    {
+      "id": "bulletml",
+      "kind": "GitHub JavaScript pattern library",
+      "repo": "daishihmr/bulletml.js",
+      "sha": "9b5f74edb452d097f5065bc70bb0dddab828da47",
+      "files": [
+        {
+          "path": "README.md",
+          "url": "https://github.com/daishihmr/bulletml.js/blob/9b5f74edb452d097f5065bc70bb0dddab828da47/README.md",
+          "bytes": 2721
+        },
+        {
+          "path": "package.json",
+          "url": "https://github.com/daishihmr/bulletml.js/blob/9b5f74edb452d097f5065bc70bb0dddab828da47/package.json",
+          "bytes": 435
+        },
+        {
+          "path": "sample/originalGameEngine.html",
+          "url": "https://github.com/daishihmr/bulletml.js/blob/9b5f74edb452d097f5065bc70bb0dddab828da47/sample/originalGameEngine.html",
+          "bytes": 13163
+        },
+        {
+          "path": "src/main/bulletml.runner.js",
+          "url": "https://github.com/daishihmr/bulletml.js/blob/9b5f74edb452d097f5065bc70bb0dddab828da47/src/main/bulletml.runner.js",
+          "bytes": 12176
+        },
+        {
+          "path": "src/main/bulletml.dsl.js",
+          "url": "https://github.com/daishihmr/bulletml.js/blob/9b5f74edb452d097f5065bc70bb0dddab828da47/src/main/bulletml.dsl.js",
+          "bytes": 13900
+        }
+      ],
+      "observed": "DSL에 repeat/wait/changeDirection/changeSpeed가 있고 runner는 target/createNewBullet 콜백을 통해 게임 구현과 연결한다. 독자 엔진 예제가 있다.",
+      "proposedApplication": "천뢰의 기존 Ctx.ring/fan/later 위에 타입이 있는 패턴 묶음과 미리보기 도구를 만든다. 현재 1/120 고정 갱신, 실시간/세상 시간, 시드 난수, 충돌·인스턴스 렌더러는 유지한다.",
+      "integrationNote": "라이브러리를 게임 의존성으로 추가하지 않았다. 프레임 단위 runner를 그대로 갱신하면 천뢰 TEMPO와 단위가 달라지므로 시간 변환 설계가 필요하다.",
+      "directEvidence": [
+        "https://github.com/daishihmr/bulletml.js/blob/9b5f74edb452d097f5065bc70bb0dddab828da47/src/main/bulletml.dsl.js",
+        "https://github.com/daishihmr/bulletml.js/blob/9b5f74edb452d097f5065bc70bb0dddab828da47/src/main/bulletml.runner.js",
+        "https://github.com/daishihmr/bulletml.js/blob/9b5f74edb452d097f5065bc70bb0dddab828da47/sample/originalGameEngine.html",
+        "https://www.asahi-net.or.jp/~cs8k-cyu/bulletml/index_e.html"
+      ]
+    },
+    {
+      "id": "tengai",
+      "kind": "released game, publisher store description",
+      "url": "https://store.steampowered.com/app/4027800/?l=koreana",
+      "observed": "캐릭터마다 옵션·차지 공격·폭탄을 따로 소개하며, 파워업 옵션과 분기 스테이지를 설명한다.",
+      "proposedApplication": "린 광역, 철귀 관통, 무진 근접 위험/폭발, 하늬 정밀 사격, 아랑 추적이라는 역할을 차지와 동행 무기의 사용 상황으로 더 선명하게 만든다. 원작 캐릭터·원화·패턴을 가져오는 작업은 아니다."
+    },
+    {
+      "id": "crimzon-clover",
+      "kind": "released game, developer/publisher store description",
+      "url": "https://store.steampowered.com/app/1718160/Crimzon_Clover_World_EXplosion/?l=english",
+      "observed": "훈련에서 모드·기체·스테이지와 여러 변수를 선택할 수 있다. BREAK/DOUBLE BREAK와 소비형 강화 기능을 설명한다.",
+      "proposedApplication": "연습에서 시작 상황을 선택하고 실패한 보스 패턴에 즉시 다시 도전하게 한다. 점수 제출은 실전과 분리한다."
+    },
+    {
+      "id": "blue-revolver",
+      "kind": "released game, developer presskit",
+      "url": "https://danboland.net/brda/",
+      "observed": "자원 관리와 점수, 강력하지만 탄약이 제한된 특수 무기를 중심으로 소개한다. 패턴에 코드/이름을 붙이고 스테이지 진행을 음악에 맞춘다고 설명한다.",
+      "proposedApplication": "공격 기회와 회복 구간의 리듬을 만들고, 회피·필살의 소비와 보상을 쉽게 읽게 한다. 성장을 상쇄하는 숨은 난도 상승을 바로 도입하는 제안은 아니다."
+    },
+    {
+      "id": "drainus",
+      "kind": "released game, publisher official description",
+      "url": "https://playism.com/en/news/2023/0120/1471/",
+      "observed": "활성화한 동안 일정 시간 에너지 공격을 흡수해 반격하거나 기체 강화에 쓰는 구조를 소개한다.",
+      "proposedApplication": "방어 성공→자원 축적→반격의 순환을 천뢰의 기존 회피·필살 게이지와 연결해 피드백을 강화한다. 자동 근접 탄 소거와 상시 안전한 근접 캠핑은 재도입하지 않는다."
+    }
+  ],
+  "localAudit": [
+    {
+      "path": "games/cheonroe/source/src/boss-balance.ts",
+      "finding": "최근 난도 조정은 마당별 density/rate 공통 배율이다. 부채 각도와 고리 틈을 보존하는 장점이 있다.",
+      "opportunity": "기존 기본값을 유지하면서 공격별 난도·예고·쉬는 시간 오버라이드를 추가하면 특정 보스만 튀는 문제를 더 세밀하게 조정할 수 있다."
+    },
+    {
+      "path": "games/cheonroe/source/src/main.ts",
+      "finding": "실제 메뉴에는 수련의 마당 선택이 있다. bossPhase/bossAttack 시작은 qaMode 검수 훅에만 있다.",
+      "opportunity": "실사용 연습 메뉴는 검수 창을 노출하는 방식이 아니라 정식 엔진 시작 API와 기록 제외 규칙으로 구현한다."
+    },
+    {
+      "path": "games/cheonroe/source/src/engine.ts",
+      "finding": "보스는 HP 임계값으로 다음 형태로 이동하며 공격 목록은 그 안에서 순환한다.",
+      "opportunity": "강한 각성으로 후반 패턴을 덜 보게 되는지 측정한다. 성장 효과를 지우는 체력 일괄 인상이나 무적 시간 강제 연장은 피한다."
+    },
+    {
+      "path": "games/cheonroe/source/src/progression.ts",
+      "finding": "다섯 전사의 동행·비전·차지 이름과 효과가 이미 다르다.",
+      "opportunity": "새 성장 자원을 늘리기 전에 무기마다 잘 맞는 적 배치와 공격 기회를 배치해 선택의 체감을 높인다."
+    }
+  ],
+  "implementationPriority": [
+    {
+      "priority": 1,
+      "id": "pattern-practice",
+      "title": "보스·패턴 선택 연습",
+      "references": [
+        "taisei",
+        "crimzon-clover"
+      ],
+      "example": "빙룡 → 오로라 광선 → 위/아래 회피를 바로 재시도",
+      "acceptance": [
+        "실전과 같은 탄속·판정·예고를 선택 가능",
+        "실패 후 5초 이내에 같은 시드/상황으로 재시도",
+        "연습은 공개 및 기존 로컬 최고 기록을 갱신하지 않음",
+        "모바일에서도 시작/재시도 버튼이 쉽게 보임"
+      ]
+    },
+    {
+      "priority": 2,
+      "id": "pattern-specific-tuning",
+      "title": "공격별 규칙과 회복 구간",
+      "references": [
+        "taisei",
+        "bulletml",
+        "blue-revolver"
+      ],
+      "example": "초반은 조준탄을 짧게 유도하는 한 가지 행동, 후반은 느린 배경탄과 한 번의 조준탄을 조합",
+      "acceptance": [
+        "패턴마다 읽을 예고·요구 이동·공격 기회 정의",
+        "예고 방향과 실제 위험 구간 일치",
+        "탄 수 외에 간격/가속/고정 조준 시점/회복 시간으로 조정",
+        "좁은/넓은 화면에서 통로 폭과 탄 상한 회귀 검사"
+      ]
+    },
+    {
+      "priority": 3,
+      "id": "hero-role-and-resource-feedback",
+      "title": "전사별 차지·동행 활용도 강화",
+      "references": [
+        "tengai",
+        "blue-revolver",
+        "drainus"
+      ],
+      "example": "린은 편대 처리, 철귀는 관통, 무진은 위험한 접근 순간의 큰 보상, 하늬는 정밀 목표, 아랑은 추적",
+      "acceptance": [
+        "현재 다섯 전사와 각성/점수 구조 유지",
+        "자동 근접 공격은 적탄을 지우지 않음",
+        "방어와 반격의 효과·소비량을 구분해서 표시",
+        "동일 파워에서 전사별 유리한 전투 상황을 실제 플레이로 검증"
+      ]
+    }
+  ],
+  "protectedConstraints": [
+    "기존 한국풍 원화와 캐릭터 정체성",
+    "약 18% 줄인 아군 크기와 표시된 피격 중심",
+    "6단계의 명확한 레이저 통로 예고",
+    "각성과 성장 체감",
+    "근접 자동 탄 소거 금지",
+    "랭킹·학생 데이터·저장 기록·기존 경로"
+  ],
+  "validation": "두 GitHub 저장소의 특정 커밋에서 14개 파일을 읽었고 상용 작품은 공식 소개 자료를 대조했다. 이 조사에서는 외부 코드를 실행하거나 게임 변경을 빌드·배포하지 않았다."
+}

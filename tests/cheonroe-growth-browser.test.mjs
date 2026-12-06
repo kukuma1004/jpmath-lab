@@ -5,12 +5,12 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),{chromium}=createRequire(path.join(root,'games/cheonroe/source/package.json'))('@playwright/test');
 const base=process.env.CHEONROE_TEST_URL||'http://127.0.0.1:5202/games/cheonroe/';
-const out=path.join(root,'.dream-loop/cheonroe-growth/browser');await mkdir(out,{recursive:true});
+const out=path.join(root,process.env.CHEONROE_GROWTH_CAPTURE_DIR||'.dream-loop/cheonroe-growth/browser');await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:'msedge',headless:true});
 const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});const page=await context.newPage();
 const checks=[],errors=[],http=[],captures=[],motions=[];
 const check=(name,ok)=>{assert(ok,name);checks.push(name);console.log(`PASS ${name}`);};
-function watch(p){p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push(m.text());});p.on('response',r=>{if(r.status()>=400)http.push({url:r.url(),status:r.status()});});}
+function watch(p){p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error')errors.push({message:m.text(),url:m.location().url});});p.on('requestfailed',r=>errors.push({url:r.url(),failure:r.failure()?.errorText}));p.on('response',r=>{if(r.status()>=400)http.push({url:r.url(),status:r.status()});});}
 watch(page);
 await page.addInitScript(()=>{Element.prototype.requestFullscreen=async()=>{throw Error('No fullscreen in deterministic viewport QA');};});
 await page.goto(`${base}?qa=1`);await page.waitForFunction(()=>document.querySelector('#start')?.disabled===false);await page.evaluate(()=>document.fonts.ready);

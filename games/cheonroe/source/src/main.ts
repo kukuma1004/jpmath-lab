@@ -1,10 +1,11 @@
+import {bindPractice,type PracticeSelection} from './practice';
 import './styles.css';
 import './growth.css';
 import { Engine, DASH_MAX, DASH_RECHARGE } from './engine';
 import { GameRenderer } from './renderer';
 import { AudioSystem } from './audio';
 import { bindRanking } from './ranking';
-import { STAGES, STAGE_TACTICS } from './stages';
+import { STAGES, bossTempo, STAGE_TACTICS } from './stages';
 import { getAwakening } from './progression';
 import { HEROES, HEIGHT, TEMPO, GAUGE_PER_STOCK, GAUGE_MAX, heroDef, type HeroId, type Difficulty, type InputIntent, type GameEvent } from './types';
 
@@ -42,7 +43,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML=`
  </div>
  <div class="hud-center"><div class="stage-line"><span id="stage-num">첫째 마당</span><strong id="stage-name">붉은 달의 계곡</strong></div><div class="stage-progress"><i id="stage-fill"></i></div><div class="stage-tactic" id="stage-tactic"><b id="tactic-title"></b><span id="tactic-hint"></span></div></div>
  <div class="hud-right"><div class="score"><span>점수</span><b id="score">0000000</b><small>최고 <b id="hi">0000000</b></small></div>
-  <div class="hud-buttons"><button id="pause" class="icon-btn" aria-label="일시 정지">${icon('pause')}</button><button id="fullscreen" class="icon-btn fs-btn" aria-label="전체 화면">${icon('full')}</button></div></div>
+  <div class="hud-buttons"><button id="practice-retry" class="tool-btn hidden">다시 수련</button><button id="pause" class="icon-btn" aria-label="일시 정지">${icon('pause')}</button><button id="fullscreen" class="icon-btn fs-btn" aria-label="전체 화면">${icon('full')}</button></div></div>
  <div id="boss-hud" class="boss-hud hidden"><div class="boss-names"><span id="boss-mark"></span><strong id="boss-title"></strong><span id="boss-phase" class="boss-phase"></span></div><div class="boss-track"><i id="boss-fill"></i></div><div id="attack-name" class="attack-name"></div></div>
  <div id="combo" class="combo hidden"><strong>0</strong><span>연속</span></div>
  <div class="graze-chip"><span>스친 탄</span><b id="graze">0</b></div>
@@ -58,7 +59,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML=`
  <div class="touch-cluster"><button id="touch-ult" class="touch-btn ult">필살<small id="touch-stock">×1</small></button><button id="touch-charge" class="touch-btn">차지</button><button id="touch-dash" class="touch-btn dash">회피</button></div>
 </div>
 <section id="menu" class="menu" aria-labelledby="title">
- <div class="menu-top"><a class="back-link" href="../">${icon('back')}<span>게임 목록</span></a><div class="menu-tools"><button class="tool-btn" id="open-ranking">${icon('rank')}<span>랭킹</span></button><button class="icon-btn" id="sound" aria-label="소리">${icon('sound')}</button><button class="icon-btn" id="help" aria-label="조작 방법">${icon('help')}</button><button class="icon-btn fs-btn" id="menu-fullscreen" aria-label="전체 화면">${icon('full')}</button></div></div>
+ <div class="menu-top"><a class="back-link" href="../">${icon('back')}<span>게임 목록</span></a><div class="menu-tools"><button class="tool-btn" id="open-practice" disabled>보스 패턴 수련</button><button class="tool-btn" id="open-ranking">${icon('rank')}<span>랭킹</span></button><button class="icon-btn" id="sound" aria-label="소리">${icon('sound')}</button><button class="icon-btn" id="help" aria-label="조작 방법">${icon('help')}</button><button class="icon-btn fs-btn" id="menu-fullscreen" aria-label="전체 화면">${icon('full')}</button></div></div>
  <div class="menu-body">
   <div class="title-block"><span class="seal">천<br>뢰</span><div><p class="eyebrow">제이피매쓰랩 오리지널 탄막 슈팅</p><h1 id="title">천뢰 <i>철화전선</i></h1><p class="tagline">수호신을 넘어 각성하라. 동행 무기와 비전이 깨어난다.</p></div></div>
   <div class="hero-row" role="group" aria-label="전사 선택">${HEROES.map((h,i)=>`
@@ -151,19 +152,27 @@ $('best').textContent=pad(best);$('hi').textContent=pad(best);
 function clearInputs(){keys.clear();dragDX=0;dragDY=0;touchCharge=false;dashPending=false;ultimatePending=false;movePointer=null;document.querySelectorAll('.touch-btn.pressed').forEach(el=>el.classList.remove('pressed'));}
 let introUntil=0,warningUntil=0,cutUntil=0,clearUntil=0,notifyAt=0,nearLabelAt=0,encounterUntil=0;
 function clearOverlays(){for(const id of ['stage-intro','warning','ultimate-cut','notification','clear-panel','clear-growth','encounter-cue'])$(id).classList.add('hidden');introUntil=warningUntil=cutUntil=clearUntil=notifyAt=encounterUntil=0;$('world-labels').replaceChildren();}
+let drill:PracticeSelection|null=null;
+const practiceUI=bindPractice(asset,settings=>{drill=settings;startGame();});
+$('open-practice').onclick=()=>practiceUI.open(drill?.hero??selected);
+$('practice-retry').onclick=()=>startGame();
 function startGame(){
   if(!ready)return;clearInputs();clearOverlays();void enterFullscreen();syncWorld();
-  engine.start(selected,difficulty,chosenStage);view.reset();audio.reset();void audio.unlock();
+  engine.start(drill?.hero??selected,drill?.speed??difficulty,chosenStage,drill);$('practice-retry').classList.toggle('hidden',!drill);$('hi').textContent=pad(best);view.reset();audio.reset();void audio.unlock();
   document.body.classList.add('in-game');$('menu').classList.add('hidden');$('hud').classList.remove('hidden');$('overlay').classList.add('hidden');
   $('touch-controls').classList.toggle('hidden',!touch);
+  if(drill){
+    const stage=STAGES[drill.stage];
+    $('stage-num').textContent=stage.chapter;$('stage-name').textContent=stage.name;
+  }
   lastPhase='playing';screenshotPaused=false;accumulator=0;
-  const h=heroDef(selected);$('pilot-name').textContent=`${h.name} · ${h.epithet}`;$('pilot-seal').textContent=MARKS[HEROES.indexOf(h)];$('ult-name').textContent=h.ultimate;
+  const h=heroDef(engine.state.hero);$('pilot-name').textContent=`${h.name} · ${h.epithet}`;$('pilot-seal').textContent=MARKS[HEROES.indexOf(h)];$('ult-name').textContent=h.ultimate;
   for(const e of engine.state.events.splice(0))onEvent(e);
   updateHud();$('start').blur();
 }
-$('start').onclick=startGame;$('retry').onclick=startGame;
+$('start').onclick=()=>{drill=null;startGame();};$('retry').onclick=startGame;
 function menu(){
-  clearInputs();clearOverlays();engine.state.phase='menu';engine.state.stage=chosenStage;audio.setActive(false);view.reset();
+  drill=null;clearInputs();clearOverlays();engine.start(selected,difficulty,chosenStage);engine.state.phase='menu';engine.state.events=[];audio.setActive(false);view.reset();
   document.body.classList.remove('in-game');$('menu').classList.remove('hidden');$('hud').classList.add('hidden');$('overlay').classList.add('hidden');$('touch-controls').classList.add('hidden');lastPhase='menu';
 }
 $('return').onclick=menu;
@@ -175,9 +184,10 @@ $('pause').onclick=togglePause;$('resume').onclick=togglePause;
 
 const handled=new Set(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyZ','KeyX','KeyC','KeyK','ShiftLeft','ShiftRight','KeyP','Escape','KeyW','KeyA','KeyS','KeyD','KeyF']);
 addEventListener('keydown',e=>{
-  if($<HTMLDialogElement>('help-dialog').open||ranking.isOpen)return;
+  if(practiceUI.dialog.open||$<HTMLDialogElement>('help-dialog').open||ranking.isOpen)return;
   const playing=engine.state.phase==='playing';
   if(engine.state.phase!=='menu'&&handled.has(e.code))e.preventDefault();
+  if(drill&&!e.repeat&&e.code==='KeyR'){startGame();return;}
   if(!e.repeat&&e.code==='KeyF'){toggleFullscreen();return;}
   if(!e.repeat&&(e.code==='KeyP'||e.code==='Escape')){togglePause();return;}
   if(!e.repeat&&playing&&(e.code==='KeyX'||e.code==='Space'))ultimatePending=true;
@@ -247,17 +257,19 @@ function syncPhase(){
   $('result-eyebrow').textContent=paused?'일시 정지 · 잠시 숨 고르기':won?'모든 마당 돌파 · 천뢰 완':`${STAGES[s.stage].chapter} · ${STAGES[s.stage].name}`;
   $('result-title').textContent=paused?'멈춘 시간.':won?'하늘에 고요가 돌아왔다.':'다시, 탄막 속으로.';
   $('result-copy').textContent=paused?`각성 ${s.player.awakening}단 · ${getAwakening(s.hero,s.player.awakening).unlock}`:won?'여덟 수호신을 모두 쓰러뜨렸습니다.':'회피(C)로 탄 사이를 뚫고, 위험하면 필살기로 탄막을 지우세요.';
-  $('resume').classList.toggle('hidden',!paused);$('retry').classList.toggle('hidden',paused);$('result-stats').classList.toggle('hidden',paused);
+  $('resume').classList.toggle('hidden',!paused);$('retry').classList.toggle('hidden',paused&&!drill);$('result-stats').classList.toggle('hidden',paused);
+  $('result-ranking').classList.toggle('hidden',!!drill);
+  if(drill){$('result-eyebrow').textContent='보스 패턴 수련';$('result-title').textContent=paused?'수련 일시 정지':won?'수련 성공':'다시 도전';$('result-copy').textContent=s.attackName+' · 같은 조건으로 다시 수련할 수 있습니다.';}
   if(!paused){
-    ranking.record(s);
+    if(!drill)ranking.record(s);
     $('result-stats').innerHTML=`<div><span>점수</span><strong>${s.score.toLocaleString()}</strong></div><div><span>도달</span><strong>${s.stats.stagesCleared>=STAGES.length?'완주':STAGES[s.stage].chapter}</strong></div><div><span>격파</span><strong>${s.stats.kills}</strong></div><div><span>스친 탄</span><strong>${s.graze}</strong></div><div><span>완벽 회피</span><strong>${s.stats.perfects}</strong></div>`;
-    if(s.score>best){best=s.score;save('cheonroe-best',String(best));$('best').textContent=pad(best);$('hi').textContent=pad(best);}
+    if(!drill&&s.score>best){best=s.score;save('cheonroe-best',String(best));$('best').textContent=pad(best);$('hi').textContent=pad(best);}
     if(won)setTimeout(()=>{if(engine.state.phase==='victory')audio.setActive(false);},2400);else audio.setActive(false);
   }
 }
 function updateHud(){
   const s=engine.state,p=s.player;
-  $('score').textContent=pad(s.score);if(s.score>best)$('hi').textContent=pad(s.score);
+  $('score').textContent=pad(s.score);if(!drill&&s.score>best)$('hi').textContent=pad(s.score);
   $('lives').innerHTML=Array.from({length:Math.max(p.maxHp,p.hp)},(_,i)=>`<span class="life ${i>=p.hp?'lost':''}">◆</span>`).join('');$('lives').setAttribute('aria-label',`남은 목숨 ${p.hp}개`);
   $('power').textContent=`사격 ${p.power}`;
   const growth=getAwakening(s.hero,p.awakening,p.power);
@@ -274,7 +286,10 @@ function updateHud(){
   const st=STAGES[s.stage];$('stage-fill').style.width=`${Math.min(100,s.bossDefeated?100:s.stageTime/st.bossAt*100)}%`;
   const tactic=STAGE_TACTICS[s.stage];$('tactic-title').textContent=tactic.title;$('tactic-hint').textContent=tactic.hint;$('stage-tactic').classList.toggle('hidden',s.bossActive||s.bossDefeated);
   const boss=s.enemies.find(e=>e.boss);$('boss-hud').classList.toggle('hidden',!boss);
-  if(boss){$('boss-fill').style.width=`${Math.max(0,boss.hp/boss.maxHp*100)}%`;$('boss-mark').textContent=st.boss.mark;$('boss-title').textContent=`${st.boss.name} · ${st.boss.title}`;
+  if(boss){$('boss-fill').style.width=`${Math.max(0,boss.hp/boss.maxHp*100)}%`;const attack=st.boss.phases[boss.phase].attacks[boss.attack];
+    const tempo=bossTempo[attack.tempo],extra=s.stage===0?.22:0;
+    const beat=boss.shield>0?'등장':boss.attackTime<tempo.warning+extra?(attack.cue??tempo.cue):boss.attackTime>=attack.dur-tempo.recovery-extra?'반격 기회':'';
+    $('boss-mark').textContent=beat||st.boss.mark;$('boss-title').textContent=`${st.boss.name} · ${st.boss.title}`;
     $('boss-phase').textContent='◆'.repeat(Math.max(0,s.bossPhases-boss.phase-1))+'◇'.repeat(Math.min(s.bossPhases,boss.phase+1));}
   $('combo').classList.toggle('hidden',s.combo<5);$('combo').querySelector('strong')!.textContent=String(s.combo);
 }
@@ -308,7 +323,7 @@ function frame(now:number){
 requestAnimationFrame(frame);
 
 async function init(){
-  try{await view.load(n=>{$('start-label').textContent=`전장 준비 ${Math.round(n*100)}%`;});ready=true;$<HTMLButtonElement>('start').disabled=false;$('start-label').textContent='출격';}
+  try{await view.load(n=>{$('start-label').textContent=`전장 준비 ${Math.round(n*100)}%`;});ready=true;$<HTMLButtonElement>('open-practice').disabled=false;$<HTMLButtonElement>('start').disabled=false;$('start-label').textContent='출격';}
   catch(error){$('start-label').textContent='새로고침해 다시 불러오기';$('chosen-ability').textContent='원화를 불러오지 못했습니다. 연결을 확인하고 새로고침해 주세요.';console.error(error);}
 }
 void init();

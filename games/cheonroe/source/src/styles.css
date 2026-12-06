@@ -195,3 +195,47 @@ dialog::backdrop{background:#05060acc;backdrop-filter:blur(3px)}
   .touch-device .graze-chip{display:none}
   .ultimate-cut img{height:140%}
 }
+#open-practice{border-color:#bfa267;color:#ffe3a5}
+#practice-dialog{max-width:760px;background:linear-gradient(130deg,#302822,#17191d 55%);border-color:#95805e;color:#f5e9d6}
+#practice-dialog header,#practice-dialog footer{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#practice-dialog header{border-bottom:1px solid #66513c;padding-bottom:10px;margin-bottom:16px}
+#practice-dialog h2{margin:0;font-family:var(--serif);font-size:clamp(20px,3vw,30px)}
+.practice-grid{display:grid;grid-template-columns:minmax(150px,.8fr) minmax(0,1.6fr);gap:20px}
+.practice-guardian,.practice-settings{display:grid;gap:12px;align-content:start}
+.practice-guardian img{width:100%;height:clamp(65px,20vh,150px);object-fit:contain;background:radial-gradient(ellipse,#4a4645,#17181b);border:1px solid #635445}
+.practice-guardian b{font-size:13px}.practice-pair,.practice-values{display:grid;grid-template-columns:1fr 2fr;gap:8px}.practice-values{grid-template-columns:repeat(3,1fr)}
+#practice-dialog label{display:grid;gap:4px;color:#d2c3ae;font-size:12px}
+#practice-dialog select{min-width:0;width:100%;color:#fff3de;background:#26272b;border:1px solid #706357;border-radius:2px;padding:8px;font:inherit;font-size:14px}
+#practice-dialog footer{margin-top:6px}#practice-dialog footer small{color:#d0c0a6}#practice-dialog footer button{white-space:nowrap;background:#a1e9e4;color:#123233}
+@media(max-width:520px) and (orientation:portrait){.practice-grid{grid-template-columns:1fr}.practice-guardian{grid-template-columns:1fr 75px;align-items:center}.practice-guardian b{display:none}.practice-guardian img{height:55px}}
+@media(max-height:440px){#practice-dialog{padding:12px 16px}.practice-guardian,.practice-settings{gap:5px}#practice-dialog header{margin-bottom:8px}.practice-grid{gap:12px}}
+#practice-dialog{max-width:900px;border:1px solid #a58b59;box-shadow:inset 0 0 0 3px #211e20,inset 0 0 0 4px #695541,0 18px 80px #000b;background:radial-gradient(ellipse at 12% 15%,#3b2b27 0,transparent 48%),#1b1b22}
+#practice-dialog header{margin-bottom:14px}.practice-grid{grid-template-columns:minmax(155px,.9fr) minmax(0,1.65fr)}
+.practice-guardian figure{margin:0;position:relative;border:1px solid #766249;background:radial-gradient(ellipse at 64% 46%,#4b565e,#232530 64%,#171820);overflow:hidden}
+.practice-guardian figure img{display:block;object-fit:contain;height:clamp(95px,22vh,205px);padding-bottom:18px;background:none;border:0}
+.practice-guardian figcaption{position:absolute;inset:auto 0 0;padding:5px 8px;background:linear-gradient(transparent,#15151bec 30%);color:#e9d6ae}
+.charge-picker{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:13px;border-top:1px solid #695743;padding-top:8px}
+.charge-picker button{display:flex;flex-direction:column;align-items:center;gap:1px;padding:2px 4px;border:1px solid transparent;background:#211f24;color:#dfd7c8;font-size:12px;cursor:pointer}
+.charge-picker button[aria-pressed=true]{border-color:var(--tone);background:#302c30}.charge-picker svg{width:58px;height:31px;fill:none;stroke:var(--tone);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-height:440px){#practice-dialog{padding:10px 16px}#practice-dialog header{padding-bottom:5px;margin-bottom:6px}.practice-guardian figure img{height:97px}.charge-picker{margin-top:6px;padding-top:4px}.charge-picker button{flex-direction:row;justify-content:center;font-size:11px}.charge-picker svg{width:35px;height:23px}}
+@media(max-width:520px) and (orientation:portrait){.practice-grid{grid-template-columns:1fr}.practice-guardian figure img{height:58px;padding:0}.practice-guardian figcaption{display:none}}
+
+.practice-fighter{display:grid;grid-template-columns:minmax(85px,1fr) 2fr;gap:8px;align-items:end}
+#practice-charge-tip{align-self:end;margin:0;padding:7px 9px;border-left:2px solid #ad9069;font-size:13px;line-height:1.45;color:#e1d2ba}
+.practice-guardian figcaption span{display:block;margin-top:2px;font-size:12px;color:#ddfff5}
+.practice-guardian figure img{padding-bottom:36px}
+@media(max-height:440px){
+  #practice-charge-tip{padding:3px 6px;font-size:12px}
+  .practice-guardian figure img{padding-bottom:26px}
+}
+@media(orientation:landscape) and (max-height:360px){
+  #practice-dialog{box-sizing:border-box;max-height:calc(100dvh - 8px);padding:7px 12px}
+  #practice-dialog header{padding-bottom:3px;margin-bottom:4px}
+  #practice-dialog header .icon-btn{height:28px;width:30px}
+  #practice-dialog label{gap:1px;font-size:11px;line-height:1.2}
+  #practice-dialog select{height:28px;padding:2px 5px;font-size:13px}
+  .practice-guardian,.practice-settings{gap:4px}
+  #practice-dialog footer{margin-top:1px}
+  #practice-dialog footer button{height:32px;min-width:8em}
+  .charge-picker{margin-top:4px;padding-top:3px}
+}

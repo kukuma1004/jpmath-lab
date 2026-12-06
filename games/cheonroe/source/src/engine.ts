@@ -1,7 +1,7 @@
 import { ENEMIES, GAUGE_MAX, GAUGE_PER_STOCK, GRAZE_R, HEIGHT, PLAYER_R, SCORE_CAP, TEMPO, heroDef,
   type Bullet, type Difficulty, type Enemy, type EnemyKind, type EnemyPath, type FirePattern, type GameEvent, type GameState, type HeroId,
   type InputIntent, type Laser, type Shot, type ShotKind, type Pickup } from './types';
-import { STAGES, bossSeconds, type BulletOpts, type Ctx } from './stages';
+import { STAGES, bossSeconds, bossTempo, type BulletOpts, type Ctx } from './stages';
 import { AWAKENING_MAX, getAwakening, supportPositions } from './progression';
 import { bossContext, bossPressure } from './boss-balance';
 export { HEIGHT, TEMPO };
@@ -105,7 +105,7 @@ export class Engine {
   private hardness():number {const s=this.state,f=this.depth();return s.difficulty==='story'?.8+f*.08:1+f*.1;}
   private empty(hero:HeroId,difficulty:Difficulty,stage:number):GameState {
     const hp=difficulty==='story'?5:3;
-    return {phase:'playing',hero,difficulty,time:0,score:0,combo:0,comboTimer:0,graze:0,stage,stageTime:0,startStage:stage,
+    return {practice:!!this.practice,phase:'playing',hero,difficulty,time:0,score:0,combo:0,comboTimer:0,graze:0,stage,stageTime:0,startStage:stage,
       bossActive:false,bossDefeated:false,clearTimer:0,transition:0,attackName:'',attackTime:0,bossName:'',bossTitle:'',bossPhases:0,
       player:{x:260,y:HEIGHT/2,bank:0,hp,maxHp:hp,invulnerable:2.4,charge:0,power:1,shotTimer:.1,gauge:difficulty==='story'?200:100,ultimateTimer:0,nearTimer:0,
         dashCharges:DASH_MAX,dashRecharge:0,dashTime:0,dashVX:0,dashVY:0,dashIframes:0,perfectThisDash:false,faceX:0,faceY:-1,moving:0,missileTimer:.5,
@@ -114,11 +114,24 @@ export class Engine {
       stats:{kills:0,shots:0,damageTaken:0,ultimates:0,chargeShots:0,nearKills:0,perfects:0,dashes:0,cancels:0,stagesCleared:0}};
   }
   /** Arcade always starts at chapter one; practice may start at any chapter. */
-  start(hero:HeroId,difficulty:Difficulty,stage=0):void {
+  practice: {stage:number;phase:number;attack:number;awakening:number;power:number}|null=null;
+  start(hero:HeroId,difficulty:Difficulty,stage=0,practice:Engine["practice"]=null):void {
+    this.practice=practice;
+    this.ultTick=0;this.strikeTick=0;this.bloomTick=0;this.focusing=false;
     this.rs=this.seed0;this.nextId=1;this.dropCount=0;this.wasCharge=false;this.wasUlt=false;this.wasDash=false;this.pierceHits.clear();this.shotEffects.clear();this.clears=[];
-    const first=difficulty==='normal'?0:clamp(stage|0,0,STAGES.length-1);
+    const first=practice?practice.stage:difficulty==='normal'?0:clamp(stage|0,0,STAGES.length-1);
     this.state=this.empty(hero,difficulty,first);
     this.beginStage(first);
+    if(practice){
+      const s=this.state;
+      s.events=[];s.stageTime=this.stageDef.bossAt;
+      this.waveIndex=this.stageDef.waves.length;this.warned=true;
+      s.player.awakening=practice.awakening;s.player.power=practice.power;
+      this.spawnBoss();
+      const boss=s.enemies[0];
+      boss.x=boss.tx;boss.phase=practice.phase;boss.attack=practice.attack;boss.shield=.8;
+      s.attackName=this.stageDef.boss.phases[boss.phase].attacks[boss.attack].name;
+    }
   }
   pause(paused:boolean):void {
     if(paused&&this.state.phase==='playing')this.state.phase='paused';
@@ -282,8 +295,9 @@ export class Engine {
     this.event({kind:'hit',x:hx,y:hy,value:dmg,enemy:e.kind});
     if(e.boss) {
       const def=this.stageDef.boss,ph=def.phases[e.phase];
-      if(e.phase<def.phases.length-1&&e.hp/e.maxHp<=ph.until){this.bossPhaseBreak(e);return;}
+      if(!this.practice&&e.phase<def.phases.length-1&&e.hp/e.maxHp<=ph.until){this.bossPhaseBreak(e);return;}
     }
+    if(this.practice&&e.boss&&e.hp<=0){s.phase="victory";return;}
     if(e.hp<=0)this.killEnemy(e,near);
   }
   private bossPhaseBreak(e:Enemy):void {
@@ -359,23 +373,22 @@ export class Engine {
       if(p.awakening>=6)for(const side of [-1,1])this.shot('charge',mx,my+side*48,0,1900,20,45+65*f,1,true);
     }
     else if(s.hero==='hanui') {
-      // Three heavy arrows straight ahead, and a rain of arrows on the space in front.
-      for(let i=-1;i<=1;i++)this.shot('charge',mx,my+i*14,0,2300,14,40+60*f,1,true);
-      const n=Math.round(10+8*f)+(awakened?6:0)+(apex?6:0),span=awakened?720:520;
-      for(let i=0;i<n;i++){const x=Math.min(this.W+20,p.x+140+i*(span/n)+this.random()*30);this.shot('charge',x-150,-30-this.random()*160,1.22,1700,12,18+26*f,1.1,true);}
+      this.shot('charge',mx,my,0,2450,6,150+180*f+(awakened?50:0),.85,false);
     }else if(s.hero==='arang') {
-      // A lash of hair sweeps the space in front: heavy damage, and every bullet it touches turns to gold.
-      const reach=280+140*f+(awakened?70:0)+(apex?60:0);
-      for(const e of [...s.enemies]){const c=hitCircles(e).find(([cx,cy,r])=>cx+r>p.x-20&&Math.hypot(cx-p.x,cy-p.y)<reach+r);if(c)this.damageEnemy(e,(e.boss?.6:1)*(60+90*f),true,c[0],c[1]);}
-      this.clears.push({x:p.x+reach*.45,y:p.y,r:reach*.75,gold:true});
-      if(awakened)for(const side of [-1,1]){
-        const sh=this.shot('homing',mx,my,side*.4,650,19,28+30*f,2,false);
-        if(sh)this.shotEffects.set(sh.id,{splash:100,cancel:80,kind:'bloom'});
+      const targets=s.enemies.filter(e=>e.hp>0).sort((a,b)=>Math.hypot(a.x-mx,a.y-my)-Math.hypot(b.x-mx,b.y-my));
+      const count=apex?7:awakened?5:3;
+      for(let i=0;i<count;i++){
+        const target=targets[i%Math.max(1,targets.length)];
+        const aim=target?Math.atan2(target.y-my,target.x-mx):0;
+        const shot=this.shot('homing',mx,my,aim+(i-(count-1)/2)*.23,710,13,25+34*f,2,false);
+        if(shot){shot.targetId=target?.id;shot.chargedSeeker=true;}
       }
-    }
-    else for(let i=-1;i<=1;i++){
-      const sh=this.shot('charge',mx,my+i*32,i*.05,1150,30,45+70*f,.9,true);
-      if(sh&&i===0&&awakened)this.shotEffects.set(sh.id,{splash:180+(apex?70:0),cancel:0,kind:'near'});
+    }else {
+      const reach=165+65*f+(awakened?25:0);
+      for(const e of [...s.enemies]){
+        const hit=hitCircles(e).find(([x,y,r])=>x+r>p.x&&Math.hypot(x-p.x,(y-p.y)*1.35)<reach+r);
+        if(hit)this.damageEnemy(e,175+245*f+(apex?65:0),true,hit[0],hit[1]);
+      }
     }
     if(s.hero==='rin'&&awakened)for(let i=0;i<(apex?6:4);i++){
       const sh=this.shot('homing',mx,my,(i-(apex?2.5:1.5))*.3,760,16,22+20*f,2,false);
@@ -556,10 +569,20 @@ export class Engine {
     if(e.shield>0){e.shield-=g;return;}
     const phase=def.phases[e.phase],atk=phase.attacks[e.attack%phase.attacks.length];
     const t0=e.attackTime,t1=t0+g;e.attackTime=t1;s.attackTime=t1;
-    const every=(period:number,offset=0)=>{period/=bossPressure(s.stage).rate;const f=(x:number)=>x<offset?-1:Math.floor((x-offset)/period);return Math.max(0,f(t1)-f(t0));};
-    atk.run(e,this.bossCtx??=bossContext(this.ctx,s.stage),t1,every);
+    const tempo=bossTempo[atk.tempo];
+    const warning=tempo.warning+(s.stage===0?.22:0);
+    const recovery=tempo.recovery+(s.stage===0?.22:0);
+    const activeFrom=t0-warning,activeTo=t1-warning;
+    if(t1<warning){
+      e.tx=this.W-270+tempo.drawback;
+      e.ty=HEIGHT/2+tempo.lift;
+      return;
+    }
+    const every=(period:number,offset=0)=>{period/=bossPressure(s.stage).rate;const f=(x:number)=>x<offset?-1:Math.floor((x-offset)/period);return Math.max(0,f(activeTo)-f(activeFrom));};
+    if(t1<atk.dur-recovery)atk.run(e,this.bossCtx??=bossContext(this.ctx,s.stage),activeTo,every);
+    else {e.tx=this.W-290-tempo.drawback*.35;e.ty=HEIGHT/2;}
     if(t1>=atk.dur) {
-      e.attack=(e.attack+1)%phase.attacks.length;e.attackTime=0;
+      e.attack=this.practice?this.practice.attack:(e.attack+1)%phase.attacks.length;e.attackTime=0;
       const next=phase.attacks[e.attack];s.attackName=next.name;s.attackTime=0;
       this.event({kind:'attack',x:e.x,y:e.y,text:next.name});
     }
@@ -678,7 +701,7 @@ export class Engine {
     for(const sh of s.shots) {
       const ox=sh.x,oy=sh.y;sh.age+=g;
       if(sh.kind==='homing') {
-        const t=this.nearestEnemy(sh.x,sh.y);
+        const t=(sh.targetId===undefined?undefined:s.enemies.find(e=>e.id===sh.targetId&&e.hp>0))??this.nearestEnemy(sh.x,sh.y);
         if(t){const want=Math.atan2(t.y-sh.y,t.x-sh.x),cur=Math.atan2(sh.vy,sh.vx);let d=want-cur;d=Math.atan2(Math.sin(d),Math.cos(d));
           const na=cur+clamp(d,-7*g,7*g),sp=Math.min(1400,Math.hypot(sh.vx,sh.vy)+500*g);sh.vx=Math.cos(na)*sp;sh.vy=Math.sin(na)*sp;}
       }

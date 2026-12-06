@@ -42,7 +42,7 @@ export interface Bullet {
   id:number; x:number; y:number; a:number; v:number; gy:number; r:number; style:BulletStyle; color:string; age:number; grazed:boolean;
   accel:number; turn:number; maxSpeed:number; gravity:number; wait:number; reaim:number; reaimSpeed:number; split:number; splitSpeed:number;
 }
-export interface Shot {id:number; kind:ShotKind; x:number; y:number; vx:number; vy:number; r:number; damage:number; age:number; life:number; pierce:boolean;}
+export interface Shot {chargedSeeker?:boolean; targetId?:number; id:number; kind:ShotKind; x:number; y:number; vx:number; vy:number; r:number; damage:number; age:number; life:number; pierce:boolean;}
 export interface LaserGuide {side:'up'|'down'; minY:number; maxY:number;}
 export interface Laser {id:number; x:number; y:number; angle:number; length:number; width:number; warn:number; life:number; age:number; color:string; spin:number; owner?:number; ox:number; oy:number; grazeTick:number; guide?:LaserGuide;}
 export interface Pickup {id:number; kind:'power'|'gold'|'life'|'gauge'; x:number; y:number; vx:number; vy:number; age:number; magnet:boolean;}
@@ -52,6 +52,7 @@ export type EventKind = 'shot'|'hit'|'kill'|'hurt'|'graze'|'pickup'|'charge'|'ul
 export interface GameEvent {kind:EventKind; x:number; y:number; value?:number; text?:string; sub?:string; enemy?:EnemyKind; big?:boolean;}
 
 export interface GameState {
+  practice:boolean;
   phase:Phase; hero:HeroId; difficulty:Difficulty; time:number; score:number; combo:number; comboTimer:number; graze:number;
   stage:number; stageTime:number; startStage:number; bossActive:boolean; bossDefeated:boolean; clearTimer:number; transition:number;
   attackName:string; attackTime:number; bossName:string; bossTitle:string; bossPhases:number;
@@ -88,10 +89,10 @@ export const HEROES:HeroDefinition[]=[
   description:'길이 없다면, 주먹으로 연다.',ability:'묵직한 파동탄 · 강력한 근접 연타 · 적마다 내리꽂는 낙뢰',color:'#f5bd62',glow:'#fff0b8',asset:'ryu.webp',speed:400,
   spriteH:134,core:[.43,.27],muzzle:[.9,.2],aspect:1},
  {id:'hanui',name:'하늬',epithet:'바람의 신궁',english:'바람 궁수',role:'관통 · 저격형',weapon:'각궁',ultimate:'천궁 화살비',ultimateEn:'하늘이 화살로 덮인다',
-  description:'바람을 읽고, 한 발로 꿰뚫는다.',ability:'적을 꿰뚫는 화살 · 집중하면 한 줄로 모이는 화살 · 차지하면 쏟아지는 화살비',color:'#9ad86a',glow:'#e4ffc8',asset:'hanui.webp',speed:450,
+  description:'바람을 읽고, 한 발로 꿰뚫는다.',ability:'적을 꿰뚫는 화살 · 집중하면 한 줄로 모이는 화살 · 조준선의 한 적에 집중하는 차지',color:'#9ad86a',glow:'#e4ffc8',asset:'hanui.webp',speed:450,
   spriteH:134,core:[.52,.34],muzzle:[.94,.29],aspect:.99},
  {id:'arang',name:'아랑',epithet:'원혼의 처녀',english:'처녀귀신',role:'유도 · 원혼형',weapon:'도깨비불',ultimate:'한의 곡성',ultimateEn:'원한의 울음이 탄막을 삼킨다',
-  description:'억울함이 불꽃이 되어, 끝까지 쫓아간다.',ability:'적을 쫓아가는 도깨비불 · 머리카락 채찍 근접 · 앞을 휩쓰는 머리카락 차지',color:'#9db4ff',glow:'#e8eeff',asset:'arang.webp',speed:420,
+  description:'억울함이 불꽃이 되어, 끝까지 쫓아간다.',ability:'적을 쫓아가는 도깨비불 · 머리카락 채찍 근접 · 흩어진 적을 나눠 쫓는 혼불 차지',color:'#9db4ff',glow:'#e8eeff',asset:'arang.webp',speed:420,
   spriteH:144,core:[.56,.33],muzzle:[.9,.2],aspect:1.04}
 ];
 export const heroDef=(id:HeroId)=>HEROES.find(h=>h.id===id)!;

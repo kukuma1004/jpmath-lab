@@ -34,7 +34,7 @@ export function validRun(value:unknown):value is RunRecord {
 
 /** Only an ended, meaningful run can become a publishable record. No rounding of score/stats. */
 export function fromState(state:GameState):RunRecord|null {
-  if((state.phase!=='gameover'&&state.phase!=='victory')||state.time<10||state.score<=0)return null;
+  if(state.practice||(state.phase!=='gameover'&&state.phase!=='victory')||state.time<10||state.score<=0)return null;
   const run:RunRecord={hero:state.hero,difficulty:state.difficulty,score:state.score,
     // A full eight-chapter run can outlast the board's one-hour limit; the clock stops there so the record still counts.
     durationMs:Number.isFinite(state.time)?Math.min(3600000,Math.floor(state.time*1000)):NaN,kills:state.stats.kills,graze:state.graze,
