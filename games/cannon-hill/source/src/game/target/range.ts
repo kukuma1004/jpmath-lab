@@ -162,13 +162,13 @@ export class TargetRange {
         <p class="target-tip">↑↓ 각도 · 스페이스바 한 번으로 힘 시작, 다시 눌러 발사</p>
       </div>
       <dialog class="target-dialog" aria-labelledby="target-rank-title">
-        <header><div><h2 id="target-rank-title">${ladder ? '승급전 누적 순위' : '누적 순위'}</h2><p>${ladder ? '통과 단계 · 누적 정확도 순' : '브라우저별 최고 기록'}</p></div><button class="btn ghost" type="button" data-action="dismiss">닫기</button></header>
+        <header><h2 id="target-rank-title">${ladder ? '승급전 누적 순위' : '누적 순위'}</h2><button class="btn ghost" type="button" data-action="dismiss">닫기</button></header>
         <form class="target-submit" hidden>
           <label for="target-nickname">공개 별명</label>
           <input id="target-nickname" name="nickname" maxlength="12" required autocomplete="off" spellcheck="false" placeholder="별명 1~12자">
           <button class="btn primary" type="submit">기록 등록</button>
         </form>
-        <p class="target-online-status">${ladder ? '통과 단계가 같으면 누적 정확도로 결정 · 둘 다 같으면 공동 순위' : `합계 점수순 · 동점이면 중앙 명중(${formatTenths(CENTER_SCORE)}점 이상) 횟수순 · 둘 다 같으면 공동 순위`}</p>
+        <p class="target-online-status">${ladder ? '통과 단계순 · 동점은 누적 정확도순 · 둘 다 같으면 공동 순위' : `합계 점수순 · 동점이면 중앙 명중(${formatTenths(CENTER_SCORE)}점 이상) 횟수순 · 둘 다 같으면 공동 순위`}</p>
         <p class="target-online-status" data-online role="status" aria-live="polite"></p>
         <ol class="target-ranking" data-ranking aria-label="상위 50위"></ol>
         <div class="target-board-actions"><button class="btn ghost" type="button" data-action="reload">새로고침</button><button class="btn ghost" type="button" data-action="remove" hidden>내 등록 삭제</button></div>

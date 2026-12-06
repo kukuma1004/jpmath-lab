@@ -129,24 +129,34 @@ export class UI {
   }
 
   private buildTitle(): void {
-    const letters = [...GAME_TITLE].map((c) => `<span>${c}</span>`).join('');
+    const artUrl = import.meta.env.BASE_URL + 'art/';
     const el = this.add('title', h(`
       <section class="screen title">
         <div class="title-wrap">
-          <div class="logo" aria-label="${GAME_TITLE}">${letters}<i class="seal">한판</i></div>
-          <div class="subtitle">${GAME_SUBTITLE}</div>
-          <div class="menu" data-online="${!!this.hooks.online}">
-            <button class="btn primary quick" data-act="quick">바로 한 판<small>쉬운 AI · 내가 먼저 발사</small></button>
-            <button class="btn jade target-entry" data-act="target">표적 10발<small>각도와 힘으로 누적 순위 도전</small></button>
-            <button class="btn jade ladder-entry" data-act="ladder">포격 승급전<small>한 발씩 12단계 · 누적 순위</small></button>
-            <button class="btn jade collapse-entry" data-act="collapse">붕괴 도전<small>매달린 광산 · 4발</small></button>
-            ${this.hooks.online ? `<button class="btn jade online-entry" data-act="online">1:1 랭크전<small>${this.hooks.onlineGroups?'온라인 대전':'온라인 1:1'} · 친선전</small></button>` : ''}
-            <button class="btn" data-act="ai">AI와 겨루기<small>장수·전장 고르기</small></button>
-            <button class="btn jade" data-act="local">함께 하기<small>한 기기로 2~4명</small></button>
-            <button class="btn" data-act="howto">게임 방법</button>
-            <button class="btn" data-act="settings">설정</button>
+          <header class="home-brand">
+            <h1 class="logo">${GAME_TITLE}</h1>
+            <p class="subtitle">${GAME_SUBTITLE}</p>
+          </header>
+          <div class="menu">
+            <section class="home-group" aria-labelledby="home-battle">
+              <h2 id="home-battle">대전</h2>
+              <div class="home-battles">
+                <button class="btn primary quick" data-act="quick"><b>바로 한 판</b><small>쉬운 AI · 내가 먼저 발사</small></button>
+                ${this.hooks.online ? `<button class="btn home-choice online-entry" data-act="online"><b>온라인 대전</b><small>${this.hooks.onlineGroups ? '1:1·2:2 랭크전 · 친선전' : '1:1 랭크전 · 친선전'}</small></button>` : ''}
+                <button class="btn home-choice" data-act="ai"><b>AI와 겨루기</b><small>장수와 전장 고르기</small></button>
+                <button class="btn home-choice" data-act="local"><b>함께 하기</b><small>한 기기에서 2~4명</small></button>
+              </div>
+            </section>
+            <section class="home-group" aria-labelledby="home-challenges">
+              <h2 id="home-challenges">기록 도전</h2>
+              <div class="home-challenges">
+                <button class="btn home-choice ladder-entry" data-act="ladder"><span><b>포격 승급전</b><small>한 발씩 12단계</small></span><img src="${artUrl}bg_windgate.webp" alt=""></button>
+                <button class="btn home-choice target-entry" data-act="target"><span><b>표적 10발</b><small>열 발 누적 점수</small></span><img src="${artUrl}bg_quarry.webp" alt=""></button>
+                <button class="btn home-choice collapse-entry" data-act="collapse"><span><b>붕괴 도전</b><small>매달린 광산 · 4발</small></span><img src="${artUrl}bg_hanging-mine.webp" alt=""></button>
+              </div>
+            </section>
           </div>
-          <div class="foot"><a href="../">← JP Math Lab 게임 목록</a><span>PC 키보드 · 마우스 · 모바일 터치</span></div>
+          <footer class="home-foot"><a href="../">← JP Math Lab</a><div><button class="btn ghost" data-act="howto">게임 방법</button><button class="btn ghost" data-act="settings">설정</button></div></footer>
         </div>
       </section>`));
     el.addEventListener('click', (e) => {
@@ -368,14 +378,14 @@ export class UI {
       ? '네 자리를 무작위로 배정합니다. 마지막까지 살아남으세요.'
       : '시작 위치는 매판 무작위 · 양 팀은 같은 높이의 좌우 대칭 배치입니다.';
     const grid = el.querySelector('.grid')!;
-    grid.innerHTML = MAPS.map((m) => `<button class="card mapcard${this.mapPick === m.id ? ' on' : ''}" data-id="${m.id}"><img alt="" src="${this.mapThumbs[m.id] ?? ''}"><b>${m.name}</b><em>${m.features}</em></button>`).join('')
-      + `<button class="card mapcard rand${this.mapPick === 'random' ? ' on' : ''}" data-id="random"><b>?</b><em>아무 전장이나</em></button>`;
+    grid.innerHTML = MAPS.map((m) => `<button class="card mapcard${this.mapPick === m.id ? ' on' : ''}" data-id="${m.id}" aria-pressed="${this.mapPick === m.id}"><img alt="" src="${this.mapThumbs[m.id] ?? ''}"><b>${m.name}</b><em>${m.features}</em></button>`).join('')
+      + `<button class="card mapcard rand${this.mapPick === 'random' ? ' on' : ''}" data-id="random" aria-pressed="${this.mapPick === 'random'}"><b aria-hidden="true">?</b><em>아무 전장이나</em></button>`;
     const d = this.mapPick === 'random' ? null : mapDef(this.mapPick);
     const chips = (attr: string, vals: number[], cur: number, unit: string) => `<div class="chips">${vals.map((v) => `<button data-${attr}="${v}" class="${v === cur ? 'on' : ''}">${v === 0 ? '끝장전' : `${v}${unit}`}</button>`).join('')}</div>`;
     el.querySelector('.detail')!.innerHTML = `
-      ${d ? `<img alt="" src="${this.mapThumbs[d.id] ?? ''}" style="width:100%;border-radius:14px;aspect-ratio:2/1;object-fit:cover">` : ''}
-      <div><h3>${d ? d.name : '아무 전장이나'}</h3><p>${d ? esc(d.desc) : `${MAPS.length}개 전장 가운데 하나를 골라 싸움 시작 때 이름을 보여줍니다.`}</p>${d ? `<p style="margin-top:6px;color:var(--gold-2)">${d.features}</p>` : ''}</div>
-      <div class="stats" style="grid-template-columns:auto 1fr;align-content:start">
+      ${d ? `<img class="map-preview" alt="" src="${this.mapThumbs[d.id] ?? ''}">` : ''}
+      <div class="map-description"><h3>${d ? d.name : '랜덤 전장'}</h3>${d ? `<span>${d.features}</span>` : ''}<p>${d ? esc(d.desc) : `${MAPS.length}개 전장 중 하나가 경기 시작 때 공개됩니다.`}</p></div>
+      <div class="stats map-rules">
         <span>턴 시간</span>${chips('tt', [20, 30, 45], this.settings.turnTime, '초')}
         <span>승부 방식</span>${chips('tl', [0, 20, 30, 40], this.settings.turnLimit, '턴')}
       </div><p>${freeForAll ? '끝장전은 장수 한 명만 남을 때까지 계속합니다.' : '끝장전은 상대 편이 모두 쓰러질 때까지 계속합니다.'}</p>`;
@@ -873,7 +883,7 @@ export class UI {
     const s = this.settings;
     const chips = (k: string, opts: [string, string][], cur: string) => `<div class="chips">${opts.map(([v, l]) => `<button data-k="${k}" data-v="${v}" class="${v === cur ? 'on' : ''}">${l}</button>`).join('')}</div>`;
     this.screens.get('settings')!.querySelector('.sheet')!.innerHTML = `
-      <h2>설정</h2>
+      <header class="sheet-head"><h2>설정</h2><button class="btn ghost" data-act="close">닫기</button></header>
       <div class="row"><label>배경음</label><input type="range" name="bgm" min="0" max="100" value="${Math.round(s.bgm * 100)}" aria-label="배경음 크기"></div>
       <div class="row"><label>효과음</label><input type="range" name="sfx" min="0" max="100" value="${Math.round(s.sfx * 100)}" aria-label="효과음 크기"></div>
       <div class="row"><label>그래픽</label>${chips('quality', [['low', '낮음'], ['medium', '보통'], ['high', '높음']], s.quality)}</div>
@@ -883,8 +893,7 @@ export class UI {
       <div class="row"><label>AI 실력</label>${chips('difficulty', [['easy', '쉬움'], ['normal', '보통'], ['hard', '어려움']], s.difficulty)}</div>
       <div class="row"><label>턴 시간</label>${chips('turnTime', [['20', '20초'], ['30', '30초'], ['45', '45초']], String(s.turnTime))}</div>
       <div class="row"><label>승부 방식</label>${chips('turnLimit', [['0', '끝장전'], ['20', '20턴'], ['30', '30턴'], ['40', '40턴']], String(s.turnLimit))}</div>
-      <p style="font-size:13px;color:var(--muted)">그래픽을 낮춰도 포탄 궤적과 판정은 똑같습니다. 턴 시간과 전체 턴은 다음 판부터 적용됩니다.</p>
-      <div class="actions"><button class="btn primary" data-act="close">닫기</button></div>`;
+      <p class="settings-note">턴 시간과 승부 방식은 다음 판부터 적용됩니다.</p>`;
   }
 
   // ───────── 게임 방법 ─────────
@@ -893,7 +902,7 @@ export class UI {
     const weapons = CHARACTERS.map((c) => `<li><b>${c.name}</b> — 특기 <b>${c.trait.name}</b>: ${esc(c.trait.desc)} (1번: ${weapon(c.normal).name} / 2번: ${weapon(c.special).name})</li>`).join('');
     const el = this.add('howto', h(`
       <section class="screen modal"><div class="sheet">
-        <h2>게임 방법</h2>
+        <header class="sheet-head"><h2>게임 방법</h2><button class="btn ghost" data-act="close">닫기</button></header>
         <p>바람을 읽고 각도와 힘을 맞춰 상대 장수에게 포탄을 넘기세요. 상대의 체력을 0으로 만들거나, 발밑 땅을 무너뜨려 낭떠러지로 떨어뜨리면 이깁니다.</p>
         <h3>PC</h3>
         <ul>
@@ -931,7 +940,6 @@ export class UI {
           입니다(화면은 아래쪽이 +y, <code>w</code>는 바람, <code>g</code>는 중력). 바람이 없으면 포물선, 45°에 가까울수록 멀리 갑니다.</div>
         <h3>장수와 무기</h3>
         <ul>${weapons}</ul>
-        <div class="actions"><button class="btn primary" data-act="close">알겠어요</button></div>
       </div></section>`));
     el.addEventListener('click', (e) => {
       if (e.target === el || (e.target as HTMLElement).closest('[data-act=close]')) this.show('howto', false);
