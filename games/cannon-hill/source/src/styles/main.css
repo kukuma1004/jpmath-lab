@@ -337,9 +337,11 @@ html, body {
   align-items: end;
   gap: 10px;
   pointer-events: none;
-  transition: opacity 0.25s, transform 0.25s;
+  transition: opacity .22s var(--settle);
 }
 .hud .bottom.off { opacity: 0.35; }
+.hud[data-flight] { --hud-flight-opacity:.24; }
+.hud[data-flight] .bottom.off { opacity:var(--hud-flight-opacity); transition-duration:.14s; }
 .hud .bottom.off .pad, .hud .bottom.off .weapons, .hud .bottom.off .firewrap { pointer-events: none; }
 .pad { pointer-events: auto; display: grid; gap: 6px; padding: 8px; border-radius: 18px; background: var(--glass); border: 1.5px solid var(--line); }
 .pad .row { display: flex; gap: 6px; align-items: center; }
@@ -352,13 +354,17 @@ html, body {
 .angle-read { width: 72px; text-align: center; font: 400 26px/1 var(--title-font); }
 .angle-read small { display: block; font: 600 11px/1.2 var(--body-font); color: var(--muted); }
 .weapons { pointer-events: auto; justify-self: center; display: flex; gap: 8px; padding: 8px; border-radius: 18px; background: var(--glass); border: 1.5px solid var(--line); }
-.wbtn { appearance: none; border: 1.5px solid var(--line); cursor: pointer; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: center; text-align: left; min-width: 150px; padding: 8px 12px; border-radius: 14px; background: rgba(244, 236, 216, 0.06); color: var(--text); min-height: 52px; position: relative; overflow: hidden; }
-.wbtn kbd { grid-row: span 2; font: 400 14px/1 var(--title-font); width: 24px; height: 24px; display: grid; place-items: center; border-radius: 7px; background: rgba(255, 255, 255, 0.12); }
+.wbtn { appearance: none; border: 1.5px solid var(--line); cursor: pointer; display: grid; grid-template-columns: 46px minmax(0,1fr); gap: 2px 6px; align-items: center; text-align: left; min-width: 150px; padding: 8px; border-radius: 14px; background: rgba(244, 236, 216, 0.06); color: var(--text); min-height: 52px; position: relative; overflow: hidden; }
+.wbtn .weapon-icon { grid-row:span 2; width:46px; height:31px; object-fit:contain; }
+.wbtn [hidden] { display:none; }
+.wbtn kbd { position:absolute; top:3px; left:3px; display:grid; place-items:center; width:15px; height:15px; border-radius:4px; font:700 10px/1 var(--body-font); background:#111a28; color:#eee6d6; }
+.wbtn :is(b,small) { grid-column:2; word-break:keep-all; }
 .wbtn b { font: 400 16px/1.1 var(--title-font); }
 .wbtn small { font-size: 12px; color: var(--muted); }
 .wbtn.on { border-color: var(--gold); background: rgba(232, 182, 74, 0.2); }
 .wbtn[disabled] { opacity: 0.6; cursor: not-allowed; }
 .firewrap { pointer-events: auto; display: grid; grid-template-columns: auto auto; gap: 10px; align-items: center; padding: 8px; border-radius: 18px; background: var(--glass); border: 1.5px solid var(--line); }
+.shot-wind { display:none; }
 .power { position: relative; width: 220px; height: 26px; border-radius: 13px; background: rgba(0, 0, 0, 0.55); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
 .power i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #ffd36a, #ff8a3a, #e0402a); }
 .power .last { position: absolute; top: -2px; bottom: -2px; width: 3px; margin-left: -1.5px; background: #fff; box-shadow: 0 0 6px #fff; opacity: 0.8; }
@@ -759,12 +765,16 @@ html, body {
 }
 @media (max-height:500px), (orientation:portrait) and (max-width:820px) {
   .hud .weapons .wbtn { grid-template-columns:1fr; align-content:center; gap:2px; text-align:center; }
+  .hud .weapons .weapon-icon { grid-row:auto; justify-self:center; height:26px; }
+  .hud .weapons .wbtn :is(b,small) { grid-column:1; }
   .hud .ult-btn small { font-size:10px; line-height:1.15; white-space:nowrap; }
 }
 @media (orientation:landscape) and (max-width:1250px) {
   .hud .bottom { grid-template-columns:auto auto minmax(0,1fr) auto; gap:4px; }
   .hud .weapons { justify-self:stretch; min-width:0; padding:4px; gap:3px; }
   .hud .weapons .wbtn { flex:1; min-width:0; padding:4px 2px; grid-template-columns:1fr; gap:2px; text-align:center; }
+  .hud .weapons .weapon-icon { grid-row:auto; justify-self:center; height:25px; }
+  .hud .weapons .wbtn :is(b,small) { grid-column:1; }
   .hud .weapons kbd { display:none; }
   .hud .weapons small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .hud .weapons b { font-size:clamp(11px,1.5vw,14px); }
@@ -881,7 +891,7 @@ html, body {
 .res[data-collapse-record] .why { margin:0;text-align:left;color:#c6c8bb;line-height:1.45;word-break:keep-all; }
 .res[data-collapse-record] .actions { width:100%;max-width:none;display:grid;grid-template-columns:1fr 1fr;gap:8px; }
 .res[data-collapse-record] .actions [data-act=home] { grid-column:auto; }
-.hud[data-collapse] .bottom.off { opacity:.78; }
+.hud[data-collapse] .bottom.off { opacity:var(--hud-flight-opacity,.78); }
 .hud[data-collapse] .bottom.off :is(.fire,.aim button) { filter:saturate(.45) brightness(.76); }
 @media (prefers-reduced-motion:no-preference) {
   .result.on .res[data-collapse-record] { animation:panel-arrive .3s var(--settle) both; }
@@ -989,4 +999,30 @@ html, body {
   .sel:not(.roster) .map-description h3 { font-size:22px; }
   .sel:not(.roster) .map-description p { font-size:13px; line-height:1.35; }
   .sel:not(.roster) .map-rules .chips button { min-height:32px; padding:5px 8px; }
+}
+@media (orientation:portrait) and (max-width:600px) {
+  .hud:not([data-collapse]) .center .wind { display:none; }
+  .hud:not([data-collapse]) .top .center { grid-template-columns:minmax(0,1fr); }
+  .hud:not([data-collapse]) .bottom {
+    grid-template-columns:minmax(0,1fr) minmax(88px,27%);
+    grid-template-areas:'w w' 'a f' 'm m';
+    gap:3px 5px; padding:5px 6px 6px;
+    background:#151d2b; border-top:1px solid #65708490;
+  }
+  :is(.hud,.online-match .hud):not([data-collapse]) .bottom :is(.pad,.firewrap,.weapons) {
+    background:none; border:0; box-shadow:none; padding:0;
+  }
+  .hud:not([data-collapse]) .bottom .weapons .wbtn { min-height:56px; }
+  .hud:not([data-collapse]) .bottom .weapon-icon { width:52px; height:32px; }
+  .hud:not([data-collapse]) .pad.aim { align-content:center; }
+  .hud:not([data-collapse]) .pad.move { padding-inline:2px; }
+  .hud:not([data-collapse]) .shot-wind {
+    display:block; color:#d3eaff; font:700 11px/1.15 var(--body-font); white-space:nowrap;
+  }
+  .hud:not([data-collapse]) .bottom .firewrap { display:flex; flex-direction:column; gap:3px; align-items:stretch; }
+  .hud:not([data-collapse]) .bottom .fire { width:100%; height:44px; }
+  .hud:not([data-collapse]) .bottom .power { height:17px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .hud .bottom,.hud[data-flight] .bottom.off { transition:none; }
 }

@@ -123,7 +123,7 @@ body.online-match [data-s=pause] [data-act=restart] { display:none; }
 }
 .online-match .hud :is(.turnpill,.wind,.status,.cambtn,.pausebtn) { background:#202332f2; border-color:#b19468; }
 .online-match .hud .wbtn.on { border-color:#f7c971; box-shadow:inset 0 0 0 1px #eab969; }
-.online-match .hud .bottom.off { opacity:.78; filter:saturate(.56); }
+.online-match .hud .bottom.off { opacity:var(--hud-flight-opacity,.78); }
 .online-match .result .res { padding:clamp(10px,2vw,24px); border-radius:10px 24px; }
 .online-match .result .online-rating { margin:0; padding:4px 14px; color:#ffdf99; border-block:1px solid #96734a; }
 .online-match .result .table { background:#191e29; border-color:#99784e; }

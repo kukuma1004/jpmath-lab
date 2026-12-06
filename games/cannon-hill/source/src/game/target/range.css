@@ -329,3 +329,14 @@
 .target-mode .target-ranking li { background:#253244; border-color:#526076; }
 .target-mode .target-ranking li.is-mine { border-color:var(--ui-action); }
 .target-mode .target-submit input { background:#172231; border-color:var(--ui-edge); }
+.target-stage-result {
+  display:grid; gap:4px; width:100%; padding:9px 8px; border:1px solid #a36961;
+  border-radius:8px; background:#3a2c35; color:#fff1e8;
+}
+.target-stage-result > strong { color:#ffd1c2; font:700 clamp(16px,3.8vw,22px)/1.15 var(--body-font); }
+.target-stage-result p { color:#e4d6d5; }
+.target-mode[data-flight] :is(.target-fire,.target-adjust) { opacity:.24; }
+@media (prefers-reduced-motion:no-preference) {
+  .target-mode :is(.target-fire,.target-adjust) { transition:opacity .22s var(--settle); }
+  .target-mode[data-flight] :is(.target-fire,.target-adjust) { transition-duration:.14s; }
+}

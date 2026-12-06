@@ -227,6 +227,7 @@ test('AI 대전 랜덤에서 별손님과 무장을 공개하고 재시작하면
   await expect(page.locator('.map-banner .map-matchup li').first()).toHaveText('별손님');
   expect(await wr(page, '[0, 1, 2].map(slot => __wr.battle.weaponOf(__wr.battle.fighters[0], slot).id)'))
     .toEqual(rollAlienLoadout(alienSeed, 0));
+  await expect(page.locator('.weapons .weapon-icon[src^="data:image/png"]')).toHaveCount(3);
   expect(await wr(page, '__app.settings.lastChars.slice(0, 2)')).toEqual(picks);
   await page.keyboard.press('Escape');
   await clickWithBattleSeed(page.getByRole('button', {name:'처음부터 다시', exact:true}), nextSeed);
@@ -309,6 +310,9 @@ test('첫 차례의 자유 탄 선택: 2번 발사 후 1번으로 돌아간다',
   await expect(hud.locator('.gauge')).toHaveCount(0);
   await expect(hud.locator('[data-w="0"]')).toBeEnabled();
   await expect(hud.locator('[data-w="1"]')).toBeEnabled();
+  const ordnance = hud.locator('.weapons .weapon-icon');
+  await expect.poll(() => ordnance.evaluateAll(icons => icons.every(icon => (icon as HTMLImageElement).naturalWidth > 0))).toBe(true);
+  expect(new Set(await ordnance.evaluateAll(icons => icons.map(icon => (icon as HTMLImageElement).src))).size).toBe(3);
   await page.keyboard.press('2');
   await expect.poll(()=>wr(page,'__wr.battle.cur.slot')).toBe(1);
   await expect(hud.locator('[data-w="1"]')).toHaveClass(/on/);

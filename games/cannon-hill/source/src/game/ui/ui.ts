@@ -3,7 +3,7 @@ import { CHARACTERS, character } from '../data/characters';
 import { RANDOM_CHARACTER } from '../data/randomRoster';
 import { COLLAPSE_SHOTS, countFalls, type CollapseRecord } from '../collapse/course';
 import { MAPS, mapDef } from '../data/maps';
-import { weapon } from '../data/weapons';
+import { weapon, type WeaponDef } from '../data/weapons';
 import type { Battle } from '../combat/battle';
 import { ULTIMATE_RECHARGE_TURNS, ULTIMATE_TURN } from '../combat/battle';
 import type { AimHint } from '../combat/aimAdvisor';
@@ -67,6 +67,7 @@ export class UI {
   root: HTMLElement;
   portraits: Record<string, { normal: string; happy: string; hurt: string; flip: string; bust: string; bustFlip: string }> = {};
   mapThumbs: Record<string, string> = {};
+  projectileIcon?: (weapon: WeaponDef, ultimate: boolean) => string | undefined;
   mode: Mode = 'ai';
   private screens = new Map<string, HTMLElement>();
   private step = 0;
@@ -418,8 +419,11 @@ export class UI {
         <div class="bottom">
           <div class="pad move"><div class="row"><button class="kbtn" data-hold="left" aria-label="왼쪽으로 이동">◀<small>A</small></button><button class="kbtn" data-hold="right" aria-label="오른쪽으로 이동">▶<small>D</small></button></div><div class="movebar"><i></i></div><div class="lbl">이동</div></div>
           <div class="pad aim"><div class="row"><button class="kbtn" data-hold="aimDown" aria-label="포신 내리기">▼<small>↓</small></button><div class="angle-read"><span class="ang">45°</span><small>각도</small></div><button class="kbtn" data-hold="aimUp" aria-label="포신 올리기">▲<small>↑</small></button><button class="kbtn" data-act="flip" aria-label="방향 바꾸기">⇄<small>←→</small></button></div><div class="lbl angle-hint">각도</div></div>
-          <div class="weapons" aria-label="포탄과 궁극기"><button class="wbtn" data-w="0"><kbd>1</kbd><b class="wn0"></b><small class="wu0"></small></button><button class="wbtn" data-w="1"><kbd>2</kbd><b class="wn1"></b><small class="wu1"></small></button><button class="wbtn ult-btn" data-w="2"><kbd>R</kbd><b class="wn2"></b><small class="wu2"></small></button></div>
+          <div class="weapons" aria-label="포탄과 궁극기">${['1', '2', 'R'].map((key, slot) => `
+            <button class="wbtn${slot === 2 ? ' ult-btn' : ''}" data-w="${slot}"><kbd aria-hidden="true">${key}</kbd><img class="weapon-icon" alt="" hidden><b class="wn${slot}"></b><small class="wu${slot}"></small></button>`).join('')}
+          </div>
           <div class="firewrap">
+            <span class="shot-wind"></span>
             <div class="power"><div class="ticks"></div><i></i><div class="last" hidden></div><span>힘 0</span></div>
             <button class="fire" data-act="fire" aria-label="힘 모아 발사"><span>힘 시작</span><small>Space</small></button>
           </div>
@@ -583,7 +587,9 @@ export class UI {
       const k = (Math.abs(b.wind) / WIND_MAX) * 50;
       fill.style.left = b.wind >= 0 ? '50%' : `${50 - k}%`;
       fill.style.width = `${k}%`;
-      w.querySelector('.v')!.textContent = b.wind === 0 ? '잔잔' : `${b.wind > 0 ? '→' : '←'} ${Math.abs(b.wind)}`;
+      const wind = b.wind === 0 ? '잔잔' : `${b.wind > 0 ? '→' : '←'} ${Math.abs(b.wind)}`;
+      w.querySelector('.v')!.textContent = wind;
+      el.querySelector('.shot-wind')!.textContent = `바람 ${wind}`;
       w.classList.remove('change');
       void w.offsetWidth;
       w.classList.add('change');
@@ -599,6 +605,8 @@ export class UI {
     const c = character(f.charId);
     const canAct = opts.humanTurn && b.isPlayerPhase();
     this.set('act', `${canAct}`, () => el.querySelector('.bottom')!.classList.toggle('off', !canAct));
+    const flight = b.phase === 'PROJECTILE_FLIGHT';
+    this.set('flight', String(flight), () => el.toggleAttribute('data-flight', flight));
     const charging=b.phase==='CHARGE'||opts.lockedPower!==undefined;
     this.showFireInput(charging && canAct, opts.firePending);
     this.set('wn', `${f.idx}|${c.id}`, () => {
@@ -606,7 +614,13 @@ export class UI {
         const w = b.weaponOf(f, slot);
         el.querySelector(`.wn${slot}`)!.textContent = w.name;
         if (slot < 2) el.querySelector(`.wu${slot}`)!.textContent = w.use;
-        el.querySelector<HTMLButtonElement>(`[data-w="${slot}"]`)!.title = `${w.use} · ${w.desc}`;
+        const button = el.querySelector<HTMLButtonElement>(`[data-w="${slot}"]`)!;
+        button.title = `${w.use} · ${w.desc}`;
+        const icon = button.querySelector<HTMLImageElement>('.weapon-icon')!;
+        const src = this.projectileIcon?.(w, slot === 2);
+        icon.hidden = !src;
+        if (src) icon.src = src;
+        else icon.removeAttribute('src');
       }
     });
     const ready = b.ultimateReady(f);

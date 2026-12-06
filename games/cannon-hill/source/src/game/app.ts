@@ -5,7 +5,7 @@ import { resolveLocalCharacterPicks } from './data/randomRoster';
 import { mineConfig } from './collapse/course';
 import { MAPS } from './data/maps';
 import { makePortrait } from './art/characters';
-import { bodyArt, makeArtPortrait } from './art/artAssets';
+import { bodyArt, makeArtPortrait, projectileIcons } from './art/artAssets';
 import { loadSettings, particleScale, saveSettings, type Settings } from './settings';
 import { UI, type Mode } from './ui/ui';
 import { audio } from './audio/audio';
@@ -160,6 +160,7 @@ export class App {
 
   onBooted(): void {
     const tex = this.game.textures;
+    this.ui.projectileIcon = projectileIcons(tex);
     for (const c of [...CHARACTERS, ALIEN]) {
       const art = bodyArt(tex, c.id) !== null;
       let normal: string | undefined, flip: string | undefined;

@@ -117,6 +117,26 @@ test('모바일 발사 버튼은 두 번째 터치에서 1발만 쏜다', async 
   }
 });
 
+test('승급전에서 실패한 단계와 통과에 부족한 점수를 보여준다', async ({ page }) => {
+  await page.goto('./');
+  await page.clock.install();
+  await page.getByRole('button', { name: /포격 승급전/ }).click();
+  await page.clock.pauseAt(new Date(Date.now() + 250));
+  await page.keyboard.press('Space');
+  await page.clock.runFor(240);
+  await page.keyboard.press('Space');
+  await expect(page.locator('.target-mode')).toHaveAttribute('data-flight', '');
+  await page.clock.runFor(2700);
+  await expect(page.locator('[data-total]')).toHaveText('0 / 12단계 통과');
+  await expect(page.locator('[data-course-result]')).toHaveText('1단계 · 기초 사격');
+  await expect(page.locator('[data-stage-gap]')).toHaveText('22.0점 부족');
+  await expect(page.locator('[data-stage-points]')).toHaveText('이번 발 0.0점 · 통과선 22.0점');
+  await expect(page.locator('[data-stage-reason]')).toHaveText('표적에 닿기 전에 떨어졌어요.');
+  await expect(page.locator('[data-shots] [aria-current]')).toHaveCount(0);
+  await page.getByRole('button', { name: '다시 도전' }).click();
+  await expect(page.locator('[data-stage-result]')).toBeHidden();
+});
+
 test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 득점한다', async ({ page }) => {
   await openRange(page, 2);
   const targets = courseFromSeed(2);

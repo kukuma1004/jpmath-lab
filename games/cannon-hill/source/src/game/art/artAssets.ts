@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { ART as BASE_ART, type ArtData } from './artData';
 import { TEX } from './textures';
 import { WEAPON_BOX } from './characters';
+import type { WeaponDef } from '../data/weapons';
 
 const ART: ArtData = { ...BASE_ART, chars: { ...BASE_ART.chars,
   hwacha: { w: 177, h: 240, footX: 0.525, cx: 0.59 },
@@ -132,6 +133,64 @@ export function weaponArt(textures: Phaser.Textures.TextureManager, id: string):
 function source(textures: Phaser.Textures.TextureManager, key: string): CanvasImageSource | null {
   if (!textures.exists(key)) return null;
   return textures.get(key).getSourceImage() as CanvasImageSource;
+}
+
+export function projectileIcons(textures: Phaser.Textures.TextureManager): (weapon: WeaponDef, ultimate: boolean) => string | undefined {
+  const icons = new Map<string, string>();
+  return (weapon, ultimate) => {
+    const key = `${weapon.id}|${ultimate}`;
+    const cached = icons.get(key);
+    if (cached) return cached;
+    const sprite = source(textures, `proj_${weapon.look}`);
+    if (!(sprite instanceof HTMLCanvasElement)) return undefined;
+    const canvas = document.createElement('canvas');
+    canvas.width = 96;
+    canvas.height = 64;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+
+    const halo = ctx.createRadialGradient(48, 32, 4, 48, 32, 43);
+    halo.addColorStop(0, `#${weapon.glow.toString(16).padStart(6, '0')}4d`);
+    halo.addColorStop(1, '#ffffff00');
+    ctx.fillStyle = halo;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (ultimate) {
+      ctx.strokeStyle = '#dfbcff';
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(48, 3);
+      ctx.lineTo(85, 32);
+      ctx.lineTo(48, 61);
+      ctx.lineTo(11, 32);
+      ctx.closePath();
+      ctx.stroke();
+    }
+    const multiple = weapon.pattern !== 'single' || weapon.behavior === 'split';
+    const scale = Math.min((multiple ? 65 : 82) / sprite.width, (multiple ? 35 : 55) / sprite.height);
+    const width = sprite.width * scale, height = sprite.height * scale;
+    if (multiple) {
+      ctx.globalAlpha = .64;
+      ctx.drawImage(sprite, 11, 3, width * .8, height * .8);
+      ctx.drawImage(sprite, 11, 61 - height * .8, width * .8, height * .8);
+      ctx.globalAlpha = 1;
+    }
+    if (weapon.behavior === 'lightning') {
+      ctx.strokeStyle = '#c5e9ff';
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(72, 8);
+      ctx.lineTo(61, 28);
+      ctx.lineTo(77, 26);
+      ctx.lineTo(68, 47);
+      ctx.stroke();
+    }
+    ctx.drawImage(sprite, (canvas.width - width) / 2 + (multiple ? 10 : 0), (canvas.height - height) / 2, width, height);
+    const icon = canvas.toDataURL();
+    icons.set(key, icon);
+    return icon;
+  };
 }
 
 /**

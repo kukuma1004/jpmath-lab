@@ -137,6 +137,7 @@ export class TargetRange {
           <section class="target-finish" hidden aria-label="도전 결과">
             <div class="target-result-card">
               <p data-course-result>10발 완료</p><strong data-total></strong><p data-best></p>
+              ${ladder ? '<div class="target-stage-result" data-stage-result hidden><strong data-stage-gap></strong><p data-stage-points></p><p data-stage-reason hidden></p></div>' : ''}
               <div class="target-result-actions">
                 <button class="btn primary" type="button" data-action="submit">순위에 등록</button>
                 <button class="btn" type="button" data-action="retry">다시 도전</button>
@@ -329,6 +330,7 @@ export class TargetRange {
     this.paintedLift = 0;
     this.sceneryKey = -1;
     this.phase = 'ready';
+    this.root.removeAttribute('data-flight');
     this.clearAim();
     this.aimDegrees = 45;
     this.aim = {power:0, slope:100};
@@ -361,8 +363,8 @@ export class TargetRange {
       if (shot) this.paintShot(el, shot, index);
       else {
         el.textContent = String(index + 1);
-        if (index === this.recent.length) el.setAttribute('aria-current', 'step');
-        el.setAttribute('aria-label', `${index + 1}번째 대기`);
+        if (index === this.recent.length && this.phase !== 'result') el.setAttribute('aria-current', 'step');
+        el.setAttribute('aria-label', this.ladder ? `${index + 1}단계 ${this.phase === 'result' ? '미도달' : '대기'}` : `${index + 1}번째 대기`);
       }
       return el;
     }));
@@ -464,6 +466,7 @@ export class TargetRange {
     const flightMs = shotFlightMs(aim.power, shot.impactX / this.target.distance);
     this.trajectory = {shot, start:now, wind:this.target.wind, flightMs};
     this.phase = 'flight';
+    this.root.setAttribute('data-flight', '');
     delete this.select('[data-feedback]').dataset.impact;
     this.select('[data-feedback]').textContent = '비행 중';
     this.refreshHud();
@@ -508,9 +511,20 @@ export class TargetRange {
     const best = improved ? result : saved ?? result;
     const finish = this.select('.target-finish');
     finish.dataset.record = String(improved);
-    this.select('[data-course-result]').textContent = result.cleared === LADDER_STAGES.length ? '승급전 전 단계 통과' : `${result.cleared + 1}단계에서 도전 종료`;
+    const stage = LADDER_STAGES[result.cleared];
+    const stageResult = this.select('[data-stage-result]');
+    stageResult.hidden = !stage;
+    this.select('[data-course-result]').textContent = stage ? `${result.cleared + 1}단계 · ${stage.name}` : '승급전 전 단계 통과';
     this.select('[data-total]').textContent = `${result.cleared} / ${LADDER_STAGES.length}단계 통과`;
     this.select('[data-best]').textContent = `누적 정확도 ${formatTenths(result.score)}점 · 내 최고 ${best.cleared}단계 통과`;
+    if (stage) {
+      const shot = result.shots.at(-1)!;
+      this.select('[data-stage-gap]').textContent = `${formatTenths(stage.passPoints - shot.points)}점 부족`;
+      this.select('[data-stage-points]').textContent = `이번 발 ${formatTenths(shot.points)}점 · 통과선 ${formatTenths(stage.passPoints)}점`;
+      const reason = this.select('[data-stage-reason]');
+      reason.hidden = shot.stop === 'target';
+      reason.textContent = shot.stop === 'wall' ? '돌벽에 막혔어요.' : '표적에 닿기 전에 떨어졌어요.';
+    }
     this.select<HTMLButtonElement>('[data-action=submit]').disabled = result.rank === 0;
     this.refreshHud();
     finish.hidden = false;
@@ -536,6 +550,7 @@ export class TargetRange {
     const throwInfo = this.trajectory;
     if (throwInfo && this.phase === 'flight' && now >= throwInfo.start + throwInfo.flightMs) {
       this.phase = 'feedback';
+      this.root.removeAttribute('data-flight');
       this.recent.push(throwInfo.shot);
       const {points} = throwInfo.shot;
       if (!this.ladder) this.select('[data-score]').textContent = `${formatTenths(this.score)}점`;
