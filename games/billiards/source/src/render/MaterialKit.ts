@@ -77,8 +77,8 @@ export class MaterialKit {
   readonly darkWood = new THREE.MeshStandardMaterial({ color: 0x302823, map: this.woodMap, roughness: .43 });
   readonly brass = new THREE.MeshStandardMaterial({ color: 0xb59a67, metalness: .8, roughness: .27 });
   readonly darkBrass = new THREE.MeshStandardMaterial({ color: 0x786443, metalness: .7, roughness: .36 });
-  readonly cloth = new THREE.MeshPhysicalMaterial({ color: 0x035282, map: this.clothMap, roughness: .94, sheen: .10, sheenColor: new THREE.Color(0x31607e), sheenRoughness: .8 });
-  readonly cushion = new THREE.MeshPhysicalMaterial({ color: 0x064577, map: this.clothMap, roughness: .9, sheen: .08, sheenColor: new THREE.Color(0x275570) });
+  readonly cloth = new THREE.MeshPhysicalMaterial({ color: 0x024b80, map: this.clothMap, roughness: .94, sheen: .10, sheenColor: new THREE.Color(0x31607e), sheenRoughness: .8 });
+  readonly cushion = new THREE.MeshPhysicalMaterial({ color: 0x053e71, map: this.clothMap, roughness: .9, sheen: .08, sheenColor: new THREE.Color(0x275570) });
   readonly rubber = new THREE.MeshStandardMaterial({ color: 0x15191a, roughness: .77 });
   readonly ivory = new THREE.MeshStandardMaterial({ color: 0xe0d3ad, roughness: .31, metalness: .03 });
   readonly floor = new THREE.MeshStandardMaterial({ color: 0x4b3932, roughness: .83, map: this.parquetMap });

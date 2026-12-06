@@ -1,0 +1,668 @@
+{
+  "url": "http://127.0.0.1:5207/games/billiards/?qa=1",
+  "mode": "desktop",
+  "state": "eight-choice",
+  "requestedState": "eight-choice",
+  "appliedState": "eight-choice",
+  "runId": "billiards-aim-20261207-final",
+  "seed": null,
+  "screenshotPath": "../artifacts/aim-20261207/desktop-contact.png",
+  "gpu": {
+    "renderer": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "vendor": "Google Inc. (AMD)",
+    "softwareRendered": false
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 154,
+      "width": 1002,
+      "height": 490
+    },
+    "drawingBuffer": {
+      "width": 1002,
+      "height": 490
+    },
+    "alphaPixels": 4126,
+    "variance": 234,
+    "colorBuckets": 94,
+    "metrics": {
+      "colorBuckets": 143,
+      "colorEntropyBits": 4.18,
+      "edgeDensity": 0.124,
+      "luminance": {
+        "mean": 68.6,
+        "p5": 27.1,
+        "p95": 93.8,
+        "contrast": 66.7
+      },
+      "dominantColorShare": 0.225,
+      "nonBackgroundShare": 0.775
+    },
+    "renderBudget": {
+      "tier": "desktop",
+      "note": "starting-point budget; adjust per game and document overrides",
+      "rows": [
+        {
+          "metric": "calls",
+          "actual": 88,
+          "limit": 300,
+          "ok": true
+        },
+        {
+          "metric": "triangles",
+          "actual": 31270,
+          "limit": 750000,
+          "ok": true
+        },
+        {
+          "metric": "geometries",
+          "actual": 75,
+          "limit": 300,
+          "ok": true
+        },
+        {
+          "metric": "textures",
+          "actual": 17,
+          "limit": 60,
+          "ok": true
+        }
+      ],
+      "withinBudget": true
+    },
+    "diagnostics": {
+      "renderer": {
+        "renderer": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "calls": 88,
+        "triangles": 31270,
+        "points": 0,
+        "lines": 2,
+        "geometries": 75,
+        "textures": 17,
+        "programs": 16,
+        "dpr": 1,
+        "shadowCastingLights": 1,
+        "shadowMapSize": 1024,
+        "postPasses": 0,
+        "cameraMode": "top",
+        "quality": "high",
+        "frameTimeMs": 22.41,
+        "fps": 45,
+        "ballMeshes": 16,
+        "width": 1002,
+        "height": 490,
+        "frames": 117,
+        "tableKind": "pool",
+        "visibleBalls": 4,
+        "pockets": 6,
+        "pocketFalls": 0,
+        "calledPocket": null,
+        "placementVisible": false,
+        "zoom": 1,
+        "preserveDrawingBuffer": false,
+        "ghostVisible": true,
+        "contactBallId": "ball-8",
+        "guidePaths": 3,
+        "ballHints": 1,
+        "tableOrientation": "landscape"
+      },
+      "calls": 88,
+      "triangles": 31270,
+      "points": 0,
+      "lines": 2,
+      "geometries": 75,
+      "textures": 17,
+      "programs": 16,
+      "dpr": 1,
+      "shadowCastingLights": 1,
+      "shadowMapSize": 1024,
+      "postPasses": 0,
+      "cameraMode": "top",
+      "quality": "high",
+      "frameTimeMs": 22.41,
+      "fps": 45,
+      "ballMeshes": 16,
+      "width": 1002,
+      "height": 490,
+      "frames": 117,
+      "tableKind": "pool",
+      "visibleBalls": 4,
+      "pockets": 6,
+      "pocketFalls": 0,
+      "calledPocket": null,
+      "placementVisible": false,
+      "zoom": 1,
+      "preserveDrawingBuffer": false,
+      "ghostVisible": true,
+      "contactBallId": "ball-8",
+      "guidePaths": 3,
+      "ballHints": 1,
+      "tableOrientation": "landscape",
+      "gameState": "aiming",
+      "frameCount": 17,
+      "frameMs": 35.95294117647059,
+      "physics": {
+        "engine": "dedicated-billiards",
+        "timestep": 0.004166666666666667,
+        "balls": 16,
+        "settled": true,
+        "energy": 0,
+        "time": 0,
+        "safetyStops": 0
+      },
+      "cameraPosition": {
+        "x": 0,
+        "y": 2.479048274078707,
+        "z": 0.851342028236633
+      },
+      "poolGuide": {
+        "stage": "eight",
+        "targetIds": [
+          "ball-8"
+        ],
+        "group": "stripe",
+        "remaining": 0,
+        "title": "마지막 검은 8번 공을 넣으세요",
+        "detail": "내 공을 모두 넣었습니다. 넣을 구멍을 A~F 중 먼저 고른 뒤, 흰 공으로 검은 8번 공을 넣으면 승리합니다. 흰 공은 구멍에 빠지지 않게 하세요.",
+        "requiresCall": true,
+        "autoCalledBall": "ball-8"
+      },
+      "simulationState": {
+        "balls": [
+          {
+            "id": "white",
+            "color": "white",
+            "position": {
+              "x": 1.1502928336691596,
+              "z": -0.4355759612687408
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0.9450833664652184,
+              "y": 0.15543605068594046,
+              "z": -0.009449843612775375,
+              "w": 0.28734607189523476
+            }
+          },
+          {
+            "id": "ball-1",
+            "color": "pool",
+            "position": {
+              "x": -0.019155449761456153,
+              "z": -0.6765
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.6112408386492179,
+              "y": 0.1109743829018885,
+              "z": 0.7495115172806951,
+              "w": -0.2286958875243193
+            },
+            "number": 1,
+            "pocketed": true,
+            "pocketId": "tm",
+            "pocketTime": 8.004609257329616
+          },
+          {
+            "id": "ball-9",
+            "color": "pool",
+            "position": {
+              "x": -1.278314625974378,
+              "z": 0.6519195558994597
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.1072673783487452,
+              "y": -0.9772791529004339,
+              "z": 0.01660651235723489,
+              "w": -0.18205326307354716
+            },
+            "number": 9,
+            "pocketed": true,
+            "pocketId": "bl",
+            "pocketTime": 30.529974694812072
+          },
+          {
+            "id": "ball-2",
+            "color": "pool",
+            "position": {
+              "x": 1.2676968271735938,
+              "z": 0.6625373547002439
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0.008637718998495672,
+              "y": -0.30002868171969405,
+              "z": 0.9330120629699523,
+              "w": 0.19848594486411253
+            },
+            "number": 2,
+            "pocketed": true,
+            "pocketId": "br",
+            "pocketTime": 13.870440479925069
+          },
+          {
+            "id": "ball-10",
+            "color": "pool",
+            "position": {
+              "x": -1.2773595386225478,
+              "z": -0.6528746432512899
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0.3386978354345833,
+              "y": -0.2223225037611143,
+              "z": -0.1056484344747316,
+              "w": -0.9081271325570861
+            },
+            "number": 10,
+            "pocketed": true,
+            "pocketId": "tl",
+            "pocketTime": 24.038997509268388
+          },
+          {
+            "id": "ball-8",
+            "color": "pool",
+            "position": {
+              "x": 0.6209439170626444,
+              "z": 0.21651142039609458
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.20553298702763542,
+              "y": -0.10541548918036231,
+              "z": -0.9503653649843081,
+              "w": 0.2084452899986124
+            },
+            "number": 8
+          },
+          {
+            "id": "ball-3",
+            "color": "pool",
+            "position": {
+              "x": 1.2763798615955309,
+              "z": -0.6538543202783067
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0.20138676487774457,
+              "y": 0.16390493680193038,
+              "z": 0.9070330588334339,
+              "w": -0.3314657943246866
+            },
+            "number": 3,
+            "pocketed": true,
+            "pocketId": "tr",
+            "pocketTime": 45.120869422407175
+          },
+          {
+            "id": "ball-11",
+            "color": "pool",
+            "position": {
+              "x": 1.28828345692767,
+              "z": -0.6419507249461676
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.2910001764732726,
+              "y": 0.03272140319876345,
+              "z": -0.10282142408718543,
+              "w": 0.9506187257854284
+            },
+            "number": 11,
+            "pocketed": true,
+            "pocketId": "tr",
+            "pocketTime": 25.52126756762558
+          },
+          {
+            "id": "ball-4",
+            "color": "pool",
+            "position": {
+              "x": 0.1222419754566874,
+              "z": 0.4045366445841313
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.8692821521826356,
+              "y": 0.476552459906166,
+              "z": 0.09537532352182274,
+              "w": 0.0902764671285654
+            },
+            "number": 4
+          },
+          {
+            "id": "ball-12",
+            "color": "pool",
+            "position": {
+              "x": -1.2836589781731116,
+              "z": -0.6465752037007261
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.9088512681481118,
+              "y": 0.2867414050534516,
+              "z": 0.2530527134263596,
+              "w": -0.16653246902961022
+            },
+            "number": 12,
+            "pocketed": true,
+            "pocketId": "tl",
+            "pocketTime": 50.23241436131365
+          },
+          {
+            "id": "ball-5",
+            "color": "pool",
+            "position": {
+              "x": -1.2698770599133729,
+              "z": 0.6603571219604649
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0.6989619484655865,
+              "y": -0.6619969050376634,
+              "z": -0.11058374008582034,
+              "w": 0.24694843337502204
+            },
+            "number": 5,
+            "pocketed": true,
+            "pocketId": "bl",
+            "pocketTime": 40.30523139079129
+          },
+          {
+            "id": "ball-6",
+            "color": "pool",
+            "position": {
+              "x": -1.293569632170078,
+              "z": -0.6366645497037595
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0.1825121356571719,
+              "y": -0.2601382603017596,
+              "z": -0.6973692532924418,
+              "w": -0.6424122744993079
+            },
+            "number": 6,
+            "pocketed": true,
+            "pocketId": "tl",
+            "pocketTime": 12.0879472513063
+          },
+          {
+            "id": "ball-13",
+            "color": "pool",
+            "position": {
+              "x": -1.278448629816022,
+              "z": -0.6517855520578156
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.13393091166064294,
+              "y": 0.2215578687797632,
+              "z": -0.9535001532953427,
+              "w": -0.15431163063514217
+            },
+            "number": 13,
+            "pocketed": true,
+            "pocketId": "tl",
+            "pocketTime": 56.24834056756453
+          },
+          {
+            "id": "ball-7",
+            "color": "pool",
+            "position": {
+              "x": 1.1233918863807213,
+              "z": 0.33920457937794934
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0.09846995069303359,
+              "y": -0.09338335536662672,
+              "z": 0.726322904413258,
+              "w": -0.6738236091705834
+            },
+            "number": 7
+          },
+          {
+            "id": "ball-14",
+            "color": "pool",
+            "position": {
+              "x": 0.028583560176762036,
+              "z": -0.6765
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.09402233769513753,
+              "y": 0.4784060650571699,
+              "z": -0.8730706534227638,
+              "w": -0.005922082640815468
+            },
+            "number": 14,
+            "pocketed": true,
+            "pocketId": "tm",
+            "pocketTime": 58.2746629592435
+          },
+          {
+            "id": "ball-15",
+            "color": "pool",
+            "position": {
+              "x": 1.2984186489821763,
+              "z": -0.6318155328916615
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": -0.02497382379241877,
+              "y": 0.7602687955979677,
+              "z": 0.4621394996500753,
+              "w": 0.4558450936758879
+            },
+            "number": 15,
+            "pocketed": true,
+            "pocketId": "tr",
+            "pocketTime": 61.942787445551545
+          }
+        ],
+        "time": 0
+      },
+      "match": {
+        "players": [
+          {
+            "name": "플레이어 1",
+            "score": 7,
+            "innings": 3,
+            "shots": 9,
+            "highRun": 4,
+            "run": 4,
+            "fouls": 0,
+            "group": "stripe"
+          },
+          {
+            "name": "플레이어 2",
+            "score": 5,
+            "innings": 2,
+            "shots": 6,
+            "highRun": 3,
+            "run": 0,
+            "fouls": 0,
+            "group": "solid"
+          }
+        ],
+        "currentPlayer": 0,
+        "inning": 3,
+        "shotNumber": 15,
+        "status": "playing",
+        "winner": null,
+        "breakShot": false,
+        "openTable": false,
+        "ballInHand": false,
+        "ballInHandZone": "anywhere",
+        "headStringRestriction": false,
+        "openingRequired": false,
+        "equalizing": false,
+        "pendingChoice": null,
+        "message": "정상 포켓인 · 계속 공격하세요."
+      },
+      "config": {
+        "discipline": "eight-ball",
+        "mode": "local",
+        "target": 1,
+        "difficulty": "expert",
+        "profile": "casual",
+        "fourBallFoul": "turn",
+        "equalInnings": false,
+        "callShots": false,
+        "playerNames": [
+          "플레이어 1",
+          "플레이어 2"
+        ]
+      },
+      "shotCount": 0,
+      "contacts": [],
+      "lastOutcome": null,
+      "paused": false,
+      "angle": 2.2083637166621393,
+      "power": 0.24828354849461903,
+      "tip": {
+        "x": 0,
+        "y": 0
+      },
+      "predictionWorker": true,
+      "aiWorker": true,
+      "aiPending": false,
+      "lastAI": null
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}

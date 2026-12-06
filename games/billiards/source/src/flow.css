@@ -191,3 +191,23 @@
   .cue-console .secondary-actions button { font-size:12px; }
   .cue-console .strike-button { font-size:clamp(16px, 4.2vw, 20px); }
 }
+#contact-key { align-self:center; color:#a7b8b4; white-space:nowrap; }
+#contact-key b { font-weight:500; color:#f0d28c; }
+#contact-key b:last-child { color:#9ce2c7; }
+
+@media (max-width:900px) and (orientation:portrait) {
+  .stage-bottom:has(#contact-key:not([hidden])) {
+    display:grid;
+    grid-template-columns:1fr auto;
+    align-items:center;
+    line-height:1.15;
+  }
+  #angle-label { justify-self:end; }
+  #contact-key:not([hidden]) {
+    grid-column:1 / -1;
+    grid-row:2;
+    justify-self:center;
+    font-size:11px;
+    letter-spacing:.02em;
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "runId": "billiards-aim-20261207-final",
+  "captures": [
+    {
+      "mode": "desktop",
+      "state": "eight-choice",
+      "report": "../artifacts/aim-20261207/desktop-contact.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "eight-choice",
+      "report": "../artifacts/aim-20261207/mobile-contact.json"
+    },
+    {
+      "mode": "desktop",
+      "state": "pool-cue",
+      "report": "../artifacts/aim-20261207/desktop-cue.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "easy-pool",
+      "report": "../artifacts/aim-20261207/mobile-break.json"
+    },
+    {
+      "mode": "mobile",
+      "state": "active-play",
+      "report": "../artifacts/aim-20261207/mobile-motion.json"
+    }
+  ]
+}

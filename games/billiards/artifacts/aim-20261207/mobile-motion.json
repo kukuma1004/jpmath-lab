@@ -1,0 +1,330 @@
+{
+  "url": "http://127.0.0.1:5207/games/billiards/?qa=1",
+  "mode": "mobile",
+  "state": "active-play",
+  "requestedState": "active-play",
+  "appliedState": "active-play",
+  "runId": "billiards-aim-20261207-final",
+  "seed": null,
+  "screenshotPath": "../artifacts/aim-20261207/mobile-motion.png",
+  "gpu": {
+    "renderer": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+    "vendor": "Google Inc. (AMD)",
+    "softwareRendered": false
+  },
+  "result": {
+    "ok": true,
+    "reason": "nonblank",
+    "rect": {
+      "x": 0,
+      "y": 132.5,
+      "width": 390,
+      "height": 278.5625
+    },
+    "drawingBuffer": {
+      "width": 390,
+      "height": 278
+    },
+    "alphaPixels": 4170,
+    "variance": 206,
+    "colorBuckets": 53,
+    "metrics": {
+      "colorBuckets": 93,
+      "colorEntropyBits": 3.74,
+      "edgeDensity": 0.037,
+      "luminance": {
+        "mean": 52.9,
+        "p5": 26,
+        "p95": 89.8,
+        "contrast": 63.8
+      },
+      "dominantColorShare": 0.214,
+      "nonBackgroundShare": 0.786
+    },
+    "renderBudget": {
+      "tier": "mobile",
+      "note": "starting-point budget; adjust per game and document overrides",
+      "rows": [
+        {
+          "metric": "calls",
+          "actual": 55,
+          "limit": 150,
+          "ok": true
+        },
+        {
+          "metric": "triangles",
+          "actual": 19534,
+          "limit": 300000,
+          "ok": true
+        },
+        {
+          "metric": "geometries",
+          "actual": 47,
+          "limit": 200,
+          "ok": true
+        },
+        {
+          "metric": "textures",
+          "actual": 12,
+          "limit": 40,
+          "ok": true
+        }
+      ],
+      "withinBudget": true
+    },
+    "diagnostics": {
+      "renderer": {
+        "renderer": "ANGLE (AMD, AMD Radeon 780M Graphics (0x00001900) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+        "calls": 55,
+        "triangles": 19534,
+        "points": 0,
+        "lines": 0,
+        "geometries": 47,
+        "textures": 12,
+        "programs": 9,
+        "dpr": 1,
+        "shadowCastingLights": 0,
+        "shadowMapSize": 1024,
+        "postPasses": 0,
+        "cameraMode": "top",
+        "quality": "low",
+        "frameTimeMs": 16.48,
+        "fps": 61,
+        "ballMeshes": 4,
+        "width": 390,
+        "height": 278.5625,
+        "frames": 110,
+        "tableKind": "carom",
+        "visibleBalls": 4,
+        "pockets": 0,
+        "pocketFalls": 0,
+        "calledPocket": null,
+        "placementVisible": false,
+        "zoom": 1,
+        "preserveDrawingBuffer": false,
+        "ghostVisible": false,
+        "contactBallId": null,
+        "guidePaths": 3,
+        "ballHints": 0,
+        "tableOrientation": "portrait"
+      },
+      "calls": 55,
+      "triangles": 19534,
+      "points": 0,
+      "lines": 0,
+      "geometries": 47,
+      "textures": 12,
+      "programs": 9,
+      "dpr": 1,
+      "shadowCastingLights": 0,
+      "shadowMapSize": 1024,
+      "postPasses": 0,
+      "cameraMode": "top",
+      "quality": "low",
+      "frameTimeMs": 16.48,
+      "fps": 61,
+      "ballMeshes": 4,
+      "width": 390,
+      "height": 278.5625,
+      "frames": 110,
+      "tableKind": "carom",
+      "visibleBalls": 4,
+      "pockets": 0,
+      "pocketFalls": 0,
+      "calledPocket": null,
+      "placementVisible": false,
+      "zoom": 1,
+      "preserveDrawingBuffer": false,
+      "ghostVisible": false,
+      "contactBallId": null,
+      "guidePaths": 3,
+      "ballHints": 0,
+      "tableOrientation": "portrait",
+      "gameState": "moving",
+      "frameCount": 10,
+      "frameMs": 23.129999995231625,
+      "physics": {
+        "engine": "dedicated-billiards",
+        "timestep": 0.004166666666666667,
+        "balls": 4,
+        "settled": false,
+        "energy": 0.3794630281868563,
+        "time": 1.020833333333331,
+        "safetyStops": 0
+      },
+      "cameraPosition": {
+        "x": 1.1800553532554625,
+        "y": 4.805551021455429,
+        "z": 7.225755055905007e-17
+      },
+      "poolGuide": null,
+      "simulationState": {
+        "balls": [
+          {
+            "id": "white",
+            "color": "white",
+            "position": {
+              "x": 0.47543288348210255,
+              "z": 0.1825
+            },
+            "velocity": {
+              "x": -1.6066677142857742,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 52.249356562139
+            },
+            "orientation": {
+              "x": 0,
+              "y": 0,
+              "z": -0.12150919997798387,
+              "w": -0.9925903053731234
+            }
+          },
+          {
+            "id": "yellow",
+            "color": "yellow",
+            "position": {
+              "x": -0.71,
+              "z": 0
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          {
+            "id": "red",
+            "color": "red",
+            "position": {
+              "x": 0.71,
+              "z": 0
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          },
+          {
+            "id": "red2",
+            "color": "red2",
+            "position": {
+              "x": 0.71,
+              "z": -0.365
+            },
+            "velocity": {
+              "x": 0,
+              "z": 0
+            },
+            "angularVelocity": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "orientation": {
+              "x": 0,
+              "y": 0,
+              "z": 0,
+              "w": 1
+            }
+          }
+        ],
+        "time": 1.020833333333331
+      },
+      "match": {
+        "players": [
+          {
+            "name": "플레이어 1",
+            "score": 0,
+            "innings": 0,
+            "shots": 0,
+            "highRun": 0,
+            "run": 0,
+            "fouls": 0,
+            "group": null
+          },
+          {
+            "name": "플레이어 2",
+            "score": 0,
+            "innings": 0,
+            "shots": 0,
+            "highRun": 0,
+            "run": 0,
+            "fouls": 0,
+            "group": null
+          }
+        ],
+        "currentPlayer": 0,
+        "inning": 1,
+        "shotNumber": 0,
+        "status": "playing",
+        "winner": null,
+        "breakShot": false,
+        "openTable": false,
+        "ballInHand": false,
+        "ballInHandZone": "anywhere",
+        "headStringRestriction": false,
+        "openingRequired": false,
+        "equalizing": false,
+        "pendingChoice": null,
+        "message": "두 빨간 공을 모두 맞혀 1점을 만드세요."
+      },
+      "config": {
+        "discipline": "four-ball",
+        "mode": "practice",
+        "target": 10,
+        "difficulty": "normal",
+        "profile": "domestic",
+        "fourBallFoul": "turn",
+        "equalInnings": false,
+        "callShots": true,
+        "playerNames": [
+          "플레이어 1",
+          "플레이어 2"
+        ]
+      },
+      "shotCount": 1,
+      "contacts": [],
+      "lastOutcome": null,
+      "paused": false,
+      "angle": -0.12,
+      "power": 0.45,
+      "tip": {
+        "x": 0,
+        "y": 0
+      },
+      "predictionWorker": true,
+      "aiWorker": true,
+      "aiPending": false,
+      "lastAI": null
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "consoleErrorCount": 0,
+  "pageErrorCount": 0
+}

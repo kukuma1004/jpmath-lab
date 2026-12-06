@@ -1,3 +1,4 @@
+import {firstContactGuide} from './render/ContactGuide';
 import './style.css';
 import './flow.css';
 import {SceneManager} from './render/SceneManager';
@@ -21,10 +22,10 @@ const rulesText:Record<Discipline,string>={
  'three-cushion':'3쿠션 · 두 번째 목적구를 맞히기 전 수구가 쿠션에 3회 이상 닿아야 1점. 초구는 빨간 공을 직접 먼저 맞혀야 합니다. 후구는 선택 사항입니다.',
  'eight-ball':'흰 공으로 내 무늬의 공을 넣고, 검은 8번은 마지막에 넣으세요. 숫자는 치는 순서가 아닙니다. 쉬운 8볼은 일반 공을 미리 지정하지 않으며, 정식 WPA는 공과 구멍을 미리 고릅니다.'
 };
-interface Settings{autoCamera:boolean;sound:boolean;assist:'none'|'basic'|'advanced';quality:'high'|'low';reducedMotion:boolean}
+interface Settings{autoCamera:boolean;sound:boolean;assist:'none'|'basic'|'contact'|'advanced';quality:'high'|'low';reducedMotion:boolean}
 const key='jpmath-billiards-settings-v1';
 let stored:Partial<Settings>={};try{stored=JSON.parse(localStorage.getItem(key)??'{}')??{};}catch{}
-const settings:Settings={autoCamera:stored.autoCamera!==false,sound:stored.sound===true,assist:['none','basic','advanced'].includes(stored.assist??'')?stored.assist!:'basic',quality:stored.quality==='high'||stored.quality==='low'?stored.quality:matchMedia('(max-width:900px)').matches?'low':'high',reducedMotion:stored.reducedMotion??matchMedia('(prefers-reduced-motion:reduce)').matches};
+const settings:Settings={autoCamera:stored.autoCamera!==false,sound:stored.sound===true,assist:['none','basic','contact','advanced'].includes(stored.assist??'')?stored.assist!:'contact',quality:stored.quality==='high'||stored.quality==='low'?stored.quality:matchMedia('(max-width:900px)').matches?'low':'high',reducedMotion:stored.reducedMotion??matchMedia('(prefers-reduced-motion:reduce)').matches};
 const save=()=>{try{localStorage.setItem(key,JSON.stringify(settings));}catch{}};
 interface HistoryItem{date:string;discipline:Discipline;mode:string;names:[string,string];scores:[number,number];winner:string;innings:[number,number]}
 const historyKey='jpmath-billiards-history-v1';
@@ -78,9 +79,11 @@ function refreshAim():void{
  $('tip-dot').style.left=`${50+game.tip.x*50}%`;$('tip-dot').style.top=`${50-game.tip.y*50}%`;
  const labels=[game.tip.y>.1?'밀기':game.tip.y<-.1?'끌기':'',game.tip.x>.1?'우회전':game.tip.x<-.1?'좌회전':''].filter(Boolean);$('tip-label').textContent=labels.length?labels.join(' + '):'중앙 · 무회전';
  $('cue-white').setAttribute('aria-pressed',String(game.cueBall==='white'));$('cue-yellow').setAttribute('aria-pressed',String(game.cueBall==='yellow'));
+ $('contact-key').hidden=settings.assist!=='contact'||!game.canAim||editing;
  clearTimeout(predictionTimer);predictionId++;
  if(!game.canAim||editing||settings.assist==='none'){scene.setGuide([]);return;}
  const b=game.engine.balls.find(b=>b.id===game.cueBall&&!b.pocketed);if(!b){scene.setGuide([]);return;}
+ if(settings.assist==='contact'){scene.setContactGuide(b.position,firstContactGuide(game.engine.table,game.engine.balls,b,game.angle));return;}
  const t=game.engine.table,dx=Math.cos(game.angle),dz=Math.sin(game.angle),limitX=t.width/2-t.ballRadius,limitZ=t.height/2-t.ballRadius;
  const tx=Math.abs(dx)>1e-6?((dx>0?limitX:-limitX)-b.position.x)/dx:1e3,tz=Math.abs(dz)>1e-6?((dz>0?limitZ:-limitZ)-b.position.z)/dz:1e3;
  const length=Math.max(0,Math.min(.6,tx,tz));scene.setGuide([{...b.position},{x:b.position.x+dx*length,z:b.position.z+dz*length}]);
@@ -267,7 +270,7 @@ function installQA():void{
 try{
  scene=new SceneManager(canvas,TABLE);scene.setQuality(settings.quality);scene.setReducedMotion(settings.reducedMotion);scene.sync(game.renderBalls);
  $<HTMLInputElement>('auto-camera').checked=settings.autoCamera;$<HTMLInputElement>('reduce-motion').checked=settings.reducedMotion;$<HTMLSelectElement>('quality').value=settings.quality;$<HTMLSelectElement>('assist').value=settings.assist;soundUI();
- prediction=new Worker(new URL('./game/PredictionWorker.ts',import.meta.url),{type:'module'});prediction.onmessage=({data}:MessageEvent<PredictionResponse>)=>{if(data.requestId!==predictionId||!game.canAim||editing||settings.assist!=='advanced')return;scene.setGuide(data.paths.find(p=>p.id===game.cueBall)?.points??[],data.paths.filter(p=>p.id!==game.cueBall&&p.points.length>1).map(p=>p.points));};prediction.onerror=()=>{prediction?.terminate();prediction=null;settings.assist='basic';$<HTMLSelectElement>('assist').value='basic';refreshAim();};createAI();
+ prediction=new Worker(new URL('./game/PredictionWorker.ts',import.meta.url),{type:'module'});prediction.onmessage=({data}:MessageEvent<PredictionResponse>)=>{if(data.requestId!==predictionId||!game.canAim||editing||settings.assist!=='advanced')return;scene.setGuide(data.paths.find(p=>p.id===game.cueBall)?.points??[],data.paths.filter(p=>p.id!==game.cueBall&&p.points.length>1).map(p=>p.points));};prediction.onerror=()=>{prediction?.terminate();prediction=null;if(settings.assist!=='advanced')return;settings.assist='basic';$<HTMLSelectElement>('assist').value='basic';refreshAim();};createAI();
  game.onChange=refresh;game.onEvent=e=>audio.play(e);game.onFinished=()=>{aimEngaged=false;placement=null;if(!game.replaying&&game.lastOutcome?.scored)audio.feedback('score');if(settings.autoCamera)setCamera('top');refresh();};game.onMatchEnd=()=>{saveHistory();audio.feedback('win');resultTimer=window.setTimeout(showResult,150);};
  setupPocketButtons();bindInputs();new ResizeObserver(resize).observe(canvas);window.addEventListener('resize',resize);updateMenu();resize();refresh();installQA();requestAnimationFrame(frame);
 }catch(error){$('error').hidden=false;$('error').textContent='3D 화면을 열지 못했습니다. WebGL 2를 지원하는 최신 브라우저에서 다시 열어 주세요.';console.error(error);}

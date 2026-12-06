@@ -1,3 +1,4 @@
+import type { ContactPreview } from './ContactGuide';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import type { BallState, TableConfig, Vec2 } from '../physics/types';
@@ -257,6 +258,7 @@ export class SceneManager {
 
   setStroke(progress: number | null) { this.stroke = progress; this.updateCue(); }
 
+  setContactGuide(start: Vec2, preview: ContactPreview) { this.guide.setContact(start, preview, this.table.ballRadius); }
   setGuide(points: readonly Vec2[], secondary: readonly (readonly Vec2[])[] = []) { this.guide.setPaths(points, secondary); }
 
   /** Legal IDs and the selected call are supplied by the rule-owning UI. */
@@ -374,7 +376,7 @@ export class SceneManager {
       pockets: this.table.pockets?.length ?? 0, pocketFalls: [...this.pocketFalls.values()].filter(fall => fall.elapsed < .5).length,
       calledPocket: this.calledPocketId, placementVisible: this.placement.visible, zoom: this.zoomFactor,
       preserveDrawingBuffer: gl.getContextAttributes()?.preserveDrawingBuffer ?? false,
-      guidePaths: this.guide.children.length, ballHints: [...this.ballHints.values()].filter(mesh => mesh.visible).length,
+      ghostVisible: this.guide.ghostVisible, contactBallId: this.guide.contactBallId, guidePaths: this.guide.children.length, ballHints: [...this.ballHints.values()].filter(mesh => mesh.visible).length,
       tableOrientation: this.portraitViewport ? 'portrait' : 'landscape',
     };
   }
