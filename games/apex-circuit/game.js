@@ -1,16 +1,17 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
-import { createRace, vehicleSpecs } from './race.js?v=29';
+import { createRace, vehicleSpecs } from './race.js?v=37';
 import { buildWorld } from './world.js?v=34';
-import { buildCars, driveCar, selectVehicle } from './cars.js?v=36';
-import { drivingKeys, resolveDrivingKey } from './input.js?v=10';
+import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=37';
+import { drivingKeys, resolveDrivingKey } from './input.js?v=37';
 import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=34';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=27';
 import { getOfficialRound, officialEvent } from './official-event.js?v=29';
 import { bindOfficialRanking } from './official-ranking.js?v=31';
+import { createPracticeRun } from './practice.js?v=37';
 
 const byId = id => document.getElementById(id);
 const recordKey = 'jp-apex-circuit-lap';
@@ -18,6 +19,7 @@ const soundKey = 'jp-apex-circuit-sound';
 const musicKey = 'jp-apex-circuit-music';
 const courseKey = 'jp-apex-circuit-course';
 const vehicleKey = 'jp-apex-circuit-vehicle';
+const ghostKey = 'jp-apex-circuit-practice-ghost';
 const roadRoster = vehicleSpecs.filter(spec => spec.cosmetic);
 function read(key) {
   try { return localStorage.getItem(key); } catch { return null; }
@@ -46,6 +48,11 @@ function readBestRecord(id) {
 function setText(element, text) {
   const value = String(text);
   if (element.textContent !== value) element.textContent = value;
+}
+
+function signedTime(units, precision) {
+  const sign = units < 0 ? '−' : units > 0 ? '+' : '';
+  return `${sign}${(Math.abs(units) / 10 ** precision).toFixed(precision)}초`;
 }
 
 function drawMap(canvas, track) {
@@ -414,6 +421,8 @@ function setup() {
   }
   const carLayer = new T.Group();
   const vehicles = buildCars(carLayer);
+  const ghost = buildPracticeGhost(carLayer);
+  const recordedPose = {}, ghostPose = {};
   const effects = createEffects(carLayer);
   const boostStreaks = createBoostStreaks(byId('boost-streaks'));
   const garageKey = new T.DirectionalLight(0xffe2c2, 2.1);
@@ -427,6 +436,20 @@ function setup() {
   let vehicle = vehicleSpecs.find(spec => spec.id === read(vehicleKey)) || vehicleSpecs[0];
   let race, map, activeWorld;
   let garageSelection, officialRound, officialName, runNumber = 0;
+  let practice = false, practiceRun = null, showGhost = read(ghostKey) !== 'off';
+  const practiceSession = new Map();
+  const practiceStorage = {
+    read,
+    readBackup: key => practiceSession.get(key),
+    save(key, value) {
+      if (save(key, value)) practiceSession.delete(key);
+      else practiceSession.set(key, value);
+    }
+  };
+  const practiceHUD = byId('practice-hud');
+  const deltaLabel = byId('practice-delta-label');
+  const deltaValue = byId('practice-delta');
+  const ghostToggle = byId('ghost-toggle');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const nodes = Object.fromEntries(['start', 'pause', 'resume', 'retry', 'play-again', 'menu', 'sound', 'rank',
     'lap', 'race-time', 'speed', 'boost-fill', 'boost-value', 'countdown', 'feedback', 'result-rank',
@@ -507,6 +530,11 @@ function setup() {
     vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
     if (reload) loadSelection();
   }
+  function resetMode() {
+    race = createRace(track, vehicle, { official: !!officialRound, practice });
+    document.body.dataset.mode = officialRound ? 'official' : practice ? 'practice' : 'arcade';
+    setText(byId('lap-count'), `/ ${race.laps}`);
+  }
   function loadSelection() {
     let nextWorld = worldCache.get(track.id);
     if (!nextWorld) {
@@ -534,9 +562,7 @@ function setup() {
     selectVehicle(vehicles, vehicle, roadRoster);
     audio.select(vehicle);
     document.body.style.setProperty('--thrust', '#' + vehicle.boostColor.toString(16).padStart(6, '0'));
-    race = createRace(track, vehicle, { official: !!officialRound });
-    document.body.dataset.mode = officialRound ? 'official' : 'arcade';
-    setText(byId('lap-count'), `/ ${race.laps}`);
+    resetMode();
     rememberPoses();
     best = readBestLap(track.id);
     lastMapUpdate = -1;
@@ -629,10 +655,13 @@ function setup() {
   }
   function showMenu() {
     race.reset();
+    practiceRun = null;
     effects.reset();
     clearControls();
     clearMessage();
     setText(nodes['menu-best'], formatTime(best));
+    const practiceBest = createPracticeRun(track, vehicle.id, practiceStorage).best;
+    setText(byId('practice-best'), formatTime(practiceBest?.time));
     setText(nodes.countdown, '');
     signalTime = 0;
     snap = true;
@@ -647,6 +676,10 @@ function setup() {
     runNumber++;
     audio.unlock();
     race.reset();
+    practiceRun = practice ? createPracticeRun(track, vehicle.id, practiceStorage) : null;
+    if (practiceRun) recordPracticeFrame();
+    ghostToggle.hidden = !practiceRun?.best;
+    ghostToggle.setAttribute('aria-pressed', String(showGhost));
     rememberPoses();
     effects.reset();
     clearControls();
@@ -672,6 +705,11 @@ function setup() {
       byId('official-ranking-open').focus({ preventScroll: true });
       return;
     }
+    if (practice) {
+      practice = false;
+      resetMode();
+      rememberPoses();
+    }
     showMenu();
     garage.focus();
   }
@@ -688,14 +726,53 @@ function setup() {
     change(pausedState);
     focusDriving();
   }
+  function recordPracticeFrame() {
+    const car = race.cars[0];
+    practiceRun.step(race.time, car.distance, drivingPose(track, car, recordedPose));
+  }
+
+  function showSplits(times, label, bestIndex, reference) {
+    const list = byId('result-splits');
+    const items = times.map((time, index) => {
+      const row = document.createElement('li');
+      const name = document.createElement('span');
+      const duration = document.createElement('strong');
+      name.textContent = `${index + 1}${label}`;
+      duration.textContent = formatTime(time);
+      if (index === bestIndex) row.dataset.best = '';
+      row.append(name, duration);
+      if (reference && time !== null) {
+        const delta = document.createElement('small');
+        const centis = Math.round((time - reference[index]) * 100);
+        delta.className = 'split-delta';
+        delta.dataset.pace = centis < 0 ? 'ahead' : centis > 0 ? 'behind' : '';
+        delta.textContent = signedTime(centis, 2);
+        row.append(delta);
+      }
+      return row;
+    });
+    list.replaceChildren(...items);
+    list.hidden = !items.length;
+  }
+
   function finish() {
     const official = !!officialRound;
     const message = byId('official-result-message');
+    const practiceNote = byId('practice-result-note');
     message.hidden = byId('official-result-board').hidden = !official;
-    byId('result-ranking').hidden = official;
-    setText(byId('result-best-label'), official ? '내 최고 완주' : '내 최고 랩');
+    byId('result-ranking').hidden = official || practice;
+    practiceNote.hidden = !practice;
+    setText(byId('result-lap-label'), practice ? '이전 최고' : '이번 최고 랩');
+    setText(byId('result-best-label'), practice ? '내 최고 기록' : official ? '내 최고 완주' : '내 최고 랩');
     change('results');
-    if (official) {
+    if (practice) {
+      const result = practiceRun.finish();
+      setText(nodes['result-time'], formatTime(practiceRun.clock));
+      setText(nodes['result-lap'], formatTime(result.previous?.time));
+      setText(nodes['result-best'], formatTime(result.best?.time));
+      setText(practiceNote, result.personalBest ? '새 개인 기록! 다시 달리면 고스트가 함께 출발해요.' : '같은 차량과 코스에서 내 최고 기록에 도전해 보세요.');
+      showSplits(practiceRun.splits, '구간', -1, result.previous?.splits);
+    } else if (official) {
       const finishedRun = runNumber;
       setText(message, '완주 기록 확인 중…');
       setText(nodes['result-best'], '—');
@@ -713,8 +790,11 @@ function setup() {
       setText(nodes['result-best'], formatTime(best));
     }
     setText(nodes['result-rank'], race.place);
-    setText(nodes['result-time'], formatTime(race.time));
-    setText(nodes['result-lap'], formatTime(race.bestLap));
+    if (!practice) {
+      setText(nodes['result-time'], formatTime(race.time));
+      setText(nodes['result-lap'], formatTime(race.bestLap));
+      showSplits(race.lapTimes, '랩', race.lapTimes.indexOf(race.bestLap));
+    }
     nodes.menu.focus({ preventScroll: true });
   }
   function showCountdown(beat) {
@@ -746,7 +826,11 @@ function setup() {
       case 'charge': note('부스터 충전'); break;
       case 'wall': note('가드레일 접촉', .68); break;
       case 'bump': note('차량 접촉', .64); break;
-      case 'lap': note(race.lap === race.laps ? '마지막 바퀴' : '2랩 진입', 1.2); break;
+      case 'lap': {
+        const nextLap = race.lap === race.laps ? '마지막 바퀴' : `${race.lap}랩 진입`;
+        note(`${nextLap} · 직전 ${formatTime(race.lapTimes.at(-1))}`, 1.5);
+        break;
+      }
       case 'finish': finish(); break;
     }
   }
@@ -770,6 +854,12 @@ function setup() {
       signalTime = Math.max(0, signalTime - dt);
       rememberPoses();
       race.step(dt, input);
+      if (practiceRun) {
+        const first = practiceRun.splits[0], second = practiceRun.splits[1];
+        recordPracticeFrame();
+        if (first === null && practiceRun.splits[0] !== null) note(`1구간 ${formatTime(practiceRun.splits[0])}`, 1.35, 1);
+        if (second === null && practiceRun.splits[1] !== null) note(`2구간 ${formatTime(practiceRun.splits[1])}`, 1.35, 1);
+      }
       for (const event of race.events) playEvent(event);
     }
   }
@@ -777,7 +867,15 @@ function setup() {
     if (!['racing', 'countdown', 'paused'].includes(state)) return;
     const speed = Math.round(race.cars[0].speed * 3.6);
     const percent = Math.round(race.boost * 100);
-    const display = [race.place, race.lap, formatTime(race.time), speed, percent];
+    const display = [race.place, race.lap, formatTime(practiceRun?.clock ?? race.time), speed, percent];
+    if (practiceRun) {
+      const delta = practiceRun.delta;
+      const tenths = delta === null ? 0 : Math.round(delta * 10);
+      const pace = tenths < 0 ? 'ahead' : tenths > 0 ? 'behind' : '';
+      if (practiceHUD.dataset.pace !== pace) practiceHUD.dataset.pace = pace;
+      setText(deltaLabel, practiceRun.best ? '내 기록 대비' : '첫 도전');
+      setText(deltaValue, delta === null ? '—' : signedTime(tenths, 1));
+    }
     let boostStatus = race.boostReady ? '부스터 준비' : '부스터 충전 중';
     if (state === 'racing') {
       if (race.boosting) boostStatus = '부스터 작동';
@@ -833,6 +931,15 @@ function setup() {
         index === 0 ? boosting : state === 'racing' && car.boosting, motion.matches ? 0 : worldTime, track,
         motion.matches ? 0 : effectsDelta);
     });
+    const ghostTime = (practiceRun?.clock ?? 0) - (1 - fraction) * fixed;
+    ghost.visible = !!(practiceRun?.best && showGhost && ghostTime > 0 &&
+      ['racing', 'paused'].includes(state) && practiceRun.playback(ghostTime, ghostPose));
+    if (ghost.visible) {
+      ghost.position.set(ghostPose.x, ghostPose.y, ghostPose.z);
+      ghost.rotation.set(ghostPose.pitch, ghostPose.yaw, ghostPose.roll, 'YXZ');
+      // Keep the timing comparison active and let the visual overlap pass cleanly.
+      ghost.visible = ghost.position.distanceToSquared(vehicles[0].model.position) > 3.65;
+    }
     effects.update(race, effectsDelta, worldTime, motion.matches, state === 'racing', track, vehicle.boostColor, vehicles[0].jets, vehicles);
     if (state !== 'paused' || snap) view.update(track, race, vehicle, state === 'paused' ? pausedState : state, worldTime, dt, motion.matches, snap, player);
     reflectRoad(scene, view.camera, player, snap || state !== lastStateRendered);
@@ -862,6 +969,8 @@ function setup() {
           rivalExhaust: vehicles.slice(1).map(v => ({visible: v.jets.visible, meshes: v.jets.children.length})) },
         render: { ...renderer.info.render }, memory: { ...renderer.info.memory },
         presentation: { distance: player.distance, scale: renderScale, mirrorCalls, mirrorTriangles },
+        practice: practiceRun && { clock: practiceRun.clock, splits: practiceRun.splits.slice(), delta: practiceRun.delta,
+          ghostVisible: ghost.visible, ghost: ghost.visible ? ghost.position.toArray() : null },
       };
     }
   }
@@ -882,6 +991,17 @@ function setup() {
   }
 
   nodes.start.addEventListener('click', start);
+  byId('practice-start').addEventListener('click', () => {
+    if (state !== 'menu' || officialRound) return;
+    practice = true;
+    resetMode();
+    start();
+  });
+  ghostToggle.addEventListener('click', () => {
+    showGhost = !showGhost;
+    save(ghostKey, showGhost ? 'on' : 'off');
+    ghostToggle.setAttribute('aria-pressed', String(showGhost));
+  });
   byId('garage-help').addEventListener('click', () => byId('driving-help').showModal());
   nodes.pause.addEventListener('click', pause);
   nodes.resume.addEventListener('click', resume);
@@ -923,6 +1043,11 @@ function setup() {
     if (event.altKey || event.metaKey || event.ctrlKey) return;
     if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable="true"]')) return;
     const code = resolveDrivingKey(event);
+    if (code === 'KeyR' && ['countdown', 'racing', 'paused', 'results'].includes(state) && !document.querySelector('dialog[open]')) {
+      event.preventDefault();
+      if (!event.repeat) start();
+      return;
+    }
     if (code === 'Space' && event.repeat && ['paused', 'results'].includes(state)) {
       event.preventDefault();
       return;

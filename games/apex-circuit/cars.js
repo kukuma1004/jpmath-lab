@@ -396,12 +396,12 @@ export function selectVehicle(visuals, vehicle, roadRoster) {
 
 const sample = {};
 const touchdown = {};
-export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0) {
-  const p = sampleDriver(course, car, car.distance, sample);
-  const x = p.x - p.dz * car.lane;
-  const z = p.z + p.dx * car.lane;
-  const y = p.y + p.bank * car.lane;
-  const heading = Math.atan2(p.dx, p.dz) - car.slip;
+export function drivingPose(course, car, target, p = sample) {
+  sampleDriver(course, car, car.distance, p);
+  target.x = p.x - p.dz * car.lane;
+  target.z = p.z + p.dx * car.lane;
+  target.y = p.y + p.bank * car.lane + car.air + .02;
+  target.yaw = Math.atan2(p.dx, p.dz) - car.slip;
   let pitch = Math.atan(p.slope);
   if (car.flight) {
     const { launch, span } = car.flight;
@@ -410,7 +410,40 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
     pitch = T.MathUtils.lerp(T.MathUtils.clamp(car.pitch, -.34, .23),
       Math.atan(touchdown.slope), T.MathUtils.smoothstep(flightProgress, .76, 1));
   }
-  visual.model.position.set(x, y + car.air + .02, z);
+  target.pitch = -pitch;
+  target.roll = Math.atan(-p.bank) - car.slip * .025;
+  return target;
+}
+
+export function buildPracticeGhost(scene) {
+  const ghost = new T.Group();
+  ghost.name = 'personal-best-ghost';
+  const body = new T.Mesh(
+    loft([[-2.02,.69,.37,.66],[-1.63,1.01,.27,.86],[-.84,1.04,.23,.90],
+      [.78,1.02,.24,.88],[1.61,.91,.24,.75],[2.05,.70,.32,.58]],bodySection),
+    new T.MeshBasicMaterial({color:0x81f3dd,transparent:true,opacity:.31,depthWrite:false})
+  );
+  const cabin = new T.Mesh(
+    loft([[-1.29,.62,.78,.95],[-.68,.72,.83,1.31],[.22,.71,.84,1.32],[1.16,.64,.80,.89]],dome),
+    new T.MeshBasicMaterial({color:0x60c6bc,transparent:true,opacity:.37,depthWrite:false})
+  );
+  const lights = new T.Mesh(
+    new T.BoxGeometry(1.34,.045,.024),
+    new T.MeshBasicMaterial({color:0xd3fff2,transparent:true,opacity:.72,depthWrite:false})
+  );
+  lights.position.set(0,.52,-2.025);
+  ghost.add(body,cabin,lights);
+  ghost.visible = false;
+  scene.add(ghost);
+  return ghost;
+}
+
+const visualPose = {};
+export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0) {
+  const { x, y: rideHeight, z, yaw: heading, pitch, roll } = drivingPose(course, car, visualPose);
+  const p = sample;
+  const y = p.y + p.bank * car.lane;
+  visual.model.position.set(x, rideHeight, z);
   const wheels = visual.roadBody?.userData.wheelMotion;
   if (wheels) {
     wheels.alpine.value = Number((course.theme || course.id) === 'summit');
@@ -419,7 +452,7 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
     if (dt) wheels.spin.value = (wheels.spin.value + car.speed * dt / wheels.radius) % (2 * Math.PI);
   }
   const weightTransfer = wheels && dt ? wheels.steering.value * .11 : 0;
-  visual.model.rotation.set(-pitch, heading, Math.atan(-p.bank) - car.slip * .025 + weightTransfer, 'YXZ');
+  visual.model.rotation.set(pitch, heading, roll + weightTransfer, 'YXZ');
   const marker = (car.distance % course.length + course.length) % course.length;
   visual.shadow.visible = !course.gaps.some(gap => gap.start <= marker && marker < gap.end);
   const cast = .12 + car.air * .72;

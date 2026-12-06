@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#131d29">
-  <meta name="description" content="매주 바뀌는 2랩 공식 타임어택과 3랩 아케이드 레이스에 도전하세요.">
+  <meta name="description" content="1랩 연습 타임어택, 매주 바뀌는 2랩 공식 타임어택, 3랩 아케이드 레이스에 도전하세요.">
   <title>에이펙스 서킷 · JP Math Lab</title>
   <link rel="icon" type="image/png" href="./icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=32">
-  <script type="module" src="./game.js?v=36"></script>
+  <link rel="stylesheet" href="./style.css?v=37">
+  <script type="module" src="./game.js?v=37"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -75,6 +75,10 @@
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20V4m0 1c5-4 10 4 16 0v9c-6 4-11-4-16 0"/></svg>
             <span>일반 레이스</span><small>CPU와 3랩</small>
           </button>
+          <button type="button" id="practice-start" class="garage-record">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M9.5 2.5h5M12 5.5v-3m0 7v3.5l2.5 1.5M17.5 7.5l1.9-2"/></svg>
+            <span>연습 타임어택</span><small>1랩 · 최고 <strong id="practice-best">—</strong></small>
+          </button>
           <button type="button" id="menu-ranking" class="garage-record" aria-haspopup="dialog">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 20h18M5 17v-5h3v5m3 0V8h3v9m3 0V4h3v13"/></svg>
             <span>코스 랭킹</span><small>내 최고 랩 <strong id="menu-best">—</strong></small>
@@ -96,6 +100,10 @@
         <div class="time-stat">
           <span class="stat-label">기록</span>
           <strong id="race-time">0:00.00</strong>
+        </div>
+        <div id="practice-hud">
+          <span id="practice-delta-label" class="stat-label">최고 기록 대비</span>
+          <strong id="practice-delta">—</strong>
         </div>
       </div>
       <div class="map-frame">
@@ -129,9 +137,10 @@
         <div class="pause-actions">
           <button type="button" id="resume" class="race-button">계속 달리기 <span aria-hidden="true">↗</span></button>
           <button type="button" id="pause-menu" class="secondary-button selection-link">‹ 차고로 돌아가기</button>
-          <button type="button" id="retry" class="secondary-button">처음부터 다시</button>
+          <button type="button" id="retry" class="secondary-button" title="처음부터 다시 (R)" aria-keyshortcuts="R">처음부터 다시</button>
+          <button type="button" id="ghost-toggle" class="secondary-button" aria-pressed="false" hidden>고스트 표시 <span aria-hidden="true"></span></button>
         </div>
-        <p class="keyboard-help">← → 또는 A D 조향 · ↓ 또는 S 감속 · Space 부스터<br>감속과 조향을 함께 누르면 드리프트</p>
+        <p class="keyboard-help">← → 또는 A D 조향 · ↓ 또는 S 감속 · Space 부스터<br>감속과 조향을 함께 누르면 드리프트 · <span>R 처음부터 다시</span></p>
       </section>
     </div>
 
@@ -143,13 +152,15 @@
         </div>
         <dl class="result-stats">
           <div><dt>완주 기록</dt><dd id="result-time">—</dd></div>
-          <div><dt>이번 최고 랩</dt><dd id="result-lap">—</dd></div>
+          <div><dt id="result-lap-label">이번 최고 랩</dt><dd id="result-lap">—</dd></div>
           <div><dt id="result-best-label">내 최고 랩</dt><dd id="result-best">—</dd></div>
         </dl>
+        <ol id="result-splits" role="list" aria-label="구간 기록" hidden></ol>
+        <p id="practice-result-note" class="ranking-status" role="status" hidden></p>
         <p id="official-result-message" class="ranking-status" role="status" hidden></p>
         <div class="result-actions">
-          <button type="button" id="menu" class="race-button selection-button" title="차고로 돌아가기 (Esc)" aria-keyshortcuts="Escape"><span aria-hidden="true">‹</span> 차고로 돌아가기</button>
-          <button type="button" id="play-again" class="secondary-button">다시 달리기</button>
+          <button type="button" id="menu" class="race-button selection-button" aria-label="차고로 돌아가기" title="차고로 돌아가기 (Esc)" aria-keyshortcuts="Escape"><span aria-hidden="true">‹</span> 차고로</button>
+          <button type="button" id="play-again" class="secondary-button" title="다시 달리기 (R)" aria-keyshortcuts="R">다시 달리기</button>
           <button type="button" id="result-ranking" class="secondary-button" aria-haspopup="dialog">코스 랭킹</button>
           <button type="button" id="official-result-board" class="secondary-button" aria-haspopup="dialog" hidden>이번 주 순위표</button>
         </div>
@@ -165,6 +176,7 @@
         <div><dt>조향</dt><dd><kbd>←</kbd> <kbd>→</kbd> 또는 <kbd>A</kbd> <kbd>D</kbd></dd></div>
         <div><dt>감속·드리프트</dt><dd><kbd>↓</kbd> 또는 <kbd>S</kbd> <span>+ 조향하면 드리프트</span></dd></div>
         <div><dt>부스터</dt><dd><kbd>Space</kbd> 또는 <kbd>W</kbd></dd></div>
+        <div><dt>처음부터 다시</dt><dd><kbd>R</kbd></dd></div>
       </dl>
       <p class="drive-tip">코너에서 감속과 방향을 함께 누르면 드리프트로 부스터를 충전해요. 차가 출구를 향할 때 감속을 떼면 순간 가속이 붙어요.</p>
     </dialog>

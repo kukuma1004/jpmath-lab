@@ -122,10 +122,11 @@ function compareCars(first, second) {
   return second.distance - first.distance || first.id - second.id;
 }
 
-export function createRace(track, vehicle = vehicleSpecs[0], { official = track.official === true } = {}) {
-  const centeringStrength = official ? 0 : COAST_CENTERING;
-  const laps = official ? officialEvent.laps : 3;
-  const rivals = official ? [] : RIVALS;
+export function createRace(track, vehicle = vehicleSpecs[0], { official = track.official === true, practice = false } = {}) {
+  const unassisted = official || practice;
+  const centeringStrength = unassisted ? 0 : COAST_CENTERING;
+  const laps = official ? officialEvent.laps : practice ? 1 : 3;
+  const rivals = official || practice ? [] : RIVALS;
   if (official) vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
   const finishDistance = track.length * laps;
   const laneLimit = track.halfWidth - CAR_WIDTH * 0.52;
@@ -154,6 +155,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     events,
     laps,
     lapEnds: [],
+    lapTimes: [],
     time: 0,
     progress: 0,
     lapProgress: 0,
@@ -198,6 +200,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     race.lapProgress = 0;
     race.lap = 1;
     race.lapEnds.length = 0;
+    race.lapTimes.length = 0;
     race.lapTime = 0;
     race.bestLap = null;
     race.boost = 0.66;
@@ -223,7 +226,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     const drift = clamp(curve * player.speed ** 2 * (brake ? .065 : .185) / vehicle.grip, -11, 11);
     const edge = Math.abs(player.lane) >= limit - 0.2;
     const pressingRail = edge && Math.sign(player.lane) * (steer * (brake ? 11.5 : 13.8) + drift) > .15;
-    const cornerLift = official ? 0 : Math.min(.22, Math.abs(curve) * 3.1 / vehicle.grip);
+    const cornerLift = unassisted ? 0 : Math.min(.22, Math.abs(curve) * 3.1 / vehicle.grip);
     let targetSpeed = boosting ? vehicle.topSpeed : vehicle.cruiseSpeed * (1 - cornerLift);
     race.drifting = brake && Math.abs(curve) > DRIFT_CURVE_MIN && !pressingRail &&
       Math.abs(steer) > .2 && player.speed > 23 && !player.airborne;
@@ -466,6 +469,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
       race.bestLap = race.bestLap === null ? completedLap : Math.min(race.bestLap, completedLap);
       lapStart = lapEnd;
       race.lapEnds.push(lapEnd);
+      race.lapTimes.push(completedLap);
       if (lap <= laps) {
         race.lap = lap;
         events.push("lap");
