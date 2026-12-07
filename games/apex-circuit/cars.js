@@ -1,7 +1,7 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { track } from './track.js?v=27';
-import { buildRoadCar } from './road-cars.js?v=39';
+import { buildRoadCar } from './road-cars.js?v=40';
 
 const box = new T.BoxGeometry();
 const tire = new T.CylinderGeometry(.37, .37, .22, 28);
@@ -75,16 +75,58 @@ function buildBody(model, d, envMap) {
   const power=d.id==='raptor', compact=d.id==='nova', vector=d.id==='vector';
   const nose = compact ? 1.98 : vector ? 2.10 : 2.04;
   const splitterWidth = power ? .90 : vector ? .78 : .85;
+  const fenderTip = nose - (power ? .032 : .060);
   skin(dark,[[-2.09,.92,.16,.43],[-1.94,1.04,.14,.47],[-1.53,1.09,.13,.48],[-.25,.99,.13,.40],
-    [1.34,1.07,.13,.43],[nose-.16,1.01,.13,.24],[nose+.06,splitterWidth,.14,.21]]);
+    [1.34,1.07,.13,.43],[nose-.17,1.01,.13,.245],[nose+.024,splitterWidth,.144,.203]]);
   skin(paint,[[-2.02,.90,.445,.68],[-1.90,1.00,.42,.76],[-1.68,1.04,.38,.81],[-1.15,1.01,.35,.82],[-.42,.88,.26,.76],
-    [.45,.82,.29,.67],[1.20,.98,.29,power?.71:.57],[nose-.23,.95,.22,.42],[nose-.06,.86,.215,.34],[nose,.77,.225,.29]]);
+    [.45,.82,.29,.67],[1.20,.98,.29,power?.71:.57],[nose-.25,.98,.227,compact?.432:.46],
+    [nose-.092,.92,.208,.366],[nose-.020,.84,.207,.301],[nose,.77,.22,.272]]);
+
+  // Drape the lens over the same sampled surface as the painted wheel fairing.
+  function lens(material, fender, x, from, to, edges, lift) {
+    const surface = fender.getAttribute('position');
+    const n = dome.length, last = surface.count / n - 1;
+    const vertices = [], indices = [];
+    for(let row=last-from;row<=last-to;row++) {
+      const t=(row-last+from)/(from-to);
+      const [a,b]=edges(t);
+      for(let j=0;j<=6;j++) {
+        const across = T.MathUtils.lerp(a,b,j/6);
+        const left = row*n+Math.floor(across), right=left+1, f=across%1;
+        vertices.push(T.MathUtils.lerp(surface.getX(left),surface.getX(right),f),
+          T.MathUtils.lerp(surface.getY(left),surface.getY(right),f)+lift,
+          surface.getZ(left)+lift*t*.7);
+        if(row===last-from || j===0) continue;
+        const current=vertices.length/3-1;
+        indices.push(current-8,current-7,current-1,current-7,current,current-1);
+      }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    part(material,geometry,x);
+    geometry.dispose();
+  }
   // Long separate wheel fairings leave deep venturi channels alongside the cockpit.
   for (const side of [-1,1]) {
-    skin(paint,[[-2.04,.12,.46,.64],[-1.90,.22,.435,.79],[-1.72,.285,.44,.92],[-1.36,.31,.54,power?1.02:.98],
+    const fender=loft([[-2.04,.12,.46,.64],[-1.90,.22,.435,.79],[-1.72,.285,.44,.92],[-1.36,.31,.54,power?1.02:.98],
       [-1.03,.29,.47,.94],[-.62,.19,.27,.78],[-.16,.10,.24,.51],[.39,.085,.27,.48],[.76,.18,.40,.71],
-      [1.16,.275,.55,compact?.99:.92],[1.46,.28,.53,.89],[1.81,.23,.30,.69],[1.95,.176,.26,.55],
-      [2.02,.12,.26,.46]],dome,side*.866);
+      [1.16,.275,.55,compact?.99:.92],[1.46,.28,.53,.89],[fenderTip-.26,.245,.32,.695],
+      [fenderTip-.115,.201,.261,.561],[fenderTip-.034,.163,.242,.453],[fenderTip,.131,.25,.399]],dome);
+    const offset=side*.866;
+    const lampRear=compact?11:power?14:16;
+    part(paint,fender,offset);
+    lens(dark,fender,offset,lampRear,2,t=>[6.1-1.4*t,7.9+1.4*t],.009);
+    if(power) {
+      lens(headlight,fender,offset,lampRear-2,3,t=>[6.5-1.26*t,6.82-1.18*t],.016);
+      lens(headlight,fender,offset,lampRear-2,3,t=>[7.18+1.18*t,7.5+1.26*t],.016);
+    } else if(compact) {
+      lens(headlight,fender,offset,8,4,t=>[6.12-.45*t,7.88+.45*t],.019);
+    } else {
+      lens(headlight,fender,offset,lampRear-2,3,t=>[6.68-1.12*t,7.32+1.12*t],.016);
+    }
+    fender.dispose();
     block(dark,side*1.025,.245,0,.15,.095,1.30,0,side*.045);
     for (const z of [-1.31,1.23]) {
       part(rubber,tire,side*1.015,.38,z,1,1,1,0,0,Math.PI/2);
@@ -99,8 +141,6 @@ function buildBody(model, d, envMap) {
       const z=-1.63+i*.074, y=(power?1.02:.98)-.043*Math.pow((z+1.35)/.34,2);
       block(dark,side*.865,y+.006,z,.31,.014,.044);
     }
-    block(dark,side*.865,.613,1.91,.30,.045,.19,.63,side*.11);
-    for (let i=0;i<2;i++) block(headlight,side*(.833+i*.081),.633,1.925,.027,.018,.185,.63,side*.11);
     block(dark,side*.74,.586,-2.018,.55,.154,.12,0,side*.11,side*.068);
     for (let i=0;i<7;i++) block(taillight,side*(.53+i*.066),.597+i*.004,-2.085+i*.006,.052,.035,.02);
     part(metal,tube,side*.29,.385,-2.035,.106,.19,.095,Math.PI/2);

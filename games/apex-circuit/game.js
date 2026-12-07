@@ -3,7 +3,7 @@ import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
 import { createRace, vehicleSpecs } from './race.js?v=39';
 import { buildWorld } from './world.js?v=34';
-import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=39';
+import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=40';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=37';
 import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=34';

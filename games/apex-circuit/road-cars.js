@@ -25,6 +25,17 @@ const profiles = {
     noseSweep: .275, tailSweep: .16, bumperRound: .058, roofCrown: .051, wheel: 5 }
 };
 
+// Intake silhouette in fascia coordinates: width, lower edge, upper edge and corner height.
+const frontIntakes = {
+  'model-s': [.73,.105,.295,.188],
+  'model-3': [.68,.103,.273,.171],
+  'model-x': [.77,.12,.345,.222],
+  'model-y': [.74,.102,.308,.196],
+  'cybertruck': [.96,.035,.405,.268],
+  'ioniq-5-n': [.71,.191,.448,.287],
+  'rs-etron-gt': [.64,.168,.642,.366]
+};
+
 export function buildRoadCar(id) {
   const p = profiles[id];
   if (!p) throw new RangeError('Unknown road car: ' + id);
@@ -54,6 +65,7 @@ export function buildRoadCar(id) {
   const glass = material(0x0d1926,.24,.11,0,1), black = material(0x121820,.24,.49);
   const tire = material(0x181b20,.03,.86), alloy = material(truck?0x87929b:0x89939e,.78,.24);
   const led = material(0xe6faff,.15,.24,0xc5edff), red = material(0xcf1826,.18,.25,0xab0810);
+  const lampHousing = material(0x18232d,.40,.22);
   red.emissive.setHex(0xf32c20);
   red.emissiveIntensity = 2.55;
   red.toneMapped = false;
@@ -84,8 +96,8 @@ export function buildRoadCar(id) {
       float grainPhase = (vPanel.y + vPanel.z * .016 + vPanel.x * .009) * 880.;
       float grain = sin(grainPhase + 1.8 * sin(grainPhase * .37));
       float grainVisibility = 1. - smoothstep(.5, 3., fwidth(grainPhase));
-      float rolling = .012 * sin(45. * vPanel.y + .8 * vPanel.z);
-      diffuseColor.rgb *= 1. + rolling + .15 * grain * grainVisibility;
+      float rolling = .005 * sin(45. * vPanel.y + .8 * vPanel.z);
+      diffuseColor.rgb *= 1. + rolling + .042 * grain * grainVisibility;
     `);
     surfaceFinish(tire, `
       vec2 treadPoint = vec2(abs(vPanel.z) - ${p.ax}, vPanel.y - ${p.r});
@@ -244,6 +256,7 @@ export function buildRoadCar(id) {
     indices.push(a,b,b+1,a,b+1,a+1);
   }
   body.setAttribute('position',new T.Float32BufferAttribute(vertices,3)); body.setIndex(indices);
+  let frontNormals;
   if(truck) {
     // Roll the outer folds on a narrow strip, leaving the broad steel sheets flat.
     const folds = new Set([2,3,n-3,n-4]);
@@ -251,7 +264,11 @@ export function buildRoadCar(id) {
     for(let j=0;j<n-1;j++) smoothPanel(paint,rings.map(row=>[lip(row,j,j+1),lip(row,j+1,j)]));
     for(const j of folds) smoothPanel(paint,rings.map(row=>[lip(row,j,j-1),blend(row[j],blend(row[j-1],row[j+1],.5),.05),lip(row,j,j+1)]));
     body.dispose();
-  } else { body.computeVertexNormals(); collect(paint,body); }
+  } else {
+    body.computeVertexNormals();
+    frontNormals=body.getAttribute('normal').array.slice(-n*3);
+    collect(paint,body);
+  }
   // A turned-in metal flange and the dark wheelhouse close the opening behind each tire.
   for (const side of [-1,1]) {
     const idx=side<0?0:n-1;
@@ -276,11 +293,25 @@ export function buildRoadCar(id) {
   function fascia(ringIndex,direction) {
     const ring=rings[ringIndex], row=crest[ringIndex];
     const width=row.at(-1)[0];
+    const nose=direction>0;
+    const edge=ring.slice(0,3);
     function point(u,v,lift) {
       const [,top,z]=crossPoint(row,u);
       // The low edge tucks under; the narrow bevel catches the key light.
       const section=truck ? (v<=.78 ? T.MathUtils.lerp(-.12,.048,v/.78) : T.MathUtils.lerp(.048,0,(v-.78)/.22))
         : -(hatch?.121:.106)*(1-v)**3 + p.bumperRound*Math.sin(Math.PI*v);
+      if(nose) {
+        const height=truck ? v : v + .10*Math.sin(Math.PI*v);
+        const face=[u*width*(1-(1-v)*(truck?.035:.044)),T.MathUtils.lerp(.251,top,height),z+section];
+        const corner=truck ? T.MathUtils.smoothstep(Math.abs(u),.84,1) : Math.pow(Math.abs(u),5);
+        const flank=v<=.49 ? blend(edge[0],edge[1],v/.49) : blend(edge[1],edge[2],(v-.49)/.51);
+        // Use the end of the side shell as the outer edge of the fascia.
+        const border=[u*width+Math.sign(u)*(Math.abs(flank[0])-width),
+          flank[1]+top-edge[2][1],flank[2]+z-edge[2][2]];
+        const rolled=blend(face,border,corner);
+        rolled[2]+=lift;
+        return rolled;
+      }
       return [u*width*(.94+.06*v),T.MathUtils.lerp(.27,top,v),z+direction*(section+lift)];
     }
     function band(m,profile,lift=.010) {
@@ -288,18 +319,25 @@ export function buildRoadCar(id) {
         const [from,lowerStart,upperStart]=profile[j-1];
         const [to,lowerEnd,upperEnd]=profile[j];
         const cuts=[from,...knots.filter(x=>x>from&&x<to),to];
+        if(nose) {
+          const steps=Math.ceil((to-from)/.045);
+          for(let i=1;i<steps;i++) cuts.push(T.MathUtils.lerp(from,to,i/steps));
+          cuts.sort((a,b)=>a-b);
+        }
+        const slice=u=>{
+          const q=(u-from)/(to-from);
+          const bottom=T.MathUtils.lerp(lowerStart,lowerEnd,q);
+          const top=T.MathUtils.lerp(upperStart,upperEnd,q);
+          if(nose && !truck) return [bottom,(bottom+top)/2,top];
+          return [bottom,T.MathUtils.clamp(.78,bottom,top),top];
+        };
         for(let i=1;i<cuts.length;i++) {
           const lo=cuts[i-1], hi=cuts[i];
-          const slice=(u,part)=>{
-            const q=(u-from)/(to-from);
-            const bottom=T.MathUtils.lerp(lowerStart,lowerEnd,q);
-            const top=T.MathUtils.lerp(upperStart,upperEnd,q);
-            const split=T.MathUtils.clamp(.78,bottom,top);
-            return [bottom,split,top][part];
-          };
+          if(lo===hi) continue;
+          const near=slice(lo), far=slice(hi);
           for(let layer=0;layer<2;layer++) {
-            const a=point(lo,slice(lo,layer),lift), b=point(hi,slice(hi,layer),lift);
-            const c=point(hi,slice(hi,layer+1),lift), d=point(lo,slice(lo,layer+1),lift);
+            const a=point(lo,near[layer],lift), b=point(hi,far[layer],lift);
+            const c=point(hi,far[layer+1],lift), d=point(lo,near[layer+1],lift);
             if(a[1]===d[1]&&b[1]===c[1]) continue;
             if(direction>0) quad(m,a,b,c,d);
             else quad(m,b,a,d,c);
@@ -310,15 +348,90 @@ export function buildRoadCar(id) {
     function stripe(m,from,to,low,high,lift) {
       band(m,[[from,low,high],[to,low,high]],lift);
     }
-    if(truck) stripe(paint,-1,1,0,1,0);
+    function noseShell() {
+      const [span,lower,upper,tip]=frontIntakes[id];
+      const across=[...new Set([...knots,-span,span,...Array.from({length:41},(_,i)=>i/20-1)])].sort((a,b)=>a-b);
+      const bounds=u=>{
+        const shoulder=T.MathUtils.smoothstep(Math.abs(u)/span,truck?.72:.58,1);
+        return [T.MathUtils.lerp(lower,tip-.018,shoulder),T.MathUtils.lerp(upper,tip+.018,shoulder)];
+      };
+      const surfaceNormal=new T.Vector3(), shellNormal=new T.Vector3(), nextNormal=new T.Vector3();
+      const sampleNormal=index=>{
+        const base=Math.floor(index);
+        shellNormal.fromArray(frontNormals,base*3)
+          .lerp(nextNormal.fromArray(frontNormals,Math.min(base+1,n-1)*3),index-base)
+          .normalize();
+      };
+      const panel=(mat,columns,low,high,steps)=>{
+        const level=(u,i)=>T.MathUtils.lerp(high(u),low(u),i/steps);
+        const rows=Array.from({length:steps+1},(_,i)=>columns.map(u=>point(u,level(u,i),0)));
+        const alignNormals=frontNormals && (normals=>{
+          for(let i=0;i<=steps;i++) for(let j=0;j<columns.length;j++) {
+            const u=columns[j], v=level(u,i), side=Math.abs(u);
+            const hoodWeight=T.MathUtils.smoothstep(v,.81,1);
+            const flankWeight=T.MathUtils.smoothstep(side,.88,1);
+            if(hoodWeight===0 && flankWeight===0) continue;
+            const index=i*columns.length+j;
+            surfaceNormal.fromBufferAttribute(normals,index);
+            if(flankWeight>0) {
+              const shoulder=v<=.49 ? v/.49 : 1+(v-.49)/.51;
+              sampleNormal(u<0 ? shoulder : n-1-shoulder);
+              surfaceNormal.lerp(shellNormal,flankWeight);
+            }
+            if(hoodWeight>0) {
+              let k=1;
+              while(k<knots.length-1 && knots[k]<u) k++;
+              sampleNormal(k+1+(u-knots[k-1])/(knots[k]-knots[k-1]));
+              surfaceNormal.lerp(shellNormal,hoodWeight);
+            }
+            surfaceNormal.normalize();
+            normals.setXYZ(index,surfaceNormal.x,surfaceNormal.y,surfaceNormal.z);
+          }
+        });
+        smoothPanel(mat,rows,alignNormals);
+      };
+      const low=u=>bounds(u)[0], high=u=>bounds(u)[1];
+      panel(paint,across,()=>0,low,4);
+      panel(paint,across,high,()=>1,11);
+      panel(paint,across.filter(u=>u<=-span),low,high,6);
+      panel(paint,across.filter(u=>u>=span),low,high,6);
+
+      // The opening has a beveled return and a floor behind the painted skin.
+      const mouth=across.filter(u=>Math.abs(u)<=span);
+      const inset=(u,v)=>{
+        const pt=point(u,v,0);
+        pt[0]*=.97;
+        pt[2]-=.061;
+        return pt;
+      };
+      const rim=(u,t,depth=false)=>{
+        const [a,b]=bounds(u);
+        const v=T.MathUtils.lerp(a,b,t);
+        return depth ? inset(u,v) : point(u,v,0);
+      };
+      for(let i=1;i<mouth.length;i++){
+        const a=mouth[i-1],b=mouth[i];
+        quad(black,rim(a,0),rim(b,0),rim(b,.12,true),rim(a,.12,true));
+        quad(black,rim(a,.88,true),rim(b,.88,true),rim(b,1),rim(a,1));
+      }
+      for(const u of [-span,span]) quad(black,rim(u,0),rim(u,.12,true),rim(u,.88,true),rim(u,1));
+      smoothPanel(black,[mouth.map(u=>rim(u,.88,true)),mouth.map(u=>rim(u,.12,true))]);
+      for(const t of [gt?.30:.42,gt?.55:.69]){
+        const ribs=mouth.map(u=>[rim(u,t,true),rim(u,t+.045,true)].map(pt=>[pt[0],pt[1],pt[2]+.004]));
+        smoothPanel(rotor,ribs);
+      }
+    }
+    if(nose) noseShell();
+    else if(truck) stripe(paint,-1,1,0,1,0);
     else {
       const across=[...new Set([...knots,...Array.from({length:33},(_,i)=>i/16-1)])].sort((a,b)=>a-b);
       const rows=Array.from({length:13},(_,i)=>across.map(u=>point(u,i/12,0)));
-      smoothPanel(paint,direction>0?rows.reverse():rows);
+      smoothPanel(paint,rows);
     }
     for(const side of [-1,1]) {
       const [lower,mid,shoulder]=side<0?ring:ring.slice().reverse();
       if(!truck) {
+        if(nose) continue;
         const middle = (mid[1]-lower[1]) / (shoulder[1]-lower[1]);
         const levels = [0,middle*.5,middle,(middle+1)*.5,.88,1];
         const rows = levels.map(v=>{
@@ -331,13 +444,13 @@ export function buildRoadCar(id) {
           });
         });
         smoothPanel(paint,rows);
-      } else {
+      } else if(!nose) {
         const bottom=point(side,0,0), bevel=point(side,.78,0);
         quad(paint,lower,mid,bevel,bottom);
         triangle(paint,mid,shoulder,bevel);
       }
     }
-    const lipUs=[...new Set([-1,...knots,1])].sort((a,b)=>a-b);
+    const lipUs=nose ? [...new Set([...knots,...Array.from({length:41},(_,i)=>i/20-1)])].sort((a,b)=>a-b) : knots;
     for(let j=1;j<lipUs.length;j++){
       const a=point(lipUs[j-1],0,.003), b=point(lipUs[j],0,.003);
       const edge=pt=>[pt[0]*(truck?1.009:1.003),pt[1]-.038,
@@ -358,26 +471,6 @@ export function buildRoadCar(id) {
     rear.stripe(black,center-.074,center+.074,outletHeight-.039,outletHeight+.039,.022);
   }
   group.userData.boostOutlet = rear.point(outlet,outletHeight,.027);
-  function bonnetLens(end,innerOffset) {
-    const rows = sectionZ.map((z,i)=>({ z:z/half, rim:crest[i] })).filter(({z})=>z>=end);
-    for(const side of [-1,1]) {
-      const at=(row,u,lift)=>{
-        const p=crossPoint(row.rim,side*u);
-        p[1]+=lift;
-        return p;
-      };
-      for(let i=1;i<rows.length;i++) {
-        const a=rows[i-1], b=rows[i];
-        const taper=row=>T.MathUtils.smoothstep(row.z,end,1);
-        const inner=row=>.981-(innerOffset+.095)*taper(row);
-        const outer=row=>.992-.030*taper(row);
-        quad(black,at(a,inner(a),.012),at(a,outer(a),.012),at(b,outer(b),.012),at(b,inner(b),.012));
-        const beamIn=row=>T.MathUtils.lerp(inner(row),outer(row),.27);
-        const beamOut=row=>T.MathUtils.lerp(inner(row),outer(row),.59);
-        quad(led,at(a,beamIn(a),.021),at(a,beamOut(a),.021),at(b,beamOut(b),.021),at(b,beamIn(b),.021));
-      }
-    }
-  }
   function cabinSection([u,rise,roofW]) {
     const z=u*half, base=p.h+.021-.137*Math.max(0,u);
     const height=rise*(truck?.88:hatch?.96:xModel||yModel?.94:.85);
@@ -410,14 +503,17 @@ export function buildRoadCar(id) {
     }
   }
   function blend(a,b,t){return a.map((v,k)=>T.MathUtils.lerp(v,b[k],t));}
-  function smoothPanel(mat, rows){
+  function smoothPanel(mat, rows, alignNormals){
     const geo=new T.BufferGeometry(), indices=[],count=rows[0].length;
     for(let i=1;i<rows.length;i++) for(let j=1;j<count;j++){
       const a=(i-1)*count+j-1,b=i*count+j-1;
       indices.push(a,b,b+1,a,b+1,a+1);
     }
     geo.setAttribute('position',new T.Float32BufferAttribute(rows.flat(2),3));
-    geo.setIndex(indices);geo.computeVertexNormals();collect(mat,geo);
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    if(alignNormals) alignNormals(geo.getAttribute('normal'));
+    collect(mat,geo);
   }
   const glassBow = (t,rise)=>truck ? 0
     : Math.sin(Math.PI*t)*(xModel||yModel?.044:.032)*Math.min(1,rise/.30);
@@ -649,32 +745,15 @@ export function buildRoadCar(id) {
       wheel = null;
     }
   }
-  // Hood reveals run along the fender break, turning inward as the bumper rolls away.
-  if(!truck){
-    for(const side of [-1,1]){
-      let last;
-      for(let i=0;i<sectionZ.length;i++){
-        const u=sectionZ[i]/half;
-        if(u<p.roof.at(-1)[0] || u>.97) continue;
-        const k=side*(.77-.20*T.MathUtils.smoothstep(u,.55,1));
-        const pt=crossPoint(crest[i],k);pt[1]+=.004;
-        if(last) rod(black,last,pt,.005,4);
-        last=pt;
-      }
-    }
-  }
   function pair(face,m,profile,lift) {
     face.band(m,profile,lift);
     face.band(m,profile.slice().reverse().map(([u,low,high])=>[-u,low,high]),lift);
   }
 
-  front.band(black,[[-.93,.055,.14],[-.71,.065,.30],[0,.072,.36],[.71,.065,.30],[.93,.055,.14]],.032);
   rear.band(black,[[-.88,.14,.29],[-.62,.08,.31],[.62,.08,.31],[.88,.14,.29]]);
   if(truck) {
-    front.stripe(black,-.98,.98,.75,.885);
+    front.stripe(lampHousing,-.98,.98,.75,.885);
     front.stripe(led,-.972,.972,.807,.862,.021);
-    front.band(black,[[-.995,.035,.32],[-.76,.028,.45],[.76,.028,.45],[.995,.035,.32]],.017);
-    front.stripe(rotor,-.72,.72,.19,.22,.027);
     rear.stripe(black,-.96,.96,.78,.88);
     rear.stripe(red,-.945,.945,.811,.856,.021);
     rear.band(black,[[-.98,.025,.37],[-.70,.025,.39],[.70,.025,.39],[.98,.025,.37]],.019);
@@ -698,13 +777,12 @@ export function buildRoadCar(id) {
     }
   } else if(hatch) {
     for(const [face,m] of [[front,led],[rear,red]]) {
-      face.band(black,[[-.98,.75,.899],[-.78,.68,.899],[.78,.68,.899],[.98,.75,.899]]);
+      face.band(face===front?lampHousing:black,[[-.98,.75,.899],[-.78,.68,.899],[.78,.68,.899],[.98,.75,.899]]);
       for(let i=0;i<6;i++) {
         const u=.51+i*.069;
         for(const v of [.735,.812]) pair(face,m,[[u,v,v+.048],[u+.046,v,v+.048]],.024);
       }
     }
-    front.band(black,[[-.63,.30,.36],[-.48,.29,.51],[.48,.29,.51],[.63,.30,.36]],.017);
     front.stripe(trim,-.91,.91,.045,.105,.022);
     rear.stripe(trim,-.74,.74,.105,.146,.021);
     const wing = new T.Shape();
@@ -720,13 +798,9 @@ export function buildRoadCar(id) {
       bevelSize:.009,bevelThickness:.009,curveSegments:8})
       .rotateX(Math.PI/2).translate(0,p.h+.565,-half*.84));
   } else if(gt) {
-    front.band(black,[[-.60,.24,.56],[-.46,.19,.70],[.46,.19,.70],[.60,.24,.56]],.022);
-    front.stripe(paint,-.50,.50,.334,.362,.034);
-    front.stripe(alloy,-.45,.45,.46,.485,.035);
     pair(front,black,[[.685,.18,.42],[.912,.25,.53],[.98,.27,.47]],.017);
-    pair(front,black,[[.53,.73,.81],[.74,.72,.88],[.974,.76,1]],.015);
-    pair(front,led,[[.55,.755,.782],[.76,.759,.798],[.946,.945,.99]],.029);
-    bonnetLens(.89,.104);
+    pair(front,lampHousing,[[.47,.71,.79],[.70,.71,.88],[.98,.79,.985]],.015);
+    pair(front,led,[[.49,.735,.767],[.69,.771,.814],[.949,.914,.948]],.026);
     for(let i=0;i<4;i++) {
       const u=.74+i*.044, v=.76+i*.015;
       pair(front,led,[[u,v,v+.067],[u+.018,v+.004,v+.071]],.031);
@@ -736,37 +810,30 @@ export function buildRoadCar(id) {
     pair(rear,red,[[.60,.676,.78],[.809,.674,.786],[.949,.75,.82]],.030);
     for(let i=-2;i<=2;i++) rear.stripe(alloy,i*.17-.014,i*.17+.014,.14,.27,.031);
   } else if(yModel) {
-    front.stripe(black,-.965,.965,.77,.882);
+    front.stripe(lampHousing,-.965,.965,.77,.882);
     front.stripe(led,-.955,.955,.826,.865,.023);
-    pair(front,black,[[.655,.48,.615],[.914,.52,.695],[.969,.54,.683]]);
+    pair(front,lampHousing,[[.655,.48,.615],[.914,.52,.695],[.969,.54,.683]]);
     pair(front,led,[[.745,.546,.595],[.907,.589,.641],[.945,.613,.649]],.026);
     rear.stripe(black,-.98,.98,.766,.913);
     rear.stripe(red,-.952,.952,.812,.859,.021);
     pair(rear,red,[[.645,.766,.815],[.938,.750,.827]],.025);
   } else {
     // Each sedan and the X use their own contour inside a dark lens housing.
-    const lens=model3 ? [[.49,.69,.74],[.72,.74,.851],[.974,.806,1]]
-      : modelS ? [[.433,.765,.803],[.62,.745,.831],[.82,.779,.881],[.973,.863,.989]]
-        : [[.48,.72,.81],[.76,.702,.88],[.974,.746,1]];
-    const beam=model3 ? [[.52,.717,.738],[.75,.791,.828],[.946,.955,.995]]
-      : modelS ? [[.451,.772,.790],[.62,.763,.786],[.81,.806,.828],[.953,.921,.950]]
-        : [[.505,.754,.792],[.77,.756,.806],[.953,.947,.985]];
-    pair(front,black,lens,.018);
-    pair(front,led,beam,.030);
-    if(!modelS) bonnetLens(model3?.86:.90,model3?.126:.093);
+    const lens=model3 ? [[.46,.675,.743],[.69,.694,.854],[.87,.773,.967],[.98,.874,.992]]
+      : modelS ? [[.435,.742,.800],[.62,.722,.842],[.83,.755,.910],[.978,.848,.983]]
+        : [[.436,.694,.788],[.711,.682,.867],[.875,.735,.952],[.983,.853,.983]];
+    const beam=model3 ? [[.49,.702,.734],[.69,.758,.811],[.87,.884,.936],[.949,.946,.971]]
+      : modelS ? [[.456,.764,.794],[.62,.777,.815],[.83,.830,.873],[.96,.921,.954]]
+        : [[.468,.737,.776],[.711,.758,.805],[.875,.850,.899],[.965,.920,.953]];
+    pair(front,lampHousing,lens,.015);
+    pair(front,led,beam,.026);
     if(modelS) {
-      pair(front,led,[[.547,.802,.812],[.704,.824,.836],[.803,.853,.862]],.030);
-      front.band(black,[[-.43,.731,.763],[-.27,.716,.744],[0,.707,.734],
-        [.27,.716,.744],[.43,.731,.763]],.017);
-      front.band(black,[[-.75,.125,.156],[-.60,.119,.266],[0,.109,.283],
-        [.60,.119,.266],[.75,.125,.156]],.047);
-      front.stripe(rotor,-.58,.58,.149,.162,.053);
+      pair(front,led,[[.618,.745,.758],[.761,.767,.781],[.866,.805,.819]],.026);
     }
     if(xModel) {
       pair(front,led,[[.765,.723,.752],[.932,.724,.754],[.955,.755,.812]],.028);
-      front.band(paint,[[-.64,.52,.65],[-.47,.66,.721],[.47,.66,.721],[.64,.52,.65]],.013);
     }
-    pair(front,black,[[.68,.185,.24],[.79,.24,.416],[.932,.30,.475],[.962,.33,.44]]);
+    pair(front,black,[[.76,.178,.20],[.84,.186,.32],[.93,.218,.348],[.968,.246,.317]],.014);
     pair(rear,black,[[.414,.634,.77],[.718,.68,.84],[.977,.75,.918]],.014);
     const tail=model3 ? [[.470,.672,.731],[.754,.697,.749],[.964,.799,.875]]
       : modelS ? [[.429,.675,.720],[.62,.69,.758],[.82,.723,.782],[.958,.76,.853]]
