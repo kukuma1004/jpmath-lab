@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#192926" />
+    <meta name="description" content="가상의 언덕 캠퍼스를 탐험하며 점등, 운반, 이동 루프 임무를 수행하는 3D 게임." />
+    <link rel='icon' href='data:,' />
+    <title>옥상 신호 · Rooftop Signal</title>
+    <script type="module" crossorigin src="./assets/index-C-c_j7QH.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-CkZZ2QLC.css">
+  </head>
+  <body>
+    <main id="game" aria-label="옥상 신호">
+      <div id="viewport" aria-hidden="true"></div>
+
+      <section id="screen-title" aria-labelledby="game-title">
+        <div class="title-content">
+          <div class="title-wordmark" lang="en"><span class="brand-mark" aria-hidden="true"></span> ROOFTOP SIGNAL</div>
+          <h1 id="game-title"><span>옥상</span> <span>신호</span></h1>
+          <p class="title-description">언덕 캠퍼스에서 장치를 켜고, 물건을 옮기고, 이동 루프를 연결하세요.</p>
+          <div class="mission-options">
+            <label>임무<select id="mission-select"><option value="">무작위</option></select></label>
+            <label>난이도<select id="difficulty-select"><option value="normal">보통</option><option value="challenge">도전</option></select></label>
+          </div>
+          <button class="primary-button" id="start" type="button">임무 받기 <span aria-hidden="true">↗</span></button>
+          <p class="weather-note"><span aria-hidden="true"></span> 낮 · 밤 · 흐림 · 안개가 임무마다 바뀝니다.</p>
+        </div>
+        <div class="title-controls" aria-label="키보드 조작">
+          <span><kbd>W A S D</kbd> 이동</span>
+          <span><kbd>E</kbd> 작동</span>
+          <span><kbd>F</kbd> 조준</span>
+          <span><kbd>SPACE</kbd> 빛 보내기</span>
+        </div>
+      </section>
+
+      <section id="screen-brief" aria-labelledby="brief-title" hidden>
+        <div class="brief-panel">
+          <p class="result-kicker" id="brief-meta"></p>
+          <h2 id="brief-title"></h2>
+          <p id="brief-objective"></p>
+          <ol class="brief-route">
+            <li>정문에서 오르막을 올라 운동장 단말 확인</li>
+            <li id="brief-step"></li>
+            <li>임무를 마치고 정문에서 귀환</li>
+          </ol>
+          <p class="brief-keys">단말·물건·계단·이동 루프에서 <kbd>E</kbd> 또는 <b>작동</b></p>
+          <button class="primary-button" id="depart" type="button">정문에서 출발 <span aria-hidden="true">↗</span></button>
+          <button class="secondary-button" id="brief-back" type="button">처음으로</button>
+        </div>
+      </section>
+
+      <section id="hud" aria-label="임무 정보와 조작" hidden>
+        <div id="aim-overlay" aria-hidden="true">
+          <div class="aim-corner aim-corner-tl"></div>
+          <div class="aim-corner aim-corner-tr"></div>
+          <div class="aim-corner aim-corner-bl"></div>
+          <div class="aim-corner aim-corner-br"></div>
+          <p id="aim-feedback"></p>
+        </div>
+        <button id="zoom" class="hud-button" type="button" aria-pressed="false" hidden>확대 <kbd>R</kbd></button>
+        <div id="loop-flash" aria-hidden="true"></div>
+        <div id="waypoint-layer" aria-hidden="true"></div>
+        <div id="target-layer"></div>
+
+        <section class="mission-panel" aria-label="현재 임무">
+          <div class="mission-meta">
+            <span id="floor-label">입구</span>
+            <span id="weather-label">낮</span>
+          </div>
+          <h2 id="mission-title"></h2>
+          <p id="mission-task"></p>
+          <div class="mission-progress"><span id="progress-caption">목표 진행</span><span id="progress-label"></span></div>
+          <p class="mission-cargo" id="mission-cargo" hidden></p>
+        </section>
+
+        <aside class="navigation-panel" aria-label="지도와 게임 설정">
+          <div class="hud-menu">
+            <button class="hud-button" id="sound" type="button" aria-label="소리 켜기 또는 끄기" aria-pressed="false" hidden>소리</button>
+            <button class="hud-button" id="quit" type="button">나가기</button>
+          </div>
+          <div class="map-panel">
+            <span class="map-label"><span aria-hidden="true"></span> 현재 층</span>
+            <canvas id="minimap" width="184" height="108" aria-label="현재 층 지도"></canvas>
+          </div>
+        </aside>
+
+        <div class="detection-panel" aria-label="드론 감지 상태">
+          <div class="detection-meta"><span><i aria-hidden="true"></i> 감지</span><span id="detect-label">0%</span></div>
+          <div class="meter-track" aria-hidden="true"><div id="detect-fill" class="meter-fill"></div></div>
+          <p id="status-text"></p>
+        </div>
+        <p id="prompt" hidden></p>
+        <p id="mission-toast" role="status" hidden></p>
+
+        <div class="game-keys" aria-label="키보드 조작">
+          <span><kbd>W A S D</kbd> 이동</span>
+          <span><kbd>E</kbd> 작동</span>
+          <span><kbd>F</kbd> 조준</span>
+          <span><kbd>SPACE</kbd> 빛 보내기</span>
+        </div>
+        <div id="touch" aria-label="터치 조작" hidden>
+          <div id="move-pad" aria-label="이동 패드">
+            <span class="pad-indicator" aria-hidden="true">⌃</span>
+            <span class="pad-indicator" aria-hidden="true">›</span>
+            <span class="pad-indicator" aria-hidden="true">⌄</span>
+            <span class="pad-indicator" aria-hidden="true">‹</span>
+            <div id="move-knob" aria-hidden="true"></div>
+          </div>
+          <div class="touch-actions">
+            <button class="touch-button" id="action" type="button">작동</button>
+            <button class="touch-button" id="aim" type="button" aria-pressed="false">조준</button>
+            <button class="touch-button touch-button-primary" id="pulse" type="button">빛 보내기 <span id="pulse-fill" aria-hidden="true"></span></button>
+          </div>
+        </div>
+      </section>
+
+      <section id="screen-end" aria-labelledby="result-heading" hidden>
+        <div class="result-panel">
+          <p id="result-kicker" class="result-kicker"></p>
+          <h2 id="result-heading"></h2>
+          <p id="result-copy"></p>
+          <button class="primary-button" id="retry" type="button">새 임무 <span aria-hidden="true">↗</span></button>
+          <button class="secondary-button" id="home" type="button">처음으로</button>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
+

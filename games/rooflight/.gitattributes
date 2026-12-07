@@ -1,0 +1,3 @@
+# Preserve the verified Vite build byte for byte, including bundled shader literals.
+/index.html -text -whitespace
+/assets/* -text -whitespace
