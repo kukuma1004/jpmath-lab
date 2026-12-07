@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./style.css?v=38">
-  <script type="module" src="./game.js?v=38"></script>
+  <script type="module" src="./game.js?v=39"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -227,14 +227,14 @@
       <div class="ranking-heading">
         <div>
           <h2 id="official-title">공식 랭킹전</h2>
-          <p id="official-rules">선셋 피어 · Model 3 · 2랩 · 주행 보정 끔</p>
+          <p id="official-rules"></p>
           <p id="official-week"></p>
         </div>
         <form method="dialog"><button type="submit" aria-label="공식 랭킹 닫기" autofocus>×</button></form>
       </div>
       <div class="official-board-heading">
         <p id="official-best" class="ranking-best">내 최고 기록 —</p>
-        <button type="button" id="official-practice" class="secondary-button" aria-label="이번 주 코스 1랩 연습" title="Model 3으로 이번 주 코스 1랩 연습">1랩 연습</button>
+        <button type="button" id="official-practice" class="secondary-button" aria-label="이번 주 코스 1랩 연습">1랩 연습</button>
         <button type="button" id="official-refresh" aria-label="공식 순위표 새로고침">↻</button>
       </div>
       <div class="ranking-list" role="region" aria-label="공식 상위 100명" tabindex="0">
@@ -251,7 +251,7 @@
           <input id="official-nickname" maxlength="12" required autocomplete="nickname" placeholder="닉네임 입력" aria-describedby="official-consent">
           <button type="submit">타임어택 시작 ↗</button>
         </div>
-        <p id="official-consent">완주 기록은 자동 등록돼요. 매주 수요일 0시(한국 시간)에 순위표와 개인 최고 기록이 초기화돼요.</p>
+        <p id="official-consent">완주 기록은 자동 등록돼요. 매주 수요일 0시(한국 시간)에 새 순위표가 열려요. 이번 순위표에는 Model S 기록이 등록됩니다.</p>
       </form>
     </dialog>
 

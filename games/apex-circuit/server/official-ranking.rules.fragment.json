@@ -1,5 +1,5 @@
 {
-  "apexCircuitRankedWeeklyV2": {
+  "apexCircuitRankedWeeklyV3": {
     "weeks": {
       "$week": {
         "board": {
@@ -13,7 +13,7 @@
               ".validate": "newData.isString() && newData.val().matches(/^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 _.-]{1,12}$/) && newData.val().matches(/^[^ ](.*[^ ])?$/)"
             },
             "model": {
-              ".validate": "newData.val() == 'model-3'"
+              ".validate": "newData.val() == 'model-s'"
             },
             "lap1": {
               ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 850 && newData.val() <= 8640000"

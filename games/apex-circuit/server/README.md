@@ -12,6 +12,6 @@ Firebase 앱 이름은 `apex-circuit-v1`입니다. 기록은 익명 UID 소유�
 
 `ranking.rules.fragment.json`은 부분 규칙입니다. 운영 규칙 최신본에 `apexCircuitV1`을 병합한 뒤 기존 분기와 게시 후 readback을 비교합니다. 조회 상한과 조건부 쓰기는 Firebase 문서를 참고했습니다. [조회 조건](https://firebase.google.com/docs/database/security/rules-conditions), [조건부 쓰기](https://firebase.google.com/docs/database/rest/save-data#section-conditional-requests)
 
-주간 공식전은 `apexCircuitRankedWeeklyV2/weeks/{week}/board/{anonymousUid}`를 사용합니다. 2026년 12월 2일을 시작으로 매주 수요일 00:00(한국 시간)에 일반 코스 일곱 개를 차고 목록 순서대로 순환합니다. Model 3으로 중앙 복귀 보정과 코너 자동 감속을 끄고 2랩을 달립니다. 주차가 바뀌면 새 순위표와 개인 최고 기록이 열리고, 지난 주에 시작한 주행이나 제출 대기 기록은 마감됩니다.
+Model S 주간 공식전은 `apexCircuitRankedWeeklyV3/weeks/{week}/board/{anonymousUid}`에 기록합니다. 기존 Model 3 기록은 이전 경로인 `apexCircuitRankedWeeklyV2`에 보존합니다. 2026년 12월 2일을 시작으로 매주 수요일 00:00(한국 시간)에 일반 코스 일곱 개를 차고 목록 순서대로 순환합니다. Model S로 중앙 복귀 보정과 코너 자동 감속을 끄고 2랩을 달립니다. 주차가 바뀌면 새 순위표와 개인 최고 기록이 열리고, 지난 주에 시작한 주행이나 제출 대기 기록은 마감됩니다.
 
 `official-ranking.rules.fragment.json`의 주차 기준 시각과 간격은 `official-event.js`와 일치해야 합니다. 서버 규칙은 서버 시각으로 현재 주차의 공개 조회와 제출만 허용하고, 익명 UID 소유권과 최고 기록 갱신, 고정 차량 및 구간 합계를 검사합니다.

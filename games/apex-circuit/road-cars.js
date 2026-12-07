@@ -3,8 +3,8 @@ import * as T from './vendor/three.module.min.js';
 
 const profiles = {
   'model-s': { color: 0xe4e7ec, w: 1.08, l: 4.72, h: .86, r: .39, ax: 1.46,
-    roof: [[-.92,.015,.72],[-.72,.12,.83],[-.36,.46,.81],[-.11,.55,.79],[.13,.49,.75],[.44,.04,.84]],
-    noseSweep: .25, tailSweep: .17, bumperRound: .068, roofCrown: .066, wheel: 10 },
+    roof: [[-.93,.021,.72],[-.74,.115,.82],[-.41,.407,.813],[-.15,.54,.79],[.12,.505,.75],[.425,.041,.845]],
+    noseSweep: .274, tailSweep: .188, bumperRound: .079, roofCrown: .066, wheel: 10 },
   'model-3': { color: 0xbc222c, w: 1.01, l: 4.40, h: .86, r: .378, ax: 1.36,
     roof: [[-.87,.025,.72],[-.69,.15,.80],[-.38,.50,.80],[-.09,.61,.76],[.15,.55,.75],[.49,.04,.85]],
     noseSweep: .30, tailSweep: .202, bumperRound: .070, roofCrown: .071, wheel: 5 },
@@ -215,7 +215,7 @@ export function buildRoadCar(id) {
   const rings = sectionZ.map(z=>{
     const u=z/half, end=Math.abs(u);
     const rounding = Math.pow(Math.max(0,(end-.69)/.31),2);
-    const waist=truck?0:(hatch?.018:.036)*Math.exp(-Math.pow(u/.44,2));
+    const waist=truck?0:(hatch?.018:modelS?.051:.036)*Math.exp(-Math.pow(u/.44,2));
     const width=w*(1-waist-(truck?.065:hatch?.125:.16)*rounding);
     const dz=Math.min(Math.abs(z-p.ax),Math.abs(z+p.ax));
     const floor=truck?.30:gt?.19:.22;
@@ -223,7 +223,7 @@ export function buildRoadCar(id) {
     const lower=truck ? (dz<=arch ? archHeight : floor)
       : T.MathUtils.lerp(archHeight,floor,T.MathUtils.smoothstep(dz,arch,arch+archBlendLength));
     const top=p.h+(truck ? -.115*u : -.145*Math.max(0,u))-(truck?.046:.105)*Math.pow(end,5);
-    const fender = truck ? 0 : (gt?.113:.093)*Math.exp(-Math.pow(dz/.52,2));
+    const fender = truck ? 0 : (gt?.113:modelS?(z<0?.115:.086):.093)*Math.exp(-Math.pow(dz/(modelS?.61:.52),2));
     const shoulder=Math.max(lower+.026,top-.07+fender);
     const archBlend=1-T.MathUtils.smoothstep(dz,arch,arch+.10);
     const skirtWidth=T.MathUtils.lerp(truck?.95:hatch?.925:gt?.921:.938,.995,archBlend);
@@ -746,14 +746,22 @@ export function buildRoadCar(id) {
   } else {
     // Each sedan and the X use their own contour inside a dark lens housing.
     const lens=model3 ? [[.49,.69,.74],[.72,.74,.851],[.974,.806,1]]
-      : modelS ? [[.42,.755,.827],[.74,.745,.861],[.974,.807,1]]
+      : modelS ? [[.433,.765,.803],[.62,.745,.831],[.82,.779,.881],[.973,.863,.989]]
         : [[.48,.72,.81],[.76,.702,.88],[.974,.746,1]];
     const beam=model3 ? [[.52,.717,.738],[.75,.791,.828],[.946,.955,.995]]
-      : modelS ? [[.445,.786,.814],[.74,.786,.821],[.948,.947,.99]]
+      : modelS ? [[.451,.772,.790],[.62,.763,.786],[.81,.806,.828],[.953,.921,.950]]
         : [[.505,.754,.792],[.77,.756,.806],[.953,.947,.985]];
     pair(front,black,lens,.018);
     pair(front,led,beam,.030);
-    bonnetLens(model3?.86:.90,model3?.126:.093);
+    if(!modelS) bonnetLens(model3?.86:.90,model3?.126:.093);
+    if(modelS) {
+      pair(front,led,[[.547,.802,.812],[.704,.824,.836],[.803,.853,.862]],.030);
+      front.band(black,[[-.43,.731,.763],[-.27,.716,.744],[0,.707,.734],
+        [.27,.716,.744],[.43,.731,.763]],.017);
+      front.band(black,[[-.75,.125,.156],[-.60,.119,.266],[0,.109,.283],
+        [.60,.119,.266],[.75,.125,.156]],.047);
+      front.stripe(rotor,-.58,.58,.149,.162,.053);
+    }
     if(xModel) {
       pair(front,led,[[.765,.723,.752],[.932,.724,.754],[.955,.755,.812]],.028);
       front.band(paint,[[-.64,.52,.65],[-.47,.66,.721],[.47,.66,.721],[.64,.52,.65]],.013);
@@ -761,12 +769,17 @@ export function buildRoadCar(id) {
     pair(front,black,[[.68,.185,.24],[.79,.24,.416],[.932,.30,.475],[.962,.33,.44]]);
     pair(rear,black,[[.414,.634,.77],[.718,.68,.84],[.977,.75,.918]],.014);
     const tail=model3 ? [[.470,.672,.731],[.754,.697,.749],[.964,.799,.875]]
+      : modelS ? [[.429,.675,.720],[.62,.69,.758],[.82,.723,.782],[.958,.76,.853]]
       : [[.443,.674,.740],[.655,.727,.777],[.974,.79,.862]];
     pair(rear,red,tail,.026);
     if(model3) {
       // Returning the light guide down the outer shoulder gives the lens depth in chase view.
       pair(rear,red,[[.902,.725,.751],[.933,.742,.825],[.962,.771,.859]],.031);
       pair(rear,red,[[.704,.670,.690],[.891,.702,.725],[.942,.751,.772]],.032);
+    } else if (modelS) {
+      rear.band(alloy,[[-.64,.758,.772],[-.42,.739,.752],[0,.731,.743],[.42,.739,.752],[.64,.758,.772]],.023);
+      pair(rear,red,[[.475,.725,.742],[.63,.751,.767],[.83,.778,.798],[.95,.818,.840]],.030);
+      pair(rear,red,[[.846,.728,.746],[.95,.774,.831]],.031);
     } else {
       rear.stripe(alloy,-.62,.62,.725,.75,.026);
       pair(rear,red,[[.523,.674,.719],[.736,.656,.727],[.947,.728,.784]],.027);
@@ -774,18 +787,25 @@ export function buildRoadCar(id) {
   }
   rear.stripe(black,-.18,.18,.45,.603,.012);
   if(!truck) rear.stripe(alloy,-.14,.14,.544,.567,.026);
-  if (modelS || xModel) {
-    // The S liftback has a low deck lip. The X carries its wing higher
-    // above the glass and has a roof joint for each falcon-wing door.
-    const z = -half * (xModel ? .83 : .93);
-    const y = p.h + (xModel ? .34 : .075);
-    box(xModel ? paint : black,0,y,z,w * (xModel ? 1.59 : 1.52),.035,xModel ? .20 : .105);
-    if (xModel) {
-      for (const side of [-1,1]) {
-        rod(black,[side*w*.60,y-.13,z+.02],[side*w*.63,y,z],.027);
-        const roofEdge=canopy.find((_,index)=>roofProfile[index]===p.roof[3])[side<0?1:4];
-        rod(black,roofEdge,[side*w*.20,roofEdge[1]+.039,roofEdge[2]],.012,4);
-      }
+  if (modelS) {
+    // The deck lip follows the rounded tail and tapers down into each shoulder.
+    const lip = Array.from({length:17},(_,i)=>{
+      const u = -.86 + 1.72*i/16;
+      const [x,y,z]=crossPoint(crest[2],u);
+      const taper=1-Math.pow(Math.abs(u)/.86,3);
+      return [[x,y+.004,z+.060],[x,y+.014+.024*taper,z-.016],
+        [x,y+.010+.020*taper,z-.035],[x,y+.002,z-.035]];
+    });
+    smoothPanel(paint,lip);
+  }
+  if (xModel) {
+    const z = -half*.83;
+    const y = p.h+.34;
+    box(paint,0,y,z,w*1.59,.035,.20);
+    for (const side of [-1,1]) {
+      rod(black,[side*w*.60,y-.13,z+.02],[side*w*.63,y,z],.027);
+      const roofEdge=canopy.find((_,index)=>roofProfile[index]===p.roof[3])[side<0?1:4];
+      rod(black,roofEdge,[side*w*.20,roofEdge[1]+.039,roofEdge[2]],.012,4);
     }
   }
   if (hatch) {

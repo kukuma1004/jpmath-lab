@@ -1,4 +1,4 @@
-import { getOfficialRound, officialEvent } from './official-event.js?v=29';
+import { getOfficialRound, officialEvent } from './official-event.js?v=39';
 import { identity, request } from './online-ranking.js?v=19';
 import { formatTime } from './ranking.js?v=27';
 
@@ -59,7 +59,7 @@ async function publish(round, run) {
   throw new Error('공식 기록 등록을 다시 시도해야 해요.');
 }
 
-export function bindOfficialRanking({ read, save, onStart, onPractice, canPublish, courseName }) {
+export function bindOfficialRanking({ read, save, onStart, onPractice, canPublish, courseName, vehicleName }) {
   const byId = id => document.getElementById(id);
   const dialog = byId('official-ranking');
   const table = byId('official-table');
@@ -206,7 +206,7 @@ export function bindOfficialRanking({ read, save, onStart, onPractice, canPublis
 
   function display(round) {
     displayedRound = round;
-    byId('official-rules').textContent = `${courseName(round.course)} · Model 3 · ${officialEvent.laps}랩 · 주행 보정 끔`;
+    byId('official-rules').textContent = `${courseName(round.course)} · ${vehicleName} · ${officialEvent.laps}랩 · 주행 보정 끔`;
     byId('official-week').textContent = `${round.week + 1}주차 · ${weekDate.format(round.start)}–${weekDate.format(round.end - 1)} (한국 시간)`;
     table.tBodies[0].replaceChildren();
     table.hidden = true;
@@ -279,7 +279,8 @@ export function bindOfficialRanking({ read, save, onStart, onPractice, canPublis
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) updateSchedule();
   });
-  byId('official-spec').textContent = `Model 3 · ${officialEvent.laps}랩`;
+  byId('official-spec').textContent = `${vehicleName} · ${officialEvent.laps}랩`;
+  byId('official-practice').title = `${vehicleName}로 이번 주 코스 1랩 연습`;
   syncCurrent();
 
   async function record(round, race, name, show) {

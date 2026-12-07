@@ -61,7 +61,7 @@ test('official time attack fixes the grid, rewards cornering, and records exactl
   const {race,drifts}=drive(rankedTrack,true,'cybertruck');
   const alternate=drive(rankedTrack,true,'nova').race;
   const handsOff=drive(rankedTrack).race;
-  assert.deepEqual(race.cars.map(car=>car.vehicleId),[officialEvent.vehicle]);
+  assert.deepEqual(race.cars.map(car=>car.vehicleId),['model-s']);
   assert.equal(race.laps,2);
   assert.deepEqual(race.lapEnds,alternate.lapEnds,'same inputs produce the same record across garage selections');
   assert.equal(race.lapEnds.length,race.laps);
@@ -100,6 +100,10 @@ test('official handling disables lane centering and automatic corner slowdown',(
   assert.ok(official.cars[0].speed<spec.cruiseSpeed,'the driver can still brake');
 });
 test('weekly official mode rotates the arcade layouts at midnight in Korea',()=>{
+  const rules=require('../games/apex-circuit/server/official-ranking.rules.fragment.json');
+  const [board]=officialEvent.board.split('/');
+  assert.equal(officialEvent.recordVersion,3);
+  assert.equal(rules[board].weeks.$week.board.$uid.model['.validate'],`newData.val() == '${officialEvent.vehicle}'`);
   const launch=Date.parse('2026-12-02T00:00:00+09:00');
   const week=7*24*60*60*1000;
   assert.equal(getOfficialRound(launch-1).course,'sunset');

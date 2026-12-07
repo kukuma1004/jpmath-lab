@@ -1,8 +1,8 @@
 export const officialEvent = Object.freeze({
-  vehicle: 'model-3',
+  vehicle: 'model-s',
   laps: 2,
-  board: 'apexCircuitRankedWeeklyV2/weeks',
-  recordVersion: 2
+  board: 'apexCircuitRankedWeeklyV3/weeks',
+  recordVersion: 3
 });
 
 const firstWeek = Date.parse('2026-12-02T00:00:00+09:00');

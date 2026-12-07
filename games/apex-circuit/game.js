@@ -1,16 +1,16 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
-import { createRace, vehicleSpecs } from './race.js?v=37';
+import { createRace, vehicleSpecs } from './race.js?v=39';
 import { buildWorld } from './world.js?v=34';
-import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=37';
+import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=39';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=37';
 import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=34';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=27';
-import { getOfficialRound, officialEvent } from './official-event.js?v=29';
-import { bindOfficialRanking } from './official-ranking.js?v=38';
+import { getOfficialRound, officialEvent } from './official-event.js?v=39';
+import { bindOfficialRanking } from './official-ranking.js?v=39';
 import { createPracticeRun } from './practice.js?v=37';
 
 const byId = id => document.getElementById(id);
@@ -21,6 +21,7 @@ const courseKey = 'jp-apex-circuit-course';
 const vehicleKey = 'jp-apex-circuit-vehicle';
 const ghostKey = 'jp-apex-circuit-practice-ghost';
 const roadRoster = vehicleSpecs.filter(spec => spec.cosmetic);
+const officialVehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
 function read(key) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
@@ -514,6 +515,7 @@ function setup() {
   });
   const officialRanking = bindOfficialRanking({
     read, save, canPublish: !measured,
+    vehicleName: officialVehicle.name,
     courseName: id => tracks.find(course => course.id === id).name,
     onStart(name, round) {
       garageSelection ??= { track, vehicle };
@@ -527,7 +529,7 @@ function setup() {
       officialRound = null;
       practice = true;
       track = tracks.find(course => course.id === round.course);
-      vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
+      vehicle = officialVehicle;
       loadSelection();
       start();
     }
@@ -537,7 +539,7 @@ function setup() {
     const reload = !officialRound || track !== nextTrack;
     officialRound = round;
     track = nextTrack;
-    vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
+    vehicle = officialVehicle;
     if (reload) loadSelection();
   }
   function resetMode() {
