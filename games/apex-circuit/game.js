@@ -10,7 +10,7 @@ import { createEffects, createBoostStreaks } from './effects.js?v=34';
 import { bindGarage } from './garage.js?v=21';
 import { bindRanking, formatTime } from './ranking.js?v=27';
 import { getOfficialRound, officialEvent } from './official-event.js?v=29';
-import { bindOfficialRanking } from './official-ranking.js?v=31';
+import { bindOfficialRanking } from './official-ranking.js?v=38';
 import { createPracticeRun } from './practice.js?v=37';
 
 const byId = id => document.getElementById(id);
@@ -516,9 +516,19 @@ function setup() {
     read, save, canPublish: !measured,
     courseName: id => tracks.find(course => course.id === id).name,
     onStart(name, round) {
-      if (!officialRound) garageSelection = { track, vehicle };
+      garageSelection ??= { track, vehicle };
+      practice = false;
       officialName = name;
       selectOfficialCourse(round);
+      start();
+    },
+    onPractice(round) {
+      garageSelection ??= { track, vehicle };
+      officialRound = null;
+      practice = true;
+      track = tracks.find(course => course.id === round.course);
+      vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
+      loadSelection();
       start();
     }
   });
@@ -697,10 +707,11 @@ function setup() {
   }
   function openGarage() {
     if (!['paused', 'results'].includes(state)) return;
-    if (officialRound) {
+    if (garageSelection) {
       ({ track, vehicle } = garageSelection);
       garageSelection = null;
       officialRound = null;
+      practice = false;
       loadSelection();
       byId('official-ranking-open').focus({ preventScroll: true });
       return;
@@ -759,8 +770,10 @@ function setup() {
     const official = !!officialRound;
     const message = byId('official-result-message');
     const practiceNote = byId('practice-result-note');
+    const weeklyPractice = practice && !!garageSelection;
     message.hidden = byId('official-result-board').hidden = !official;
     byId('result-ranking').hidden = official || practice;
+    byId('practice-official').hidden = !weeklyPractice;
     practiceNote.hidden = !practice;
     setText(byId('result-lap-label'), practice ? '이전 최고' : '이번 최고 랩');
     setText(byId('result-best-label'), practice ? '내 최고 기록' : official ? '내 최고 완주' : '내 최고 랩');
@@ -770,7 +783,8 @@ function setup() {
       setText(nodes['result-time'], formatTime(practiceRun.clock));
       setText(nodes['result-lap'], formatTime(result.previous?.time));
       setText(nodes['result-best'], formatTime(result.best?.time));
-      setText(practiceNote, result.personalBest ? '새 개인 기록! 다시 달리면 고스트가 함께 출발해요.' : '같은 차량과 코스에서 내 최고 기록에 도전해 보세요.');
+      const bestMessage = showGhost ? '새 개인 기록! 다시 달리면 고스트가 함께 출발해요.' : '새 개인 기록! 고스트도 이 기록으로 갱신했어요.';
+      setText(practiceNote, result.personalBest ? bestMessage : '같은 차량과 코스에서 내 최고 기록에 도전해 보세요.');
       showSplits(practiceRun.splits, '구간', -1, result.previous?.splits);
     } else if (official) {
       const finishedRun = runNumber;

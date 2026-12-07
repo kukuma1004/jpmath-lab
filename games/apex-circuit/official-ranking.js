@@ -59,7 +59,7 @@ async function publish(round, run) {
   throw new Error('공식 기록 등록을 다시 시도해야 해요.');
 }
 
-export function bindOfficialRanking({ read, save, onStart, canPublish, courseName }) {
+export function bindOfficialRanking({ read, save, onStart, onPractice, canPublish, courseName }) {
   const byId = id => document.getElementById(id);
   const dialog = byId('official-ranking');
   const table = byId('official-table');
@@ -241,7 +241,17 @@ export function bindOfficialRanking({ read, save, onStart, canPublish, courseNam
 
   byId('official-ranking-open').addEventListener('click', open);
   byId('official-result-board').addEventListener('click', open);
+  byId('practice-official').addEventListener('click', open);
   byId('official-refresh').addEventListener('click', refresh);
+  byId('official-practice').addEventListener('click', () => {
+    const round = getOfficialRound();
+    if (round.week !== displayedRound?.week) {
+      refresh();
+      return;
+    }
+    dialog.close();
+    onPractice(round);
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     const name = nickname.value.trim();

@@ -597,7 +597,17 @@ body:is([data-mode="official"], [data-mode="practice"]) :is(.rank-stat, .result-
 #official-week { color: var(--cyan); }
 #official-week:empty { display: none; }
 .official-board-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.official-board-heading .ranking-best { padding: 0; border: 0; }
+.official-board-heading .ranking-best { flex: 1; min-width: 0; padding: 0; border: 0; }
+#official-practice {
+  flex: 0 0 auto;
+  width: auto;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: 8px;
+  border-color: #76c7b1;
+  color: var(--cyan);
+  white-space: nowrap;
+}
 #official-refresh {
   min-width: 44px;
   min-height: 44px;
@@ -674,6 +684,11 @@ body:is([data-mode="official"], [data-mode="practice"]) :is(.rank-stat, .result-
 .result-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
 .result-actions .race-button { grid-column: 1 / -1; }
 .result-actions .secondary-button { margin: 0; }
+.result-actions:has(#practice-official:not([hidden])) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.result-actions:has(#practice-official:not([hidden])) .secondary-button { padding-inline: 5px; white-space: nowrap; }
+#practice-official { border-color: #76c7b1; color: var(--cyan); }
 body[data-mode="practice"] .result-actions .race-button {
   grid-column: auto;
   gap: 5px;
@@ -724,7 +739,7 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
   :is(#official-result-message, #practice-result-note) { grid-area: note; margin: 0; }
   .result-actions { grid-area: actions; grid-template-columns: 1.35fr 1fr 1fr; }
   .result-actions .race-button { grid-column: auto; padding-inline: 10px; font-size: 13px; }
-  body[data-mode="practice"] .result-actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body[data-mode="practice"] .result-actions:has(#practice-official[hidden]) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 .ranking-panel {
