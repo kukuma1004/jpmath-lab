@@ -2,6 +2,7 @@ import { CELL, COLS, ROWS, WORLD_H, WORLD_W } from '../config/constants';
 import { Mat, Terrain } from '../terrain/terrain';
 import { Rng, clamp, noise1, noise2 } from '../utils/rng';
 import { MINE_ID } from '../collapse/course';
+import { mineStage } from '../collapse/stages';
 
 export interface MatColor {
   base: string;
@@ -526,8 +527,18 @@ const hangingMine: MapDef = {
 export const RANKED_MAPS: readonly MapDef[] = [quarry, windrift, bridge, sanseong, baekdu, forest, cloud, underworld, meadow];
 export const MAPS: readonly MapDef[] = [...RANKED_MAPS, windgate];
 
-export function mapDef(id: string): MapDef {
-  if (id === MINE_ID) return hangingMine;
+export function mapDef(id: string, collapseStage = 1): MapDef {
+  if (id === MINE_ID) {
+    const stage = mineStage(collapseStage);
+    if (stage.number === 1) return hangingMine;
+    return {...hangingMine, name:stage.name, ringOutY:stage.ringOutY, generate(t, _rng, seed) {
+      fillColumns(t, x => x < 282 ? stage.spawns[0]!.y + noise1(x, seed) * 14 : stage.spawns[0]!.y,
+        (_x, _y, depth) => depth > 60 ? Mat.Core : Mat.Rock, 20, 476, () => 900);
+      for (const box of stage.core) rect(t, ...box, Mat.Core);
+      for (const box of stage.rock) rect(t, ...box, Mat.Rock);
+      for (const box of stage.wood) rect(t, ...box, Mat.Wood);
+    }};
+  }
   const m = MAPS.find((x) => x.id === id);
   if (!m) throw new Error(`알 수 없는 전장: ${id}`);
   return m;

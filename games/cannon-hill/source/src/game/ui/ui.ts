@@ -1,7 +1,9 @@
 import { GAME_SUBTITLE, GAME_TITLE, MOVE_BUDGET, WIND_MAX } from '../config/constants';
 import { CHARACTERS, character } from '../data/characters';
 import { RANDOM_CHARACTER } from '../data/randomRoster';
-import { COLLAPSE_SHOTS, countFalls, type CollapseRecord } from '../collapse/course';
+import { countFalls, type CollapseRecord } from '../collapse/course';
+import { mineStage, MINE_STAGE_COUNT, type MineStage } from '../collapse/stages';
+import { campaignShots } from '../collapse/progress';
 import { MAPS, mapDef } from '../data/maps';
 import { weapon, type WeaponDef } from '../data/weapons';
 import type { Battle } from '../combat/battle';
@@ -29,6 +31,8 @@ export interface UIHooks {
   targetRange(): void;
   ladder(): void;
   collapse(): void;
+  collapseStages(): void;
+  collapseNext(): void;
   online?: () => void;
   onlineGroups?: boolean;
   toTitle(): void;
@@ -153,7 +157,7 @@ export class UI {
               <div class="home-challenges">
                 <button class="btn home-choice ladder-entry" data-act="ladder"><span><b>포격 승급전</b><small>한 발씩 12단계</small></span><img src="${artUrl}bg_windgate.webp" alt=""></button>
                 <button class="btn home-choice target-entry" data-act="target"><span><b>표적 10발</b><small>열 발 누적 점수</small></span><img src="${artUrl}bg_quarry.webp" alt=""></button>
-                <button class="btn home-choice collapse-entry" data-act="collapse"><span><b>붕괴 도전</b><small>매달린 광산 · 4발</small></span><img src="${artUrl}bg_hanging-mine.webp" alt=""></button>
+                <button class="btn home-choice collapse-entry" data-act="collapse"><span><b>붕괴 도전</b><small>10개 구역 · 100단계</small></span><img src="${artUrl}bg_hanging-mine.webp" alt=""></button>
               </div>
             </section>
           </div>
@@ -478,7 +482,10 @@ export class UI {
       format.dataset.kind = online.kind;
     } else {
       delete format.dataset.kind;
-      if (b.cfg.collapse) format.textContent = '매달린 광산';
+      if (b.cfg.collapse) {
+        const stage = mineStage(b.cfg.collapseStage);
+        format.textContent = `${stage.number}단계 · ${stage.name}`;
+      }
     }
     const mini = b.fighters.length > 2;
     for (const team of [0, 1] as const) {
@@ -566,10 +573,11 @@ export class UI {
     this.set('tp', `${b.current}|${b.turnNo}|${shots}|${falls}`, () => {
       const tp = el.querySelector<HTMLElement>('.tp')!;
       if (b.cfg.collapse) {
-        tp.textContent = `${falls}/2명 낙사`;
+        const stage = mineStage(b.cfg.collapseStage);
+        tp.textContent = `${falls}/${b.fighters.length - 1}명 낙사`;
         const ammo = el.querySelector<HTMLElement>('.tno')!;
-        const remaining = Math.max(0, COLLAPSE_SHOTS - shots);
-        ammo.innerHTML = Array.from({ length: COLLAPSE_SHOTS }, (_, i) => `<i class="mine-shell${i < remaining ? '' : ' spent'}"></i>`).join('');
+        const remaining = Math.max(0, stage.shots - shots);
+        ammo.innerHTML = `<span>탄 ${remaining}/${stage.shots}</span>${stage.wind ? `<small>바람 ${stage.wind > 0 ? '→' : '←'}${Math.abs(stage.wind)}</small>` : ''}`;
         ammo.setAttribute('aria-label', `남은 탄 ${remaining}발`);
         ammo.title = `남은 탄 ${remaining}발`;
       } else if (this.onlineSeat !== undefined) {
@@ -743,6 +751,8 @@ export class UI {
     el.addEventListener('click', (e) => {
       const act = (e.target as HTMLElement).closest('button')?.dataset.act;
       if (act === 'rematch') this.hooks.rematch();
+      else if (act === 'collapse-next') this.hooks.collapseNext();
+      else if (act === 'collapse-stages') this.hooks.collapseStages();
       else if (act === 'rechar') this.hooks.rechar();
       else if (act === 'home') this.hooks.toTitle();
     });
@@ -814,8 +824,7 @@ export class UI {
     this.updateRankResult(online);
   }
 
-  showCollapseResult(record: CollapseRecord, { best, improved }: { best: CollapseRecord; improved: boolean }): void {
-    const line = (r: CollapseRecord) => `${r.falls}명 낙사 · ${r.shots}발 사용${r.falls < 2 ? ` · 지지부 ${(r.support / 100).toFixed(2)}%` : ''}`;
+  showCollapseResult(stage: MineStage, record: CollapseRecord, cleared: boolean, improved: boolean, progress: readonly number[]): void {
     const el = this.screens.get('result')!.querySelector('.res')!;
     el.removeAttribute('data-outcome');
     el.setAttribute('data-collapse-record', '');
@@ -823,18 +832,19 @@ export class UI {
       <div class="collapse-summary">
         <header class="mine-record-heading">
           <svg viewBox="0 0 60 60" aria-hidden="true"><path fill="#986236" stroke="#edc287" stroke-width="2" d="M30 2 54 12v27L30 57 6 39V12Z"/><path fill="#252e2f" stroke="#65452f" stroke-width="2" d="m30 7 19 8v22L30 51 11 37V15Z"/><g stroke-linecap="round"><path stroke="#ca8953" stroke-width="4" d="m19 39 21-22m1 22L20 17"/><path fill="#ebb568" d="M11 23q5-15 16-12l5 5-9-1Zm38 0q-5-15-16-12l-5 5 9-1Z"/></g></svg>
-          <p>매달린 광산</p>
+          <p>${stage.number}단계 · ${stage.name}</p>
         </header>
-        <h2>${improved ? '새 최고 기록' : '붕괴 도전 결과'}</h2>
+        <h2>${cleared ? stage.number === MINE_STAGE_COUNT ? '100단계 정복' : '단계 통과' : '도전 실패'}</h2>
         <dl>
-          <div><dt>이번 기록</dt><dd>${line(record)}</dd></div>
-          <div><dt>이 브라우저 최고 기록</dt><dd>${line(best)}</dd></div>
+          <div><dt>이번 도전</dt><dd>${record.falls}/${stage.spawns.length - 1}명 낙사 · ${record.shots}발 사용</dd></div>
+          <div><dt>누적 기록</dt><dd>${progress.length}단계 통과 · ${campaignShots(progress)}발</dd></div>
         </dl>
-        <p class="why">낙사가 많을수록, 탄을 적게 쓸수록, 남은 지지부를 많이 부술수록 높은 기록이에요.</p>
+        ${improved ? '<p class="why">누적 기록을 갱신했어요.</p>' : ''}
       </div>
       <div class="actions">
-        <button class="btn primary" data-act="rematch">다시 도전</button>
-        <button class="btn ghost" data-act="home">처음 화면으로</button>
+        ${cleared && stage.number < MINE_STAGE_COUNT ? `<button class="btn primary" data-act="collapse-next">${stage.number + 1}단계로 →</button>` : ''}
+        <button class="btn${cleared ? '' : ' primary'}" data-act="rematch">다시 도전</button>
+        <button class="btn ghost" data-act="collapse-stages">단계 목록 · 순위</button>
       </div>`;
     this.show('result');
   }

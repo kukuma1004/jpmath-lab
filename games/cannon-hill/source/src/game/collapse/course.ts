@@ -27,10 +27,10 @@ export function countFalls(fighters: readonly Fighter[]): number {
   return fighters.slice(1).filter(f => f.deathCause === 'fall').length;
 }
 
-export function collapseRecord(fighters: readonly Fighter[], terrain: Terrain): CollapseRecord {
+export function collapseRecord(fighters: readonly Fighter[], terrain: Terrain, joints: readonly {x0:number; y0:number; x1:number; y1:number; seat:number|null}[] = MINE_JOINTS): CollapseRecord {
   const falls = countFalls(fighters);
   let total = 0, broken = 0;
-  for (const joint of MINE_JOINTS) {
+  for (const joint of joints) {
     if (joint.seat !== null && !fighters[joint.seat]?.alive) continue;
     for (let y = joint.y0 / CELL; y < joint.y1 / CELL; y++) {
       for (let x = joint.x0 / CELL; x < joint.x1 / CELL; x++) {
@@ -39,7 +39,7 @@ export function collapseRecord(fighters: readonly Fighter[], terrain: Terrain): 
       }
     }
   }
-  return { falls, shots: fighters[0]!.stats.shots, support: falls === 2 ? 0 : Math.round(broken * 10000 / total) };
+  return { falls, shots: fighters[0]!.stats.shots, support: falls === fighters.length - 1 || !total ? 0 : Math.round(broken * 10000 / total) };
 }
 
 /** Negative means a places above b. */

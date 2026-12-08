@@ -96,3 +96,57 @@ export function drawBarricade(g:Brush,x:number,y:number,w:number,bottom:number,t
   polygon(g,[[x+w,y+10],[x+w+14,y+8],[x+w+12,y+40],[x+w+7,y+35],[x+w+2,y+41]],'#a84236');
   polygon(g,[[x+w+7,y+15],[x+w+11,y+21],[x+w+7,y+26],[x+w+4,y+21]],'#eeca82');
 }
+
+/** Metal trial gate centered on the same scoring axis as the range target. */
+export function drawPromotionTarget(g: CanvasRenderingContext2D, x: number, y: number, floor: number,
+  aspect: number, kick: number, radius: number, pass: number, trial: number): void {
+  const accent = ['#78e6ce', '#8ae6ff', '#ffad83'][trial]!;
+  g.save();
+  g.translate(x,y);
+  g.scale(aspect,1);
+  const plinthY = Math.max(10, floor-y);
+  for (const side of [-1,1]) {
+    g.fillStyle = '#192b39';
+    g.fillRect(side*(radius*.72)-5,-2,10,plinthY+4);
+    g.fillStyle = '#6d8a96';
+    g.fillRect(side*(radius*.72)-2,0,3,plinthY);
+    g.fillStyle = '#0c1e2b';
+    g.fillRect(side*(radius*.72)-13,plinthY-7,26,8);
+  }
+  g.transform(1,0,kick,1,-Math.min(plinthY,24)*kick,0);
+  const plate = (size:number) => {
+    g.beginPath();
+    for (let i=0;i<8;i++) {
+      const angle = Math.PI/8 + i*Math.PI/4;
+      const px=Math.cos(angle)*size, py=Math.sin(angle)*size;
+      if (i===0) g.moveTo(px,py); else g.lineTo(px,py);
+    }
+    g.closePath();
+  };
+  plate(radius+13);
+  g.fillStyle='#102132'; g.fill();
+  g.strokeStyle='#0b131d'; g.lineWidth=5; g.stroke();
+  plate(radius+8);
+  g.strokeStyle='#6f95a1'; g.lineWidth=3; g.stroke();
+  plate(radius+3);
+  const face=g.createLinearGradient(0,-radius,0,radius);
+  face.addColorStop(0,'#263f51'); face.addColorStop(1,'#0a1827');
+  g.fillStyle=face; g.fill();
+  g.strokeStyle=accent; g.globalAlpha=.55; g.lineWidth=1.25; g.stroke();
+  g.globalAlpha=1;
+
+  g.strokeStyle='#486375'; g.lineWidth=1;
+  for (const band of [.36,.7,.88]) {
+    g.beginPath(); g.arc(0,0,radius*band,0,Math.PI*2); g.stroke();
+  }
+  g.beginPath(); g.moveTo(-radius*.81,0); g.lineTo(radius*.81,0); g.moveTo(0,-radius*.81); g.lineTo(0,radius*.81); g.stroke();
+  g.beginPath(); g.arc(0,0,pass,0,Math.PI*2);
+  g.fillStyle=accent; g.globalAlpha=.2; g.fill();
+  g.globalAlpha=1; g.strokeStyle='#ffe18d'; g.lineWidth=2; g.stroke();
+  g.fillStyle='#ffdf9c'; g.beginPath(); g.arc(0,0,2.4,0,Math.PI*2); g.fill();
+  for (const side of [-1,1]) {
+    g.fillStyle=accent; g.fillRect(side*(radius+5)-2,-10,4,20);
+    g.fillStyle='#ffdd9a'; g.fillRect(side*11-3,-radius-7,6,4);
+  }
+  g.restore();
+}

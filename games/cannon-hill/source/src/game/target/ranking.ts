@@ -1,8 +1,10 @@
 import { COURSE_LENGTH, MAX_SCORE, TARGET_RANK_BRANCH, courseFromSeed, isCenter, movingTargetOffset, shotFlightMs, summarize, validNickname, type TargetResult } from './course';
 import { firebaseProject } from '../online/firebaseConfig';
 import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES, ladderShotValue, summarizeLadder, type LadderResult } from './ladder';
+import { COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, validCollapseRank } from '../collapse/rank';
 
-const base = (ladder: boolean) => `${firebaseProject.databaseURL}/${ladder ? LADDER_RANK_BRANCH : TARGET_RANK_BRANCH}`;
+type BoardMode = boolean | 'collapse';
+const base = (mode: BoardMode) => `${firebaseProject.databaseURL}/${mode === 'collapse' ? COLLAPSE_BRANCH : mode ? LADDER_RANK_BRANCH : TARGET_RANK_BRANCH}`;
 const SDK = 'https://www.gstatic.com/firebasejs/12.16.0';
 const config = firebaseProject;
 const rankFactor = COURSE_LENGTH + 1;
@@ -19,15 +21,21 @@ export interface RecordRow {
   submittedAt: number;
 }
 
-function decode(uid: string, raw: unknown, ladder = false): RecordRow | null {
+function decode(uid: string, raw: unknown, mode: BoardMode): RecordRow | null {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !raw || typeof raw !== 'object') return null;
   const {rank, nickname, submittedAt} = raw as Record<string, unknown>;
-  const maxRank = ladder ? LADDER_STAGES.length * LADDER_RANK_FACTOR + LADDER_MAX_SCORE : MAX_SCORE * rankFactor + COURSE_LENGTH;
+  const maxRank = mode === 'collapse' ? collapseRank(MINE_STAGE_COUNT, MINE_STAGE_COUNT)
+    : mode ? LADDER_STAGES.length * LADDER_RANK_FACTOR + LADDER_MAX_SCORE : MAX_SCORE * rankFactor + COURSE_LENGTH;
   if (typeof rank !== 'number' || !Number.isSafeInteger(rank) || rank < 1 || rank > maxRank ||
       typeof nickname !== 'string' || !validNickname(nickname) || typeof submittedAt !== 'number' ||
       !Number.isSafeInteger(submittedAt) || submittedAt <= 0) return null;
-  return {uid, nickname, rank, submittedAt, score:ladder ? rank % LADDER_RANK_FACTOR : Math.floor(rank / rankFactor),
-    centers:ladder ? Math.floor(rank / LADDER_RANK_FACTOR) : rank % rankFactor};
+  if (mode === 'collapse') {
+    const centers = Math.ceil(rank / COLLAPSE_RANK_STEP);
+    const score = collapseRank(centers, 0) - rank;
+    return validCollapseRank(centers, score) ? {uid, nickname, rank, submittedAt, centers, score} : null;
+  }
+  return {uid, nickname, rank, submittedAt, score:mode ? rank % LADDER_RANK_FACTOR : Math.floor(rank / rankFactor),
+    centers:mode ? Math.floor(rank / LADDER_RANK_FACTOR) : rank % rankFactor};
 }
 
 async function identity(create: boolean): Promise<User | null> {
@@ -59,7 +67,7 @@ async function request(endpoint: string, init?: RequestInit): Promise<Response> 
   return response;
 }
 
-export async function loadBoard(ladder = false): Promise<RecordRow[]> {
+export async function loadBoard(ladder: BoardMode = false): Promise<RecordRow[]> {
   const params = new URLSearchParams({orderBy: JSON.stringify('rank'), limitToLast:'50'});
   const raw: unknown = await (await request(`${base(ladder)}/board.json?${params}`)).json();
   if (raw === null) return [];
@@ -97,7 +105,14 @@ export async function publishLadder(result: LadderResult, nickname: string): Pro
   return publishRecord(true, nickname, verified.rank, proof);
 }
 
-async function publishRecord(ladder: boolean, nickname: string, rank: number, proof: object): Promise<{uid: string; kept: boolean}> {
+export function publishCollapse(progress: readonly number[], nickname: string): Promise<{uid: string; kept: boolean}> {
+  const shots = progress.reduce((total, count) => total + count, 0);
+  if (!validCollapseRank(progress.length, shots)) throw new Error('1단계 이상 통과한 기록을 등록할 수 있어요.');
+  const stages = Object.fromEntries(Array.from({length:MINE_STAGE_COUNT}, (_, index) => [`s${index+1}`, progress[index] ?? 0]));
+  return publishRecord('collapse', nickname, collapseRank(progress.length, shots), {cleared:progress.length, ...stages});
+}
+
+async function publishRecord(ladder: BoardMode, nickname: string, rank: number, proof: object): Promise<{uid: string; kept: boolean}> {
   if (!validNickname(nickname)) throw new Error('별명은 한글, 영문, 숫자, 공백, _ . - 로 1~12자 입력해 주세요.');
   const user = (await identity(true))!;
   const token = encodeURIComponent(await user.getIdToken());
@@ -114,7 +129,7 @@ async function publishRecord(ladder: boolean, nickname: string, rank: number, pr
   return {uid:user.uid, kept:false};
 }
 
-export async function deleteScore(ladder = false): Promise<void> {
+export async function deleteScore(ladder: BoardMode = false): Promise<void> {
   const user = await identity(false);
   if (!user) throw new Error('기록을 등록한 브라우저에서 삭제할 수 있어요.');
   const token = encodeURIComponent(await user.getIdToken());

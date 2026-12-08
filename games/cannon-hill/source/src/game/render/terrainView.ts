@@ -30,9 +30,9 @@ export class TerrainView {
   private windFlags: Phaser.GameObjects.Graphics | null = null;
   private lastFlagWind: number | undefined;
 
-  constructor(private scene: Phaser.Scene, private layer: Phaser.GameObjects.Layer, public terrain: Terrain, def: MapDef, seed: number) {
+  constructor(private scene: Phaser.Scene, private layer: Phaser.GameObjects.Layer, public terrain: Terrain, def: MapDef, seed: number, useMineAtlas = true) {
     this.painter = new TerrainPainter(terrain, def, seed);
-    if (def.id === 'hanging-mine' && scene.textures.exists('mine-structure')) {
+    if (useMineAtlas && def.id === 'hanging-mine' && scene.textures.exists('mine-structure')) {
       const source = scene.textures.get('mine-structure').getSourceImage() as HTMLImageElement;
       const canvas = document.createElement('canvas');
       canvas.width = source.width;

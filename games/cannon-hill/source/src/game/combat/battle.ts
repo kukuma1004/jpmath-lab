@@ -6,7 +6,8 @@ import {
 } from '../config/constants';
 import { ALIEN, CHARACTERS, TRAIT, character } from '../data/characters';
 import { rollAlienLoadout } from '../data/randomRoster';
-import { COLLAPSE_SHOTS, countFalls, MINE_SPAWNS } from '../collapse/course';
+import { countFalls } from '../collapse/course';
+import { mineStage } from '../collapse/stages';
 import { findSpawnPoints, generateTerrain, mapDef } from '../data/maps';
 import { WEAPONS, weapon, type WeaponDef } from '../data/weapons';
 import { Mat, Terrain, type Component } from '../terrain/terrain';
@@ -96,16 +97,17 @@ export class Battle {
   constructor(cfg: BattleConfig, empty = false) {
     this.cfg = cfg;
     this.loadouts = cfg.chars.map((id, seat) => id === ALIEN.id ? rollAlienLoadout(cfg.seed, seat) : null);
-    this.ringOutY = mapDef(cfg.mapId).ringOutY ?? WORLD_H + 30;
+    const def = mapDef(cfg.mapId, cfg.collapseStage);
+    const stage = cfg.collapse ? mineStage(cfg.collapseStage) : null;
+    this.ringOutY = def.ringOutY ?? WORLD_H + 30;
     this.rng = new Rng(cfg.seed);
     if (empty) {
       this.terrain = new Terrain();
       this.fighters = cfg.chars.map((id, i) => this.makeFighter(i, id, 0));
       return;
     }
-    const def = mapDef(cfg.mapId);
     this.terrain = generateTerrain(def, cfg.seed);
-    const spawns = cfg.collapse ? MINE_SPAWNS : findSpawnPoints(this.terrain, def, this.rng, cfg.chars.length > 2 ? 4 : 2);
+    const spawns = stage ? [...stage.spawns] : findSpawnPoints(this.terrain, def, this.rng, cfg.chars.length > 2 ? 4 : 2);
     if (cfg.freeForAll) {
       for (let i = spawns.length - 1; i > 0; i--) {
         const j = this.rng.int(0, i);
@@ -120,7 +122,7 @@ export class Battle {
     for (const f of this.fighters) f.angle = this.nearestEnemy(f).x > f.x ? 50 : 130;
     // 먼저 쏠 편을 고른다(그 편의 첫 장수부터)
     this.current = cfg.starterMatch || cfg.collapse ? 0 : cfg.freeForAll ? this.rng.int(0, this.fighters.length - 1) : this.rng.next() < 0.5 ? 0 : 1;
-    this.wind = cfg.starterMatch || cfg.collapse ? 0 : def.gustStrength
+    this.wind = stage ? stage.wind : cfg.starterMatch ? 0 : def.gustStrength
       ? this.rng.int(...def.gustStrength) * (this.rng.next() < .5 ? -1 : 1)
       : Math.round(this.rng.gauss() * 6 * (0.5 + def.windBias));
     this.emit({ type: 'battleStart', first: this.current });
@@ -1609,8 +1611,8 @@ export class Battle {
 
   private resolveTurnEnd(): void {
     if (this.cfg.collapse) {
-      if (countFalls(this.fighters) === 2) return this.endGame(0, 'fall');
-      if (this.fighters[0]!.stats.shots >= COLLAPSE_SHOTS || !this.fighters[0]!.alive) return this.endGame(1, 'limit');
+      if (countFalls(this.fighters) === this.fighters.length - 1) return this.endGame(0, 'fall');
+      if (this.fighters[0]!.stats.shots >= mineStage(this.cfg.collapseStage).shots || !this.fighters[0]!.alive) return this.endGame(1, 'limit');
       return this.startTurn(0);
     }
     const alive = this.sides.filter(team => this.teamAlive(team));

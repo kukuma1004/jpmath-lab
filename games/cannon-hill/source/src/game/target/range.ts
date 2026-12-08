@@ -5,7 +5,7 @@ import {WindStreaks, traceWind} from '../render/windStreaks';
 import {BANDS, CENTER_SCORE, FAR_DISTANCE, FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SHOT_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, movingTargetOffset, scoreShot, shotFlightMs, slopeForDegrees, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
 import {deleteScore, loadBoard, publishLadder, publishScore, type RecordRow} from './ranking';
 import {LADDER_STAGES, summarizeLadder, type LadderResult} from './ladder';
-import {drawCliff, drawBarricade} from './rangeArt';
+import {drawCliff, drawBarricade, drawPromotionTarget} from './rangeArt';
 import './range.css';
 
 const WIDTH = 1152;
@@ -23,6 +23,7 @@ const NICKNAME_KEY = 'jpml.warureu.target.nickname.v1';
 const OWNER_KEY = 'jpml.warureu.target.owner.v8';
 const LADDER_BEST_KEY = 'jpml.warureu.ladder.best.v1';
 const LADDER_OWNER_KEY = 'jpml.warureu.ladder.owner.v1';
+const TRIALS = ['기초 조준', '협곡 돌파', '정밀 공성'] as const;
 
 function readLocal(key: string): string {
   try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
@@ -121,7 +122,7 @@ export class TargetRange {
       <div class="target-shell">
         <header class="target-header">
           <button class="btn ghost target-back" type="button" data-action="close">← 돌아가기</button>
-          <div class="target-title"><h1>${title}</h1><p>${ladder ? '같은 코스 · 단계마다 한 발' : '매 판 새 코스'}</p></div>
+          <div class="target-title"><h1>${title}</h1>${ladder ? '<small data-trial-label></small>' : ''}</div>
           <button class="btn target-board" type="button" data-action="board">누적 순위</button>
         </header>
         <div class="target-scoreboard">
@@ -348,6 +349,11 @@ export class TargetRange {
 
   private refreshHud(): void {
     this.select('[data-round]').textContent = `${this.roundIndex + 1} / ${this.targets.length}`;
+    if (this.ladder) {
+      const trial = Math.floor(this.roundIndex / 4);
+      this.root.dataset.trial = String(trial);
+      this.select('[data-trial-label]').textContent = TRIALS[trial]!;
+    }
     const {distance, height, moving} = this.target;
     const elevation = moving ? '상하 이동' : `${height > 0 ? '+' : ''}${height}`;
     this.select('[data-distance]').textContent = `${distance} · ${elevation}`;
@@ -629,6 +635,12 @@ export class TargetRange {
       if (target.wall) {
         drawBarricade(stone, targetX(target.wall.distance), targetY(target.wall.height), WALL_SPAN * scaleX, HEIGHT, this.rockTexture);
       }
+      if (this.ladder) {
+        stone.globalCompositeOperation = 'source-atop';
+        stone.fillStyle = '#10294763';
+        stone.fillRect(0,0,WIDTH,HEIGHT);
+        stone.globalCompositeOperation = 'source-over';
+      }
     }
     g.drawImage(this.rampartImage,0,0,WIDTH,HEIGHT);
     const elapsed = this.trajectory ? Math.max(0, now - this.trajectory.start) : Infinity;
@@ -642,31 +654,27 @@ export class TargetRange {
     const trackTop = target.moving ? targetY(target.height + FINAL_TARGET_AMPLITUDE) : undefined;
     if (trackTop !== undefined)
       drawTargetTrack(g, x - (BANDS[2] * SCALE_Y + 14) * this.objectAspect, trackTop, targetY(target.height - FINAL_TARGET_AMPLITUDE), boardY);
-    drawRangeStand(g, x, boardY, targetY(FLOOR_HEIGHT), this.objectAspect, boardKick, trackTop);
-    g.save();
-    const faceRadius=BANDS[2]*SCALE_Y-5;
-    const pivot=Math.min(Math.max(5,targetY(FLOOR_HEIGHT)-boardY)-3,23);
-    g.translate(x,boardY);
-    g.transform(this.objectAspect,0,boardKick*this.objectAspect,1,-pivot*boardKick*this.objectAspect,0);
-    g.beginPath(); g.arc(0,0,faceRadius,0,Math.PI*2); g.clip();
-    const glaze=g.createLinearGradient(-faceRadius,0,faceRadius,faceRadius);
-    glaze.addColorStop(0,'rgba(214,109,35,.18)'); glaze.addColorStop(.55,'rgba(143,39,14,.19)'); glaze.addColorStop(1,'rgba(49,22,16,.38)');
-    g.fillStyle=glaze; g.fillRect(-faceRadius,-faceRadius,2*faceRadius,2*faceRadius);
-    for(let i=-18;i<=18;i++) {
-      const grain=i*2.5;
-      g.strokeStyle=i%3?'rgba(84,36,21,.16)':'rgba(255,212,130,.28)'; g.lineWidth=.55;
-      g.beginPath(); g.moveTo(grain,-faceRadius); g.bezierCurveTo(grain-2,0,grain+3,8,grain-2,faceRadius); g.stroke();
-    }
     if (this.ladder) {
       const passRadius = BANDS[2] * (MAX_SHOT_SCORE - LADDER_STAGES[activeRound]!.passPoints + .5) / MAX_SHOT_SCORE * SCALE_Y;
-      g.strokeStyle = '#321e1a';
-      g.lineWidth = 4;
-      g.beginPath(); g.arc(0, 0, passRadius, 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = '#fff1a4';
-      g.lineWidth = 2;
-      g.stroke();
+      drawPromotionTarget(g,x,boardY,targetY(FLOOR_HEIGHT),this.objectAspect,boardKick,BANDS[2]*SCALE_Y,passRadius,Math.floor(activeRound/4));
+    } else {
+      drawRangeStand(g, x, boardY, targetY(FLOOR_HEIGHT), this.objectAspect, boardKick, trackTop);
+      g.save();
+      const faceRadius=BANDS[2]*SCALE_Y-5;
+      const pivot=Math.min(Math.max(5,targetY(FLOOR_HEIGHT)-boardY)-3,23);
+      g.translate(x,boardY);
+      g.transform(this.objectAspect,0,boardKick*this.objectAspect,1,-pivot*boardKick*this.objectAspect,0);
+      g.beginPath(); g.arc(0,0,faceRadius,0,Math.PI*2); g.clip();
+      const glaze=g.createLinearGradient(-faceRadius,0,faceRadius,faceRadius);
+      glaze.addColorStop(0,'rgba(214,109,35,.18)'); glaze.addColorStop(.55,'rgba(143,39,14,.19)'); glaze.addColorStop(1,'rgba(49,22,16,.38)');
+      g.fillStyle=glaze; g.fillRect(-faceRadius,-faceRadius,2*faceRadius,2*faceRadius);
+      for(let i=-18;i<=18;i++) {
+        const grain=i*2.5;
+        g.strokeStyle=i%3?'rgba(84,36,21,.16)':'rgba(255,212,130,.28)'; g.lineWidth=.55;
+        g.beginPath(); g.moveTo(grain,-faceRadius); g.bezierCurveTo(grain-2,0,grain+3,8,grain-2,faceRadius); g.stroke();
+      }
+      g.restore();
     }
-    g.restore();
     if (this.portrait.complete && this.portrait.naturalWidth) g.drawImage(this.portrait, muzzle-78*this.objectAspect, LINE_Y-77, 96 * this.objectAspect, 96);
     const tangent = this.aim.slope / SLOPE_SCALE;
     const direction = Math.atan2(-tangent * SCALE_Y, scaleX);
