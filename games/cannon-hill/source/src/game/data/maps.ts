@@ -2,7 +2,7 @@ import { CELL, COLS, ROWS, WORLD_H, WORLD_W } from '../config/constants';
 import { Mat, Terrain } from '../terrain/terrain';
 import { Rng, clamp, noise1, noise2 } from '../utils/rng';
 import { MINE_ID } from '../collapse/course';
-import { mineStage } from '../collapse/stages';
+import type { MineStage } from '../collapse/stages';
 
 export interface MatColor {
   base: string;
@@ -527,15 +527,15 @@ const hangingMine: MapDef = {
 export const RANKED_MAPS: readonly MapDef[] = [quarry, windrift, bridge, sanseong, baekdu, forest, cloud, underworld, meadow];
 export const MAPS: readonly MapDef[] = [...RANKED_MAPS, windgate];
 
-export function mapDef(id: string, collapseStage = 1, collapseClassic = false): MapDef {
+export function mapDef(id: string, stage: MineStage | null = null, collapseClassic = false): MapDef {
   if (id === MINE_ID) {
-    const stage = mineStage(collapseStage,collapseClassic);
-    if (stage.number === 1) return hangingMine;
+    if (!stage?.wood.length) return hangingMine;
     const palette = !collapseClassic && MAPS.find(map => map.id === stage.background);
     const colors = palette ? {...hangingMine.colors, ...palette.colors, [Mat.Wood]:hangingMine.colors[Mat.Wood]!} : hangingMine.colors;
     return {...hangingMine, name:stage.name, colors, ringOutY:stage.ringOutY, generate(t, _rng, seed) {
-      fillColumns(t, x => x < 282 ? stage.spawns[0]!.y + noise1(x, seed) * 14 : stage.spawns[0]!.y,
-        (_x, _y, depth) => depth > 60 ? Mat.Core : Mat.Rock, 20, 476, () => 900);
+      const {flat, edge, foot} = stage.launchPad ?? {flat:282, edge:476, foot:900};
+      fillColumns(t, x => x < flat ? stage.spawns[0]!.y + noise1(x, seed) * 14 : stage.spawns[0]!.y,
+        (_x, _y, depth) => depth > 60 ? Mat.Core : Mat.Rock, 20, edge, () => foot);
       for (const box of stage.core) rect(t, ...box, Mat.Core);
       for (const box of stage.rock) rect(t, ...box, Mat.Rock);
       for (const box of stage.wood) rect(t, ...box, Mat.Wood);

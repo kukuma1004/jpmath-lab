@@ -2,8 +2,8 @@ import Phaser from 'phaser';
 import { VIEW_H, VIEW_W_MAX, VIEW_W_MIN } from './config/constants';
 import { ALIEN, CHARACTERS } from './data/characters';
 import { resolveLocalCharacterPicks } from './data/randomRoster';
-import { campaignBattle, mineStage, MINE_STAGE_COUNT } from './collapse/stages';
-import { loadCampaign, recordClear } from './collapse/progress';
+import { campaignBattle, type MineStage } from './collapse/stages';
+import { CanyonDraw, loadCampaign, recordClear, stageUnlocked } from './collapse/progress';
 import { CollapseMenu } from './collapse/menu';
 import type { CollapseRecord } from './collapse/course';
 import { MAPS } from './data/maps';
@@ -39,6 +39,7 @@ export class App {
   private collapseMenu: CollapseMenu | null = null;
   private collapseClassic = false;
   private readonly collapseProgress = [loadCampaign(),loadCampaign(true)] as const;
+  private readonly canyonDraw = new CanyonDraw();
   private readonly online: OnlineClient | null = onlineEnabled ? new OnlineClient(() => this.onlineChanged()) : null;
   private lobby: OnlineLobby | null = null;
   private onlinePlaying = false;
@@ -246,18 +247,18 @@ export class App {
 
   private startCollapse(number: number): void {
     const progress = this.collapseProgress[Number(this.collapseClassic)]!;
-    if (number < 1 || number > MINE_STAGE_COUNT || number > progress.length + 1) return;
+    if (!stageUnlocked(progress,number)) return;
     this.collapseMenu?.destroy();
     this.collapseMenu = null;
     this.mode = this.ui.mode = 'local';
-    this.playBattle(campaignBattle(number,this.collapseClassic), 'local');
+    const variant = this.collapseClassic ? 0 : this.canyonDraw.next(number);
+    this.playBattle(campaignBattle(number,this.collapseClassic,variant), 'local');
   }
 
-  finishCollapse(number: number, cleared: boolean, record: CollapseRecord): () => void {
+  finishCollapse(stage: MineStage, cleared: boolean, record: CollapseRecord): () => void {
     const classic = this.collapseClassic;
     const progress = this.collapseProgress[Number(classic)]!;
-    const improved = cleared && recordClear(progress, number, record.shots,classic);
-    const stage = mineStage(number,classic);
+    const improved = cleared && recordClear(progress, stage.number, record.shots,classic);
     return () => this.ui.showCollapseResult(stage, record, cleared, improved, progress);
   }
 

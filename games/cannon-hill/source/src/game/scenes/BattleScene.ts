@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { collapseRecord, keepCollapseBest } from '../collapse/course';
-import { mineStage } from '../collapse/stages';
 import { CHAR_CENTER_Y, DT, VIEW_H, WORLD_H, WORLD_W } from '../config/constants';
 import { Battle } from '../combat/battle';
 import { AimAdvisor } from '../combat/aimAdvisor';
@@ -140,8 +139,8 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     const b = this.battle;
     const s = this.app.settings;
-    const def = mapDef(b.cfg.mapId,b.cfg.collapseStage,b.cfg.collapseClassic);
-    const stage = b.cfg.collapse ? mineStage(b.cfg.collapseStage,b.cfg.collapseClassic) : null;
+    const stage = b.collapseCourse;
+    const def = mapDef(b.cfg.mapId,stage,b.cfg.collapseClassic);
     const W = this.app.viewWidth;
 
     // 카메라 둘: 아래는 배경(고정), 위는 월드(확대·이동)
@@ -159,13 +158,13 @@ export class BattleScene extends Phaser.Scene {
       const line = this.add.graphics().setDepth(8);
       line.lineStyle(b.cfg.collapse ? 3 : 2,b.cfg.collapse ? 0xffbc51 : 0xffb589,b.cfg.collapse ? .93 : .5);
       for(let x=0;x<WORLD_W;x+=48) line.lineBetween(x,def.ringOutY,x+24,def.ringOutY);
-      this.ringOutLabel = this.add.text(stage && stage.number > 1 ? 565 : stage ? 1000 : WORLD_W/2,def.ringOutY+(stage ? -12 : 12),stage ? ' 추락선 ' : '추락 시 탈락',{fontFamily:'sans-serif',fontSize:'18px',color:'#ffd1ac',stroke:'#302339',strokeThickness:5}).setOrigin(0.5,0).setDepth(8).setResolution(2);
+      this.ringOutLabel = this.add.text(stage ? stage.wood.length ? 565 : 1000 : WORLD_W/2,def.ringOutY+(stage ? -12 : 12),stage ? ' 추락선 ' : '추락 시 탈락',{fontFamily:'sans-serif',fontSize:'18px',color:'#ffd1ac',stroke:'#302339',strokeThickness:5}).setOrigin(0.5,0).setDepth(8).setResolution(2);
       if (b.cfg.collapse) this.ringOutLabel.setBackgroundColor('#282326').setColor('#ffdc99');
       this.world.add([line,this.ringOutLabel]);
     }
-    this.terrainView = new TerrainView(this, this.world, b.terrain, def, b.cfg.seed, !stage || stage.number === 1);
+    this.terrainView = new TerrainView(this, this.world, b.terrain, def, b.cfg.seed, !stage?.wood.length);
     if (stage) {
-      if (stage.number === 1) {
+      if (!stage.wood.length) {
         this.mineFixtures = new MineFixtures(this, this.world);
         this.mineFixtures.sync(b);
       }
@@ -331,13 +330,13 @@ export class BattleScene extends Phaser.Scene {
 
   /** 살아 있는 장수가 모두 보이게 */
   private overview(): { x: number; y: number; z: number } {
-    const cfg = this.battle.cfg;
-    if (cfg.collapse && this.camMode === 'all' && (cfg.collapseStage ?? 1) > 1) {
-      const stage = mineStage(cfg.collapseStage,cfg.collapseClassic);
+    const stage = this.battle.collapseCourse;
+    if (stage?.wood.length && this.camMode === 'all') {
+      const left = Math.min(210,stage.spawns[0]!.x - 130);
       const right = Math.max(...stage.spawns.map(p => p.x+155),...stage.joints.map(j => j.x1+78));
-      return {x:(right+210)/2, y:615, z:Math.min(this.app.viewWidth / (right-210), VIEW_H / 880)};
+      return {x:(right+left)/2, y:615, z:Math.min(this.app.viewWidth / (right-left), VIEW_H / 880)};
     }
-    if (cfg.collapse && this.camMode === 'all')
+    if (stage && this.camMode === 'all')
       return this.app.portraitBattle
         ? { x: 1100, y: 606, z: this.app.viewWidth / 1690 }
         : { x: 995, y: 593, z: Math.min(this.app.viewWidth / 1950, VIEW_H / 865) };
@@ -709,9 +708,9 @@ export class BattleScene extends Phaser.Scene {
       this.shotReview.record(b, e);
       switch (e.type) {
         case 'battleStart':
-          if (b.cfg.collapse) {
-            const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
-            ui.banner(`${stage.number}단계 · ${stage.name}`, `${stage.shots}발 안에 ${b.fighters.length - 1}개 작업대를 무너뜨리세요`);
+          if (b.collapseCourse) {
+            const stage = b.collapseCourse;
+            ui.banner(`${stage.number}단계 · ${stage.name}`, `${stage.shots}발 안에 상대 ${b.fighters.length - 1}명을 떨어뜨리세요`);
           }
           else ui.battleIntro(b, this.names, e.first);
           audio.ready();
@@ -887,11 +886,11 @@ export class BattleScene extends Phaser.Scene {
           const you = this.online?.room?.you;
           const iWon = b.cfg.collapse ? w === 0 : you !== undefined ? w===b.fighters[you]?.team : this.mode === 'local' ? w !== -1 : w === 0;
           this.time.delayedCall(220, () => (w === -1 ? audio.draw() : iWon ? audio.victory() : audio.defeat()));
-          if (b.cfg.collapse) {
-            const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
+          if (b.collapseCourse) {
+            const stage = b.collapseCourse;
             const record = collapseRecord(b.fighters, b.terrain,stage.joints);
-            if (stage.number === 1) keepCollapseBest(record);
-            this.resultTimer = this.time.delayedCall(900, this.app.finishCollapse(stage.number,w === 0,record));
+            if (!stage.wood.length) keepCollapseBest(record);
+            this.resultTimer = this.time.delayedCall(900, this.app.finishCollapse(stage,w === 0,record));
           } else this.resultTimer = this.time.delayedCall(900, () => ui.showResult(b, this.names, this.online?.room??undefined));
           break;
         }
@@ -906,7 +905,7 @@ export class BattleScene extends Phaser.Scene {
     if (!guide) return;
     guide.clear();
     const b = this.battle;
-    const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
+    const stage = b.collapseCourse!;
     const outerJointX = Math.max(...stage.joints.map(joint => joint.x1));
     const shown = new Set<number | null>();
     for (const [index, { x0, y0, x1, y1, seat, label: custom }] of stage.joints.entries()) {
@@ -1063,7 +1062,7 @@ export class BattleScene extends Phaser.Scene {
         b.isPlayerPhase() && !this.humanTurn() ? `${this.names[b.current]} 님이 조준하는 중…` : '')
       : '';
     const status = b.cfg.collapse
-      ? b.isPlayerPhase() ? mineStage(b.cfg.collapseStage,b.cfg.collapseClassic).brief ?? ''
+      ? b.isPlayerPhase() ? b.collapseCourse?.brief ?? ''
         : b.phase === 'TERRAIN_COLLAPSE' ? '작업대가 무너지는 중…' : ''
       : onlineStatus || (actor && b.isPlayerPhase()
       ? actor.stage === 'think' ? `${character(b.cur.charId).name} AI가 궁리하는 중…` : actor.stage === 'walk' ? '자리를 옮기는 중…' : '조준하는 중…'

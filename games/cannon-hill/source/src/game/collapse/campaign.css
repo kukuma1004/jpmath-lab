@@ -38,6 +38,7 @@
 .campaign-stage:disabled { color:#a8b3be; background:#202a35; cursor:default; }
 .campaign-stage:disabled small { color:#a8b3be; }
 .campaign-continue { justify-self:end; min-width:145px; }
+.campaign-draw-note { margin:0; justify-self:end; font-size:.85rem; color:#bdad96; }
 .campaign-board { touch-action:pan-y; }
 .campaign-board header h2 { font-size:clamp(17px,4.5vw,23px); }
 .campaign-board p,.campaign-board label { color:#e5d9c8; font-size:14px; }

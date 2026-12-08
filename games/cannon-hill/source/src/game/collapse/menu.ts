@@ -1,4 +1,4 @@
-import { campaignShots } from './progress';
+import { campaignShots, stageUnlocked } from './progress';
 import { CHAPTER_SIZE, MINE_STAGE_COUNT, mineChapters, mineStage } from './stages';
 import { deleteScore, loadBoard, publishCollapse } from '../target/ranking';
 import './campaign.css';
@@ -91,11 +91,12 @@ export class CollapseMenu {
       </div>
       <ol class="campaign-stages">${Array.from({length:CHAPTER_SIZE}, (_, index) => {
         const number = base + index + 1, stage = mineStage(number,this.classic);
-        const shots = this.progress[number - 1], locked = number > this.progress.length + 1;
+        const shots = this.progress[number - 1], locked = !stageUnlocked(this.progress,number);
         return `<li><button type="button" data-stage="${number}" ${locked ? 'disabled' : ''} class="campaign-stage" data-state="${shots ? 'done' : locked ? 'locked' : 'next'}"><strong>${number}단계</strong><small>${shots ? `통과 · ${shots}발` : locked ? '잠김' : `도전 · 최대 ${stage.shots}발`}</small></button></li>`;
       }).join('')}</ol>
       ${this.chapter === Math.floor(Math.min(this.progress.length,MINE_STAGE_COUNT-1)/CHAPTER_SIZE) && this.progress.length < MINE_STAGE_COUNT ?
-        `<button class="btn primary campaign-continue" data-stage="${next}">${this.classic ? `${next}단계 시작` : `${next}단계 · ${mineStage(next).name}`} →</button>` : ''}`;
+        `<button class="btn primary campaign-continue" data-stage="${next}">${next}단계 ${this.classic ? '시작' : '무작위 전장'} →</button>${this.classic ? '' :
+          '<p class="campaign-draw-note">시작할 때마다 전장이 바뀝니다. 이전 단계를 깨면 다음 단계가 열려요.</p>'}` : ''}`;
   }
 
   private click = (event: MouseEvent) => {

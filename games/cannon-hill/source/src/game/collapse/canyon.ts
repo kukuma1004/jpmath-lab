@@ -1,5 +1,9 @@
 import type { Box, MineJoint, MineStage } from './stages';
 import { CHAPTER_SIZE, stageShotLimit } from './rank';
+import { CELL, WORLD_H, WORLD_W } from '../config/constants';
+import { clamp, lerp, Rng } from '../utils/rng';
+
+export const CANYON_VARIANTS = 8;
 
 export const CANYON_CHAPTERS = [
   ['광산 입구', '공용 연결부부터 양끝 다리까지', 'hanging-mine', '#efbe77'],
@@ -46,14 +50,24 @@ const ROUTE_SHIFT = [0,-32,32,-60,54,-10,66,-46,18,78] as const;
 const ROUTE_RISE = [0,30,-34,44,12,-48,36,-56,64,-16] as const;
 const GUSTS = [0,0,1,-1,2,-2,3,-3,4,-4] as const;
 
-export function canyonStage(number: number): MineStage {
+// Alternatives share the same opening or multi-cut difficulty band.
+const ALTERNATIVES: Record<Layout, readonly [Layout, Layout]> = {
+  winch:['winch','fork'], fork:['fork','winch'],
+  ledge:['ledge','bridge'], bridge:['bridge','ledge'],
+  steps:['steps','screen'], screen:['screen','steps'],
+  crane:['crane','steps'],
+};
+
+export function canyonStage(number: number, variant = 0): MineStage {
   const chapter=Math.floor((number-1)/CHAPTER_SIZE), index=(number-1)%CHAPTER_SIZE;
-  const layout = LAYOUTS[chapter]![index]!;
-  const background = chapter < 2 || index % 3 === 1 ? SETTINGS[layout] : CANYON_CHAPTERS[chapter]![2];
+  const plannedLayout = LAYOUTS[chapter]![index]!;
+  const layout = variant && !(chapter < 4 && plannedLayout === 'screen')
+    ? ALTERNATIVES[plannedLayout][(variant - 1) % 2]! : plannedLayout;
+  const background = chapter < 2 || (index + variant) % 3 === 1 ? SETTINGS[layout] : CANYON_CHAPTERS[chapter]![2];
   const [layoutName,brief]=MISSIONS[layout];
   const dx=ROUTE_SHIFT[index]!, yShift=ROUTE_RISE[index]!;
   const gunY = layout === 'steps' || layout === 'crane' ? 580 + yShift : 642 + Math.round(yShift/4)*2;
-  const gunX = layout === 'ledge' ? 430 : layout === 'crane' ? 408 : 364;
+  const gunX = layout === 'ledge' ? 430 : variant && (layout === 'crane' || layout === 'screen') ? 426 : layout === 'crane' ? 408 : 364;
   const core:Box[]=[],rock:Box[]=[],wood:Box[]=[],joints:MineJoint[]=[];
   const spawns=[{x:gunX,y:gunY}];
   const wind = Math.max(-8,Math.min(8,[0,0,2,1,-3,2,-2,-3,4,-4][chapter]! + (chapter===0 ? Math.sign(GUSTS[index]!) : GUSTS[index]!)));
@@ -95,7 +109,7 @@ export function canyonStage(number: number): MineStage {
     hanger(x,370,528,476,null,42+2*Math.floor(index/3));
     wood.push([x-286,518,x+310,548]);
     for (const [offset,delta] of [[-200,0],[218,60]] as const) {
-      const seat=deck(x+offset+44,y+delta,186);
+      const seat=deck(x+offset+44,y+delta,186,variant ? 16 : 0);
       hanger(x+offset,540,y+delta,626+delta/2,seat,30);
     }
   } else if (layout === 'bridge') {
@@ -114,7 +128,8 @@ export function canyonStage(number: number): MineStage {
     crown(x,354,242);
     hanger(x,346,498,444,null,52);
     wood.push([x-324,482,x+342,506]);
-    const first=deck(x-268,y,194),second=deck(x+252,Math.max(760,y+96),242);
+    const first=deck(x-268,y,194,variant ? 32 : 0);
+    const second=deck(x+252,Math.max(760,y+96),242,variant ? -28 : 0);
     hanger(x-290,498,y,588,first);
     hanger(x+286,498,Math.max(760,y+96),650,second);
   } else if (layout === 'steps') {
@@ -122,19 +137,54 @@ export function canyonStage(number: number): MineStage {
     platform(1298+dx,766-yShift,384,624);
     shelf(1696+dx,838+Math.round(yShift/2),1);
   } else if (layout === 'screen') {
-    outcrop(704,489+Math.round(yShift/2),92);
-    platform(1050+dx,740+yShift,297,594);
-    if (chapter >= 4) platform(1440+dx,802-yShift,358,635);
-    shelf((chapter >= 4 ? 1790 : 1568)+dx,848+Math.round(yShift/2),1);
+    outcrop(variant ? 752 : 704,489+Math.round(yShift/2)+(variant ? 56 : 0),92);
+    platform(1050+dx,740+yShift,variant ? 244 : 297,594);
+    if (chapter >= 4) platform(1440+dx,802-yShift,variant ? 252 : 358,635);
+    const finalShelf = chapter >= 4 ? 1790 : 1568;
+    shelf(finalShelf + dx - (variant ? 74 : 0),848+Math.round(yShift/2),1);
   } else {
     shelf(956+dx,718+yShift);
-    const x=1548+dx,y=788-yShift, top=292;
+    const x=1548+dx-(variant ? 54 : 0),y=788-yShift, top=292;
     crown(x-38,top,264);
     const seat=deck(x,y,234,54);
-    hanger(x-78,top,y,610,seat,30);
-    hanger(x-4,top,y,622,seat,30);
-    if (chapter>=7) shelf(1850+dx,876,1);
+    hanger(x-78,top,y,variant ? 564 : 610,seat,30);
+    hanger(x-4,top,y,variant ? 649 : 622,seat,30);
+    if (chapter>=7) shelf(1850+dx-(variant ? 42 : 0),876,1);
   }
-  return {number,chapter,name:layoutName,brief,background,shots:stageShotLimit(number),wind,
+  const stage = {number,chapter,name:layoutName,brief,background,shots:stageShotLimit(number),wind,
     spawns,joints,wood,core,rock,ringOutY:1000};
+  return variant ? varyTerrain(stage, variant) : stage;
+}
+
+// Apply the same coordinate transforms to each seam, so resized timbers still
+// touch their supports and the displayed cut marks agree with the collision grid.
+function warp(anchors: readonly number[], offsets: readonly number[], position: number): number {
+  const end = anchors.findIndex(anchor => anchor > position);
+  if (end <= 0) return position;
+  const start = end - 1;
+  const displacement = lerp(offsets[start]!, offsets[end]!,
+    (position - anchors[start]!) / (anchors[end]! - anchors[start]!));
+  return Math.round((position + displacement) / CELL) * CELL;
+}
+
+function varyTerrain(stage: MineStage, variant: number): MineStage {
+  const rng = new Rng(Math.imul(stage.number, 0x9e3779b1) ^ Math.imul(variant, 0x85ebca6b));
+  const xAnchors = [0, 476, 950, 1480, 2020, WORLD_W];
+  const xOffsets = [0, rng.int(-42,42), rng.int(-80,80), rng.int(-98,98), rng.int(-65,65), 0];
+  const yAnchors = [0, 300, 515, 690, 875, 1000, WORLD_H];
+  const yOffsets = [0, rng.int(-26,26), rng.int(-32,32), rng.int(-34,34), rng.int(-38,38), rng.int(-15,26), 0];
+  const x = (value:number) => warp(xAnchors, xOffsets, value);
+  const y = (value:number) => warp(yAnchors, yOffsets, value);
+  const box = ([left,top,right,bottom]:Box):Box => [x(left),y(top),x(right),y(bottom)];
+  const spawns = stage.spawns.map((spawn, index) => ({
+    x:x(spawn.x + (index ? rng.int(-12,12) : rng.int(-33,22))),
+    y:y(spawn.y) + (index ? 0 : CELL * rng.int(-11,11)),
+  }));
+  return {...stage, variant, spawns,
+    wind:clamp(stage.wind + rng.int(-1,1), -8, 8),
+    core:stage.core.map(box), rock:stage.rock.map(box), wood:stage.wood.map(box),
+    joints:stage.joints.map(joint => ({...joint, x0:x(joint.x0), x1:x(joint.x1), y0:y(joint.y0), y1:y(joint.y1)})),
+    launchPad:{flat:x(282), edge:x(476), foot:y(900)},
+    ringOutY:y(stage.ringOutY),
+  };
 }

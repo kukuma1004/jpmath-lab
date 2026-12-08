@@ -2,7 +2,7 @@ import { GAME_SUBTITLE, GAME_TITLE, MOVE_BUDGET, WIND_MAX } from '../config/cons
 import { CHARACTERS, character } from '../data/characters';
 import { RANDOM_CHARACTER } from '../data/randomRoster';
 import { countFalls, type CollapseRecord } from '../collapse/course';
-import { mineStage, MINE_STAGE_COUNT, type MineStage } from '../collapse/stages';
+import { MINE_STAGE_COUNT, type MineStage } from '../collapse/stages';
 import { campaignShots } from '../collapse/progress';
 import { MAPS, mapDef } from '../data/maps';
 import { weapon, type WeaponDef } from '../data/weapons';
@@ -483,7 +483,7 @@ export class UI {
     } else {
       delete format.dataset.kind;
       if (b.cfg.collapse) {
-        const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
+        const stage = b.collapseCourse!;
         format.textContent = `${stage.number}단계 · ${stage.name}`;
       }
     }
@@ -573,7 +573,7 @@ export class UI {
     this.set('tp', `${b.current}|${b.turnNo}|${shots}|${falls}`, () => {
       const tp = el.querySelector<HTMLElement>('.tp')!;
       if (b.cfg.collapse) {
-        const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
+        const stage = b.collapseCourse!;
         tp.textContent = `${falls}/${b.fighters.length - 1}명 낙사`;
         const ammo = el.querySelector<HTMLElement>('.tno')!;
         const remaining = Math.max(0, stage.shots - shots);
@@ -843,7 +843,7 @@ export class UI {
       </div>
       <div class="actions">
         ${cleared && stage.number < MINE_STAGE_COUNT ? `<button class="btn primary" data-act="collapse-next">${stage.number + 1}단계로 →</button>` : ''}
-        <button class="btn${cleared ? '' : ' primary'}" data-act="rematch">다시 도전</button>
+        <button class="btn${cleared ? '' : ' primary'}" data-act="rematch">${stage.variant ? '새 배치로 재도전' : '다시 도전'}</button>
         <button class="btn ghost" data-act="collapse-stages">단계 목록 · 순위</button>
       </div>`;
     this.show('result');

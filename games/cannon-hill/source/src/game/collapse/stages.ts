@@ -31,6 +31,8 @@ export interface MineStage {
   core: readonly Box[];
   rock: readonly Box[];
   ringOutY: number;
+  variant?: number;
+  launchPad?: { flat: number; edge: number; foot: number };
 }
 
 // Ten authored routes per sector vary elevation, separation, and wind together.
@@ -104,13 +106,15 @@ export function mineChapters(classic: boolean) {
   return classic ? CLASSIC_CHAPTERS : CANYON_CHAPTERS;
 }
 
-export function mineStage(number = 1, classic = false): MineStage {
-  return (classic ? CLASSIC_STAGES : MINE_STAGES)[number - 1] ?? MINE_STAGES[0]!;
+export function mineStage(number = 1, classic = false, variant = 0): MineStage {
+  const stage = (classic ? CLASSIC_STAGES : MINE_STAGES)[number - 1] ?? MINE_STAGES[0]!;
+  return !classic && variant ? canyonStage(stage.number,variant) : stage;
 }
 
-export function campaignBattle(number: number, classic = false) {
-  const stage = mineStage(number,classic);
-  return {...mineConfig, seed:stage.number === 1 ? mineConfig.seed : 591 + stage.number * 79,
-    collapseStage:stage.number, collapseClassic:classic, chars:['general','dokkaebi','turtle','driller'].slice(0,stage.spawns.length),
+export function campaignBattle(number: number, classic = false, variant = 0) {
+  const stage = mineStage(number,classic,variant);
+  return {...mineConfig, seed:!stage.variant && stage.number === 1 ? mineConfig.seed : 591 + stage.number * 79 + 7919 * (stage.variant ?? 0),
+    collapseStage:stage.number, collapseClassic:classic, collapseVariant:stage.variant,
+    chars:['general','dokkaebi','turtle','driller'].slice(0,stage.spawns.length),
     controllers:stage.spawns.map(() => 'human' as const)};
 }
