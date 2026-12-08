@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countPins, createMatch, currentSeat, FULL_RACK, recordDelivery, scorecard, totalScore } from '../src/rules.js';
 import { aimGuide, BALL_RADIUS, physicsReady, RACK, sanitizeIntent, simulateDelivery } from '../src/physics.js';
-import { armSamples, CameraSwing } from '../src/camera-swing.js';
+import { armSamples, bowlingStance, CameraSwing } from '../src/camera-swing.js';
 import { measureStroke } from '../src/stroke.js';
 
 function drop(mask, count) {
@@ -202,6 +202,10 @@ test('pose tracking uses shoulder-relative arm motion and requires a visible elb
       bodyX: step * 0.012, bodyY: -step * 0.016, bodyZ: -step * 0.022,
     }).phase, 'ready');
   }
+  const centered = bowlingStance(testPose());
+  const moved = bowlingStance(testPose({ bodyX: -0.09 }));
+  assert.ok(moved.x > centered.x);
+  assert.ok(Math.abs(moved.width - centered.width) < 1e-9);
   const cropped = testPose();
   cropped[14].visibility = 0.2;
   assert.equal(armSamples(cropped, 4 / 3)[1], null);
@@ -260,6 +264,72 @@ test('a short reach toward the camera can deliver with either arm', () => {
   }
 });
 
+test('a continuous backswing is preparation, followed by one early forward release', () => {
+  const swing = new CameraSwing();
+  const move = (time, y, depth) => swing.track(armSamples(testPose({ y, depth }), 4 / 3), time);
+  assert.equal(move(0, 0.74, 0).phase, 'arming');
+  assert.equal(move(43, 0.78, -0.09).phase, 'back');
+  assert.equal(move(92, 0.67, -0.13).phase, 'back');
+  assert.equal(move(145, 0.66, 0).released, false);
+  move(181, 0.65, 0.07);
+  const release = move(222, 0.60, 0.17);
+  assert.equal(release.released, true);
+  assert.ok(release.stroke.power > 0.75);
+  assert.equal(move(256, 0.54, 0.21).released, undefined);
+});
+
+test('a depth spike while the wrist is near the elbow cannot prepare a throw', () => {
+  const swing = new CameraSwing();
+  const pose = testPose({ y: 0.54 });
+  pose[14].y = 0.53;
+  const world = pose.map(point => ({ ...point }));
+  const move = (time, z) => {
+    pose[16].z = z;
+    const arms = armSamples(pose, 4 / 3, world);
+    assert.equal(arms[1].depth, 0);
+    return swing.track(arms, time);
+  };
+  for (const [time, z] of [[0, 0], [44, -0.65], [86, -0.75], [125, 0]]) {
+    assert.equal(move(time, z).phase, 'lower');
+  }
+});
+
+test('a longer swing behind the torso waits for the arm to swing back down', () => {
+  const swing = new CameraSwing();
+  const move = (time, y, depth, x = 0.35) =>
+    swing.track(armSamples(testPose({ y, depth, x }), 4 / 3), time);
+  move(0, 0.74, 0);
+  move(45, 0.74, 0);
+  assert.equal(move(80, 0.77, -0.095).phase, 'back');
+  assert.equal(move(170, 0.70, -0.13).phase, 'back');
+  assert.equal(move(250, 0.59, 0.03, 0.445).phase, 'back');
+  assert.equal(move(290, 0.54, 0.15, 0.45).phase, 'back');
+  move(430, 0.74, 0);
+  move(470, 0.74, 0);
+  move(520, 0.711, 0.045);
+  move(570, 0.671, 0.102);
+  assert.equal(move(615, 0.61, 0.163).released, true);
+});
+
+test('raising both arms together is ignored even when the hands move quickly', () => {
+  const swing = new CameraSwing();
+  const move = (time, y, depth) => {
+    const pose = testPose({ y, depth });
+    const left = testPose({ side: 0, y, depth });
+    pose[13] = left[13];
+    pose[15] = left[15];
+    return swing.track(armSamples(pose, 4 / 3), time);
+  };
+  move(0, 0.74, 0);
+  assert.equal(move(38, 0.74, 0).phase, 'ready');
+  move(79, 0.709, 0.03);
+  assert.equal(move(119, 0.68, 0.07).phase, 'lower');
+  assert.equal(move(160, 0.629, 0.139).phase, 'lower');
+  assert.equal(move(195, 0.55, 0.20).released, undefined);
+  assert.equal(move(350, 0.74, 0).phase, 'arming');
+  assert.equal(move(397, 0.74, 0).phase, 'ready');
+});
+
 test('camera hooks follow late arm curvature while a straight diagonal still aims diagonally', async () => {
   await physicsReady;
   const throwWith = (side, lateral) => {
@@ -271,7 +341,8 @@ test('camera hooks follow late arm curvature while a straight diagonal still aim
     move(155, 0.708, 0.036, lateral[0]);
     move(197, 0.679, 0.079, lateral[1]);
     const peak = move(242, 0.63, 0.137, lateral[2]);
-    const shot = move(281, 0.678, 0.102, 0.41);
+    const follow = move(281, 0.678, 0.102, 0.41);
+    const shot = peak.released ? peak : follow;
     assert.equal(shot.released, true);
     assert.deepEqual(shot.stroke, peak.stroke);
     return shot.stroke;

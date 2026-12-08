@@ -1,10 +1,12 @@
-import { clamp, measureStroke } from './stroke.js';
+import { clamp, measureStroke, releaseSpeed } from './stroke.js';
 
 const ARM_JOINTS = [[11, 13, 15], [12, 14, 16]];
 const LOST_GRACE = 160;
 const MAX_FRAME_GAP = 350;
-const SHORT_SWING = 25;
-const FULL_SWING = 47;
+const SHORT_SWING = 23;
+const RELEASE_LINE = 40;
+const POWER_DISTANCE = 47;
+const SPEED_WINDOW = 115;
 const MAX_SWING_TIME = 1250;
 const MAX_SWING_IDLE = 300;
 
@@ -13,32 +15,68 @@ function visible(point) {
     && point.x >= 0 && point.x <= 1 && point.y >= 0 && point.y <= 1;
 }
 
-export function armSamples(pose, aspect) {
+function spatialDistance(a, b) {
+  return a && b ? Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) : 0;
+}
+
+export function armSamples(pose, aspect, worldPose) {
   const left = pose?.[11], right = pose?.[12];
   const width = visible(left) && visible(right)
     ? Math.hypot((left.x - right.x) * aspect, left.y - right.y) : 0;
-  return ARM_JOINTS.map(indices => {
+  const worldWidth = spatialDistance(worldPose?.[11], worldPose?.[12]);
+  return ARM_JOINTS.map((indices, side) => {
     const joints = indices.map(index => pose?.[index]);
     if (!joints.every(visible)) return null;
     const [shoulder, elbow, wrist] = joints;
-    const upperArm = Math.hypot((elbow.x - shoulder.x) * aspect, elbow.y - shoulder.y,
-      ((elbow.z ?? 0) - (shoulder.z ?? 0)) * aspect);
+    const upperArm = Math.hypot((elbow.x - shoulder.x) * aspect, elbow.y - shoulder.y);
     const size = Math.max(width * 0.64, upperArm);
     if (!Number.isFinite(size) || size < 0.075) return null;
     // Track the swing relative to the shoulder so stepping toward the camera cannot roll the ball.
     const center = key => (wrist[key] ?? 0) * 0.82 + (elbow[key] ?? 0) * 0.18;
     const x = (shoulder.x - center('x')) * aspect;
     const y = center('y') - shoulder.y;
-    const depth = ((shoulder.z ?? 0) - center('z')) * aspect;
+    const [worldShoulder, worldElbow, worldWrist] = indices.map(index => worldPose?.[index]);
+    const worldSize = Math.max(worldWidth * 0.64, spatialDistance(worldShoulder, worldElbow));
+    const depth = worldWrist && worldElbow && worldShoulder && worldSize >= 0.08
+      ? (worldShoulder.z - (worldWrist.z * 0.82 + worldElbow.z * 0.18)) * size / worldSize
+      : ((shoulder.z ?? 0) - center('z')) * aspect;
+    const wristBelowElbow = wrist.y - elbow.y;
+    const lowered = y >= size * 1.10 && wristBelowElbow >= size * 0.29;
+    const tucked = (side === 0 ? x : -x) > size * 0.14
+      && y < size * 1.70 && wristBelowElbow < size * 0.85;
     if (!Number.isFinite(depth)) return null;
-    return { x, y, depth, size, joints };
+    return { x, y, depth, size, lowered, tucked, joints };
   });
 }
 
+export function bowlingStance(pose) {
+  const left = pose?.[11], right = pose?.[12];
+  const width = visible(left) && visible(right) ? Math.abs(left.x - right.x) : 0;
+  return width >= 0.08 ? { x: 1 - (left.x + right.x) * 0.5, width } : null;
+}
+
+function smoothArm(arm, last, gap) {
+  if (!last) return arm;
+  const dx = arm.x - last.x, dy = arm.y - last.y, dz = arm.depth - last.depth;
+  const speed = Math.hypot(dx, dy, dz) * 1000 / (last.size * gap);
+  // Reduce hand jitter at rest and let quick swings pass with little delay.
+  const cutoff = 5 + Math.min(25, speed * 5);
+  const blend = gap / (gap + 1000 / (2 * Math.PI * cutoff));
+  const depthBlend = Math.min(blend, gap / (gap + 9));
+  return { ...arm, x: last.x + dx * blend, y: last.y + dy * blend, depth: last.depth + dz * depthBlend };
+}
+
 function delivery(samples) {
-  const stroke = measureStroke(samples, FULL_SWING);
+  const stroke = measureStroke(samples, POWER_DISTANCE);
+  const speed = releaseSpeed(samples, POWER_DISTANCE, samples.at(-1).time, SPEED_WINDOW);
   const hook = Math.abs(stroke.hook) >= 0.12 ? clamp(stroke.hook * 0.85, -0.78, 0.78) : 0;
-  return { ...stroke, aim: stroke.aim * 0.78, hook, loft: stroke.loft * 0.39 };
+  return { ...stroke, aim: stroke.aim * 0.78, hook,
+    power: 0.33 + 0.20 * Math.sqrt(clamp(stroke.forward / POWER_DISTANCE, 0, 1)) + 0.47 * speed,
+    loft: 0.04 + speed * 0.28 };
+}
+
+function armRaised(arm, home) {
+  return arm.y < home.y - home.size * 0.20 || arm.depth > home.depth + home.size * 0.23;
 }
 
 class ArmSwing {
@@ -47,35 +85,37 @@ class ArmSwing {
   }
 
   reset() {
-    this.anchor = this.last = this.peak = this.returnLine = this.missingSince = null;
+    this.anchor = this.last = this.peak = this.returnTo = this.missingSince = null;
+    this.backAt = null;
+    this.behind = this.returnedLow = false;
     this.samples = [];
   }
 
   finish() {
     const stroke = delivery(this.samples.slice(0, this.peak.index + 1));
-    const returnLine = this.anchor.y - this.anchor.size * 0.20;
+    const returnTo = this.anchor;
     this.reset();
-    this.returnLine = returnLine;
+    this.returnTo = returnTo;
     return { phase: 'return', stroke, released: true, progress: 1 };
   }
 
   track(arm, now) {
     if (!arm) {
-      if (this.returnLine !== null) return { phase: 'return' };
+      if (this.returnTo) return { phase: 'return' };
       if (this.samples.length && now - this.last.time <= MAX_FRAME_GAP) {
         this.missingSince ??= now;
         const missing = now - this.missingSince;
         if (missing >= 55 && missing <= LOST_GRACE && this.peak?.forward >= SHORT_SWING + 8
             && this.peak.valid && now - this.samples[0].time <= MAX_SWING_TIME) return this.finish();
         if (missing <= LOST_GRACE) {
-          return { phase: 'lost', progress: clamp((this.peak?.forward ?? 0) / FULL_SWING, 0, 1) };
+          return { phase: 'lost', progress: clamp((this.peak?.forward ?? 0) / RELEASE_LINE, 0, 1) };
         }
       }
       this.reset();
       return { phase: 'seek' };
     }
-    if (this.returnLine !== null) {
-      if (arm.y < this.returnLine) return { phase: 'return' };
+    if (this.returnTo) {
+      if (armRaised(arm, this.returnTo)) return { phase: 'return' };
       this.reset();
     }
     if (this.last) {
@@ -85,81 +125,118 @@ class ArmSwing {
       if (gap <= 0 || gap > MAX_FRAME_GAP || jump > maxJump
           || (this.missingSince !== null && now - this.missingSince > LOST_GRACE)) this.reset();
     }
+    arm = smoothArm(arm, this.last, now - (this.last?.time ?? now));
     this.last = { ...arm, time: now };
     this.missingSince = null;
 
     if (!this.samples.length) {
-      if (arm.y < arm.size * 0.60) this.anchor = null;
-      else if (!this.anchor || Math.hypot(arm.x - this.anchor.x, arm.y - this.anchor.y,
-        arm.depth - this.anchor.depth) > this.anchor.size * 0.24) this.anchor = this.last;
-      else if (now - this.anchor.time >= 95) {
+      if (!this.anchor) {
+        if (!arm.lowered) return { phase: 'lower' };
         this.anchor = this.last;
-        this.samples = [{ x: 0, y: 0, time: now }];
+        return { phase: 'arming' };
       }
-      return { phase: this.samples.length ? 'ready' : this.anchor ? 'arming' : 'lower' };
+      if (now - this.anchor.time < 32) return { phase: 'arming' };
+      this.samples = [{ x: 0, y: 0, time: this.anchor.time }];
     }
 
     const { anchor } = this;
     const scale = 52 / anchor.size;
     const rise = (anchor.y - arm.y) * scale;
     const reach = (arm.depth - anchor.depth) * scale;
-    const forward = rise + clamp(reach * 0.60, -18, 32);
+    const forward = rise + clamp(reach * 0.64, -22, 36);
     const x = (arm.x - anchor.x) * scale;
-    if (this.samples.length === 1 && forward < 7) {
-      if (Math.abs(x) > 25) {
-        this.reset();
-        return { phase: 'lower' };
+    if (reach < -9) this.backAt ??= now;
+    // A longer backswing can look like a forward lift when the wrist disappears against the torso.
+    if (!this.returnedLow && this.backAt !== null && now - this.backAt >= 130 && arm.tucked && rise >= 8) {
+      this.behind = true;
+    }
+    if (this.behind) {
+      if (arm.lowered && rise <= 8) {
+        this.behind = false;
+        this.returnedLow = true;
+      } else {
+        this.samples = [{ x: 0, y: 0, time: now }];
+        this.peak = null;
+        return { phase: 'back' };
+      }
+    }
+    if (this.samples.length === 1 && (forward < 7 || reach < -9)) {
+      // Let the resting height follow a lowering arm as it passes the hip in a longer approach.
+      if (arm.lowered && arm.y > anchor.y + anchor.size * 0.10) {
+        this.anchor = { ...anchor, x: arm.x, y: arm.y };
       }
       this.samples[0].time = now;
-      return { phase: 'ready' };
+      return { phase: reach < -9 ? 'back' : 'ready' };
     }
 
     this.samples.push({ x, y: -forward, time: now });
     const index = this.samples.length - 1;
-    const valid = index >= 2 && (rise >= 7 || (reach >= 26 && rise >= -3));
+    const speed = releaseSpeed(this.samples, POWER_DISTANCE, now, SPEED_WINDOW);
+    const valid = index >= 2 && speed >= 0.12 && reach >= -7
+      && (rise >= 6 || (reach >= 24 && rise >= -3));
     if (!this.peak || forward > this.peak.forward + 1.5
         || (valid && !this.peak.valid && forward >= SHORT_SWING && forward >= this.peak.forward - 2)) {
       this.peak = { index, forward, time: now, valid };
     }
     const peak = this.peak;
     const age = now - this.samples[0].time;
-    const atApex = peak.forward - forward >= 6 || now - peak.time >= 78;
+    const atApex = peak.forward - forward >= 5 || now - peak.time >= 78;
     if (age <= MAX_SWING_TIME && peak.valid
-        && (peak.forward >= FULL_SWING || (peak.forward >= SHORT_SWING && atApex))) return this.finish();
+        && (peak.forward >= RELEASE_LINE || (peak.forward >= SHORT_SWING && atApex))) return this.finish();
     if (age > MAX_SWING_TIME || now - peak.time > MAX_SWING_IDLE || forward < peak.forward - 15) {
       this.reset();
       return { phase: 'lower' };
     }
     return { phase: 'swing', stroke: delivery(this.samples), released: false,
-      progress: clamp(peak.forward / FULL_SWING, 0, 1) };
+      progress: clamp(peak.forward / RELEASE_LINE, 0, 1) };
   }
 }
 
 export class CameraSwing {
   arms = [new ArmSwing(), new ArmSwing()];
   active = null;
+  blocked = null;
 
   reset() {
     this.active = null;
+    this.blocked = null;
     for (const arm of this.arms) arm.reset();
   }
 
   track(arms, now) {
-    if (this.active !== null) {
-      const side = this.active;
-      const result = this.arms[side].track(arms[side], now);
-      if (['seek', 'lower', 'arming', 'ready'].includes(result.phase)) this.reset();
-      return { ...result, side };
+    if (this.blocked) {
+      const visibleArms = arms.flatMap((arm, side) =>
+        arm && this.blocked[side] ? [armRaised(arm, this.blocked[side])] : []);
+      if (!visibleArms.length || visibleArms.includes(true)) return { phase: 'lower' };
+      this.blocked = null;
     }
-    const results = this.arms.map((arm, side) => arm.track(arms[side], now));
-    const motion = results.map((result, side) => ({ ...result, side }))
-      .filter(result => result.stroke).sort((a, b) => b.progress - a.progress)[0];
+    const results = this.arms.map((arm, side) => ({ ...arm.track(arms[side], now), side }));
+    const [left, right] = results.map(result => result.stroke?.forward ?? 0);
+    const lesserSwing = Math.min(left, right);
+    if (lesserSwing >= SHORT_SWING * 0.80 && lesserSwing >= Math.max(left, right) * 0.65) {
+      const homes = this.arms.map(arm => arm.anchor ?? arm.returnTo);
+      this.reset();
+      this.blocked = homes;
+      return { phase: 'lower' };
+    }
+    if (this.active !== null) {
+      const result = results[this.active];
+      if (result.phase !== 'seek' && result.phase !== 'lower') return result;
+      this.active = null;
+    }
+    const motion = results.filter(result => result.stroke).sort((a, b) => b.progress - a.progress)[0];
     if (motion) {
       this.active = motion.side;
-      this.arms[1 - motion.side].reset();
       return motion;
     }
-    for (const phase of ['ready', 'arming', 'lower']) {
+    const back = results.find(result => result.phase === 'back');
+    if (back) {
+      this.active = back.side;
+      return back;
+    }
+    const ready = results.filter(result => result.phase === 'ready');
+    if (ready.length) return { phase: 'ready', readySides: ready.map(result => result.side) };
+    for (const phase of ['arming', 'lower']) {
       if (results.some(result => result.phase === phase)) return { phase };
     }
     return { phase: 'seek' };

@@ -1,19 +1,21 @@
-import { armSamples, CameraSwing } from './camera-swing.js';
+import { armSamples, bowlingStance, CameraSwing } from './camera-swing.js';
+import { clamp } from './stroke.js';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const swingLabels = {
-  seek: '어깨부터 손목까지 화면에 보여 주세요.',
+  seek: '정면에서 어깨부터 손목까지 보여 주세요.',
   lower: '던질 팔을 아래로 편하게 내려요.',
-  arming: '팔이 보여요. 잠깐 멈추세요.',
+  arming: '팔을 찾았어요.',
   ready: '준비 완료. 아래에서 앞으로 굴려요.',
+  back: '그대로 앞으로 굴려요.',
   swing: '스윙 중',
   lost: '팔이 잠깐 가려졌어요.',
   return: '투구 완료',
   wait: '다음 투구를 기다리는 중이에요.',
 };
 
-export function cameraControl({ video, panel, overlay, progressBar, shotInfo, status, toggle, canPlay, onStroke, onCancel, onTracking, onChange }) {
+export function cameraControl({ video, panel, overlay, progressBar, shotInfo, status, toggle, canPlay, onStroke, onStance, onTracking, onChange }) {
   const swing = new CameraSwing();
   const paint = overlay.getContext('2d');
   let active = false;
@@ -27,15 +29,17 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
   let lastCheck = -Infinity;
   let lastVideoTime = -1;
   let confirmedUntil = 0;
+  let center = null;
+  let board = 0;
 
-  function drawArms(arms, side, phase) {
+  function drawArms(arms, side, readySides) {
     if (!paint) return;
     const { width, height } = overlay;
     paint.clearRect(0, 0, width, height);
     for (let index = 0; index < arms.length; index++) {
       const arm = arms[index];
       if (!arm) continue;
-      const activeArm = side === index || (side === undefined && phase === 'ready');
+      const activeArm = side === index || readySides?.includes(index);
       paint.beginPath();
       for (const point of arm.joints) paint.lineTo((1 - point.x) * width, point.y * height);
       paint.lineJoin = paint.lineCap = 'round';
@@ -54,6 +58,11 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
     }
   }
 
+  function resetStance() {
+    center = null;
+    board = 0;
+  }
+
   function stop(message = '') {
     if (!active) {
       if (message) status.textContent = message;
@@ -70,6 +79,7 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
     landmarker?.close();
     landmarker = null;
     swing.reset();
+    resetStance();
     wasPlaying = false;
     confirmedUntil = 0;
     drawArms([]);
@@ -78,7 +88,7 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
     panel.dataset.tracking = 'false';
     show(message ? 'error' : 'idle', message);
     toggle.setAttribute('aria-pressed', 'false');
-    if (wasTracking) onCancel();
+    if (wasTracking) onStance(0);
     onChange();
   }
 
@@ -93,9 +103,10 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
     frameId = requestAnimationFrame(frame);
     if (!canPlay()) {
       if (wasPlaying) {
+        onStance(board);
         swing.reset();
+        resetStance();
         drawArms([]);
-        onCancel();
         wasPlaying = false;
       }
       if (now >= confirmedUntil && panel.dataset.phase !== 'wait') {
@@ -111,21 +122,33 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
 
     try {
       const result = landmarker.detectForVideo(video, now);
-      const arms = armSamples(result.landmarks[0], aspect);
-      const { phase, stroke, released, progress, side } = swing.track(arms, now);
-      drawArms(arms, side, phase);
+      const pose = result.landmarks[0];
+      const arms = armSamples(pose, aspect, result.worldLandmarks?.[0]);
+      const { phase, stroke, released, progress, side, readySides } = swing.track(arms, now);
+      drawArms(arms, side, readySides);
       show(phase, swingLabels[phase], progress);
-      shotInfo.hidden = !stroke && phase !== 'ready';
+      const standing = phase === 'ready' || phase === 'back';
+      if (phase === 'ready') {
+        const stance = bowlingStance(pose);
+        if (stance) {
+          center ??= stance;
+          const shift = (stance.x - center.x) / center.width;
+          const target = clamp((shift - clamp(shift, -0.07, 0.07)) * 0.47, -0.44, 0.44);
+          board += (target - board) * 0.40;
+          if (Math.abs(target - board) < 0.004) board = target;
+        }
+      }
+      shotInfo.hidden = !stroke && !standing;
       if (stroke) {
         const turn = stroke.hook < -0.04 ? '왼쪽 훅' : stroke.hook > 0.04 ? '오른쪽 훅' : '직구';
         const info = turn + ' · 힘 ' + Math.round(stroke.power * 100) + '%';
         if (info !== shotInfo.textContent) shotInfo.textContent = info;
-      } else if (phase === 'ready' && shotInfo.textContent !== '끝을 옆으로 휘면 훅') {
-        shotInfo.textContent = '끝을 옆으로 휘면 훅';
+      } else if (standing && shotInfo.textContent !== '몸을 옆으로 옮겨 공 위치를 맞춰요.') {
+        shotInfo.textContent = '몸을 옆으로 옮겨 공 위치를 맞춰요.';
       }
       if (released) confirmedUntil = now + 650;
-      if (stroke) onStroke(stroke, released);
-      else if (phase !== 'lost') onCancel();
+      if (stroke) onStroke({ ...stroke, x: board, aim: clamp(board + stroke.aim, -0.82, 0.82) }, released);
+      else if (phase !== 'lost') onStance(board);
     } catch {
       stop('팔을 인식할 수 없어요. 카메라를 다시 켜거나 공을 직접 밀어 주세요.');
     }

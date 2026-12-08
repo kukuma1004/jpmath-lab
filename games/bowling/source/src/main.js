@@ -653,14 +653,13 @@ const camera = cameraControl({
   video: $('camera-video'), panel: $('camera-panel'), overlay: $('camera-arm-overlay'),
   progressBar: $('camera-swing-progress'), shotInfo: $('camera-shot-info'),
   status: $('camera-status'), toggle: cameraButton, canPlay: mayPlay,
-  onStroke({ aim, hook, power, loft }, released) {
-    updateAim({ x: 0, aim, hook, power, loft }, !released, (power - 0.2) / 0.8);
+  onStroke({ x, aim, hook, power, loft }, released) {
+    updateAim({ x, aim, hook, power, loft }, !released, (power - 0.2) / 0.8);
     if (released) throwBall();
   },
-  onCancel() {
-    if (held) {
-      held = false;
-      resetAim();
+  onStance(x) {
+    if (held || intent.x !== x || intent.aim !== x) {
+      updateAim({ ...defaultIntent, x, aim: x }, false, 0);
     }
   },
   onTracking: gesture.cancel,

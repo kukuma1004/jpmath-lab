@@ -12,10 +12,10 @@ function xAtHeight(points, y) {
   return points.at(-1).x;
 }
 
-function releaseSpeed(points, distance, time) {
+export function releaseSpeed(points, distance, time, window = 84) {
   const first = points[0];
   const end = points.at(-1);
-  const start = Math.max(first.time, time - 84);
+  const start = Math.max(first.time, time - window);
   if (start >= end.time) return 0;
   let i = points.length - 1;
   while (i > 0 && points[i - 1].time > start) i--;
