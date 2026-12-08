@@ -928,11 +928,12 @@ export class BattleScene extends Phaser.Scene {
       // Keep the callouts inside the arena and clear of the fighters on small screens.
       const narrow = scale > 1.35;
       const compact = narrow && this.scale.displaySize.width <= 360;
-      const pointsInward = !b.cfg.collapseClassic && !!custom && x1 === outerJointX && x1 - x0 > y1 - y0;
+      const isHorizontalJoint = !!custom && x1 - x0 > y1 - y0;
+      const pointsInward = isHorizontalJoint && x1 === outerJointX;
       const direction = pointsInward || seat === 1 || (narrow && seat === 2) || (compact && seat === null) ? -1 : 1;
       const start = direction < 0 ? x0 : x1;
       const end = start + direction * (compact && seat === 2 ? 27 : 49);
-      const top = y + (compact && seat === 2 ? 35 : -26);
+      const top = y + (isHorizontalJoint ? 38 + 11 * scale : compact && seat === 2 ? 35 : -26);
       label.setScale(scale).setVisible(true);
       label.setPosition(end + direction * (label.displayWidth / 2 + 5), top);
       guide.lineStyle(3, 0x553927).lineBetween(start, y + 2, end, top + 2);
