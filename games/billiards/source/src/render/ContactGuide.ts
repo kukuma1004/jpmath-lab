@@ -1,61 +1,54 @@
-import { getPocketGeometry, getRailSegments } from '../physics/pool';
-import type { BallState, TableConfig, Vec2 } from '../physics/types';
+import { earliestContact, resolveBallCollision } from '../physics/CollisionSystem';
+import { FIXED_DT } from '../physics/config';
+import type { PhysicsConfig } from '../physics/config';
+import { applyCloth, applyCueImpulse } from '../physics/SpinSystem';
+import type { BallState, ShotInput, TableConfig, Vec2 } from '../physics/types';
 
 export interface ContactPreview { end: Vec2; ballId: string | null; objectPath: Vec2[] }
 
-const dot = (a: Vec2, b: Vec2) => a.x * b.x + a.z * b.z;
-const delta = (a: Vec2, b: Vec2) => ({ x: a.x - b.x, z: a.z - b.z });
-const along = (a: Vec2, dir: Vec2, t: number) => ({ x: a.x + dir.x * t, z: a.z + dir.z * t });
-
-function circleEntry(origin: Vec2, dir: Vec2, center: Vec2, radius: number): number {
-  const offset = delta(center, origin), forward = dot(offset, dir);
-  const side = offset.x * dir.z - offset.z * dir.x;
-  const chord = radius * radius - side * side;
-  return forward > 0 && chord >= 0 ? Math.max(0, forward - Math.sqrt(chord)) : Infinity;
+function copyBall(ball: BallState): BallState {
+  return { ...ball, position: { ...ball.position }, velocity: { ...ball.velocity }, angularVelocity: { ...ball.angularVelocity } };
 }
 
-function boundaryDistance(table: TableConfig, origin: Vec2, dir: Vec2) {
-  let nearest = Infinity;
-  for (const { a, b, normal } of getRailSegments(table)) {
-    const speed = dot(dir, normal);
-    if (speed < -1e-10) {
-      const t = (table.ballRadius - dot(delta(origin, a), normal)) / speed;
-      const segment = delta(b, a), projection = dot(delta(along(origin, dir, t), a), segment);
-      if (t >= 0 && projection >= 0 && projection <= dot(segment, segment)) nearest = Math.min(nearest, t);
-    }
-    nearest = Math.min(nearest, circleEntry(origin, dir, a, table.ballRadius), circleEntry(origin, dir, b, table.ballRadius));
-  }
-  for (const { throat, outward } of getPocketGeometry(table)) {
-    const speed = dot(dir, outward);
-    if (speed <= 0) continue;
-    const t = dot(delta(throat.a, origin), outward) / speed;
-    const segment = delta(throat.b, throat.a), projection = dot(delta(along(origin, dir, t), throat.a), segment);
-    if (t >= 0 && projection >= 0 && projection <= dot(segment, segment)) nearest = Math.min(nearest, t);
-  }
-  return nearest;
-}
-
-/** First contact for straight rolling geometry. Direction markers do not simulate spin or speed. */
-export function firstContactGuide(table: TableConfig, balls: readonly BallState[], cue: BallState, angle: number): ContactPreview {
-  const dir = { x: Math.cos(angle), z: Math.sin(angle) }, radius = table.ballRadius;
-  let distance = boundaryDistance(table, cue.position, dir), hit: BallState | undefined;
-  for (const ball of balls) {
-    if (ball.id === cue.id || ball.pocketed) continue;
-    const t = circleEntry(cue.position, dir, ball.position, 2 * radius);
-    if (t < distance) { distance = t; hit = ball; }
-  }
-  const end = along(cue.position, dir, Number.isFinite(distance) ? distance : 0);
+/** Before the first contact a level cue's path stays straight. Sweep once along
+ * that ray, then use the engine's cloth half-steps to find speed and spin at impact. */
+export function firstContactGuide(
+  table: TableConfig, balls: readonly BallState[], cue: BallState, shot: ShotInput, config: PhysicsConfig,
+): ContactPreview {
+  const r = table.ballRadius;
+  const dir = { x: Math.cos(shot.angle), z: Math.sin(shot.angle) };
+  const trial = copyBall(cue);
+  const cueIndex = balls.indexOf(cue);
+  const ray = balls.map((ball, index) => index === cueIndex ? { ...trial, velocity: dir } : ball);
+  const horizon = Math.hypot(table.width, table.height) + r;
+  const contact = earliestContact(ray, table, horizon);
+  const limit = contact?.time ?? horizon;
+  const objectIndex = contact?.b === undefined ? -1 : contact.a === cueIndex ? contact.b : contact.a;
+  applyCueImpulse(trial, shot, r, shot.power * config.maxShotSpeed);
+  let distance = 0;
+  do {
+    applyCloth(trial, FIXED_DT / 2, r, config);
+    const speed = Math.hypot(trial.velocity.x, trial.velocity.z);
+    if (speed <= config.restSpeed) break;
+    distance = Math.min(limit, distance + speed * FIXED_DT);
+    if (distance < limit) applyCloth(trial, FIXED_DT / 2, r, config);
+  } while (distance < limit);
+  const end = { x: cue.position.x + dir.x * distance, z: cue.position.z + dir.z * distance };
+  const hit = objectIndex >= 0 && distance === limit ? balls[objectIndex] : undefined;
   const objectPath: Vec2[] = [];
   if (hit) {
-    const normal = delta(hit.position, end), length = Math.hypot(normal.x, normal.z);
-    if (length > 0) {
-      normal.x /= length; normal.z /= length;
-      let travel = Math.min(radius * 9, boundaryDistance(table, hit.position, normal));
-      for (const ball of balls) {
-        if (ball.id !== cue.id && ball.id !== hit.id && !ball.pocketed)
-          travel = Math.min(travel, circleEntry(hit.position, normal, ball.position, 2 * radius));
+    const object = copyBall(hit);
+    trial.position = end;
+    resolveBallCollision(trial, object, table, config);
+    const speed = Math.hypot(object.velocity.x, object.velocity.z);
+    if (speed > config.restSpeed) {
+      const departure = { x: object.velocity.x / speed, z: object.velocity.z / speed };
+      const inspection = balls.filter(ball => ball !== cue).map(ball => ball === hit ? { ...object, velocity: departure } : ball);
+      const maxLength = Math.min(r * 14, speed * speed / (2 * config.rollingFriction * config.gravity));
+      const travel = earliestContact(inspection, table, maxLength)?.time ?? maxLength;
+      if (travel > r) {
+        objectPath.push(hit.position, { x: hit.position.x + departure.x * travel, z: hit.position.z + departure.z * travel });
       }
-      if (travel > radius) objectPath.push(hit.position, along(hit.position, normal, travel));
     }
   }
   return { end, ballId: hit?.id ?? null, objectPath };

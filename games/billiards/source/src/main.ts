@@ -33,7 +33,7 @@ function readHistory():HistoryItem[]{try{const rows=JSON.parse(localStorage.getI
 let discipline:Discipline='four-ball',mode:MatchConfig['mode']='ai';
 let scene:SceneManager,prediction:Worker|null=null,ai:Worker|null=null;
 let predictionId=0,aiId=0,aiPending=false,aiResponse:AIResponse|null=null,aiTimeout=0,aiError=false;
-let lastAI:AIResponse|null=null,aiTimer=0,predictionTimer=0,aimEngaged=false,advanced=false,editing=false,placement:Vec2|null=null;
+let lastAI:AIResponse|null=null,aiTimer=0,predictionTimer=0,advanced=false,editing=false,placement:Vec2|null=null;
 let frameCount=0,lastTime=performance.now(),screenshotPaused=false,qaFreezeAI=false,lastPhase=game.phase;
 let lastPower=-1,aimDirty=false,selectedTarget:string|null=null,poolGuideKey='',resultTimer=0;
 const powerNumber=document.createTextNode('45'),powerUnit=document.createElement('span');powerUnit.textContent='%';$('power-value').replaceChildren(powerNumber,powerUnit);
@@ -44,7 +44,7 @@ function anyDialog():boolean{return dialogs.some(id=>$<HTMLDialogElement>(id).op
 function closeDialog(id:string):void{$<HTMLDialogElement>(id).close();}
 function openDialog(id:string):void{if(anyDialog())return;game.paused=true;refresh();$<HTMLDialogElement>(id).showModal();}
 function resize():void{if(scene){const r=canvas.getBoundingClientRect();scene.resize(r.width,r.height);}}
-function setCamera(value:'top'|'cue'):void{scene.setCamera(value);$('camera-top').setAttribute('aria-pressed',String(value==='top'));$('camera-cue').setAttribute('aria-pressed',String(value==='cue'));}
+function setCamera(value:'top'|'cue'):void{scene.setCamera(value);$('camera-top').setAttribute('aria-pressed',String(value==='top'));$('camera-cue').setAttribute('aria-pressed',String(value==='cue'));updateAimLabel();}
 function soundUI():void{$('sound').setAttribute('aria-pressed',String(audio.enabled));$('sound').setAttribute('aria-label',audio.enabled?'소리 끄기':'소리 켜기');$<HTMLInputElement>('sound-setting').checked=audio.enabled;}
 async function setSound(value:boolean):Promise<void>{await audio.setEnabled(value);settings.sound=audio.enabled;soundUI();save();}
 function updateMenu():void{
@@ -60,7 +60,7 @@ function menuConfig():Partial<MatchConfig>{
 }
 function invalidateAI():void{aiId++;aiPending=false;aiResponse=null;aiError=false;clearTimeout(aiTimeout);clearTimeout(aiTimer);if(ai){ai.terminate();createAI();}}
 function newGame(config:Partial<MatchConfig>):void{
- invalidateAI();clearTimeout(resultTimer);editing=false;placement=null;aimEngaged=false;selectedTarget=null;poolGuideKey='';game.newMatch(config);
+ invalidateAI();clearTimeout(resultTimer);editing=false;placement=null;selectedTarget=null;poolGuideKey='';game.newMatch(config);
  if(game.match.config.discipline==='eight-ball'&&game.match.config.profile==='casual'&&game.phase==='placing'&&game.match.state.breakShot){const cue=game.engine.balls.find(b=>b.id==='white')!;game.placeCue(cue.position);}
  scene.setStroke(null);scene.setBallPlacement(null);setCamera('top');refresh();if(settings.sound)void setSound(true);
 }
@@ -70,8 +70,23 @@ function callRequired():boolean{
  return game.match.config.discipline==='eight-ball'&&!game.safety&&getPoolGuide(game.match.config,game.match.state,game.engine.balls).requiresCall;
 }
 function updatePower():void{
- const percent=Math.round(game.power*100);if(percent!==lastPower){lastPower=percent;powerNumber.nodeValue=String(percent);$('power-gauge').style.setProperty('--power',`${percent}%`);$('power-gauge').setAttribute('aria-valuenow',String(percent));}
- if(game.phase==='charging')scene.setAim(game.cueBall,game.angle,game.power,game.tip);
+ const percent=Math.round(game.power*100);
+ if(percent!==lastPower){
+  lastPower=percent;powerNumber.nodeValue=String(percent);$('power-gauge').style.setProperty('--power',`${percent}%`);$('power-gauge').setAttribute('aria-valuenow',String(percent));
+ }
+ if(game.phase==='charging'){
+  scene.setAim(game.cueBall,game.angle,game.power,game.tip);
+  if(!game.paused&&(settings.assist==='contact'||settings.assist==='advanced')) refreshContactGuide();
+ }
+}
+function refreshContactGuide():void{
+ const {table,balls,config}=game.engine;
+ const cue=balls.find(b=>b.id===game.cueBall&&!b.pocketed);
+ if(cue)scene.setContactGuide(cue.position,firstContactGuide(table,balls,cue,game.input,config));
+ else scene.setGuide([]);
+}
+function updateAimLabel():void{
+ $('aim-label').textContent=editing?'옮길 위치를 누르세요':game.phase==='placing'?'겹치지 않게 수구 놓기':game.phase==='charging'?'현재 세기에서 다시 누르면 샷':scene.cameraMode==='top'?'원하는 방향으로 누르거나 끌기':'좌우로 끌어서 조준';
 }
 function refreshAim():void{
  if(!scene)return;scene.setAim(game.cueBall,game.angle,game.power,game.tip);scene.setCueVisible(['aiming','charging','ai-aim','stroking'].includes(game.phase)&&!game.paused);
@@ -79,11 +94,13 @@ function refreshAim():void{
  $('tip-dot').style.left=`${50+game.tip.x*50}%`;$('tip-dot').style.top=`${50-game.tip.y*50}%`;
  const labels=[game.tip.y>.1?'밀기':game.tip.y<-.1?'끌기':'',game.tip.x>.1?'우회전':game.tip.x<-.1?'좌회전':''].filter(Boolean);$('tip-label').textContent=labels.length?labels.join(' + '):'중앙 · 무회전';
  $('cue-white').setAttribute('aria-pressed',String(game.cueBall==='white'));$('cue-yellow').setAttribute('aria-pressed',String(game.cueBall==='yellow'));
- $('contact-key').hidden=settings.assist!=='contact'||!game.canAim||editing;
+ const contactActive=!editing&&!game.paused&&(settings.assist==='contact'&&game.canAim||
+  game.phase==='charging'&&(settings.assist==='contact'||settings.assist==='advanced'));
+ $('contact-key').hidden=!contactActive;
  clearTimeout(predictionTimer);predictionId++;
+ if(contactActive){refreshContactGuide();return;}
  if(!game.canAim||editing||settings.assist==='none'){scene.setGuide([]);return;}
  const b=game.engine.balls.find(b=>b.id===game.cueBall&&!b.pocketed);if(!b){scene.setGuide([]);return;}
- if(settings.assist==='contact'){scene.setContactGuide(b.position,firstContactGuide(game.engine.table,game.engine.balls,b,game.angle));return;}
  const t=game.engine.table,dx=Math.cos(game.angle),dz=Math.sin(game.angle),limitX=t.width/2-t.ballRadius,limitZ=t.height/2-t.ballRadius;
  const tx=Math.abs(dx)>1e-6?((dx>0?limitX:-limitX)-b.position.x)/dx:1e3,tz=Math.abs(dz)>1e-6?((dz>0?limitZ:-limitZ)-b.position.z)/dz:1e3;
  const length=Math.max(0,Math.min(.6,tx,tz));scene.setGuide([{...b.position},{x:b.position.x+dx*length,z:b.position.z+dz*length}]);
@@ -112,9 +129,10 @@ function refreshCalls():void{
  for(const b of game.engine.balls.filter(b=>!b.pocketed&&b.number))select.append(new Option(`${b.number}번`,b.id));select.value=value;$<HTMLSelectElement>('called-pocket').value=game.calledPocket??'';$<HTMLInputElement>('safety').checked=game.safety;
  const editor=$<HTMLSelectElement>('edit-ball'),old=editor.value;editor.replaceChildren(...game.engine.balls.map(b=>new Option(nameBall(b.id)+(b.pocketed?' · 포켓됨':''),b.id)));if(old)editor.value=old;
 }
-function chooseTarget(id:string):void{
+function chooseTarget(id:string,point?:Vec2):void{
  if(!game.canAim||editing)return;const ball=game.engine.balls.find(b=>b.id===id&&!b.pocketed),cue=game.engine.balls.find(b=>b.id===game.cueBall&&!b.pocketed);if(!ball||!cue)return;
- selectedTarget=id;if(callRequired())game.calledBall=id;game.angle=Math.atan2(ball.position.z-cue.position.z,ball.position.x-cue.position.x);refresh();canvas.focus({preventScroll:true});
+ const target=point??ball.position;
+ selectedTarget=id;if(callRequired())game.calledBall=id;game.angle=Math.atan2(target.z-cue.position.z,target.x-cue.position.x);refresh();canvas.focus({preventScroll:true});
 }
 function choosePocket(id:string):void{if(!game.canAim||game.match.state.breakShot)return;game.calledPocket=id;refresh();canvas.focus({preventScroll:true});}
 function renderPoolGuide():void{
@@ -167,7 +185,7 @@ function refresh():void{
  $('cue-yellow').hidden=pool;$('cue-white').hidden=pool;$('edit-ball').hidden=!editing;$('edit-balls').setAttribute('aria-pressed',String(editing));
  for(const id of ['called-ball','called-pocket','safety','reset-tip','aim-left','aim-right','cue-white','cue-yellow','edit-balls'])($(id) as HTMLButtonElement).disabled=!game.canAim;
  $<HTMLButtonElement>('replay').disabled=!game.canReplay;$<HTMLButtonElement>('reset-layout').disabled=game.busy||game.phase==='thinking';$('tip-pad').setAttribute('aria-disabled',String(!game.canAim));
- $('aim-label').textContent=editing?'당구대에서 선택한 공의 새 위치를 누르세요.':game.phase==='placing'?'겹치지 않게 수구 놓기':(matchMedia('(pointer: coarse)').matches?'끌어서 조준 · 두 손가락으로 확대':'드래그하여 조준 · 휠로 확대');
+ updateAimLabel();
  $('console-footnote').textContent=rulesText[c.discipline];$('help-rule').textContent=rulesText[c.discipline];
  refreshCalls();recordLog();updatePower();refreshAim();
 }
@@ -192,14 +210,42 @@ function consumeAI():void{
  if(game.match.state.ballInHand){if(!result.placement||!game.placeCue(result.placement)){aiError=true;game.cancelThinking();refresh();return;}}
  if(!game.executeAI(result.shot)){aiError=true;game.cancelThinking();refresh();}
 }
-function pressShot():void{if(editing)return;if(game.phase==='aiming'&&callRequired()&&(!game.calledBall||!game.calledPocket)){$('shot-banner').textContent=game.calledBall?'넣을 구멍을 당구대에서 눌러 주세요.':'넣을 공을 아래 공 모양에서 고른 뒤, 구멍을 눌러 주세요.';(game.calledBall?$('pocket-alt-tl'):$('pool-targets').querySelector('button'))?.focus();return;}if(game.pressShot()){scene.setGuide([]);void audio.setEnabled(audio.enabled);canvas.focus({preventScroll:true});}}
-function beginAim():void{aimEngaged=true;}
+function pressShot():void{if(editing)return;if(game.phase==='aiming'&&callRequired()&&(!game.calledBall||!game.calledPocket)){$('shot-banner').textContent=game.calledBall?'넣을 구멍을 당구대에서 눌러 주세요.':'넣을 공을 아래 공 모양에서 고른 뒤, 구멍을 눌러 주세요.';(game.calledBall?$('pocket-alt-tl'):$('pool-targets').querySelector('button'))?.focus();return;}if(game.pressShot()){void audio.setEnabled(audio.enabled);canvas.focus({preventScroll:true});}}
 function changeAim(amount:number):void{if(game.canAim&&!editing&&amount!==0){game.angle+=amount;aimDirty=true;}}
+function aimAtPointer(clientX:number,clientY:number):void{
+ const radius=game.engine.table.ballRadius;
+ const point=scene.screenToTable(clientX,clientY,radius),cue=game.engine.balls.find(b=>b.id===game.cueBall);
+ if(!point||!cue)return;
+ const x=point.x-cue.position.x,z=point.z-cue.position.z;
+ if(Math.hypot(x,z)<radius*1.7)return;
+ game.angle=Math.atan2(z,x);aimDirty=true;
+}
 function bindInputs():void{
  document.querySelectorAll<HTMLButtonElement>('[data-discipline]').forEach(b=>b.onclick=()=>{discipline=b.dataset.discipline as Discipline;newGame({discipline,mode:'practice',profile:discipline==='eight-ball'?$<HTMLSelectElement>('profile').value as MatchConfig['profile']:'domestic',callShots:false});game.toMenu();updateMenu();});
  document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode as MatchConfig['mode'];updateMenu();});
  for(const id of ['profile','target-preset','call-shots'])$(id).onchange=updateMenu;
- $('start').onclick=start;$('shoot').onclick=pressShot;$('cancel-charge').onclick=()=>game.cancelCharge();
+ $('start').onclick=start;$('cancel-charge').onclick=()=>game.cancelCharge();
+ const shootButton=$<HTMLButtonElement>('shoot');
+ shootButton.onclick=pressShot;
+ let shotTouch: Touch | null = null;
+ shootButton.addEventListener('touchstart',event=>{
+  shotTouch=event.touches.length===1?event.changedTouches[0]:null;
+ },{passive:true});
+ shootButton.addEventListener('touchmove',event=>{
+  const touch=event.changedTouches[0];
+  if(shotTouch&&(event.touches.length!==1||Math.hypot(touch.clientX-shotTouch.clientX,touch.clientY-shotTouch.clientY)>12))shotTouch=null;
+ },{passive:true});
+ shootButton.addEventListener('touchend',event=>{
+  const touch=event.changedTouches[0],start=shotTouch;shotTouch=null;
+  if(!event.cancelable)return;
+  // Consume the validated tap even when the browser suppresses the click after a drag.
+  event.preventDefault();
+  if(!start||touch.identifier!==start.identifier||event.touches.length||shootButton.disabled||
+   Math.hypot(touch.clientX-start.clientX,touch.clientY-start.clientY)>12)return;
+  const hit=document.elementFromPoint(touch.clientX,touch.clientY);
+  if(shootButton.contains(hit))pressShot();
+ },{passive:false});
+ shootButton.addEventListener('touchcancel',()=>{shotTouch=null;});
  $('camera-top').onclick=()=>setCamera('top');$('camera-cue').onclick=()=>setCamera('cue');$('reset-camera').onclick=()=>{scene.resetCamera();setCamera('top');};
  $('assist').onchange=e=>{settings.assist=(e.target as HTMLSelectElement).value as Settings['assist'];save();refreshAim();};
  $('sound').onclick=()=>void setSound(!audio.enabled);$('menu').onclick=()=>openDialog('pause-dialog');$('help').onclick=()=>openDialog('help-dialog');$('history').onclick=showHistory;
@@ -211,7 +257,7 @@ function bindInputs():void{
  $('rematch').onclick=()=>{closeDialog('result-dialog');newGame(game.match.config);};$('result-menu').onclick=()=>{closeDialog('result-dialog');invalidateAI();game.toMenu();};$('result-record').onclick=()=>{closeDialog('result-dialog');openDialog('record-dialog');};
  $('replay').onclick=()=>{if(game.replay()){scene.setStroke(null);scene.sync(game.renderBalls);setCamera('top');}};
  $('collapse').onclick=()=>{advanced=!advanced;if(!advanced)editing=false;refresh();};
- $('layout').onchange=e=>{if(game.canAim){placement=null;aimEngaged=false;game.reset((e.target as HTMLSelectElement).value as typeof game.layout);setCamera('top');}};
+ $('layout').onchange=e=>{if(game.canAim){placement=null;game.reset((e.target as HTMLSelectElement).value as typeof game.layout);setCamera('top');}};
  for(const cue of ['white','yellow'] as const)$(`cue-${cue}`).onclick=()=>{game.selectPracticeCue(cue);};
  $('called-ball').onchange=e=>{game.calledBall=(e.target as HTMLSelectElement).value||undefined;refresh();};$('called-pocket').onchange=e=>{game.calledPocket=(e.target as HTMLSelectElement).value||undefined;scene.setCalledPocket(game.calledPocket??null);refresh();};$('safety').onchange=e=>{game.safety=(e.target as HTMLInputElement).checked;refresh();};
  $('confirm-placement').onclick=()=>{if(placement&&game.placeCue(placement)){placement=null;scene.setBallPlacement(null);refresh();}};
@@ -224,14 +270,64 @@ function bindInputs():void{
  const pad=$('tip-pad');let tipDrag=false;const tip=(e:PointerEvent)=>{const r=pad.getBoundingClientRect();setTip((e.clientX-r.left-r.width/2)/(r.width/2),-(e.clientY-r.top-r.height/2)/(r.height/2));};
  pad.onpointerdown=e=>{if(!game.canAim)return;tipDrag=true;pad.setPointerCapture(e.pointerId);tip(e);};pad.onpointermove=e=>{if(tipDrag)tip(e);};pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>tipDrag=false;
  pad.onkeydown=e=>{const d:Record<string,[number,number]>={ArrowLeft:[-.04,0],ArrowRight:[.04,0],ArrowUp:[0,.04],ArrowDown:[0,-.04]};if(d[e.key]){e.preventDefault();setTip(game.tip.x+d[e.key][0],game.tip.y+d[e.key][1]);}};
- $('reset-tip').onclick=()=>setTip(0,0);$('aim-left').onclick=()=>{changeAim(-Math.PI/360);canvas.focus({preventScroll:true});};$('aim-right').onclick=()=>{changeAim(Math.PI/360);canvas.focus({preventScroll:true});};
- const pointers=new Map<number,{x:number;y:number}>();let multiTouch=false,distance=0,right=false,moved=0,startPoint={x:0,y:0};
+ $('reset-tip').onclick=()=>setTip(0,0);$('aim-left').onclick=()=>{changeAim(-Math.PI/720);canvas.focus({preventScroll:true});};$('aim-right').onclick=()=>{changeAim(Math.PI/720);canvas.focus({preventScroll:true});};
+ const pointers=new Map<number,{x:number;y:number}>();let multiTouch=false,distance=0,right=false,moved=0;
  const clear=()=>{pointers.clear();multiTouch=false;distance=0;right=false;tipDrag=false;};
- canvas.oncontextmenu=e=>e.preventDefault();canvas.onpointerdown=e=>{if(game.phase==='menu'||game.paused||game.isAITurn)return;canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});right=e.button===2;startPoint={x:e.clientX,y:e.clientY};moved=0;if(pointers.size===1)multiTouch=false;if(pointers.size===2){multiTouch=true;const[a,b]=[...pointers.values()];distance=Math.hypot(a.x-b.x,a.y-b.y);}};
- canvas.onpointermove=e=>{const p=pointers.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;moved+=Math.abs(dx)+Math.abs(dy);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(pointers.size===2){const[a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(distance)scene.zoom((distance-d)*7);distance=d;return;}if(multiTouch)return;if(right)scene.orbit(dx,dy);else if(game.phase==='placing'||editing){const point=scene.screenToTable(e.clientX,e.clientY);if(point){placement=point;scene.setBallPlacement(point,game.engine.validatePocketPlacement(editing?$<HTMLSelectElement>('edit-ball').value:'white',point,game.match.state.ballInHandZone==='head-string'&&!editing?'kitchen':'anywhere'));}}else if(moved>=4&&dx!==0&&game.canAim){beginAim();changeAim(dx*(e.shiftKey?.0004:.006));}};
- canvas.onpointerup=e=>{if(pointers.has(e.pointerId)&&!multiTouch&&!right&&pointers.size===1){const point=scene.screenToTable(e.clientX,e.clientY);if(point&&game.phase==='placing'){placement=point;refresh();}else if(point&&editing){const id=$<HTMLSelectElement>('edit-ball').value;if(!game.movePracticeBall(id,point)){$('shot-banner').textContent='공이 겹치거나 테이블을 벗어난 위치에는 놓을 수 없습니다.';}scene.setBallPlacement(null);}else if(point&&moved<4&&game.canAim&&scene.cameraMode==='top'){const hint=game.match.config.discipline==='eight-ball'?getPoolGuide(game.match.config,game.match.state,game.engine.balls):null;const picked=hint&&!game.match.state.breakShot?scene.pickBall(e.clientX,e.clientY,hint.targetIds):null;if(picked){chooseTarget(picked);pointers.delete(e.pointerId);distance=0;return;}const pocket=game.engine.table.pockets?.find(p=>Math.hypot(p.x-point.x,p.z-point.z)<p.radius+.045);if(pocket&&!game.match.state.breakShot){game.calledPocket=pocket.id;scene.setCalledPocket(pocket.id);$<HTMLSelectElement>('called-pocket').value=pocket.id;pointers.delete(e.pointerId);distance=0;return;}const cue=game.engine.balls.find(b=>b.id===game.cueBall)!;if(Math.hypot(point.x-cue.position.x,point.z-cue.position.z)>.05){game.angle=Math.atan2(point.z-cue.position.z,point.x-cue.position.x);refreshAim();}}}pointers.delete(e.pointerId);distance=0;if(!pointers.size)right=false;};
+ canvas.oncontextmenu=e=>e.preventDefault();canvas.onpointerdown=e=>{if((e.button!==0&&e.button!==2)||game.phase==='menu'||game.paused||game.isAITurn)return;canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});right=e.button===2;moved=0;if(pointers.size===1)multiTouch=false;if(pointers.size===2){multiTouch=true;const[a,b]=[...pointers.values()];distance=Math.hypot(a.x-b.x,a.y-b.y);}};
+ canvas.onpointermove=e=>{
+  const previous=pointers.get(e.pointerId);if(!previous)return;
+  const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
+  moved+=Math.abs(dx)+Math.abs(dy);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pointers.size===2){const[a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(distance)scene.zoom((distance-d)*7);distance=d;return;}
+  if(multiTouch)return;
+  if(right){scene.orbit(dx,dy);return;}
+  if(game.phase==='placing'||editing){
+   const point=scene.screenToTable(e.clientX,e.clientY);
+   if(point){
+    placement=point;
+    const id=editing?$<HTMLSelectElement>('edit-ball').value:'white';
+    const zone=game.match.state.ballInHandZone==='head-string'&&!editing?'kitchen':'anywhere';
+    scene.setBallPlacement(point,game.engine.validatePocketPlacement(id,point,zone));
+   }
+   return;
+  }
+  if(!game.canAim||moved<4)return;
+  if(scene.cameraMode==='top'&&!e.shiftKey)aimAtPointer(e.clientX,e.clientY);
+  else changeAim(dx*(e.shiftKey?.0004:.0035));
+ };
+ canvas.onpointerup=e=>{
+  const single=pointers.has(e.pointerId)&&!multiTouch&&!right&&pointers.size===1;
+  pointers.delete(e.pointerId);distance=0;if(!pointers.size)right=false;
+  if(!single)return;
+  if(game.phase==='placing'||editing){
+   const point=scene.screenToTable(e.clientX,e.clientY);if(!point)return;
+   if(game.phase==='placing'){placement=point;refresh();}
+   else{
+    const id=$<HTMLSelectElement>('edit-ball').value;
+    if(!game.movePracticeBall(id,point))$('shot-banner').textContent='공이 겹치거나 테이블을 벗어난 위치에는 놓을 수 없습니다.';
+    scene.setBallPlacement(null);
+   }
+   return;
+  }
+  if(moved>=4||!game.canAim||scene.cameraMode!=='top')return;
+  if(game.match.config.discipline==='eight-ball'&&!game.match.state.breakShot){
+   const hint=getPoolGuide(game.match.config,game.match.state,game.engine.balls);
+   const picked=scene.pickBall(e.clientX,e.clientY,hint.targetIds);
+   if(picked){
+    const point=scene.screenToTable(e.clientX,e.clientY,game.engine.table.ballRadius);
+    chooseTarget(picked,point??undefined);
+    return;
+   }
+   if(callRequired()){
+    const point=scene.screenToTable(e.clientX,e.clientY);
+    const pocket=point&&game.engine.table.pockets?.find(p=>Math.hypot(p.x-point.x,p.z-point.z)<p.radius+.045);
+    if(pocket){choosePocket(pocket.id);return;}
+   }
+  }
+  aimAtPointer(e.clientX,e.clientY);
+ };
  canvas.onpointercancel=canvas.onlostpointercapture=e=>{pointers.delete(e.pointerId);distance=0;};canvas.addEventListener('wheel',e=>{e.preventDefault();scene.zoom(e.deltaY);},{passive:false});
- window.addEventListener('keydown',e=>{if(anyDialog()||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target===pad)return;if(e.code==='Escape'){e.preventDefault();if(game.phase==='charging')game.cancelCharge();else openDialog('pause-dialog');return;}if(game.phase==='menu')return;if(e.code==='Space'&&e.target instanceof HTMLButtonElement)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)pressShot();}if(e.code==='KeyV'&&!e.repeat)setCamera(scene.cameraMode==='top'?'cue':'top');if(e.code==='KeyR'){scene.resetCamera();setCamera('top');}if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();changeAim((e.code==='ArrowLeft'?-1:1)*Math.PI/(e.shiftKey?18000:360));}});
+ window.addEventListener('keydown',e=>{if(anyDialog()||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target===pad)return;if(e.code==='Escape'){e.preventDefault();if(game.phase==='charging')game.cancelCharge();else openDialog('pause-dialog');return;}if(game.phase==='menu')return;if(e.code==='Space'&&e.target instanceof HTMLButtonElement)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)pressShot();}if(e.code==='KeyV'&&!e.repeat)setCamera(scene.cameraMode==='top'?'cue':'top');if(e.code==='KeyR'){scene.resetCamera();setCamera('top');}if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();changeAim((e.code==='ArrowLeft'?-1:1)*Math.PI/(e.shiftKey?18000:720));}});
  window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{clear();lastTime=performance.now();if(document.hidden&&game.phase!=='menu'&&!anyDialog())openDialog('pause-dialog');});
 }
 function frame(now:number):void{
@@ -271,6 +367,6 @@ try{
  scene=new SceneManager(canvas,TABLE);scene.setQuality(settings.quality);scene.setReducedMotion(settings.reducedMotion);scene.sync(game.renderBalls);
  $<HTMLInputElement>('auto-camera').checked=settings.autoCamera;$<HTMLInputElement>('reduce-motion').checked=settings.reducedMotion;$<HTMLSelectElement>('quality').value=settings.quality;$<HTMLSelectElement>('assist').value=settings.assist;soundUI();
  prediction=new Worker(new URL('./game/PredictionWorker.ts',import.meta.url),{type:'module'});prediction.onmessage=({data}:MessageEvent<PredictionResponse>)=>{if(data.requestId!==predictionId||!game.canAim||editing||settings.assist!=='advanced')return;scene.setGuide(data.paths.find(p=>p.id===game.cueBall)?.points??[],data.paths.filter(p=>p.id!==game.cueBall&&p.points.length>1).map(p=>p.points));};prediction.onerror=()=>{prediction?.terminate();prediction=null;if(settings.assist!=='advanced')return;settings.assist='basic';$<HTMLSelectElement>('assist').value='basic';refreshAim();};createAI();
- game.onChange=refresh;game.onEvent=e=>audio.play(e);game.onFinished=()=>{aimEngaged=false;placement=null;if(!game.replaying&&game.lastOutcome?.scored)audio.feedback('score');if(settings.autoCamera)setCamera('top');refresh();};game.onMatchEnd=()=>{saveHistory();audio.feedback('win');resultTimer=window.setTimeout(showResult,150);};
+ game.onChange=refresh;game.onEvent=e=>audio.play(e);game.onFinished=()=>{placement=null;if(!game.replaying&&game.lastOutcome?.scored)audio.feedback('score');if(settings.autoCamera)setCamera('top');refresh();};game.onMatchEnd=()=>{saveHistory();audio.feedback('win');resultTimer=window.setTimeout(showResult,150);};
  setupPocketButtons();bindInputs();new ResizeObserver(resize).observe(canvas);window.addEventListener('resize',resize);updateMenu();resize();refresh();installQA();requestAnimationFrame(frame);
 }catch(error){$('error').hidden=false;$('error').textContent='3D 화면을 열지 못했습니다. WebGL 2를 지원하는 최신 브라우저에서 다시 열어 주세요.';console.error(error);}

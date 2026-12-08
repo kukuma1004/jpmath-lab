@@ -1,9 +1,11 @@
 /** First press starts an oscillating meter; a second press captures its current value. */
 export class PowerMeter {
   running = false;
-  power = .08;
+  power: number;
   private travel = 0;
-  constructor(readonly minimum = .08, readonly maximum = 1, readonly secondsToPeak = 1.15) {}
+  constructor(readonly minimum = .025, readonly maximum = 1, readonly secondsToPeak = 1.15) {
+    this.power = minimum;
+  }
   start(): void { this.travel = 0; this.power = this.minimum; this.running = true; }
   update(delta: number): number {
     if (!this.running || !Number.isFinite(delta) || delta <= 0) return this.power;

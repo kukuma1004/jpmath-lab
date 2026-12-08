@@ -34,6 +34,7 @@ export class GameManager {
   replaying = false;
   strokeProgress = 0;
   private accumulator = 0;
+  private powerBeforeCharge = .45;
   private readonly presentation = new BallPresentation();
   private presentationEngine: PhysicsEngine | null = null;
   private presentationSource = this.engine.balls;
@@ -73,10 +74,12 @@ export class GameManager {
   }
   pressShot(): boolean {
     if (!this.canPressShot || !this.engine.settled) return false;
-    if (this.phase === 'aiming') { this.meter.start(); this.power = this.meter.power; this.phase = 'charging'; this.onChange(); return true; }
-    this.power = this.meter.stop(); this.phase = 'aiming'; return this.shoot();
+    if (this.phase === 'aiming') { this.powerBeforeCharge = this.power; this.meter.start(); this.power = this.meter.power; this.phase = 'charging'; this.onChange(); return true; }
+    this.power = this.meter.stop(); this.phase = 'aiming';
+    if (this.shoot()) return true;
+    this.power = this.powerBeforeCharge; this.onChange(); return false;
   }
-  cancelCharge(): void { if (this.phase === 'charging') { this.meter.cancel(); this.phase = 'aiming'; this.onChange(); } }
+  cancelCharge(): void { if (this.phase === 'charging') { this.meter.cancel(); this.power = this.powerBeforeCharge; this.phase = 'aiming'; this.onChange(); } }
 
   reset(layout: LayoutName = this.layout): void {
     if (this.match.config.mode !== 'practice') { this.newMatch(); return; }
@@ -94,7 +97,9 @@ export class GameManager {
     if (this.paused || !this.engine.settled || this.phase !== 'aiming' || (!automated && this.isAITurn)) return false;
     const shot = input ?? this.input;
     if (!this.replaying && (this.match.state.ballInHand || this.match.state.pendingChoice || this.match.state.status !== 'playing')) return false;
-    if (!this.engine.balls.some(b => b.id === shot.ballId && !b.pocketed) || shot.power <= 0 || shot.power > 1 || !Number.isFinite(shot.angle) || Math.hypot(shot.tip.x,shot.tip.y) > .75) return false;
+    if (!this.engine.balls.some(b => b.id === shot.ballId && !b.pocketed)
+      || ![shot.power,shot.angle,shot.tip.x,shot.tip.y].every(Number.isFinite)
+      || shot.power <= 0 || shot.power > 1 || Math.hypot(shot.tip.x,shot.tip.y) > .75 + 1e-10) return false;
     if (!this.replaying && this.match.config.mode !== 'practice' && shot.ballId !== this.match.cueBall) return false;
     this.pending = structuredClone(shot); this.before = this.engine.snapshot(); this.strokeProgress = 0; this.accumulator = 0;
     this.phase = 'stroking'; this.onChange(); return true;
@@ -137,8 +142,11 @@ export class GameManager {
     if (this.phase==='charging') { this.power=this.meter.update(delta); return; }
     if (this.phase==='ai-aim') { this.aiElapsed+=delta; if(this.aiElapsed>=.65&&this.aiShot) { const shot=this.aiShot;this.aiShot=null;this.phase='aiming';this.shoot(shot,true); } return; }
     if (this.phase==='stroking') {
-      this.strokeProgress+=delta/.48;
-      if(this.strokeProgress>=1&&this.pending) {
+      const duration = .26;
+      const untilImpact = (1 - this.strokeProgress) * duration;
+      this.strokeProgress = Math.min(1, this.strokeProgress + delta / duration);
+      if(this.strokeProgress >= 1 && this.pending) {
+        delta = Math.max(0, delta - untilImpact);
         this.engine.events.length=0; this.eventOffset=0; this.shotStartTime=this.engine.time;
         if(!this.engine.strike(this.pending)){this.phase=this.replayReturn?.phase??this.nextPhase();this.replaying=false;this.pending=null;this.onChange();return;}
         this.resetPresentation();

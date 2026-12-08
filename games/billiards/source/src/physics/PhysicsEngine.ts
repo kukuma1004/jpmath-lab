@@ -1,7 +1,7 @@
 import type { BallState, PhysicsEvent, PhysicsSnapshot, ShotInput, TableConfig, Vec2 } from './types';
 import { DEFAULT_PHYSICS, FIXED_DT, TABLE, shotSpeedLimit } from './config';
 import type { PhysicsConfig } from './config';
-import { applyCloth, integrateOrientation } from './SpinSystem';
+import { applyCloth, applyCueImpulse, integrateOrientation } from './SpinSystem';
 import { correctPositions, earliestContact, resolveBallCollision, resolveCushionCollision, resolveCushionNormal } from './CollisionSystem';
 import { canPlaceBall, getRailSegments, isInsideTableOrPocketApproach } from './pool';
 
@@ -70,14 +70,8 @@ export class PhysicsEngine {
     if(!ball||ball.pocketed||!this.settled||![input.angle,input.power,input.tip.x,input.tip.y].every(Number.isFinite)
       ||input.power<=0||input.power>1||this.config.maxShotSpeed*input.power<=this.config.restSpeed||Math.hypot(input.tip.x,input.tip.y)>0.75+1e-10)return false;
     this.activeContacts.clear();
-    const {angle,power,tip}=input,d={x:Math.cos(angle),z:Math.sin(angle)},speed=this.config.maxShotSpeed*power;
-    // Fixed requested cue impulse J=mv d; offset r gives Δω=(r×J)/I.
-    // Panel right is d×up=(-sinθ,0,cosθ), top is +Y.
-    ball.velocity.x=speed*d.x;ball.velocity.z=speed*d.z;
-    const k=2.5*speed/this.table.ballRadius;
-    ball.angularVelocity.x=k*tip.y*d.z;
-    ball.angularVelocity.y=k*tip.x;
-    ball.angularVelocity.z=-k*tip.y*d.x;
+    const speed=this.config.maxShotSpeed*input.power;
+    applyCueImpulse(ball,input,this.table.ballRadius,speed);
     this.hadMotion=true;
     this.events.push({type:'shot',time:this.time,sequence:this.sequence++,ballId:ball.id,speed});
     return true;

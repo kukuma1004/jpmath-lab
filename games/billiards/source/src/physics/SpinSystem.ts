@@ -1,5 +1,16 @@
-import type { BallState } from './types';
+import type { BallState, ShotInput } from './types';
 import type { PhysicsConfig } from './config';
+
+/** A horizontal cue impulse at the selected point on a homogeneous sphere. */
+export function applyCueImpulse(ball: BallState, shot: ShotInput, radius: number, speed: number): void {
+  const x = Math.cos(shot.angle), z = Math.sin(shot.angle);
+  const spin = 2.5 * speed / radius;
+  ball.velocity.x = speed * x;
+  ball.velocity.z = speed * z;
+  ball.angularVelocity.x = spin * shot.tip.y * z;
+  ball.angularVelocity.y = spin * shot.tip.x;
+  ball.angularVelocity.z = -spin * shot.tip.y * x;
+}
 
 /** Cloth contact r=(0,-R,0): slip = v + omega × r. */
 export function clothSlip(ball: BallState, radius: number): { x: number; z: number } {

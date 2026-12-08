@@ -22,7 +22,7 @@ export function ballTimeOfImpact(a: BallState, b: BallState, diameter: number, h
   return t >= -EPS && t <= horizon+EPS ? Math.max(0, Math.min(horizon, t)) : null;
 }
 
-export function earliestContact(balls: BallState[], table: TableConfig, horizon: number): Contact | null {
+export function earliestContact(balls: readonly BallState[], table: TableConfig, horizon: number): Contact | null {
   const xLimit=table.width/2-table.ballRadius, zLimit=table.height/2-table.ballRadius;
   let best: Contact | null = null;
   const consider=(contact: Contact)=>{

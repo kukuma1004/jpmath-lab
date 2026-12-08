@@ -36,6 +36,67 @@ try {
     await page.goto(url);
     await page.waitForFunction(() => Boolean(window.__THREE_GAME_TEST_HOOKS__));
     check(`${name}: fresh players get contact assist`, await page.locator('#assist').inputValue() === 'contact');
+    await page.evaluate(() => {
+      const hooks = window.__THREE_GAME_TEST_HOOKS__;
+      hooks.newMatch({ discipline: 'four-ball', mode: 'practice' });
+      const balls = hooks.game.engine.snapshot().balls;
+      const positions = { white: [-.64, -.12], red: [.44, .19], red2: [.5, -.43], yellow: [-.62, .39] };
+      for (const ball of balls) {
+        const [x, z] = positions[ball.id];
+        ball.position = { x, z };
+      }
+      hooks.fixture(balls, { ballId: 'white', angle: -.32, power: .35, tip: { x: 0, y: 0 } });
+    });
+    await page.waitForTimeout(600);
+    const point = await page.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.projectBall('red'));
+    if (touch) {
+      const cdp = await context.newCDPSession(page);
+      const finger = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type,
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+      await finger('touchStart', point.x, point.y - 38);
+      await finger('touchMove', point.x, point.y);
+      await finger('touchEnd');
+    } else {
+      await page.mouse.move(point.x, point.y - 38);
+      await page.mouse.down();
+      await page.mouse.move(point.x, point.y, { steps: 5 });
+      await page.mouse.up();
+    }
+    await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.renderer.contactBallId === 'red');
+    const aimed = await snapshot(page);
+    check(`${name}: vertical drag aims along the visible table to the target`,
+      Math.abs(aimed.angle - Math.atan2(.31, 1.08)) < .016 && aimed.shotCount === 0, aimed.angle);
+    const shot = page.locator('#shoot');
+    const firstPress = touch ? () => shot.tap() : () => shot.click();
+    await firstPress();
+    check(`${name}: a single press after aiming starts the gauge`, (await snapshot(page)).gameState === 'charging');
+    await page.waitForFunction(() => {
+      const state = window.__THREE_GAME_DIAGNOSTICS__;
+      return state.gameState === 'charging' && state.power < .10 && !state.renderer.ghostVisible;
+    }, null, { timeout: 10000 }).catch(async error => {
+      const state = await snapshot(page);
+      throw new Error(`${name}: no low-power preview (phase ${state.gameState}, power ${state.power}, count ${state.shotCount})`, { cause: error });
+    });
+    check(`${name}: soft gauge preview shows no unreachable contact`, true);
+    await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.renderer.contactBallId === 'red');
+    check(`${name}: firmer gauge preview shows the contact`, true);
+    await page.keyboard.press('ArrowRight');
+    check(`${name}: gauge captures power without changing aim`, (await snapshot(page)).angle === aimed.angle);
+    await page.locator('#cancel-charge').click();
+    check(`${name}: cancelling restores the previous power and marker`,
+      await page.evaluate(() => {
+        const state = window.__THREE_GAME_DIAGNOSTICS__;
+        return state.power === .35 && state.renderer.contactBallId === 'red';
+      }));
+    if (touch) {
+      const cdp = await context.newCDPSession(page);
+      const bounds = await shot.boundingBox();
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [
+        { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2, id: 1 }
+      ] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchCancel', touchPoints: [] });
+      check('mobile: cancelling a touch on the shot button never starts the gauge', (await snapshot(page)).gameState === 'aiming');
+    }
     await page.evaluate(() => window.__THREE_GAME_TEST_HOOKS__.setState('eight-choice'));
     await page.locator('#assist').selectOption('contact');
     await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.renderer.contactBallId === 'ball-8');
@@ -70,12 +131,6 @@ try {
       check('320px: toolbar and shot are on screen', layout.toolbar <= layout.width && layout.shot <= layout.height + 1, layout);
       await page.setViewportSize(viewport);
     }
-    const shot = page.locator('#shoot');
-    const firstPress = touch ? () => shot.tap() : () => shot.click();
-    await firstPress();
-    check(`${name}: charging clears the marker`, !(await snapshot(page)).renderer.ghostVisible);
-    await page.locator('#cancel-charge').click();
-    check(`${name}: cancelling restores the marker`, (await snapshot(page)).renderer.ghostVisible);
     await firstPress();
     await page.waitForFunction(() => window.__THREE_GAME_DIAGNOSTICS__.power >= .27, null, { timeout: 3000 });
     await firstPress();

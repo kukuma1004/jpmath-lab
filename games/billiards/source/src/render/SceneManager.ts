@@ -319,10 +319,13 @@ export class SceneManager {
 
   setReducedMotion(value: boolean) { this.reducedMotion = value; }
 
-  screenToTable(clientX: number, clientY: number): Vec2 | null {
+  screenToTable(clientX: number, clientY: number, height = 0): Vec2 | null {
     const bounds = this.canvas.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return null;
     this.pointer.set((clientX - bounds.left) / bounds.width * 2 - 1, -(clientY - bounds.top) / bounds.height * 2 + 1);
+    this.camera.updateMatrixWorld();
     this.raycaster.setFromCamera(this.pointer, this.camera);
+    this.tablePlane.constant = -height;
     if (!this.raycaster.ray.intersectPlane(this.tablePlane, this.hitPoint)) return null;
     return { x: this.hitPoint.x, z: this.hitPoint.z };
   }
