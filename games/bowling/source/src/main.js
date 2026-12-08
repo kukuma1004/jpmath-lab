@@ -465,6 +465,9 @@ function processPacket(packet) {
 
 function roomSocketUrl() {
   if (import.meta.env.VITE_BOWLING_ROOM_URL) return new URL(import.meta.env.VITE_BOWLING_ROOM_URL);
+  if (location.hostname === 'kukuma1004.github.io' && location.pathname.startsWith('/jpmath-lab/games/bowling/')) {
+    return new URL('wss://jp-math-lab-lane-21.onrender.com/ws-v2');
+  }
   const url = new URL('/ws-v2', location.href);
   url.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
   return url;
