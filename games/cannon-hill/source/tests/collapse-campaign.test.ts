@@ -81,8 +81,22 @@ describe('붕괴 캠페인', () => {
     expect(mineStage(3,true).joints.map(joint=>joint.label)).not.toEqual(['왼쪽 교각','오른쪽 교각']);
 
     vi.stubGlobal('localStorage',{getItem:(name:string)=>name.endsWith('campaign-v1') ? '[2,3,2,1,2]' : null});
-    expect(loadCampaign(true)).toEqual([2,3,2,1,2]);
+    expect(loadCampaign('classic')).toEqual([2,3,2,1,2]);
     expect(loadCampaign()).toEqual([2]);
+    expect(loadCampaign('expedition')).toEqual([]);
+  });
+
+  it('정규 코스 100개 전장의 실제 지형이 다르고 같은 단계는 항상 재현된다', () => {
+    const course = Array.from({length:MINE_STAGE_COUNT}, (_,index) => mineStage(index+1,false,0,true));
+    expect(new Set(course.map(stage => stage.name)).size).toBe(14);
+    expect(new Set(course.map(({wood,core,rock}) => JSON.stringify([wood,core,rock]))).size).toBe(MINE_STAGE_COUNT);
+    for (const stage of course) {
+      const config = campaignBattle(stage.number,false,0,true);
+      expect(campaignBattle(stage.number,false,7,true)).toEqual(config);
+      const battle = new Battle(config);
+      expect(battle.wind).toBe(stage.wind);
+      expect(battle.fighters.every(fighter => spotScore(battle.terrain,fighter.x,fighter.y) >= 0)).toBe(true);
+    }
   });
 
   it('같은 단계는 탄이 적은 순이고 한 단계라도 더 통과한 기록이 항상 높다', () => {

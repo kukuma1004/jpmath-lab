@@ -4,6 +4,7 @@ import { ALIEN, CHARACTERS } from './data/characters';
 import { resolveLocalCharacterPicks } from './data/randomRoster';
 import { campaignBattle, type MineStage } from './collapse/stages';
 import { CanyonDraw, loadCampaign, recordClear, stageUnlocked } from './collapse/progress';
+import type { CollapseEdition } from './collapse/rank';
 import { CollapseMenu } from './collapse/menu';
 import type { CollapseRecord } from './collapse/course';
 import { MAPS } from './data/maps';
@@ -37,8 +38,12 @@ export class App {
   readonly touchGraphics = matchMedia('(pointer: coarse)').matches;
   private target: TargetRange | null = null;
   private collapseMenu: CollapseMenu | null = null;
-  private collapseClassic = false;
-  private readonly collapseProgress = [loadCampaign(),loadCampaign(true)] as const;
+  private collapseEdition: CollapseEdition = 'expedition';
+  private readonly collapseProgress = {
+    expedition:loadCampaign('expedition'),
+    canyon:loadCampaign('canyon'),
+    classic:loadCampaign('classic'),
+  };
   private readonly canyonDraw = new CanyonDraw();
   private readonly online: OnlineClient | null = onlineEnabled ? new OnlineClient(() => this.onlineChanged()) : null;
   private lobby: OnlineLobby | null = null;
@@ -57,7 +62,7 @@ export class App {
       quickBattle: () => this.startBattle('ai', ['general', 'archer'], 'quarry', true),
       targetRange: () => this.openTargetRange(),
       ladder: () => this.openTargetRange(true),
-      collapse: () => this.openCollapse(false),
+      collapse: () => this.openCollapse('expedition'),
       collapseStages: () => this.openCollapse(),
       collapseNext: () => this.startCollapse((this.battleScene()?.battle.cfg.collapseStage ?? 1) + 1),
       online: this.online ? () => this.openOnline() : undefined,
@@ -232,33 +237,34 @@ export class App {
     this.playBattle(cfg, mode);
   }
 
-  private openCollapse(classic = this.collapseClassic): void {
+  private openCollapse(edition = this.collapseEdition): void {
     this.collapseMenu?.destroy();
-    this.collapseClassic = classic;
-    const progress = this.collapseProgress[Number(classic)]!;
+    this.collapseEdition = edition;
+    const progress = this.collapseProgress[edition];
     const sm = this.game.scene;
     if (sm.isActive('battle') || sm.isPaused('battle')) sm.stop('battle');
     this.setBattleLayout(false);
     this.ui.only();
-    this.collapseMenu = new CollapseMenu(this.ui.root,progress,classic,
-      stage => this.startCollapse(stage), () => this.toTitle(), () => this.openCollapse(!classic));
+    this.collapseMenu = new CollapseMenu(this.ui.root,progress,edition,
+      stage => this.startCollapse(stage), () => this.toTitle(), course => this.openCollapse(course));
     audio.playBgm('title');
   }
 
   private startCollapse(number: number): void {
-    const progress = this.collapseProgress[Number(this.collapseClassic)]!;
+    const edition = this.collapseEdition;
+    const progress = this.collapseProgress[edition];
     if (!stageUnlocked(progress,number)) return;
     this.collapseMenu?.destroy();
     this.collapseMenu = null;
     this.mode = this.ui.mode = 'local';
-    const variant = this.collapseClassic ? 0 : this.canyonDraw.next(number);
-    this.playBattle(campaignBattle(number,this.collapseClassic,variant), 'local');
+    const variant = edition === 'canyon' ? this.canyonDraw.next(number) : 0;
+    this.playBattle(campaignBattle(number,edition === 'classic',variant,edition === 'expedition'), 'local');
   }
 
   finishCollapse(stage: MineStage, cleared: boolean, record: CollapseRecord): () => void {
-    const classic = this.collapseClassic;
-    const progress = this.collapseProgress[Number(classic)]!;
-    const improved = cleared && recordClear(progress, stage.number, record.shots,classic);
+    const edition = this.collapseEdition;
+    const progress = this.collapseProgress[edition];
+    const improved = cleared && recordClear(progress, stage.number, record.shots,edition);
     return () => this.ui.showCollapseResult(stage, record, cleared, improved, progress);
   }
 

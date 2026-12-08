@@ -1,5 +1,8 @@
 export const COLLAPSE_BRANCH = 'warureuCollapseV2';
 export const CLASSIC_COLLAPSE_BRANCH = 'warureuCollapseV1';
+export const EXPEDITION_COLLAPSE_BRANCH = 'warureuCollapseV3';
+export const COURSE_VERSION = {classic:1, canyon:2, expedition:3} as const;
+export type CollapseEdition = keyof typeof COURSE_VERSION;
 export const MINE_STAGE_COUNT = 100;
 export const CHAPTER_SIZE = 10;
 const CLASSIC_SHOT_LIMITS = [4, 3, 3, 4, 4, 4, 5, 5, 4, 6] as const;

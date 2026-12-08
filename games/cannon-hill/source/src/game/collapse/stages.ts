@@ -1,6 +1,8 @@
 import { COLLAPSE_SHOTS, MINE_JOINTS, MINE_SPAWNS, mineConfig } from './course';
 import { CHAPTER_SIZE, MINE_STAGE_COUNT, stageShotLimit } from './rank';
 import { CANYON_CHAPTERS, canyonStage } from './canyon';
+import { EXPEDITION_CHAPTERS, expeditionStage } from './expedition';
+import type { CollapseEdition } from './rank';
 export { CHAPTER_SIZE, MINE_STAGE_COUNT } from './rank';
 const CLASSIC_CHAPTERS = [
   ['매달린 광산', '공용 연결부와 개별 지지대', 'hanging-mine', '#efbe77'],
@@ -102,19 +104,21 @@ const CLASSIC_STAGES: readonly MineStage[] = CLASSIC_CHAPTERS.flatMap(([name,,ba
 export const MINE_STAGES: readonly MineStage[] = Array.from({length:MINE_STAGE_COUNT}, (_, index) =>
   index ? canyonStage(index+1) : CLASSIC_STAGES[0]!);
 
-export function mineChapters(classic: boolean) {
-  return classic ? CLASSIC_CHAPTERS : CANYON_CHAPTERS;
+export function mineChapters(edition: CollapseEdition) {
+  return edition === 'expedition' ? EXPEDITION_CHAPTERS : edition === 'classic' ? CLASSIC_CHAPTERS : CANYON_CHAPTERS;
 }
 
-export function mineStage(number = 1, classic = false, variant = 0): MineStage {
+export function mineStage(number = 1, classic = false, variant = 0, expedition = false): MineStage {
+  if (expedition) return expeditionStage(Number.isInteger(number) && number >= 1 && number <= MINE_STAGE_COUNT ? number : 1);
   const stage = (classic ? CLASSIC_STAGES : MINE_STAGES)[number - 1] ?? MINE_STAGES[0]!;
   return !classic && variant ? canyonStage(stage.number,variant) : stage;
 }
 
-export function campaignBattle(number: number, classic = false, variant = 0) {
-  const stage = mineStage(number,classic,variant);
-  return {...mineConfig, seed:!stage.variant && stage.number === 1 ? mineConfig.seed : 591 + stage.number * 79 + 7919 * (stage.variant ?? 0),
-    collapseStage:stage.number, collapseClassic:classic, collapseVariant:stage.variant,
+export function campaignBattle(number: number, classic = false, variant = 0, expedition = false) {
+  const stage = mineStage(number,classic,variant,expedition);
+  const seed = expedition ? 40873 + stage.number * 631 : !stage.variant && stage.number === 1 ? mineConfig.seed : 591 + stage.number * 79 + 7919 * (stage.variant ?? 0);
+  return {...mineConfig, seed,
+    collapseStage:stage.number, collapseClassic:classic, collapseVariant:stage.variant, collapseExpedition:expedition,
     chars:['general','dokkaebi','turtle','driller'].slice(0,stage.spawns.length),
     controllers:stage.spawns.map(() => 'human' as const)};
 }

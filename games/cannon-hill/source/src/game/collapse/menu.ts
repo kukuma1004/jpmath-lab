@@ -1,9 +1,13 @@
 import { campaignShots, stageUnlocked } from './progress';
 import { CHAPTER_SIZE, MINE_STAGE_COUNT, mineChapters, mineStage } from './stages';
+import { COURSE_VERSION, type CollapseEdition } from './rank';
 import { deleteScore, loadBoard, publishCollapse } from '../target/ranking';
 import './campaign.css';
 
 const aliasKey = 'jpml.warureu.target.nickname.v1';
+const COURSE_TITLES: Record<CollapseEdition,string> = {
+  expedition:'정규 코스', canyon:'무작위 협곡', classic:'기존 광산',
+};
 const saved = (key: string) => {
   try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
 };
@@ -20,10 +24,10 @@ export class CollapseMenu {
   private busy = false;
   private request = 0;
 
-  constructor(parent: HTMLElement, private progress: readonly number[], private classic: boolean,
-    private start: (stage:number)=>void, private back: ()=>void, private switchCourse: ()=>void) {
+  constructor(parent: HTMLElement, private progress: readonly number[], private edition: CollapseEdition,
+    private start: (stage:number)=>void, private back: ()=>void, switchCourse: (course:CollapseEdition)=>void) {
     const stage = Math.min(this.progress.length+1,MINE_STAGE_COUNT);
-    this.ownerKey = `jpml.warureu.collapse.owner-v${classic ? 1 : 2}`;
+    this.ownerKey = `jpml.warureu.collapse.owner-v${COURSE_VERSION[edition]}`;
     this.owner = saved(this.ownerKey);
     this.chapter = Math.floor((stage - 1) / CHAPTER_SIZE);
     this.root.className = 'campaign';
@@ -35,7 +39,11 @@ export class CollapseMenu {
           <h1>붕괴 도전</h1>
           <button class="btn ghost" data-action="board">누적 순위</button>
         </header>
-        <div class="campaign-edition"><strong>${classic ? '기존 광산 코스' : '새 협곡 코스'}</strong><button class="btn ghost" data-action="switch">${classic ? '새 협곡 코스로' : '기존 광산 코스 보기'}</button></div>
+        <div class="campaign-edition">
+          <div><strong>${edition === 'expedition' ? '정규 랭킹' : '이전 코스'}</strong>${edition === 'expedition' ? '<small>모두 같은 전장과 바람</small>' : ''}</div>
+          <select aria-label="코스 선택">${Object.entries(COURSE_TITLES).map(([id,label]) =>
+            `<option value="${id}"${id === edition ? ' selected' : ''}>${label}</option>`).join('')}</select>
+        </div>
         <div class="campaign-overview">
           <div><small>진행</small><strong>${progress.length} / ${MINE_STAGE_COUNT}단계</strong></div>
           <div><small>누적 사용 탄</small><strong>${campaignShots(progress)}발</strong></div>
@@ -45,7 +53,7 @@ export class CollapseMenu {
         <div class="campaign-chapter"></div>
       </div>
       <dialog class="campaign-board target-dialog" aria-labelledby="mine-board-title">
-        <header><h2 id="mine-board-title">${classic ? '기존 광산' : '새 협곡'} 누적 순위</h2><button class="btn ghost" data-action="dismiss">닫기</button></header>
+        <header><h2 id="mine-board-title">${COURSE_TITLES[edition]} 누적 순위</h2><button class="btn ghost" data-action="dismiss">닫기</button></header>
         <p>통과 단계가 높은 순 · 같은 단계는 누적 사용 탄이 적은 순<br>누적 탄은 각 단계의 최소 클리어 탄 수를 합산합니다.</p>
         <form class="target-submit"${progress.length ? '' : ' hidden'}>
           <label for="collapse-alias">공개 별명</label>
@@ -58,6 +66,8 @@ export class CollapseMenu {
       </dialog>`;
     this.board = this.root.querySelector('dialog')!;
     this.root.addEventListener('click', this.click);
+    const courseSelect = this.root.querySelector<HTMLSelectElement>('select')!;
+    courseSelect.addEventListener('change', () => switchCourse(courseSelect.value as CollapseEdition));
     this.board.querySelector('form')!.addEventListener('submit', event => {
       event.preventDefault();
       void this.publish();
@@ -74,7 +84,7 @@ export class CollapseMenu {
 
   private render(): void {
     const chapters = this.root.querySelector('.campaign-chapters')!;
-    const course = mineChapters(this.classic);
+    const course = mineChapters(this.edition);
     chapters.innerHTML = course.map(([name], index) => {
       const locked = index * CHAPTER_SIZE > this.progress.length;
       return `<button class="campaign-tab" data-chapter="${index}" aria-label="${index + 1}구역 ${name}${locked ? ' 잠김' : ''}" aria-pressed="${index === this.chapter}">${String(index + 1).padStart(2,'0')}</button>`;
@@ -89,14 +99,15 @@ export class CollapseMenu {
         <img alt="" src="${import.meta.env.BASE_URL}art/bg_${background}.webp">
         <div><p>${base + 1}–${base + CHAPTER_SIZE}단계</p><h2>${name}</h2><p>${description}</p></div>
       </div>
-      <ol class="campaign-stages">${Array.from({length:CHAPTER_SIZE}, (_, index) => {
-        const number = base + index + 1, stage = mineStage(number,this.classic);
-        const shots = this.progress[number - 1], locked = !stageUnlocked(this.progress,number);
-        return `<li><button type="button" data-stage="${number}" ${locked ? 'disabled' : ''} class="campaign-stage" data-state="${shots ? 'done' : locked ? 'locked' : 'next'}"><strong>${number}단계</strong><small>${shots ? `통과 · ${shots}발` : locked ? '잠김' : `도전 · 최대 ${stage.shots}발`}</small></button></li>`;
-      }).join('')}</ol>
       ${this.chapter === Math.floor(Math.min(this.progress.length,MINE_STAGE_COUNT-1)/CHAPTER_SIZE) && this.progress.length < MINE_STAGE_COUNT ?
-        `<button class="btn primary campaign-continue" data-stage="${next}">${next}단계 ${this.classic ? '시작' : '무작위 전장'} →</button>${this.classic ? '' :
-          '<p class="campaign-draw-note">시작할 때마다 전장이 바뀝니다. 이전 단계를 깨면 다음 단계가 열려요.</p>'}` : ''}`;
+        `<button class="btn primary campaign-continue" data-stage="${next}">${next}단계 · ${this.edition === 'expedition'
+          ? mineStage(next,false,0,true).name : this.edition === 'classic' ? '시작' : '무작위 전장'} →</button>` : ''}
+      <ol class="campaign-stages">${Array.from({length:CHAPTER_SIZE}, (_, index) => {
+        const number = base + index + 1, stage = mineStage(number,this.edition === 'classic',0,this.edition === 'expedition');
+        const shots = this.progress[number - 1], locked = !stageUnlocked(this.progress,number);
+        const name = this.edition === 'expedition' ? `<span class="campaign-map-name" title="${stage.name}">${stage.name}</span>` : '';
+        return `<li><button type="button" data-stage="${number}" ${locked ? 'disabled' : ''} class="campaign-stage" data-state="${shots ? 'done' : locked ? 'locked' : 'next'}"><strong>${number}단계</strong>${name}<small>${shots ? `통과 · ${shots}발` : locked ? '잠김' : `최대 ${stage.shots}발`}</small></button></li>`;
+      }).join('')}</ol>`;
   }
 
   private click = (event: MouseEvent) => {
@@ -109,7 +120,6 @@ export class CollapseMenu {
     } else if (button.dataset.stage) {
       this.start(Number(button.dataset.stage));
     } else if (button.dataset.action === 'back') this.back();
-    else if (button.dataset.action === 'switch') this.switchCourse();
     else if (button.dataset.action === 'dismiss') this.board.close();
     else if (button.dataset.action === 'remove') void this.remove();
     else if (button.dataset.action === 'board') {
@@ -127,7 +137,7 @@ export class CollapseMenu {
     const request = ++this.request;
     this.status(message || '순위를 불러오는 중…');
     try {
-      const rows = await loadBoard(this.classic ? 'classic-collapse' : 'collapse');
+      const rows = await loadBoard(this.edition);
       if (request !== this.request) return;
       const list = this.board.querySelector('ol')!;
       let place = 0;
@@ -157,7 +167,7 @@ export class CollapseMenu {
     this.busy = true;
     this.status('기록을 등록하는 중…');
     try {
-      const response = await publishCollapse(this.progress,name,this.classic);
+      const response = await publishCollapse(this.progress,name,this.edition);
       this.owner = response.uid;
       save(this.ownerKey,this.owner);
       save(aliasKey,name);
@@ -171,7 +181,7 @@ export class CollapseMenu {
     if (this.busy) return;
     this.busy = true;
     try {
-      await deleteScore(this.classic ? 'classic-collapse' : 'collapse');
+      await deleteScore(this.edition);
       this.owner = '';
       save(this.ownerKey,'');
       if (this.root.isConnected) await this.refresh('등록을 삭제했어요.');

@@ -1,7 +1,8 @@
 import { mineStage, MINE_STAGE_COUNT } from './stages';
 import { CANYON_VARIANTS } from './canyon';
+import { COURSE_VERSION, stageShotLimit, type CollapseEdition } from './rank';
 
-const key = (classic: boolean) => `jpml.warureu.collapse.campaign-v${classic ? 1 : 2}`;
+const key = (edition: CollapseEdition) => `jpml.warureu.collapse.campaign-v${COURSE_VERSION[edition]}`;
 const variantsKey = 'jpml.warureu.collapse.recent-variants';
 
 export function stageUnlocked(progress: readonly number[], stage: number): boolean {
@@ -32,18 +33,19 @@ export class CanyonDraw {
   }
 }
 
-export function loadCampaign(classic = false): number[] {
+export function loadCampaign(edition: CollapseEdition = 'canyon'): number[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(key(classic)) ?? 'null');
+    const saved: unknown = JSON.parse(localStorage.getItem(key(edition)) ?? 'null');
     if (Array.isArray(saved)) {
       const progress: number[] = [];
       for (const [index, value] of saved.entries()) {
-        if (index >= MINE_STAGE_COUNT || !Number.isInteger(value) || value < 1 || value > mineStage(index+1,classic).shots) break;
+        if (index >= MINE_STAGE_COUNT || !Number.isInteger(value) || value < 1 || value > stageShotLimit(index+1,edition==='classic')) break;
         progress.push(value);
       }
       return progress;
     }
-    if (!classic) return loadCampaign(true).slice(0,1);
+    if (edition === 'expedition') return [];
+    if (edition === 'canyon') return loadCampaign('classic').slice(0,1);
     const legacy = JSON.parse(localStorage.getItem('jpml.warureu.collapse.mine-v1') ?? 'null');
     if (legacy?.falls === 2 && Number.isInteger(legacy.shots) && legacy.shots >= 1 && legacy.shots <= mineStage().shots) {
       return [legacy.shots];
@@ -52,13 +54,13 @@ export function loadCampaign(classic = false): number[] {
   return [];
 }
 
-export function recordClear(progress: number[], stage: number, shots: number, classic = false): boolean {
+export function recordClear(progress: number[], stage: number, shots: number, edition: CollapseEdition = 'canyon'): boolean {
   if (!stageUnlocked(progress,stage) ||
-      !Number.isInteger(shots) || shots < 1 || shots > mineStage(stage,classic).shots) return false;
+      !Number.isInteger(shots) || shots < 1 || shots > stageShotLimit(stage,edition==='classic')) return false;
   const previous = progress[stage - 1];
   if (previous !== undefined && previous <= shots) return false;
   progress[stage - 1] = shots;
-  try { localStorage.setItem(key(classic), JSON.stringify(progress)); } catch { /* Current session keeps the record. */ }
+  try { localStorage.setItem(key(edition), JSON.stringify(progress)); } catch { /* Current session keeps the record. */ }
   return true;
 }
 

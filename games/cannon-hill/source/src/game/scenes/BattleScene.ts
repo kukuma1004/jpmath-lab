@@ -334,7 +334,11 @@ export class BattleScene extends Phaser.Scene {
     if (stage?.wood.length && this.camMode === 'all') {
       const left = Math.min(210,stage.spawns[0]!.x - 130);
       const right = Math.max(...stage.spawns.map(p => p.x+155),...stage.joints.map(j => j.x1+78));
-      return {x:(right+left)/2, y:615, z:Math.min(this.app.viewWidth / (right-left), VIEW_H / 880)};
+      const lowJoint = Math.max(...stage.joints.map(j => j.y1));
+      // On short screens, keep low cut marks above the fixed shot controls.
+      const lowerFocus = this.battle.cfg.collapseExpedition && this.scale.displaySize.height <= 480 && !this.app.portraitBattle
+        ? Math.max(0,lowJoint-766) : 0;
+      return {x:(right+left)/2, y:615+lowerFocus, z:Math.min(this.app.viewWidth / (right-left), VIEW_H / 880)};
     }
     if (stage && this.camMode === 'all')
       return this.app.portraitBattle
