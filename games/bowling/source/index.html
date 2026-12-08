@@ -50,13 +50,18 @@
         </button>
         <div id="pin-map" class="pin-map" role="img" hidden></div>
         <div id="shot-banner" class="shot-banner" aria-live="polite" hidden></div>
-        <section id="camera-panel" class="camera-panel" aria-label="카메라 미리보기" data-phase="idle" hidden>
+        <section id="camera-panel" class="camera-panel" aria-label="카메라 미리보기" data-phase="idle" data-control="signal" hidden>
           <div class="camera-preview">
             <video id="camera-video" autoplay muted playsinline aria-hidden="true"></video>
             <span id="camera-marker" class="camera-marker" aria-hidden="true" hidden></span>
           </div>
           <div id="camera-swing-progress" class="camera-swing-progress" aria-hidden="true"></div>
+          <select id="camera-mode" class="camera-mode" aria-label="카메라 투구 방식">
+            <option value="signal">손 신호</option>
+            <option value="swing">스윙</option>
+          </select>
           <p id="camera-status" role="status"></p>
+          <p id="camera-aim" class="camera-aim" hidden></p>
           <p class="camera-privacy">영상은 이 기기에서만 처리돼요.</p>
         </section>
         <p id="lane-error" class="lane-error" role="alert" hidden></p>

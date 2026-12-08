@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countPins, createMatch, currentSeat, FULL_RACK, recordDelivery, scorecard, totalScore } from '../src/rules.js';
 import { aimGuide, BALL_RADIUS, physicsReady, RACK, sanitizeIntent, simulateDelivery } from '../src/physics.js';
-import { CameraSwing } from '../src/camera-swing.js';
+import { CameraSwing, handSample } from '../src/camera-swing.js';
+import { CameraSignal } from '../src/camera-signal.js';
 import { measureStroke } from '../src/stroke.js';
 
 function drop(mask, count) {
@@ -259,4 +260,40 @@ test('an advancing swing tolerates slow capture while a stalled partial swing re
       assert.equal(stalled.phase, 'seek');
     }
   }
+});
+
+test('camera signal aims from a resting hand and throws the last open-hand aim exactly once', () => {
+  const signal = new CameraSignal();
+  const move = (time, pinch, x = 0.40, y = 0.56) => signal.track({ time, pinch, x, y, size: 0.12 }, time);
+  assert.equal(move(0, 0.14).phase, 'open');
+  assert.equal(move(250, 0.14).released, undefined);
+  assert.equal(move(290, 0.62).phase, 'arming');
+  assert.equal(move(520, 0.62).phase, 'ready');
+  const aim = move(560, 0.62, 0.46, 0.51).stroke;
+  assert.ok(aim.aim > 0.20 && aim.power > 0.78);
+  assert.equal(move(610, 0.1, 0.47, 0.52).phase, 'signal');
+  const shot = move(700, 0.09, 0.48, 0.52);
+  assert.equal(shot.released, true);
+  assert.deepEqual(shot.stroke, aim);
+  assert.equal(move(820, 0.09).released, undefined);
+  signal.reset();
+  assert.equal(move(920, 0.09).phase, 'open');
+});
+
+test('camera signal tolerates a brief missing frame without counting it as confirmation', () => {
+  const signal = new CameraSignal();
+  const move = (time, pinch) => signal.track({ time, pinch, x: 0.42, y: 0.62, size: 0.12 }, time);
+  move(0, .62);
+  move(210, .62);
+  assert.equal(move(250, .14).phase, 'signal');
+  assert.equal(signal.track(null, 310).phase, 'lost');
+  assert.equal(move(390, .15).released, undefined);
+  assert.equal(move(480, .15).released, true);
+  const landmarks = Array.from({ length: 21 }, () => ({ x: .5, y: .5, z: 0 }));
+  landmarks[0].y = .65;
+  landmarks[4].x = .51;
+  landmarks[8].x = .53;
+  assert.ok(handSample(landmarks, 4 / 3, 0).pinch < .28);
+  landmarks[8].x = .60;
+  assert.ok(handSample(landmarks, 4 / 3, 0).pinch > .48);
 });

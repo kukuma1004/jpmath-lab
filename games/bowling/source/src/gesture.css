@@ -44,7 +44,7 @@
   background:#121e1b; color:#edf6df; box-shadow:0 4px 18px #0009;
 }
 .camera-preview { position:relative; background:#07100e; }
-.camera-preview::after {
+.camera-panel[data-control="swing"] .camera-preview::after {
   content:""; position:absolute; inset:var(--ready-line, 53%) 0 0; border-top:1px dashed #f0ffe98a;
   background:#aef78214; pointer-events:none;
 }
@@ -53,7 +53,7 @@
   position:absolute; z-index:1; translate:-50% -50%; width:10px; height:10px; border-radius:50%;
   border:2px solid #f2ffe7; background:#192b22; box-shadow:0 0 6px #122d;
 }
-.camera-panel:is([data-phase="ready"], [data-phase="swing"]) .camera-marker { background:#a9f778; }
+.camera-panel:is([data-phase="ready"], [data-phase="swing"], [data-phase="signal"]) .camera-marker { background:#a9f778; }
 .camera-panel[data-phase="ready"] .camera-preview::after { border-color:#c5f89b; background:#aef78228; }
 .camera-swing-progress { height:3px; background:#364435; }
 .camera-swing-progress::before {
@@ -63,6 +63,13 @@
 .camera-panel:not([data-tracking="true"]) .camera-swing-progress { display:none; }
 .camera-panel[data-phase="error"] :is(.camera-preview,.camera-privacy) { display:none; }
 .camera-panel p { margin:0; padding:5px 8px; font-size:11px; line-height:1.38; }
+.camera-mode {
+  display:block; width:calc(100% - 12px); min-height:28px; margin:5px 6px 0;
+  border:1px solid #746449; border-radius:5px; background:#1a2921; color:inherit;
+  padding:2px 4px; font:600 11px system-ui,sans-serif;
+}
+.camera-panel:is([data-phase="error"], [data-phase="wait"]) .camera-mode { display:none; }
+.camera-panel .camera-aim { padding-top:0; color:#d6ffa9; }
 .camera-panel .camera-privacy { padding-top:0; color:#bbcebb; font-size:10px; }
 
 @media (max-width:370px) {

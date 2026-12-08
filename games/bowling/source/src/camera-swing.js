@@ -8,13 +8,18 @@ const MAX_SWING_TIME = 1250;
 const MAX_SWING_IDLE = 300;
 
 export function handSample(landmarks, aspect, time) {
-  if (!landmarks?.length) return null;
+  if (!landmarks || landmarks.length < 10) return null;
   const wrist = landmarks[0];
   const middle = landmarks[9];
   const x = 1 - (wrist.x * 0.65 + middle.x * 0.35);
   const y = wrist.y * 0.65 + middle.y * 0.35;
   const size = Math.hypot((wrist.x - middle.x) * aspect, wrist.y - middle.y);
-  return size >= 0.025 ? { x: x * aspect, y, size, time, marker: { x, y } } : null;
+  if (!(size >= 0.025)) return null;
+  const thumb = landmarks[4];
+  const index = landmarks[8];
+  const pinch = Math.hypot((thumb.x - index.x) * aspect, thumb.y - index.y,
+    ((thumb.z ?? 0) - (index.z ?? 0)) * aspect * 0.4) / size;
+  return Number.isFinite(pinch) ? { x: x * aspect, y, size, pinch, time, marker: { x, y } } : null;
 }
 
 export class CameraSwing {
