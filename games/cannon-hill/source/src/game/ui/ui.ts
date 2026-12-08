@@ -483,7 +483,7 @@ export class UI {
     } else {
       delete format.dataset.kind;
       if (b.cfg.collapse) {
-        const stage = mineStage(b.cfg.collapseStage);
+        const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
         format.textContent = `${stage.number}단계 · ${stage.name}`;
       }
     }
@@ -573,7 +573,7 @@ export class UI {
     this.set('tp', `${b.current}|${b.turnNo}|${shots}|${falls}`, () => {
       const tp = el.querySelector<HTMLElement>('.tp')!;
       if (b.cfg.collapse) {
-        const stage = mineStage(b.cfg.collapseStage);
+        const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
         tp.textContent = `${falls}/${b.fighters.length - 1}명 낙사`;
         const ammo = el.querySelector<HTMLElement>('.tno')!;
         const remaining = Math.max(0, stage.shots - shots);

@@ -97,8 +97,8 @@ export class Battle {
   constructor(cfg: BattleConfig, empty = false) {
     this.cfg = cfg;
     this.loadouts = cfg.chars.map((id, seat) => id === ALIEN.id ? rollAlienLoadout(cfg.seed, seat) : null);
-    const def = mapDef(cfg.mapId, cfg.collapseStage);
-    const stage = cfg.collapse ? mineStage(cfg.collapseStage) : null;
+    const def = mapDef(cfg.mapId, cfg.collapseStage,cfg.collapseClassic);
+    const stage = cfg.collapse ? mineStage(cfg.collapseStage,cfg.collapseClassic) : null;
     this.ringOutY = def.ringOutY ?? WORLD_H + 30;
     this.rng = new Rng(cfg.seed);
     if (empty) {
@@ -1612,7 +1612,7 @@ export class Battle {
   private resolveTurnEnd(): void {
     if (this.cfg.collapse) {
       if (countFalls(this.fighters) === this.fighters.length - 1) return this.endGame(0, 'fall');
-      if (this.fighters[0]!.stats.shots >= mineStage(this.cfg.collapseStage).shots || !this.fighters[0]!.alive) return this.endGame(1, 'limit');
+      if (this.fighters[0]!.stats.shots >= mineStage(this.cfg.collapseStage,this.cfg.collapseClassic).shots || !this.fighters[0]!.alive) return this.endGame(1, 'limit');
       return this.startTurn(0);
     }
     const alive = this.sides.filter(team => this.teamAlive(team));

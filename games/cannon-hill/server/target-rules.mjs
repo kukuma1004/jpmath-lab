@@ -6,7 +6,7 @@ import {
   FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FINAL_TARGET_TICK_MS, FLIGHT_DELAY_MS, FLIGHT_TRAVEL_BASE_MS,
 } from '../source/src/game/target/course.ts';
 import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES } from '../source/src/game/target/ladder.ts';
-import { COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, stageShotLimit } from '../source/src/game/collapse/rank.ts';
+import { CLASSIC_COLLAPSE_BRANCH, COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, stageShotLimit } from '../source/src/game/collapse/rank.ts';
 
 export const BRANCH = TARGET_RANK_BRANCH;
 const owner = "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous'";
@@ -93,15 +93,15 @@ export function ladderRules() {
     keys, LADDER_STAGES.map((stage, index) => proofShot(index, stage)), false) };
 }
 
-export function collapseRules() {
+export function collapseRules(classic = false) {
   const keys = Array.from({length:MINE_STAGE_COUNT}, (_, index) => `s${index+1}`);
   const stages = keys.map((_, index) => ({'.validate':
-    `newData.isNumber() && newData.val() % 1 == 0 && ((newData.parent().child('cleared').val() >= ${index+1} && newData.val() >= 1 && newData.val() <= ${stageShotLimit(index+1)}) || (newData.parent().child('cleared').val() < ${index+1} && newData.val() == 0))`}));
+    `newData.isNumber() && newData.val() % 1 == 0 && ((newData.parent().child('cleared').val() >= ${index+1} && newData.val() >= 1 && newData.val() <= ${stageShotLimit(index+1,classic)}) || (newData.parent().child('cleared').val() < ${index+1} && newData.val() == 0))`}));
   const rules = recordRules(collapseRank(MINE_STAGE_COUNT, MINE_STAGE_COUNT), keys, stages, false);
   const rule = rules.proof.$uid;
   rule.cleared = {'.validate':`newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= ${MINE_STAGE_COUNT}`};
   rule['.validate'] = `newData.hasChildren(${JSON.stringify(['rank', 'cleared', ...keys])}) && ${rank} == ${board}.child('rank').val() && ${rank} == newData.child('cleared').val() * ${COLLAPSE_RANK_STEP} - (${keys.map(key => `newData.child('${key}').val()`).join(' + ')})`;
-  return {[COLLAPSE_BRANCH]:rules};
+  return {[classic ? CLASSIC_COLLAPSE_BRANCH : COLLAPSE_BRANCH]:rules};
 }
 
 function recordRules(maxRank, shotKeys, shotRules, seeded) {

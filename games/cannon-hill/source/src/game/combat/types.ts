@@ -31,6 +31,7 @@ export interface BattleConfig {
   legacyHitbox?: boolean;
   collapse?: true;
   collapseStage?: number;
+  collapseClassic?: boolean;
   turnTime: number;
   turnLimit: number; // 0은 상대 편 전멸까지 계속하는 끝장전
 }

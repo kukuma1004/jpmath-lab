@@ -1,10 +1,9 @@
 import { campaignShots } from './progress';
-import { CHAPTER_SIZE, MINE_CHAPTERS, MINE_STAGE_COUNT, mineStage } from './stages';
+import { CHAPTER_SIZE, MINE_STAGE_COUNT, mineChapters, mineStage } from './stages';
 import { deleteScore, loadBoard, publishCollapse } from '../target/ranking';
 import './campaign.css';
 
 const aliasKey = 'jpml.warureu.target.nickname.v1';
-const ownerKey = 'jpml.warureu.collapse.owner-v1';
 const saved = (key: string) => {
   try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
 };
@@ -16,11 +15,16 @@ export class CollapseMenu {
   private root = document.createElement('section');
   private board: HTMLDialogElement;
   private chapter: number;
-  private owner = saved(ownerKey);
+  private readonly ownerKey: string;
+  private owner: string;
   private busy = false;
   private request = 0;
 
-  constructor(parent: HTMLElement, private progress: readonly number[], stage: number, private start: (stage:number)=>void, private back: ()=>void) {
+  constructor(parent: HTMLElement, private progress: readonly number[], private classic: boolean,
+    private start: (stage:number)=>void, private back: ()=>void, private switchCourse: ()=>void) {
+    const stage = Math.min(this.progress.length+1,MINE_STAGE_COUNT);
+    this.ownerKey = `jpml.warureu.collapse.owner-v${classic ? 1 : 2}`;
+    this.owner = saved(this.ownerKey);
     this.chapter = Math.floor((stage - 1) / CHAPTER_SIZE);
     this.root.className = 'campaign';
     this.root.setAttribute('aria-label', '붕괴 도전');
@@ -31,6 +35,7 @@ export class CollapseMenu {
           <h1>붕괴 도전</h1>
           <button class="btn ghost" data-action="board">누적 순위</button>
         </header>
+        <div class="campaign-edition"><strong>${classic ? '기존 광산 코스' : '새 협곡 코스'}</strong><button class="btn ghost" data-action="switch">${classic ? '새 협곡 코스로' : '기존 광산 코스 보기'}</button></div>
         <div class="campaign-overview">
           <div><small>진행</small><strong>${progress.length} / ${MINE_STAGE_COUNT}단계</strong></div>
           <div><small>누적 사용 탄</small><strong>${campaignShots(progress)}발</strong></div>
@@ -40,7 +45,7 @@ export class CollapseMenu {
         <div class="campaign-chapter"></div>
       </div>
       <dialog class="campaign-board target-dialog" aria-labelledby="mine-board-title">
-        <header><h2 id="mine-board-title">붕괴 도전 누적 순위</h2><button class="btn ghost" data-action="dismiss">닫기</button></header>
+        <header><h2 id="mine-board-title">${classic ? '기존 광산' : '새 협곡'} 누적 순위</h2><button class="btn ghost" data-action="dismiss">닫기</button></header>
         <p>통과 단계가 높은 순 · 같은 단계는 누적 사용 탄이 적은 순<br>누적 탄은 각 단계의 최소 클리어 탄 수를 합산합니다.</p>
         <form class="target-submit"${progress.length ? '' : ' hidden'}>
           <label for="collapse-alias">공개 별명</label>
@@ -69,12 +74,14 @@ export class CollapseMenu {
 
   private render(): void {
     const chapters = this.root.querySelector('.campaign-chapters')!;
-    chapters.innerHTML = MINE_CHAPTERS.map(([name], index) => {
+    const course = mineChapters(this.classic);
+    chapters.innerHTML = course.map(([name], index) => {
       const locked = index * CHAPTER_SIZE > this.progress.length;
       return `<button class="campaign-tab" data-chapter="${index}" aria-label="${index + 1}구역 ${name}${locked ? ' 잠김' : ''}" aria-pressed="${index === this.chapter}">${String(index + 1).padStart(2,'0')}</button>`;
     }).join('');
-    const [name, description, background, color] = MINE_CHAPTERS[this.chapter]!;
+    const [name, description, background, color] = course[this.chapter]!;
     const base = this.chapter * CHAPTER_SIZE;
+    const next = this.progress.length+1;
     const section = this.root.querySelector<HTMLElement>('.campaign-chapter')!;
     section.style.setProperty('--chapter-color', color);
     section.innerHTML = `
@@ -83,12 +90,12 @@ export class CollapseMenu {
         <div><p>${base + 1}–${base + CHAPTER_SIZE}단계</p><h2>${name}</h2><p>${description}</p></div>
       </div>
       <ol class="campaign-stages">${Array.from({length:CHAPTER_SIZE}, (_, index) => {
-        const number = base + index + 1, stage = mineStage(number);
+        const number = base + index + 1, stage = mineStage(number,this.classic);
         const shots = this.progress[number - 1], locked = number > this.progress.length + 1;
         return `<li><button type="button" data-stage="${number}" ${locked ? 'disabled' : ''} class="campaign-stage" data-state="${shots ? 'done' : locked ? 'locked' : 'next'}"><strong>${number}단계</strong><small>${shots ? `통과 · ${shots}발` : locked ? '잠김' : `도전 · 최대 ${stage.shots}발`}</small></button></li>`;
       }).join('')}</ol>
       ${this.chapter === Math.floor(Math.min(this.progress.length,MINE_STAGE_COUNT-1)/CHAPTER_SIZE) && this.progress.length < MINE_STAGE_COUNT ?
-        `<button class="btn primary campaign-continue" data-stage="${this.progress.length + 1}">${this.progress.length + 1}단계 시작 →</button>` : ''}`;
+        `<button class="btn primary campaign-continue" data-stage="${next}">${this.classic ? `${next}단계 시작` : `${next}단계 · ${mineStage(next).name}`} →</button>` : ''}`;
   }
 
   private click = (event: MouseEvent) => {
@@ -101,6 +108,7 @@ export class CollapseMenu {
     } else if (button.dataset.stage) {
       this.start(Number(button.dataset.stage));
     } else if (button.dataset.action === 'back') this.back();
+    else if (button.dataset.action === 'switch') this.switchCourse();
     else if (button.dataset.action === 'dismiss') this.board.close();
     else if (button.dataset.action === 'remove') void this.remove();
     else if (button.dataset.action === 'board') {
@@ -118,7 +126,7 @@ export class CollapseMenu {
     const request = ++this.request;
     this.status(message || '순위를 불러오는 중…');
     try {
-      const rows = await loadBoard('collapse');
+      const rows = await loadBoard(this.classic ? 'classic-collapse' : 'collapse');
       if (request !== this.request) return;
       const list = this.board.querySelector('ol')!;
       let place = 0;
@@ -148,9 +156,9 @@ export class CollapseMenu {
     this.busy = true;
     this.status('기록을 등록하는 중…');
     try {
-      const response = await publishCollapse(this.progress,name);
+      const response = await publishCollapse(this.progress,name,this.classic);
       this.owner = response.uid;
-      save(ownerKey,this.owner);
+      save(this.ownerKey,this.owner);
       save(aliasKey,name);
       if (this.root.isConnected) await this.refresh(response.kept ? '등록한 최고 기록을 유지했어요.' : '누적 순위에 등록됐어요.');
     } catch(error) {
@@ -162,9 +170,9 @@ export class CollapseMenu {
     if (this.busy) return;
     this.busy = true;
     try {
-      await deleteScore('collapse');
+      await deleteScore(this.classic ? 'classic-collapse' : 'collapse');
       this.owner = '';
-      save(ownerKey,'');
+      save(this.ownerKey,'');
       if (this.root.isConnected) await this.refresh('등록을 삭제했어요.');
     } catch(error) {
       this.status((error as Error).message);

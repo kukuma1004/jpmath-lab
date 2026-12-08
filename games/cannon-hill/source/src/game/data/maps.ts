@@ -527,11 +527,13 @@ const hangingMine: MapDef = {
 export const RANKED_MAPS: readonly MapDef[] = [quarry, windrift, bridge, sanseong, baekdu, forest, cloud, underworld, meadow];
 export const MAPS: readonly MapDef[] = [...RANKED_MAPS, windgate];
 
-export function mapDef(id: string, collapseStage = 1): MapDef {
+export function mapDef(id: string, collapseStage = 1, collapseClassic = false): MapDef {
   if (id === MINE_ID) {
-    const stage = mineStage(collapseStage);
+    const stage = mineStage(collapseStage,collapseClassic);
     if (stage.number === 1) return hangingMine;
-    return {...hangingMine, name:stage.name, ringOutY:stage.ringOutY, generate(t, _rng, seed) {
+    const palette = !collapseClassic && MAPS.find(map => map.id === stage.background);
+    const colors = palette ? {...hangingMine.colors, ...palette.colors, [Mat.Wood]:hangingMine.colors[Mat.Wood]!} : hangingMine.colors;
+    return {...hangingMine, name:stage.name, colors, ringOutY:stage.ringOutY, generate(t, _rng, seed) {
       fillColumns(t, x => x < 282 ? stage.spawns[0]!.y + noise1(x, seed) * 14 : stage.spawns[0]!.y,
         (_x, _y, depth) => depth > 60 ? Mat.Core : Mat.Rock, 20, 476, () => 900);
       for (const box of stage.core) rect(t, ...box, Mat.Core);

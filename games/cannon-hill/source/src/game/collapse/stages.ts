@@ -1,7 +1,8 @@
 import { COLLAPSE_SHOTS, MINE_JOINTS, MINE_SPAWNS, mineConfig } from './course';
 import { CHAPTER_SIZE, MINE_STAGE_COUNT, stageShotLimit } from './rank';
+import { CANYON_CHAPTERS, canyonStage } from './canyon';
 export { CHAPTER_SIZE, MINE_STAGE_COUNT } from './rank';
-export const MINE_CHAPTERS = [
+const CLASSIC_CHAPTERS = [
   ['매달린 광산', '공용 연결부와 개별 지지대', 'hanging-mine', '#efbe77'],
   ['채석장 승강로', '높이가 다른 독립 작업대', 'quarry', '#a9def2'],
   ['바람길 적재장', '순풍을 타고 협곡 너머까지', 'windrift', '#e6c290'],
@@ -14,12 +15,14 @@ export const MINE_CHAPTERS = [
   ['폭풍의 심층부', '차폐·이중 지지대·강풍 복합', 'windgate', '#f4cd88'],
 ] as const;
 
-type Box = readonly [left: number, top: number, right: number, bottom: number];
-export interface MineJoint { x0: number; y0: number; x1: number; y1: number; seat: number | null }
+export type Box = readonly [left: number, top: number, right: number, bottom: number];
+export interface MineJoint { x0: number; y0: number; x1: number; y1: number; seat: number | null; label?: string }
 export interface MineStage {
   number: number;
   chapter: number;
   name: string;
+  background: string;
+  brief?: string;
   shots: number;
   wind: number;
   spawns: readonly {x: number; y: number}[];
@@ -36,9 +39,9 @@ const ROUTES = [
   [-56, -44, 2], [38, 40, -2], [60, -48, 2], [-10, 54, -3], [74, 24, 3],
 ] as const;
 
-export const MINE_STAGES: readonly MineStage[] = MINE_CHAPTERS.flatMap(([name], chapter) => ROUTES.map(([dx, dy, gust], index): MineStage => {
+const CLASSIC_STAGES: readonly MineStage[] = CLASSIC_CHAPTERS.flatMap(([name,,background], chapter) => ROUTES.map(([dx, dy, gust], index): MineStage => {
   const number = chapter * CHAPTER_SIZE + index + 1;
-  if (number === 1) return {number, chapter, name, shots:COLLAPSE_SHOTS, wind:0,
+  if (number === 1) return {number, chapter, name, background, shots:COLLAPSE_SHOTS, wind:0,
     spawns:MINE_SPAWNS, joints:MINE_JOINTS, wood:[], core:[], rock:[], ringOutY:955};
 
   const wood: Box[] = [], core: Box[] = [], rock: Box[] = [];
@@ -90,17 +93,24 @@ export const MINE_STAGES: readonly MineStage[] = MINE_CHAPTERS.flatMap(([name], 
     wood.push([x - 62, y, x + 190, y + 28]);
     spawns.push({x:x + 92, y});
   }
-  return {number, chapter, name, shots:stageShotLimit(number), wind,
+  return {number, chapter, name, background, shots:stageShotLimit(number,true), wind,
     spawns, joints, wood, core, rock, ringOutY:995};
 })).slice(0, MINE_STAGE_COUNT);
 
-export function mineStage(number = 1): MineStage {
-  return MINE_STAGES[number - 1] ?? MINE_STAGES[0]!;
+export const MINE_STAGES: readonly MineStage[] = Array.from({length:MINE_STAGE_COUNT}, (_, index) =>
+  index ? canyonStage(index+1) : CLASSIC_STAGES[0]!);
+
+export function mineChapters(classic: boolean) {
+  return classic ? CLASSIC_CHAPTERS : CANYON_CHAPTERS;
 }
 
-export function campaignBattle(number: number) {
-  const stage = mineStage(number);
+export function mineStage(number = 1, classic = false): MineStage {
+  return (classic ? CLASSIC_STAGES : MINE_STAGES)[number - 1] ?? MINE_STAGES[0]!;
+}
+
+export function campaignBattle(number: number, classic = false) {
+  const stage = mineStage(number,classic);
   return {...mineConfig, seed:stage.number === 1 ? mineConfig.seed : 591 + stage.number * 79,
-    collapseStage:stage.number, chars:['general','dokkaebi','turtle','driller'].slice(0,stage.spawns.length),
+    collapseStage:stage.number, collapseClassic:classic, chars:['general','dokkaebi','turtle','driller'].slice(0,stage.spawns.length),
     controllers:stage.spawns.map(() => 'human' as const)};
 }

@@ -1,10 +1,10 @@
 import { COURSE_LENGTH, MAX_SCORE, TARGET_RANK_BRANCH, courseFromSeed, isCenter, movingTargetOffset, shotFlightMs, summarize, validNickname, type TargetResult } from './course';
 import { firebaseProject } from '../online/firebaseConfig';
 import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES, ladderShotValue, summarizeLadder, type LadderResult } from './ladder';
-import { COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, validCollapseRank } from '../collapse/rank';
+import { CLASSIC_COLLAPSE_BRANCH, COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, validCollapseRank } from '../collapse/rank';
 
-type BoardMode = boolean | 'collapse';
-const base = (mode: BoardMode) => `${firebaseProject.databaseURL}/${mode === 'collapse' ? COLLAPSE_BRANCH : mode ? LADDER_RANK_BRANCH : TARGET_RANK_BRANCH}`;
+type BoardMode = boolean | 'collapse' | 'classic-collapse';
+const base = (mode: BoardMode) => `${firebaseProject.databaseURL}/${mode === 'collapse' ? COLLAPSE_BRANCH : mode === 'classic-collapse' ? CLASSIC_COLLAPSE_BRANCH : mode ? LADDER_RANK_BRANCH : TARGET_RANK_BRANCH}`;
 const SDK = 'https://www.gstatic.com/firebasejs/12.16.0';
 const config = firebaseProject;
 const rankFactor = COURSE_LENGTH + 1;
@@ -24,12 +24,13 @@ export interface RecordRow {
 function decode(uid: string, raw: unknown, mode: BoardMode): RecordRow | null {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !raw || typeof raw !== 'object') return null;
   const {rank, nickname, submittedAt} = raw as Record<string, unknown>;
-  const maxRank = mode === 'collapse' ? collapseRank(MINE_STAGE_COUNT, MINE_STAGE_COUNT)
+  const collapse = typeof mode === 'string';
+  const maxRank = collapse ? collapseRank(MINE_STAGE_COUNT, MINE_STAGE_COUNT)
     : mode ? LADDER_STAGES.length * LADDER_RANK_FACTOR + LADDER_MAX_SCORE : MAX_SCORE * rankFactor + COURSE_LENGTH;
   if (typeof rank !== 'number' || !Number.isSafeInteger(rank) || rank < 1 || rank > maxRank ||
       typeof nickname !== 'string' || !validNickname(nickname) || typeof submittedAt !== 'number' ||
       !Number.isSafeInteger(submittedAt) || submittedAt <= 0) return null;
-  if (mode === 'collapse') {
+  if (collapse) {
     const centers = Math.ceil(rank / COLLAPSE_RANK_STEP);
     const score = collapseRank(centers, 0) - rank;
     return validCollapseRank(centers, score) ? {uid, nickname, rank, submittedAt, centers, score} : null;
@@ -105,11 +106,11 @@ export async function publishLadder(result: LadderResult, nickname: string): Pro
   return publishRecord(true, nickname, verified.rank, proof);
 }
 
-export function publishCollapse(progress: readonly number[], nickname: string): Promise<{uid: string; kept: boolean}> {
+export function publishCollapse(progress: readonly number[], nickname: string, classic = false): Promise<{uid: string; kept: boolean}> {
   const shots = progress.reduce((total, count) => total + count, 0);
   if (!validCollapseRank(progress.length, shots)) throw new Error('1단계 이상 통과한 기록을 등록할 수 있어요.');
   const stages = Object.fromEntries(Array.from({length:MINE_STAGE_COUNT}, (_, index) => [`s${index+1}`, progress[index] ?? 0]));
-  return publishRecord('collapse', nickname, collapseRank(progress.length, shots), {cleared:progress.length, ...stages});
+  return publishRecord(classic ? 'classic-collapse' : 'collapse', nickname, collapseRank(progress.length, shots), {cleared:progress.length, ...stages});
 }
 
 async function publishRecord(ladder: BoardMode, nickname: string, rank: number, proof: object): Promise<{uid: string; kept: boolean}> {

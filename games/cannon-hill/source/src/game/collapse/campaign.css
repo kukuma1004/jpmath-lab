@@ -5,6 +5,8 @@
   touch-action:pan-y;
 }
 .campaign-wrap { width:min(100%,980px); margin:auto; display:grid; gap:12px; }
+.campaign-edition { display:flex; justify-content:space-between; align-items:center; gap:8px; color:#ffe3b3; }
+.campaign-edition .btn { min-height:34px; font-size:13px; }
 .campaign-head { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; }
 .campaign-head h1 { margin:0; color:#fff4db; font:400 clamp(23px,4vw,45px)/1 var(--title-font); }
 .campaign .btn { min-height:40px; padding:8px 12px; border:1px solid #747c83; border-radius:8px; background:#273642; box-shadow:none; color:#fff2dc; font-size:15px; }

@@ -2,14 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Battle } from '../src/game/combat/battle';
 import { campaignShots, loadCampaign, recordClear } from '../src/game/collapse/progress';
 import { collapseRank, MINE_STAGE_COUNT } from '../src/game/collapse/rank';
-import { campaignBattle, MINE_STAGES } from '../src/game/collapse/stages';
+import { campaignBattle, mineStage, MINE_STAGES } from '../src/game/collapse/stages';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('붕괴 캠페인', () => {
   it('각 단계는 작업대 위에서 시작하고 설정된 발 수와 바람으로 진행한다', () => {
     expect(MINE_STAGES.map(stage => stage.number)).toEqual(Array.from({length:100}, (_, index) => index + 1));
-    for (const stage of MINE_STAGES.filter(stage => [1, 12, 25, 34, 49, 56, 68, 76, 89, 100].includes(stage.number))) {
+    for (const stage of MINE_STAGES) {
       const battle = new Battle(campaignBattle(stage.number));
       expect(battle.wind).toBe(stage.wind);
       expect(battle.fighters).toHaveLength(stage.spawns.length);
@@ -35,6 +35,18 @@ describe('붕괴 캠페인', () => {
     expect(recordClear(progress,1,1)).toBe(true);
     expect(loadCampaign()).toEqual([1,2]);
     expect(campaignShots(progress)).toBe(3);
+  });
+
+  it('새 협곡의 입구부터 구조가 달라지고 기존 광산 기록은 별도로 이어진다', () => {
+    expect(new Set(MINE_STAGES.slice(0,10).map(stage=>stage.background)).size).toBeGreaterThanOrEqual(4);
+    expect(new Set(MINE_STAGES.map(stage=>stage.name)).size).toBe(8);
+    expect(mineStage(2).joints.every(joint=>joint.x1-joint.x0>joint.y1-joint.y0)).toBe(true);
+    expect(mineStage(3).joints.map(joint=>joint.label)).toEqual(['왼쪽 교각','오른쪽 교각']);
+    expect(mineStage(3,true).joints.map(joint=>joint.label)).not.toEqual(['왼쪽 교각','오른쪽 교각']);
+
+    vi.stubGlobal('localStorage',{getItem:(name:string)=>name.endsWith('campaign-v1') ? '[2,3,2,1,2]' : null});
+    expect(loadCampaign(true)).toEqual([2,3,2,1,2]);
+    expect(loadCampaign()).toEqual([2]);
   });
 
   it('같은 단계는 탄이 적은 순이고 한 단계라도 더 통과한 기록이 항상 높다', () => {

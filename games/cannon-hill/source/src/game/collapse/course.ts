@@ -32,8 +32,8 @@ export function collapseRecord(fighters: readonly Fighter[], terrain: Terrain, j
   let total = 0, broken = 0;
   for (const joint of joints) {
     if (joint.seat !== null && !fighters[joint.seat]?.alive) continue;
-    for (let y = joint.y0 / CELL; y < joint.y1 / CELL; y++) {
-      for (let x = joint.x0 / CELL; x < joint.x1 / CELL; x++) {
+    for (let y = Math.floor(joint.y0 / CELL); y < Math.floor(joint.y1 / CELL); y++) {
+      for (let x = Math.floor(joint.x0 / CELL); x < Math.floor(joint.x1 / CELL); x++) {
         total++;
         if (terrain.cells[y * COLS + x] !== Mat.Wood) broken++;
       }

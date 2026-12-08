@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { collapseRecord, keepCollapseBest } from '../collapse/course';
-import { MINE_CHAPTERS, mineStage } from '../collapse/stages';
+import { mineStage } from '../collapse/stages';
 import { CHAR_CENTER_Y, DT, VIEW_H, WORLD_H, WORLD_W } from '../config/constants';
 import { Battle } from '../combat/battle';
 import { AimAdvisor } from '../combat/aimAdvisor';
@@ -140,8 +140,8 @@ export class BattleScene extends Phaser.Scene {
   create(): void {
     const b = this.battle;
     const s = this.app.settings;
-    const def = mapDef(b.cfg.mapId,b.cfg.collapseStage);
-    const stage = b.cfg.collapse ? mineStage(b.cfg.collapseStage) : null;
+    const def = mapDef(b.cfg.mapId,b.cfg.collapseStage,b.cfg.collapseClassic);
+    const stage = b.cfg.collapse ? mineStage(b.cfg.collapseStage,b.cfg.collapseClassic) : null;
     const W = this.app.viewWidth;
 
     // 카메라 둘: 아래는 배경(고정), 위는 월드(확대·이동)
@@ -153,7 +153,7 @@ export class BattleScene extends Phaser.Scene {
     this.cam.ignore(this.bgLayer);
     this.bgCam.ignore(this.world);
 
-    this.bg = new BackgroundView(this, this.bgLayer, stage ? MINE_CHAPTERS[stage.chapter]![2] : def.id, s.quality, W, true, this.app.touchGraphics);
+    this.bg = new BackgroundView(this, this.bgLayer, stage?.background ?? def.id, s.quality, W, true, this.app.touchGraphics);
     this.makeBottom(def.id);
     if (def.ringOutY !== undefined) {
       const line = this.add.graphics().setDepth(8);
@@ -171,9 +171,9 @@ export class BattleScene extends Phaser.Scene {
       }
       this.mineJoints = this.add.graphics().setDepth(18);
       this.world.add(this.mineJoints);
-      this.mineLabels = stage.joints.map(({ seat }) => {
+      this.mineLabels = stage.joints.map(({ seat, label: custom }) => {
         const pair = stage.joints.filter(joint => joint.seat === seat).length > 1;
-        const label = this.add.text(0, 0, seat === null ? '중앙 연결부' : pair ? `${seat}번 이중 지지대` : `${seat}번 지지대`, {
+        const label = this.add.text(0, 0, custom ?? (seat === null ? '중앙 연결부' : pair ? `${seat}번 이중 지지대` : `${seat}번 지지대`), {
           fontFamily: 'sans-serif', fontSize: '19px', fontStyle: 'bold', color: '#ffe3ae',
           backgroundColor: '#242126', padding: { x: 7, y: 4 },
         }).setOrigin(.5).setResolution(2).setDepth(19);
@@ -333,8 +333,8 @@ export class BattleScene extends Phaser.Scene {
   private overview(): { x: number; y: number; z: number } {
     const cfg = this.battle.cfg;
     if (cfg.collapse && this.camMode === 'all' && (cfg.collapseStage ?? 1) > 1) {
-      const stage = mineStage(cfg.collapseStage);
-      const right = Math.max(...stage.spawns.map(p => p.x)) + 155;
+      const stage = mineStage(cfg.collapseStage,cfg.collapseClassic);
+      const right = Math.max(...stage.spawns.map(p => p.x+155),...stage.joints.map(j => j.x1+78));
       return {x:(right+210)/2, y:615, z:Math.min(this.app.viewWidth / (right-210), VIEW_H / 880)};
     }
     if (cfg.collapse && this.camMode === 'all')
@@ -710,7 +710,7 @@ export class BattleScene extends Phaser.Scene {
       switch (e.type) {
         case 'battleStart':
           if (b.cfg.collapse) {
-            const stage = mineStage(b.cfg.collapseStage);
+            const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
             ui.banner(`${stage.number}단계 · ${stage.name}`, `${stage.shots}발 안에 ${b.fighters.length - 1}개 작업대를 무너뜨리세요`);
           }
           else ui.battleIntro(b, this.names, e.first);
@@ -888,7 +888,7 @@ export class BattleScene extends Phaser.Scene {
           const iWon = b.cfg.collapse ? w === 0 : you !== undefined ? w===b.fighters[you]?.team : this.mode === 'local' ? w !== -1 : w === 0;
           this.time.delayedCall(220, () => (w === -1 ? audio.draw() : iWon ? audio.victory() : audio.defeat()));
           if (b.cfg.collapse) {
-            const stage = mineStage(b.cfg.collapseStage);
+            const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
             const record = collapseRecord(b.fighters, b.terrain,stage.joints);
             if (stage.number === 1) keepCollapseBest(record);
             this.resultTimer = this.time.delayedCall(900, this.app.finishCollapse(stage.number,w === 0,record));
@@ -906,8 +906,10 @@ export class BattleScene extends Phaser.Scene {
     if (!guide) return;
     guide.clear();
     const b = this.battle;
+    const stage = mineStage(b.cfg.collapseStage,b.cfg.collapseClassic);
+    const outerJointX = Math.max(...stage.joints.map(joint => joint.x1));
     const shown = new Set<number | null>();
-    for (const [index, { x0, y0, x1, y1, seat }] of mineStage(b.cfg.collapseStage).joints.entries()) {
+    for (const [index, { x0, y0, x1, y1, seat, label: custom }] of stage.joints.entries()) {
       const label = this.mineLabels[index]!;
       label.setVisible(false);
       if (seat !== null && !b.fighters[seat]?.alive) continue;
@@ -917,7 +919,7 @@ export class BattleScene extends Phaser.Scene {
         if (b.terrain.matAt(x, y) === Mat.Wood) { wood = true; break; }
       }
       if (!wood) continue;
-      if (shown.has(seat)) {
+      if (!custom && shown.has(seat)) {
         guide.fillStyle(0xffbd65).fillCircle((x0+x1)/2,y,5);
         continue;
       }
@@ -926,7 +928,8 @@ export class BattleScene extends Phaser.Scene {
       // Keep the callouts inside the arena and clear of the fighters on small screens.
       const narrow = scale > 1.35;
       const compact = narrow && this.scale.displaySize.width <= 360;
-      const direction = seat === 1 || (narrow && seat === 2) || (compact && seat === null) ? -1 : 1;
+      const pointsInward = !b.cfg.collapseClassic && !!custom && x1 === outerJointX && x1 - x0 > y1 - y0;
+      const direction = pointsInward || seat === 1 || (narrow && seat === 2) || (compact && seat === null) ? -1 : 1;
       const start = direction < 0 ? x0 : x1;
       const end = start + direction * (compact && seat === 2 ? 27 : 49);
       const top = y + (compact && seat === 2 ? 35 : -26);
@@ -1059,7 +1062,7 @@ export class BattleScene extends Phaser.Scene {
         b.isPlayerPhase() && !this.humanTurn() ? `${this.names[b.current]} 님이 조준하는 중…` : '')
       : '';
     const status = b.cfg.collapse
-      ? b.isPlayerPhase() ? ''
+      ? b.isPlayerPhase() ? mineStage(b.cfg.collapseStage,b.cfg.collapseClassic).brief ?? ''
         : b.phase === 'TERRAIN_COLLAPSE' ? '작업대가 무너지는 중…' : ''
       : onlineStatus || (actor && b.isPlayerPhase()
       ? actor.stage === 'think' ? `${character(b.cur.charId).name} AI가 궁리하는 중…` : actor.stage === 'walk' ? '자리를 옮기는 중…' : '조준하는 중…'

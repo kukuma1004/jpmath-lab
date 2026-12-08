@@ -37,7 +37,8 @@ export class App {
   readonly touchGraphics = matchMedia('(pointer: coarse)').matches;
   private target: TargetRange | null = null;
   private collapseMenu: CollapseMenu | null = null;
-  private collapseProgress = loadCampaign();
+  private collapseClassic = false;
+  private readonly collapseProgress = [loadCampaign(),loadCampaign(true)] as const;
   private readonly online: OnlineClient | null = onlineEnabled ? new OnlineClient(() => this.onlineChanged()) : null;
   private lobby: OnlineLobby | null = null;
   private onlinePlaying = false;
@@ -55,7 +56,7 @@ export class App {
       quickBattle: () => this.startBattle('ai', ['general', 'archer'], 'quarry', true),
       targetRange: () => this.openTargetRange(),
       ladder: () => this.openTargetRange(true),
-      collapse: () => this.openCollapse(),
+      collapse: () => this.openCollapse(false),
       collapseStages: () => this.openCollapse(),
       collapseNext: () => this.startCollapse((this.battleScene()?.battle.cfg.collapseStage ?? 1) + 1),
       online: this.online ? () => this.openOnline() : undefined,
@@ -230,30 +231,34 @@ export class App {
     this.playBattle(cfg, mode);
   }
 
-  private openCollapse(): void {
-    if (this.collapseMenu) return;
+  private openCollapse(classic = this.collapseClassic): void {
+    this.collapseMenu?.destroy();
+    this.collapseClassic = classic;
+    const progress = this.collapseProgress[Number(classic)]!;
     const sm = this.game.scene;
     if (sm.isActive('battle') || sm.isPaused('battle')) sm.stop('battle');
     this.setBattleLayout(false);
     this.ui.only();
-    this.collapseMenu = new CollapseMenu(this.ui.root,this.collapseProgress,
-      Math.min(this.collapseProgress.length + 1, MINE_STAGE_COUNT),
-      stage => this.startCollapse(stage), () => this.toTitle());
+    this.collapseMenu = new CollapseMenu(this.ui.root,progress,classic,
+      stage => this.startCollapse(stage), () => this.toTitle(), () => this.openCollapse(!classic));
     audio.playBgm('title');
   }
 
   private startCollapse(number: number): void {
-    if (number < 1 || number > MINE_STAGE_COUNT || number > this.collapseProgress.length + 1) return;
+    const progress = this.collapseProgress[Number(this.collapseClassic)]!;
+    if (number < 1 || number > MINE_STAGE_COUNT || number > progress.length + 1) return;
     this.collapseMenu?.destroy();
     this.collapseMenu = null;
     this.mode = this.ui.mode = 'local';
-    this.playBattle(campaignBattle(number), 'local');
+    this.playBattle(campaignBattle(number,this.collapseClassic), 'local');
   }
 
   finishCollapse(number: number, cleared: boolean, record: CollapseRecord): () => void {
-    const improved = cleared && recordClear(this.collapseProgress, number, record.shots);
-    const stage = mineStage(number);
-    return () => this.ui.showCollapseResult(stage, record, cleared, improved, this.collapseProgress);
+    const classic = this.collapseClassic;
+    const progress = this.collapseProgress[Number(classic)]!;
+    const improved = cleared && recordClear(progress, number, record.shots,classic);
+    const stage = mineStage(number,classic);
+    return () => this.ui.showCollapseResult(stage, record, cleared, improved, progress);
   }
 
   private playBattle(cfg: BattleConfig, mode: Mode): void {
