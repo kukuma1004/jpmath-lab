@@ -1,34 +1,19 @@
 import { CameraSwing, handSample, READY_LINE } from './camera-swing.js';
-import { CameraSignal } from './camera-signal.js';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 const swingLabels = {
-  seek: '손을 프레임 안 아래쪽에 두세요.',
-  arming: '손이 보여요. 잠깐 유지하세요.',
-  ready: '준비 완료. 아래에서 위로 팔을 뻗으세요.',
+  seek: '던질 손을 화면 아래쪽에 보여 주세요.',
+  arming: '손을 잠깐 멈추세요.',
+  ready: '손을 앞으로 굴리세요. 놓을 때 손바닥을 돌리면 훅.',
   swing: '스윙 중',
   lost: '손이 잠깐 가려졌어요.',
   return: '투구 완료. 손을 다시 아래로 내려 주세요.',
   wait: '다음 투구를 기다리는 중이에요.',
 };
 
-const signalLabels = {
-  seek: '편한 위치에 손을 보여 주세요.',
-  open: '엄지와 검지를 떼어 준비하세요.',
-  arming: '손을 잠깐 고정하세요.',
-  ready: '손으로 조준하고 엄지와 검지를 붙여 던지세요.',
-  signal: '손 신호 확인 중',
-  return: '투구 완료. 손가락을 다시 떼어 주세요.',
-  lost: swingLabels.lost,
-  wait: swingLabels.wait,
-};
-
-export function cameraControl({ video, panel, marker, progressBar, mode, aimStatus, status, toggle, canPlay, onStroke, onCancel, onTracking, onChange }) {
+export function cameraControl({ video, panel, marker, progressBar, shotInfo, status, toggle, canPlay, onStroke, onCancel, onTracking, onChange }) {
   const swing = new CameraSwing();
-  const signal = new CameraSignal();
-  let controller = signal;
-  let labels = signalLabels;
   let active = false;
   let tracking = false;
   let generation = 0;
@@ -57,11 +42,11 @@ export function cameraControl({ video, panel, marker, progressBar, mode, aimStat
     video.srcObject = null;
     landmarker?.close();
     landmarker = null;
-    controller.reset();
+    swing.reset();
     wasPlaying = false;
     confirmedUntil = 0;
     marker.hidden = true;
-    aimStatus.hidden = true;
+    shotInfo.hidden = true;
     panel.hidden = !message;
     panel.dataset.tracking = 'false';
     show(message ? 'error' : 'idle', message);
@@ -70,39 +55,26 @@ export function cameraControl({ video, panel, marker, progressBar, mode, aimStat
     onChange();
   }
 
-  function show(phase, message = labels[phase], progress = 0) {
+  function show(phase, message = swingLabels[phase], progress = 0) {
     if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
     if (message !== status.textContent) status.textContent = message;
     progressBar.style.setProperty('--swing-progress', progress);
   }
-
-  mode.addEventListener('change', () => {
-    controller.reset();
-    const useSwing = mode.value === 'swing';
-    controller = useSwing ? swing : signal;
-    labels = useSwing ? swingLabels : signalLabels;
-    panel.dataset.control = mode.value;
-    marker.hidden = true;
-    aimStatus.hidden = true;
-    confirmedUntil = 0;
-    if (tracking) {
-      onCancel();
-      show(canPlay() ? 'seek' : 'wait');
-    }
-  });
 
   function frame(now) {
     if (!active) return;
     frameId = requestAnimationFrame(frame);
     if (!canPlay()) {
       if (wasPlaying) {
-        controller.reset();
+        swing.reset();
         marker.hidden = true;
-        aimStatus.hidden = true;
         onCancel();
         wasPlaying = false;
       }
-      if (now >= confirmedUntil && panel.dataset.phase !== 'wait') show('wait');
+      if (now >= confirmedUntil && panel.dataset.phase !== 'wait') {
+        shotInfo.hidden = true;
+        show('wait');
+      }
       return;
     }
     wasPlaying = true;
@@ -112,19 +84,20 @@ export function cameraControl({ video, panel, marker, progressBar, mode, aimStat
 
     try {
       const result = landmarker.detectForVideo(video, now);
-      const hand = handSample(result.landmarks[0], aspect, now);
+      const hand = handSample(result.landmarks[0], aspect, now, result.worldLandmarks?.[0],
+        result.handedness?.[0]?.[0]?.categoryName);
       marker.hidden = !hand;
       if (hand) {
         marker.style.left = hand.marker.x * 100 + '%';
         marker.style.top = hand.marker.y * 100 + '%';
       }
-      const { phase, stroke, released, progress } = controller.track(hand, now);
-      show(phase, labels[phase], progress);
-      aimStatus.hidden = controller !== signal || !stroke || Boolean(released);
-      if (!aimStatus.hidden) {
-        const direction = stroke.aim < -0.045 ? '왼쪽' : stroke.aim > 0.045 ? '오른쪽' : '중앙';
-        const info = direction + ' · 힘 ' + Math.round(stroke.power * 100) + '%';
-        if (info !== aimStatus.textContent) aimStatus.textContent = info;
+      const { phase, stroke, released, progress } = swing.track(hand, now);
+      show(phase, swingLabels[phase], progress);
+      shotInfo.hidden = !stroke;
+      if (stroke) {
+        const turn = stroke.hook < -0.04 ? '왼쪽 훅' : stroke.hook > 0.04 ? '오른쪽 훅' : '직구';
+        const info = turn + ' · 힘 ' + Math.round(stroke.power * 100) + '%';
+        if (info !== shotInfo.textContent) shotInfo.textContent = info;
       }
       if (released) confirmedUntil = now + 650;
       if (stroke) onStroke(stroke, released);

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { countPins, createMatch, currentSeat, FULL_RACK, recordDelivery, scorecard, totalScore } from '../src/rules.js';
 import { aimGuide, BALL_RADIUS, physicsReady, RACK, sanitizeIntent, simulateDelivery } from '../src/physics.js';
 import { CameraSwing, handSample } from '../src/camera-swing.js';
-import { CameraSignal } from '../src/camera-signal.js';
 import { measureStroke } from '../src/stroke.js';
 
 function drop(mask, count) {
@@ -193,7 +192,7 @@ test('camera motion waits for a low hand, sends one swing, and resets after trac
   assert.equal(move(0.51, 0.565, 275).released, false);
   const shot = move(0.55, 0.51, 320);
   assert.equal(shot.released, true);
-  assert.ok(shot.stroke.hook > 0.3);
+  assert.equal(Math.abs(shot.stroke.hook), 0);
   assert.equal(move(0.56, 0.48, 365).released, undefined);
   assert.equal(move(0.5, 0.70, 600).phase, 'arming');
   assert.equal(move(0.5, 0.70, 740).phase, 'ready');
@@ -262,38 +261,47 @@ test('an advancing swing tolerates slow capture while a stalled partial swing re
   }
 });
 
-test('camera signal aims from a resting hand and throws the last open-hand aim exactly once', () => {
-  const signal = new CameraSignal();
-  const move = (time, pinch, x = 0.40, y = 0.56) => signal.track({ time, pinch, x, y, size: 0.12 }, time);
-  assert.equal(move(0, 0.14).phase, 'open');
-  assert.equal(move(250, 0.14).released, undefined);
-  assert.equal(move(290, 0.62).phase, 'arming');
-  assert.equal(move(520, 0.62).phase, 'ready');
-  const aim = move(560, 0.62, 0.46, 0.51).stroke;
-  assert.ok(aim.aim > 0.20 && aim.power > 0.78);
-  assert.equal(move(610, 0.1, 0.47, 0.52).phase, 'signal');
-  const shot = move(700, 0.09, 0.48, 0.52);
-  assert.equal(shot.released, true);
-  assert.deepEqual(shot.stroke, aim);
-  assert.equal(move(820, 0.09).released, undefined);
-  signal.reset();
-  assert.equal(move(920, 0.09).phase, 'open');
-});
-
-test('camera signal tolerates a brief missing frame without counting it as confirmation', () => {
-  const signal = new CameraSignal();
-  const move = (time, pinch) => signal.track({ time, pinch, x: 0.42, y: 0.62, size: 0.12 }, time);
-  move(0, .62);
-  move(210, .62);
-  assert.equal(move(250, .14).phase, 'signal');
-  assert.equal(signal.track(null, 310).phase, 'lost');
-  assert.equal(move(390, .15).released, undefined);
-  assert.equal(move(480, .15).released, true);
-  const landmarks = Array.from({ length: 21 }, () => ({ x: .5, y: .5, z: 0 }));
-  landmarks[0].y = .65;
-  landmarks[4].x = .51;
-  landmarks[8].x = .53;
-  assert.ok(handSample(landmarks, 4 / 3, 0).pinch < .28);
-  landmarks[8].x = .60;
-  assert.ok(handSample(landmarks, 4 / 3, 0).pinch > .48);
+test('camera release separates a short swing from palm rotation in either hand', async () => {
+  await physicsReady;
+  const throwWith = (handedness, turn, followThrough = turn) => {
+    const swing = new CameraSwing();
+    const move = (time, y, angle, scale = 1) => {
+      const points = Array.from({ length: 21 }, () => ({ x: 0.5, y, z: 0 }));
+      const orientation = handedness === 'Left' ? -1 : 1;
+      points[9].z = -0.10 * scale;
+      points[5] = {
+        x: 0.5 - orientation * Math.cos(angle) * 0.035 * scale,
+        y: y + orientation * Math.sin(angle) * 0.045 * scale,
+        z: -0.08 * scale,
+      };
+      points[17] = { x: 1 - points[5].x, y: 2 * y - points[5].y, z: points[5].z };
+      const hand = handSample(points, 4 / 3, time, undefined, handedness);
+      return swing.track(hand, time);
+    };
+    move(0, 0.65, 0);
+    assert.equal(move(150, 0.65, 0).phase, 'ready');
+    assert.equal(move(190, 0.65, 0.85).released, undefined);
+    assert.equal(move(225, 0.625, 0, 1.08).released, false);
+    move(270, 0.603, turn, 1.2);
+    const peak = move(310, 0.574, turn, 1.28);
+    assert.equal(peak.released, false);
+    const shot = move(355, 0.603, followThrough, 1.2);
+    assert.equal(shot.released, true);
+    assert.deepEqual(shot.stroke, peak.stroke);
+    assert.equal(move(410, 0.57, -turn).released, undefined);
+    return shot.stroke;
+  };
+  const straight = throwWith('Right', 0.10, -0.95);
+  assert.equal(Math.abs(straight.hook), 0);
+  assert.ok(straight.loft < 0.36);
+  for (const [hand, side] of [['Right', -1], ['Left', 1]]) {
+    const hook = throwWith(hand, side * 0.90);
+    assert.equal(hook.aim, straight.aim);
+    assert.equal(hook.power, straight.power);
+    assert.ok(side * hook.hook > 0.55);
+    const intent = { ...hook, x: 0 };
+    const shots = [simulateDelivery(FULL_RACK, { ...intent, hook: 0 }), simulateDelivery(FULL_RACK, intent)];
+    const ballX = shots.map(shot => shot.frames.find(frame => frame.ball?.[2] < -17).ball[0]);
+    assert.ok(side * (ballX[1] - ballX[0]) > 0.12);
+  }
 });
