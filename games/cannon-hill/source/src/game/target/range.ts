@@ -4,8 +4,8 @@ import {AIM_KEYS} from '../input/input';
 import {WindStreaks, traceWind} from '../render/windStreaks';
 import {BANDS, CENTER_SCORE, FAR_DISTANCE, FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SHOT_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, movingTargetOffset, scoreShot, shotFlightMs, slopeForDegrees, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
 import {deleteScore, loadBoard, publishLadder, publishScore, type RecordRow} from './ranking';
-import {LADDER_STAGES, summarizeLadder, type LadderResult} from './ladder';
-import {drawCliff, drawBarricade, drawPromotionTarget} from './rangeArt';
+import {LADDER_SECTION_SIZE, LADDER_STAGES, LEGACY_LADDER_STAGES, PRECISE_LADDER_CHARGE_MS, summarizeLadder, type LadderResult} from './ladder';
+import {drawCliff, drawBarricade, drawGateFace, drawPromotionTarget} from './rangeArt';
 import './range.css';
 
 const WIDTH = 1152;
@@ -21,9 +21,14 @@ const FINAL_HINT = '마지막 발 · 탄이 닿을 때의 표적 위치를 노�
 const BEST_KEY = 'jpml.warureu.target.best.v8';
 const NICKNAME_KEY = 'jpml.warureu.target.nickname.v1';
 const OWNER_KEY = 'jpml.warureu.target.owner.v8';
-const LADDER_BEST_KEY = 'jpml.warureu.ladder.best.v1';
-const LADDER_OWNER_KEY = 'jpml.warureu.ladder.owner.v1';
-const TRIALS = ['기초 조준', '협곡 돌파', '정밀 공성'] as const;
+const LADDER_BEST_KEY = 'jpml.warureu.ladder.best.v2';
+const LADDER_OWNER_KEY = 'jpml.warureu.ladder.owner.v2';
+const LEGACY_LADDER_BEST_KEY = 'jpml.warureu.ladder.best.v1';
+const LEGACY_LADDER_OWNER_KEY = 'jpml.warureu.ladder.owner.v1';
+const TRIALS = [
+  ['기초 조준','#78e6ce'], ['성벽 돌파','#8ae6ff'], ['장거리 협곡','#ffad83'],
+  ['상하 통로','#b8e0a5'], ['정밀 관문','#d0b6ff'],
+] as const;
 
 function readLocal(key: string): string {
   try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
@@ -43,6 +48,7 @@ function personalBest(): TargetResult | null {
 
 function shotFeedback(shot: TargetShot): string {
   if (shot.stop === 'wall') return '돌벽에 맞았어요 · +0.0점';
+  if (shot.stop === 'ceiling') return '천장에 막혔어요 · +0.0점';
   if (shot.stop === 'floor') return '표적에 닿기 전에 떨어졌어요 · +0.0점';
   const where = shot.distanceTenths === 0 ? '표적 중심' :
     `중심보다 ${formatTenths(shot.distanceTenths)} ${shot.offset < 0 ? '아래' : '위'}`;
@@ -93,6 +99,7 @@ export class TargetRange {
   private lastFrame = 0;
   private destroyed = false;
   private boardRequest = 0;
+  private legacyBoard = false;
   private busy = false;
   private needsPaint = true;
   private objectAspect = 1;
@@ -165,6 +172,7 @@ export class TargetRange {
       </div>
       <dialog class="target-dialog" aria-labelledby="target-rank-title">
         <header><h2 id="target-rank-title">${ladder ? '승급전 누적 순위' : '누적 순위'}</h2><button class="btn ghost" type="button" data-action="dismiss">닫기</button></header>
+        ${ladder ? `<div class="target-course-options" aria-label="승급전 코스"><button class="btn ghost" type="button" data-action="current-board" aria-pressed="true">${LADDER_STAGES.length}단계</button><button class="btn ghost" type="button" data-action="legacy-board" aria-pressed="false">이전 ${LEGACY_LADDER_STAGES.length}단계</button></div><p class="target-online-status" data-legacy-best hidden></p>` : ''}
         <form class="target-submit" hidden>
           <label for="target-nickname">공개 별명</label>
           <input id="target-nickname" name="nickname" maxlength="12" required autocomplete="off" spellcheck="false" placeholder="별명 1~12자">
@@ -278,6 +286,7 @@ export class TargetRange {
       if (action === 'close') close();
       if (action === 'retry') this.reset();
       if (action === 'board' || action === 'submit') this.openBoard(action === 'submit');
+      if ((action === 'legacy-board' || action === 'current-board') && !this.busy) this.showCourseBoard(action === 'legacy-board');
       if (action === 'dismiss') this.board.close();
       if (action === 'reload') void this.refreshBoard();
       if (action === 'remove') void this.removeOnline();
@@ -300,7 +309,8 @@ export class TargetRange {
     return this.root.querySelector<T>(selector)!;
   }
 
-  private get ownerKey(): string { return this.ladder ? LADDER_OWNER_KEY : OWNER_KEY; }
+  private get ownerKey(): string { return this.legacyBoard ? LEGACY_LADDER_OWNER_KEY : this.ladder ? LADDER_OWNER_KEY : OWNER_KEY; }
+  private get boardMode() { return this.legacyBoard ? 'legacy-ladder' as const : this.ladder; }
 
   private get roundIndex(): number {
     return Math.min(this.targets.length - 1, this.phase === 'result' ? this.recent.length - 1 : this.recent.length);
@@ -311,6 +321,7 @@ export class TargetRange {
   private readyNote(): string {
     if (!this.ladder) return this.target.moving ? FINAL_HINT : WALL_HINT;
     const stage = LADDER_STAGES[this.roundIndex]!;
+    if (stage.ceiling) return `${stage.name} · ${stage.wall ? '위아래 엄폐물 사이를 통과하세요' : '천장 아래로 쏘세요'}`;
     return `${stage.name} · 금색 원 안에 맞히면 다음 단계`;
   }
   private get score() { return this.recent.reduce((total, shot) => total + shot.points, 0); }
@@ -349,10 +360,10 @@ export class TargetRange {
 
   private refreshHud(): void {
     this.select('[data-round]').textContent = `${this.roundIndex + 1} / ${this.targets.length}`;
+    const trial = this.ladder ? Math.floor(this.roundIndex / LADDER_SECTION_SIZE) : 0;
     if (this.ladder) {
-      const trial = Math.floor(this.roundIndex / 4);
       this.root.dataset.trial = String(trial);
-      this.select('[data-trial-label]').textContent = TRIALS[trial]!;
+      this.select('[data-trial-label]').textContent = TRIALS[trial]![0];
     }
     const {distance, height, moving} = this.target;
     const elevation = moving ? '상하 이동' : `${height > 0 ? '+' : ''}${height}`;
@@ -363,8 +374,12 @@ export class TargetRange {
     this.select<HTMLButtonElement>('.target-fire').disabled = this.phase !== 'ready';
     this.paintAngle();
     this.paintPower();
-    this.select('[data-shots]').replaceChildren(...Array.from({length:this.targets.length}, (_, index) => {
+    const start = trial * LADDER_SECTION_SIZE;
+    const slots = this.ladder ? Math.min(LADDER_SECTION_SIZE,this.targets.length-start) : this.targets.length;
+    this.select('[data-shots]').replaceChildren(...Array.from({length:slots}, (_, slot) => {
+      const index = start + slot;
       const el = document.createElement('li');
+      el.dataset.shotIndex = String(index);
       const shot = this.recent[index];
       if (shot) this.paintShot(el, shot, index);
       else {
@@ -416,7 +431,8 @@ export class TargetRange {
   }
 
   private paintAngle(): void {
-    this.select('[data-slope]').textContent = `${Math.round(angleDegrees(this.aim.slope))}°`;
+    const degrees = angleDegrees(this.aim.slope);
+    this.select('[data-slope]').textContent = `${this.ladder ? degrees.toFixed(1) : Math.round(degrees)}°`;
   }
 
   private paintPower(): void {
@@ -443,7 +459,8 @@ export class TargetRange {
   }
 
   private chargePower(now: number, start: number): number {
-    const cycle = (Math.max(0, now - start) / CHARGE_MS) % 2;
+    const chargeMs = this.ladder && this.roundIndex >= 30 ? PRECISE_LADDER_CHARGE_MS : CHARGE_MS;
+    const cycle = (Math.max(0, now - start) / chargeMs) % 2;
     return Math.round((1 - Math.abs(1 - cycle)) * MAX_POWER);
   }
 
@@ -520,7 +537,7 @@ export class TargetRange {
     const stage = LADDER_STAGES[result.cleared];
     const stageResult = this.select('[data-stage-result]');
     stageResult.hidden = !stage;
-    this.select('[data-course-result]').textContent = stage ? `${result.cleared + 1}단계 · ${stage.name}` : '승급전 전 단계 통과';
+    this.select('[data-course-result]').textContent = stage ? `${result.cleared + 1}단계 · ${stage.name}` : `${LADDER_STAGES.length}단계 정복`;
     this.select('[data-total]').textContent = `${result.cleared} / ${LADDER_STAGES.length}단계 통과`;
     this.select('[data-best]').textContent = `누적 정확도 ${formatTenths(result.score)}점 · 내 최고 ${best.cleared}단계 통과`;
     if (stage) {
@@ -529,7 +546,7 @@ export class TargetRange {
       this.select('[data-stage-points]').textContent = `이번 발 ${formatTenths(shot.points)}점 · 통과선 ${formatTenths(stage.passPoints)}점`;
       const reason = this.select('[data-stage-reason]');
       reason.hidden = shot.stop === 'target';
-      reason.textContent = shot.stop === 'wall' ? '돌벽에 막혔어요.' : '표적에 닿기 전에 떨어졌어요.';
+      reason.textContent = shot.stop === 'ceiling' ? '천장에 막혔어요.' : shot.stop === 'wall' ? '돌벽에 막혔어요.' : '표적에 닿기 전에 떨어졌어요.';
     }
     this.select<HTMLButtonElement>('[data-action=submit]').disabled = result.rank === 0;
     this.refreshHud();
@@ -560,12 +577,12 @@ export class TargetRange {
       this.recent.push(throwInfo.shot);
       const {points} = throwInfo.shot;
       if (!this.ladder) this.select('[data-score]').textContent = `${formatTenths(this.score)}점`;
-      const token = this.select('[data-shots]').children[this.recent.length - 1]! as HTMLElement;
+      const token = this.select(`[data-shot-index="${this.recent.length - 1}"]`);
       this.paintShot(token, throwInfo.shot, this.recent.length - 1);
       token.classList.add('resolved');
       const note = this.select('[data-feedback]');
       note.textContent = token.title;
-      const outcome = throwInfo.shot.stop !== 'target' ? throwInfo.shot.stop : isCenter(throwInfo.shot) ? 'center' : points ? 'hit' : 'miss';
+      const outcome = throwInfo.shot.stop === 'ceiling' ? 'wall' : throwInfo.shot.stop !== 'target' ? throwInfo.shot.stop : isCenter(throwInfo.shot) ? 'center' : points ? 'hit' : 'miss';
       note.dataset.impact = outcome;
       audio.targetContact(outcome);
     }
@@ -632,7 +649,13 @@ export class TargetRange {
       const launch = LINE_Y + 16;
       drawCliff(stone, [[0,launch],[muzzle+50,launch],[muzzle+68,floor+30],[muzzle+116,floor+36],[muzzle+150,floor+92],[muzzle+224,floor+105],[muzzle+270,HEIGHT]], this.rockTexture);
       drawCliff(stone, [[x-310,HEIGHT],[x-255,floor+129],[x-209,floor+120],[x-168,floor+70],[x-119,floor+58],[x-90,floor],[WIDTH,floor]], this.rockTexture);
-      if (target.wall) {
+      const accent = TRIALS[Math.floor(activeRound/LADDER_SECTION_SIZE)]![1];
+      if (target.ceiling) {
+        drawGateFace(stone,targetX(target.ceiling.distance),targetY(target.ceiling.height),WALL_SPAN*scaleX,0,accent);
+      }
+      if (target.wall && target.ceiling) {
+        drawGateFace(stone,targetX(target.wall.distance),targetY(target.wall.height),WALL_SPAN*scaleX,HEIGHT,accent);
+      } else if (target.wall) {
         drawBarricade(stone, targetX(target.wall.distance), targetY(target.wall.height), WALL_SPAN * scaleX, HEIGHT, this.rockTexture);
       }
       if (this.ladder) {
@@ -656,7 +679,7 @@ export class TargetRange {
       drawTargetTrack(g, x - (BANDS[2] * SCALE_Y + 14) * this.objectAspect, trackTop, targetY(target.height - FINAL_TARGET_AMPLITUDE), boardY);
     if (this.ladder) {
       const passRadius = BANDS[2] * (MAX_SHOT_SCORE - LADDER_STAGES[activeRound]!.passPoints + .5) / MAX_SHOT_SCORE * SCALE_Y;
-      drawPromotionTarget(g,x,boardY,targetY(FLOOR_HEIGHT),this.objectAspect,boardKick,BANDS[2]*SCALE_Y,passRadius,Math.floor(activeRound/4));
+      drawPromotionTarget(g,x,boardY,targetY(FLOOR_HEIGHT),this.objectAspect,boardKick,BANDS[2]*SCALE_Y,passRadius,TRIALS[Math.floor(activeRound/LADDER_SECTION_SIZE)]![1]);
     } else {
       drawRangeStand(g, x, boardY, targetY(FLOOR_HEIGHT), this.objectAspect, boardKick, trackTop);
       g.save();
@@ -793,7 +816,7 @@ export class TargetRange {
           g.ellipse(drift,-lift,spread*.21,spread*.11,-.22,0,Math.PI*2);
           g.fill();
         }
-      } else if (shot.stop === 'wall' || shot.points > 0) {
+      } else if (shot.stop !== 'target' || shot.points > 0) {
         g.globalAlpha = fade;
         g.lineWidth = 3;
         g.strokeStyle = center ? '#ffe89a' : shot.stop === 'wall' ? '#bcd4ea' : '#f1d1a6';
@@ -850,6 +873,28 @@ export class TargetRange {
     this.select('.target-submit').hidden = !submit || !this.result;
     this.select<HTMLInputElement>('#target-nickname').value = readLocal(NICKNAME_KEY);
     if (!this.board.open) this.board.showModal();
+    if (this.ladder) this.showCourseBoard(false,submit);
+    else void this.refreshBoard();
+  }
+
+  private showCourseBoard(legacy: boolean, submit = false): void {
+    this.legacyBoard = legacy;
+    this.onlineOwner = readLocal(this.ownerKey);
+    this.select('.target-submit').hidden = legacy || !submit || !this.result;
+    this.select('[data-action=legacy-board]').setAttribute('aria-pressed',String(legacy));
+    this.select('[data-action=current-board]').setAttribute('aria-pressed',String(!legacy));
+    const note = this.select('[data-legacy-best]');
+    note.hidden = true;
+    if (legacy) {
+      try {
+        const saved: unknown = JSON.parse(readLocal(LEGACY_LADDER_BEST_KEY));
+        const best = Array.isArray(saved) && summarizeLadder(saved,true);
+        if (best) {
+          note.textContent = `이 기기의 이전 최고 기록 · ${best.cleared}단계 통과`;
+          note.hidden = false;
+        }
+      } catch { /* An invalid local record does not affect the public board. */ }
+    }
     void this.refreshBoard();
   }
 
@@ -859,7 +904,7 @@ export class TargetRange {
     this.select('[data-action=remove]').hidden = true;
     this.select('[data-online]').textContent = message ?? '순위를 불러오는 중…';
     try {
-      const rows = await loadBoard(this.ladder);
+      const rows = await loadBoard(this.boardMode);
       if (this.destroyed || request !== this.boardRequest) return;
       this.renderBoard(rows);
       this.select('[data-online]').textContent = message ?? (rows.length ? '' : '아직 등록된 기록이 없어요. 첫 기록에 도전해 보세요!');
@@ -888,7 +933,7 @@ export class TargetRange {
   }
 
   private async submitOnline(): Promise<void> {
-    if (this.busy || !this.result) return;
+    if (this.busy || !this.result || this.legacyBoard) return;
     this.setBusy(true);
     const result = this.result;
     const nickname = this.select<HTMLInputElement>('#target-nickname').value.trim();
@@ -910,7 +955,7 @@ export class TargetRange {
     if (this.busy) return;
     this.setBusy(true);
     try {
-      await deleteScore(this.ladder);
+      await deleteScore(this.boardMode);
       if (this.destroyed) return;
       writeLocal(this.ownerKey, '');
       this.onlineOwner = '';

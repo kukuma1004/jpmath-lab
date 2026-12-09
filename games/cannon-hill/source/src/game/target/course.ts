@@ -53,6 +53,7 @@ export interface Target {
   height: number;
   wind: number;
   wall?: { distance: number; height: number };
+  ceiling?: { distance: number; height: number };
   moving?: true;
 }
 
@@ -68,7 +69,7 @@ export interface TargetShot extends TargetAim {
   distanceTenths: number;
   impactX: number;
   impactHeight: number;
-  stop: 'floor' | 'wall' | 'target';
+  stop: 'floor' | 'wall' | 'ceiling' | 'target';
 }
 
 export interface TargetResult {
@@ -144,15 +145,26 @@ export function scoreShot(target: Target, aim: TargetAim): TargetShot {
     if (heightAt(front, aim, target.wind) <= target.wall.height) wallX = front;
     else if (heightAt(front + WALL_SPAN, aim, target.wind) <= target.wall.height) wallX = descendingX(target.wall.height);
   }
+  let ceilingX = Infinity;
+  if (target.ceiling && aim.power > 0) {
+    const {distance, height: limit} = target.ceiling;
+    const apexX = Math.min(distance + WALL_SPAN, Math.max(distance, tangent / (2 * arc)));
+    if (heightAt(distance, aim, target.wind) >= limit) ceilingX = distance;
+    else if (heightAt(apexX, aim, target.wind) >= limit) {
+      ceilingX = (tangent - Math.sqrt(Math.max(0,tangent*tangent - 4*arc*limit))) / (2*arc);
+    }
+  }
   const lift = target.moving ? movingTargetOffset((aim.phase ?? 0) + shotFlightMs(aim.power)) : 0;
   const offset = height - (target.height + lift);
   const distanceTenths = Math.round(Math.abs(offset) * 10);
-  const stop = wallX <= floorX ? 'wall' : aim.power === 0 || height < FLOOR_HEIGHT ? 'floor' : 'target';
+  const blockedAt = Math.min(wallX,ceilingX);
+  const stop = blockedAt <= floorX ? wallX <= ceilingX ? 'wall' : 'ceiling'
+    : aim.power === 0 || height < FLOOR_HEIGHT ? 'floor' : 'target';
   const points = stop === 'target' ? Math.max(0, MAX_SHOT_SCORE - Math.round(Math.abs(offset) * MAX_SHOT_SCORE / BANDS[2])) : 0;
   return {
     ...aim, points, offset, distanceTenths, stop,
-    impactX: stop === 'floor' ? floorX : stop === 'wall' ? wallX : target.distance,
-    impactHeight: stop === 'floor' ? FLOOR_HEIGHT : stop === 'wall' ? heightAt(wallX, aim, target.wind) : height,
+    impactX: stop === 'floor' ? floorX : stop === 'target' ? target.distance : blockedAt,
+    impactHeight: stop === 'floor' ? FLOOR_HEIGHT : stop === 'target' ? height : heightAt(blockedAt, aim, target.wind),
   };
 }
 

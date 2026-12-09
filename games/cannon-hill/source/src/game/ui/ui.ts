@@ -15,6 +15,7 @@ import type { Settings } from '../settings';
 import { audio } from '../audio/audio';
 import { matchLabel, type OnlineRoom } from '../online/protocol';
 import { rankBadge } from '../online/rank';
+import { LADDER_STAGES } from '../target/ladder';
 
 export type Mode = 'ai' | 'local';
 
@@ -155,7 +156,7 @@ export class UI {
             <section class="home-group" aria-labelledby="home-challenges">
               <h2 id="home-challenges">기록 도전</h2>
               <div class="home-challenges">
-                <button class="btn home-choice ladder-entry" data-act="ladder"><span><b>포격 승급전</b><small>한 발씩 12단계</small></span><img src="${artUrl}bg_windgate.webp" alt=""></button>
+                <button class="btn home-choice ladder-entry" data-act="ladder"><span><b>포격 승급전</b><small>한 발씩 ${LADDER_STAGES.length}단계</small></span><img src="${artUrl}bg_windgate.webp" alt=""></button>
                 <button class="btn home-choice target-entry" data-act="target"><span><b>표적 10발</b><small>열 발 누적 점수</small></span><img src="${artUrl}bg_quarry.webp" alt=""></button>
                 <button class="btn home-choice collapse-entry" data-act="collapse"><span><b>붕괴 도전</b><small>10개 구역 · 100단계</small></span><img src="${artUrl}bg_hanging-mine.webp" alt=""></button>
               </div>

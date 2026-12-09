@@ -97,10 +97,24 @@ export function drawBarricade(g:Brush,x:number,y:number,w:number,bottom:number,t
   polygon(g,[[x+w+7,y+15],[x+w+11,y+21],[x+w+7,y+26],[x+w+4,y+21]],'#eeca82');
 }
 
+/** Outline both faces of the opening at the actual collision boundaries. */
+export function drawGateFace(g:Brush,x:number,y:number,width:number,end:number,accent:string):void {
+  const top = Math.min(y,end), height = Math.abs(y-end);
+  const panel = g.createLinearGradient(x,0,x+width,0);
+  panel.addColorStop(0,'#213242');
+  panel.addColorStop(.56,'#61798b');
+  panel.addColorStop(1,'#263643');
+  g.fillStyle=panel;
+  g.fillRect(x,top,width,height);
+  g.fillStyle='#162332';
+  for(let seam=top+20;seam<top+height;seam+=28)g.fillRect(x+4,seam,Math.max(0,width-8),2);
+  g.fillStyle=accent;
+  g.fillRect(x,end<y ? y-3 : y,width,3);
+}
+
 /** Metal trial gate centered on the same scoring axis as the range target. */
 export function drawPromotionTarget(g: CanvasRenderingContext2D, x: number, y: number, floor: number,
-  aspect: number, kick: number, radius: number, pass: number, trial: number): void {
-  const accent = ['#78e6ce', '#8ae6ff', '#ffad83'][trial]!;
+  aspect: number, kick: number, radius: number, pass: number, accent: string): void {
   g.save();
   g.translate(x,y);
   g.scale(aspect,1);

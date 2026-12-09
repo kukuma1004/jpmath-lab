@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_RANGE, MAX_POWER, WIND_RANGE, scoreShot, slopeForDegrees, type TargetAim } from '../src/game/target/course';
-import { LADDER_RANK_FACTOR, LADDER_STAGES, summarizeLadder } from '../src/game/target/ladder';
+import { LADDER_RANK_FACTOR, LADDER_STAGES, LEGACY_LADDER_STAGES, summarizeLadder } from '../src/game/target/ladder';
 
 function attempts(index: number): TargetAim[] {
   const stage = LADDER_STAGES[index]!;
@@ -14,6 +14,7 @@ function attempts(index: number): TargetAim[] {
 
 describe('포격 승급전', () => {
   it('고정 코스의 모든 단계가 통과 가능하고 다음 단계는 허용 오차가 더 작다', () => {
+    expect(LADDER_STAGES).toHaveLength(50);
     const shots = LADDER_STAGES.map((stage, index) => {
       expect(stage.moving).toBeUndefined();
       if (index) expect(stage.passPoints).toBeGreaterThan(LADDER_STAGES[index - 1]!.passPoints);
@@ -24,6 +25,23 @@ describe('포격 승급전', () => {
     const result = summarizeLadder(shots);
     expect(result?.cleared).toBe(LADDER_STAGES.length);
     expect(result?.rank).toBe(LADDER_STAGES.length * LADDER_RANK_FACTOR + result!.score);
+    const oldRun = shots.slice(0,LEGACY_LADDER_STAGES.length);
+    expect(summarizeLadder(oldRun)).toBeNull();
+    expect(summarizeLadder(oldRun,true)?.cleared).toBe(12);
+  });
+
+  it('위아래 차폐물을 피해 좁은 틈을 지나야 마지막 단계 점수를 얻는다', () => {
+    const stage = LADDER_STAGES.at(-1)!;
+    const aims = attempts(LADDER_STAGES.length-1);
+    const hits = aims.map(aim=>scoreShot(stage,aim));
+    expect(hits.some(shot=>shot.points >= stage.passPoints)).toBe(true);
+    expect(hits.find(shot=>shot.stop === 'ceiling')?.points).toBe(0);
+    expect(hits.find(shot=>shot.stop === 'wall')?.points).toBe(0);
+    // The endpoints can be below the ceiling when the arc touches it in the middle.
+    const aim = {slope:100,power:1000};
+    const graze = scoreShot({distance:1750,height:0,wind:0,ceiling:{distance:1050,height:540}},aim);
+    expect(graze.stop).toBe('ceiling');
+    expect(graze.impactX).toBeCloseTo(1080);
   });
 
   it('실패 직후 종료되고 같은 단계는 누적 정확도로 비교한다', () => {

@@ -5,7 +5,9 @@ import {
   BANDS, WALL_POSITION_PERCENT, WALL_POSITION_SPREAD, WALL_HEIGHT_RANGE_PERCENT, WALL_HEIGHT_TARGET_PERCENT, TARGET_RANK_BRANCH,
   FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FINAL_TARGET_TICK_MS, FLIGHT_DELAY_MS, FLIGHT_TRAVEL_BASE_MS,
 } from '../source/src/game/target/course.ts';
-import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES } from '../source/src/game/target/ladder.ts';
+import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES,
+  LEGACY_LADDER_MAX_SCORE, LEGACY_LADDER_RANK_BRANCH, LEGACY_LADDER_RANK_FACTOR, LEGACY_LADDER_STAGES,
+} from '../source/src/game/target/ladder.ts';
 import { ATLAS_COLLAPSE_BRANCH, CLASSIC_COLLAPSE_BRANCH, COLLAPSE_BRANCH, EXPEDITION_COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, stageShotLimit } from '../source/src/game/collapse/rank.ts';
 
 export const BRANCH = TARGET_RANK_BRANCH;
@@ -34,7 +36,7 @@ function courseFields(index) {
   };
 }
 
-function proofShot(index, stage = null) {
+function proofShot(index, stage = null, ladderFactor = LADDER_RANK_FACTOR) {
   const [distance, height, wind, wallX, wallY] = stage
     ? [stage.distance, stage.height, stage.wind, stage.wall?.distance, stage.wall?.height].map(value => `(${value ?? 0})`)
     : ['distance', 'height', 'wind', 'wallX', 'wallY'].map(field);
@@ -46,9 +48,17 @@ function proofShot(index, stage = null) {
   const arcAt = x => `(${x} * ${slope} - ${x} * ${x} * ${curvature})`;
   const targetHeight = arcAt(distance);
   const clearWall = stage && !stage.wall ? 'true' : `${arcAt(wallX)} > ${wallY} && ${arcAt(`(${wallX} + ${WALL_SPAN})`)} > ${wallY}`;
-  const reachable = `(${power} > 0 && ${targetHeight} >= ${FLOOR_HEIGHT} && ${clearWall})`;
+  let clearCeiling = '';
+  if (stage?.ceiling) {
+    const {distance, height: ceiling} = stage.ceiling;
+    const end = distance + WALL_SPAN;
+    const apex = `(${slope} / (2 * ${curvature}))`;
+    const peak = `((${slope} * ${slope}) / (4 * ${curvature}))`;
+    clearCeiling = ` && ${arcAt(distance)} < ${ceiling} && ${arcAt(end)} < ${ceiling} && (${apex} <= ${distance} || ${apex} >= ${end} || ${peak} < ${ceiling})`;
+  }
+  const reachable = `(${power} > 0 && ${targetHeight} >= ${FLOOR_HEIGHT} && ${clearWall}${clearCeiling})`;
   const value = "newData.val()";
-  const factor = stage ? LADDER_RANK_FACTOR : COURSE_LENGTH + 1;
+  const factor = stage ? ladderFactor : COURSE_LENGTH + 1;
   const remainder = `(${value} % ${factor})`;
   const quotient = `((${value} - ${remainder}) / ${factor})`;
   const [points, center] = stage ? [remainder, quotient] : [quotient, remainder];
@@ -68,7 +78,7 @@ function proofShot(index, stage = null) {
   const limit = FINAL_TARGET_AMPLITUDE;
   return {
     '.validate': `newData.hasChildren(${JSON.stringify(requiredFields)})` + (stage && index > 0
-      ? ` && (newData.parent().child('s${index - 1}/value').val() >= ${LADDER_RANK_FACTOR} || (newData.child('power').val() == 0 && newData.child('slope').val() == 0))`
+      ? ` && (newData.parent().child('s${index - 1}/value').val() >= ${ladderFactor} || (newData.child('power').val() == 0 && newData.child('slope').val() == 0))`
       : ''),
     ...(stage ? {} : courseFields(index)),
     power: {'.validate': `newData.isNumber() && ${value} % 1 == 0 && ${value} >= 0 && ${value} <= ${MAX_POWER}`},
@@ -87,10 +97,14 @@ export function targetRules() {
     shots, shots.map((_, index) => proofShot(index)), true) };
 }
 
-export function ladderRules() {
-  const keys = LADDER_STAGES.map((_, index) => `s${index}`);
-  return { [LADDER_RANK_BRANCH]: recordRules(LADDER_STAGES.length * LADDER_RANK_FACTOR + LADDER_MAX_SCORE,
-    keys, LADDER_STAGES.map((stage, index) => proofShot(index, stage)), false) };
+export function ladderRules(legacy = false) {
+  const stages = legacy ? LEGACY_LADDER_STAGES : LADDER_STAGES;
+  const factor = legacy ? LEGACY_LADDER_RANK_FACTOR : LADDER_RANK_FACTOR;
+  const max = legacy ? LEGACY_LADDER_MAX_SCORE : LADDER_MAX_SCORE;
+  const branch = legacy ? LEGACY_LADDER_RANK_BRANCH : LADDER_RANK_BRANCH;
+  const keys = stages.map((_, index) => `s${index}`);
+  return {[branch]: recordRules(stages.length * factor + max,
+    keys, stages.map((stage, index) => proofShot(index, stage, factor)), false)};
 }
 
 export function collapseRules(classic = false, expedition = false) {

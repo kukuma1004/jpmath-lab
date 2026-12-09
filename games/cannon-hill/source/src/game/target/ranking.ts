@@ -1,13 +1,16 @@
 import { COURSE_LENGTH, MAX_SCORE, TARGET_RANK_BRANCH, courseFromSeed, isCenter, movingTargetOffset, shotFlightMs, summarize, validNickname, type TargetResult } from './course';
 import { firebaseProject } from '../online/firebaseConfig';
-import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES, ladderShotValue, summarizeLadder, type LadderResult } from './ladder';
+import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES,
+  LEGACY_LADDER_MAX_SCORE, LEGACY_LADDER_RANK_BRANCH, LEGACY_LADDER_RANK_FACTOR, LEGACY_LADDER_STAGES,
+  ladderShotValue, summarizeLadder, type LadderResult } from './ladder';
 import { ATLAS_COLLAPSE_BRANCH, CLASSIC_COLLAPSE_BRANCH, COLLAPSE_BRANCH, EXPEDITION_COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, validCollapseRank, type CollapseEdition } from '../collapse/rank';
 
 const COLLAPSE_BOARDS: Record<CollapseEdition,string> = {
   atlas:ATLAS_COLLAPSE_BRANCH, expedition:EXPEDITION_COLLAPSE_BRANCH, canyon:COLLAPSE_BRANCH, classic:CLASSIC_COLLAPSE_BRANCH,
 };
-type BoardMode = boolean | CollapseEdition;
-const base = (mode: BoardMode) => `${firebaseProject.databaseURL}/${typeof mode === 'string' ? COLLAPSE_BOARDS[mode] : mode ? LADDER_RANK_BRANCH : TARGET_RANK_BRANCH}`;
+type BoardMode = boolean | CollapseEdition | 'legacy-ladder';
+const base = (mode: BoardMode) => `${firebaseProject.databaseURL}/${mode === 'legacy-ladder' ? LEGACY_LADDER_RANK_BRANCH
+  : typeof mode === 'string' ? COLLAPSE_BOARDS[mode] : mode ? LADDER_RANK_BRANCH : TARGET_RANK_BRANCH}`;
 const SDK = 'https://www.gstatic.com/firebasejs/12.16.0';
 const config = firebaseProject;
 const rankFactor = COURSE_LENGTH + 1;
@@ -27,9 +30,13 @@ export interface RecordRow {
 function decode(uid: string, raw: unknown, mode: BoardMode): RecordRow | null {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid) || !raw || typeof raw !== 'object') return null;
   const {rank, nickname, submittedAt} = raw as Record<string, unknown>;
-  const collapse = typeof mode === 'string';
+  const legacy = mode === 'legacy-ladder';
+  const collapse = typeof mode === 'string' && !legacy;
+  const ladderFactor = legacy ? LEGACY_LADDER_RANK_FACTOR : LADDER_RANK_FACTOR;
+  const maxLadder = legacy ? LEGACY_LADDER_STAGES.length * ladderFactor + LEGACY_LADDER_MAX_SCORE
+    : LADDER_STAGES.length * ladderFactor + LADDER_MAX_SCORE;
   const maxRank = collapse ? collapseRank(MINE_STAGE_COUNT, MINE_STAGE_COUNT)
-    : mode ? LADDER_STAGES.length * LADDER_RANK_FACTOR + LADDER_MAX_SCORE : MAX_SCORE * rankFactor + COURSE_LENGTH;
+    : mode ? maxLadder : MAX_SCORE * rankFactor + COURSE_LENGTH;
   if (typeof rank !== 'number' || !Number.isSafeInteger(rank) || rank < 1 || rank > maxRank ||
       typeof nickname !== 'string' || !validNickname(nickname) || typeof submittedAt !== 'number' ||
       !Number.isSafeInteger(submittedAt) || submittedAt <= 0) return null;
@@ -38,8 +45,8 @@ function decode(uid: string, raw: unknown, mode: BoardMode): RecordRow | null {
     const score = collapseRank(centers, 0) - rank;
     return validCollapseRank(centers, score) ? {uid, nickname, rank, submittedAt, centers, score} : null;
   }
-  return {uid, nickname, rank, submittedAt, score:mode ? rank % LADDER_RANK_FACTOR : Math.floor(rank / rankFactor),
-    centers:mode ? Math.floor(rank / LADDER_RANK_FACTOR) : rank % rankFactor};
+  return {uid, nickname, rank, submittedAt, score:mode ? rank % ladderFactor : Math.floor(rank / rankFactor),
+    centers:mode ? Math.floor(rank / ladderFactor) : rank % rankFactor};
 }
 
 async function identity(create: boolean): Promise<User | null> {
