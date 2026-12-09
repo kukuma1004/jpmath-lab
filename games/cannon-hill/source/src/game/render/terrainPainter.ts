@@ -406,6 +406,16 @@ export class TerrainPainter {
         break;
       }
       case Mat.Wood: {
+        if (this.def.surface) {
+          const upright = t[i-COLS*8] === m && t[i+COLS*8] === m;
+          const along = upright ? py : px, across = upright ? px : py;
+          const seam = along % 48;
+          const fastener = (seam === 6 || seam === 42) && across % 14 < 4;
+          const flare = across % 14 < 3 ? 22 : 0;
+          const tone = seam < 3 ? -48 : fastener ? -34 : flare + (hash2(along/48 | 0,across/14 | 0,29)-.5)*20;
+          r += tone; gg += tone; b += tone;
+          break;
+        }
         if (this.def.id === 'bridge') {
           const deckY = 600 + 90 * Math.sin((px - 320) / 1760 * Math.PI);
           const deckOffset = py - deckY;
@@ -454,6 +464,13 @@ export class TerrainPainter {
         break;
       }
       case Mat.Core: {
+        if (this.def.surface) {
+          const row = Math.floor(py / 58);
+          const seam = (px + (row % 2) * 44) % 88 < 3 || py % 58 < 3;
+          const tone = seam ? -28 : (hash2(Math.floor(px/88),row,41)-.5)*23;
+          r += tone; gg += tone; b += tone;
+          break;
+        }
         const s = Math.sin((px + py) * 0.05 + noise1(py / 30, 8) * 3) * 7;
         r += s; gg += s; b += s;
         break;

@@ -1,10 +1,10 @@
 import { COURSE_LENGTH, MAX_SCORE, TARGET_RANK_BRANCH, courseFromSeed, isCenter, movingTargetOffset, shotFlightMs, summarize, validNickname, type TargetResult } from './course';
 import { firebaseProject } from '../online/firebaseConfig';
 import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES, ladderShotValue, summarizeLadder, type LadderResult } from './ladder';
-import { CLASSIC_COLLAPSE_BRANCH, COLLAPSE_BRANCH, EXPEDITION_COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, validCollapseRank, type CollapseEdition } from '../collapse/rank';
+import { ATLAS_COLLAPSE_BRANCH, CLASSIC_COLLAPSE_BRANCH, COLLAPSE_BRANCH, EXPEDITION_COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, validCollapseRank, type CollapseEdition } from '../collapse/rank';
 
 const COLLAPSE_BOARDS: Record<CollapseEdition,string> = {
-  expedition:EXPEDITION_COLLAPSE_BRANCH, canyon:COLLAPSE_BRANCH, classic:CLASSIC_COLLAPSE_BRANCH,
+  atlas:ATLAS_COLLAPSE_BRANCH, expedition:EXPEDITION_COLLAPSE_BRANCH, canyon:COLLAPSE_BRANCH, classic:CLASSIC_COLLAPSE_BRANCH,
 };
 type BoardMode = boolean | CollapseEdition;
 const base = (mode: BoardMode) => `${firebaseProject.databaseURL}/${typeof mode === 'string' ? COLLAPSE_BOARDS[mode] : mode ? LADDER_RANK_BRANCH : TARGET_RANK_BRANCH}`;

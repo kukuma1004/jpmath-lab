@@ -17,6 +17,7 @@ export interface MapDef {
   features: string;
   voidBottom: boolean; // 바닥이 비어 있어 떨어지면 끝나는 전장
   ringOutY?: number; // 이 선 아래로 떨어지면 체력과 무관하게 탈락
+  surface?: MineStage['surface'];
   spawn: [number, number]; // 1P가 설 수 있는 x 범위(px). 2P는 거울 위치 근처
   spawnTiers?: readonly [readonly [number, number], readonly [number, number]];
   windBias: number; // 바람 세기 기본 치우침(0..1)
@@ -527,12 +528,26 @@ const hangingMine: MapDef = {
 export const RANKED_MAPS: readonly MapDef[] = [quarry, windrift, bridge, sanseong, baekdu, forest, cloud, underworld, meadow];
 export const MAPS: readonly MapDef[] = [...RANKED_MAPS, windgate];
 
+const FACILITY_COLORS = {
+  industrial: {
+    [Mat.Wood]: {base:'#a46a35',dark:'#493c3b',crust:'#ffd080'},
+    [Mat.Rock]: {base:'#697786',dark:'#2b343d',crust:'#c5bdae'},
+    [Mat.Core]: {base:'#495560',dark:'#232a35',crust:'#a0a3a8'},
+  },
+  orbital: {
+    [Mat.Wood]: {base:'#367b88',dark:'#21384d',crust:'#a3f0e9'},
+    [Mat.Rock]: {base:'#68718c',dark:'#343646',crust:'#c0c5dc'},
+    [Mat.Core]: {base:'#474a68',dark:'#202741',crust:'#bbb9d8'},
+  },
+};
+
 export function mapDef(id: string, stage: MineStage | null = null, collapseClassic = false): MapDef {
   if (id === MINE_ID) {
     if (!stage?.wood.length) return hangingMine;
     const palette = !collapseClassic && MAPS.find(map => map.id === stage.background);
-    const colors = palette ? {...hangingMine.colors, ...palette.colors, [Mat.Wood]:hangingMine.colors[Mat.Wood]!} : hangingMine.colors;
-    return {...hangingMine, name:stage.name, colors, ringOutY:stage.ringOutY, generate(t, _rng, seed) {
+    const colors = stage.surface ? {...hangingMine.colors, ...FACILITY_COLORS[stage.surface]}
+      : palette ? {...hangingMine.colors, ...palette.colors, [Mat.Wood]:hangingMine.colors[Mat.Wood]!} : hangingMine.colors;
+    return {...hangingMine, name:stage.name, colors, surface:stage.surface, ringOutY:stage.ringOutY, generate(t, _rng, seed) {
       const {flat, edge, foot} = stage.launchPad ?? {flat:282, edge:476, foot:900};
       fillColumns(t, x => x < flat ? stage.spawns[0]!.y + noise1(x, seed) * 14 : stage.spawns[0]!.y,
         (_x, _y, depth) => depth > 60 ? Mat.Core : Mat.Rock, 20, edge, () => foot);

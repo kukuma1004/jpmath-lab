@@ -21,6 +21,7 @@ const AMBIENT: Record<string, Ambient> = {
   baekdu: 'embers', forest: 'fireflies', underworld: 'souls',
   cloud: 'clouds', windrift: 'clouds', windgate: 'clouds', meadow: 'pollen', quarry: 'dust',
   'hanging-mine': 'dust',
+  'modern-city': 'dust', 'modern-port': 'clouds', 'future-lunar': 'dust', 'future-orbit': 'fireflies',
 };
 
 export function ambientFor(mapId: string): Ambient {

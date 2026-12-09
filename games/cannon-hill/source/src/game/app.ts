@@ -38,8 +38,9 @@ export class App {
   readonly touchGraphics = matchMedia('(pointer: coarse)').matches;
   private target: TargetRange | null = null;
   private collapseMenu: CollapseMenu | null = null;
-  private collapseEdition: CollapseEdition = 'expedition';
+  private collapseEdition: CollapseEdition = 'atlas';
   private readonly collapseProgress = {
+    atlas:loadCampaign('atlas'),
     expedition:loadCampaign('expedition'),
     canyon:loadCampaign('canyon'),
     classic:loadCampaign('classic'),
@@ -62,7 +63,7 @@ export class App {
       quickBattle: () => this.startBattle('ai', ['general', 'archer'], 'quarry', true),
       targetRange: () => this.openTargetRange(),
       ladder: () => this.openTargetRange(true),
-      collapse: () => this.openCollapse('expedition'),
+      collapse: () => this.openCollapse('atlas'),
       collapseStages: () => this.openCollapse(),
       collapseNext: () => this.startCollapse((this.battleScene()?.battle.cfg.collapseStage ?? 1) + 1),
       online: this.online ? () => this.openOnline() : undefined,
@@ -258,7 +259,7 @@ export class App {
     this.collapseMenu = null;
     this.mode = this.ui.mode = 'local';
     const variant = edition === 'canyon' ? this.canyonDraw.next(number) : 0;
-    this.playBattle(campaignBattle(number,edition === 'classic',variant,edition === 'expedition'), 'local');
+    this.playBattle(campaignBattle(number,edition,variant), 'local');
   }
 
   finishCollapse(stage: MineStage, cleared: boolean, record: CollapseRecord): () => void {

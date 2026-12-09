@@ -5,7 +5,7 @@ import { Battle } from '../combat/battle';
 import { AimAdvisor } from '../combat/aimAdvisor';
 import { ShotReview } from '../combat/shotReview';
 import type { BattleConfig, Projectile, SimEvent, WeaponSlot } from '../combat/types';
-import { bodyArt } from '../art/artAssets';
+import { artKey, bodyArt } from '../art/artAssets';
 import { AIActor, AIPlanner } from '../ai/ai';
 import { mapDef } from '../data/maps';
 import { weapon } from '../data/weapons';
@@ -136,11 +136,18 @@ export class BattleScene extends Phaser.Scene {
     this.actors = data.cfg.controllers.map((c, i) => (c === 'ai' ? new AIActor(i, data.cfg.difficulty) : null));
   }
 
+  preload(): void {
+    const stage = this.battle.collapseCourse;
+    if (stage?.surface && !this.textures.exists(artKey.bg(stage.background))) {
+      this.load.image(artKey.bg(stage.background), `art/bg_${stage.background}.webp`);
+    }
+  }
+
   create(): void {
     const b = this.battle;
     const s = this.app.settings;
     const stage = b.collapseCourse;
-    const def = mapDef(b.cfg.mapId,stage,b.cfg.collapseClassic);
+    const def = mapDef(b.cfg.mapId,stage,b.cfg.collapseEdition === 'classic');
     const W = this.app.viewWidth;
 
     // 카메라 둘: 아래는 배경(고정), 위는 월드(확대·이동)
@@ -336,7 +343,8 @@ export class BattleScene extends Phaser.Scene {
       const right = Math.max(...stage.spawns.map(p => p.x+155),...stage.joints.map(j => j.x1+78));
       const lowJoint = Math.max(...stage.joints.map(j => j.y1));
       // On short screens, keep low cut marks above the fixed shot controls.
-      const lowerFocus = this.battle.cfg.collapseExpedition && this.scale.displaySize.height <= 480 && !this.app.portraitBattle
+      const edition = this.battle.cfg.collapseEdition;
+      const lowerFocus = (edition === 'atlas' || edition === 'expedition') && this.scale.displaySize.height <= 480 && !this.app.portraitBattle
         ? Math.max(0,lowJoint-766) : 0;
       return {x:(right+left)/2, y:615+lowerFocus, z:Math.min(this.app.viewWidth / (right-left), VIEW_H / 880)};
     }
@@ -936,7 +944,9 @@ export class BattleScene extends Phaser.Scene {
       const direction = pointsInward || seat === 1 || (narrow && seat === 2) || (compact && seat === null) ? -1 : 1;
       const start = direction < 0 ? x0 : x1;
       const end = start + direction * (compact && seat === 2 ? 27 : 49);
-      const top = y + (isHorizontalJoint ? 38 + 11 * scale : compact && seat === 2 ? 35 : -26);
+      const aboveDeck = isHorizontalJoint && stage.structure && stage.joints.some(joint =>
+        joint.seat === seat && joint.y1 - joint.y0 >= joint.x1 - joint.x0 && Math.abs((joint.y0+joint.y1)/2-y) < 125);
+      const top = y + (aboveDeck ? -44 : isHorizontalJoint ? 38 + 11 * scale : compact && seat === 2 ? 35 : -26);
       label.setScale(scale).setVisible(true);
       label.setPosition(end + direction * (label.displayWidth / 2 + 5), top);
       guide.lineStyle(3, 0x553927).lineBetween(start, y + 2, end, top + 2);

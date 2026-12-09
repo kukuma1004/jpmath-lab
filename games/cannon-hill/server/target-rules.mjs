@@ -6,7 +6,7 @@ import {
   FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FINAL_TARGET_TICK_MS, FLIGHT_DELAY_MS, FLIGHT_TRAVEL_BASE_MS,
 } from '../source/src/game/target/course.ts';
 import { LADDER_MAX_SCORE, LADDER_RANK_BRANCH, LADDER_RANK_FACTOR, LADDER_STAGES } from '../source/src/game/target/ladder.ts';
-import { CLASSIC_COLLAPSE_BRANCH, COLLAPSE_BRANCH, EXPEDITION_COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, stageShotLimit } from '../source/src/game/collapse/rank.ts';
+import { ATLAS_COLLAPSE_BRANCH, CLASSIC_COLLAPSE_BRANCH, COLLAPSE_BRANCH, EXPEDITION_COLLAPSE_BRANCH, COLLAPSE_RANK_STEP, MINE_STAGE_COUNT, collapseRank, stageShotLimit } from '../source/src/game/collapse/rank.ts';
 
 export const BRANCH = TARGET_RANK_BRANCH;
 const owner = "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous'";
@@ -94,6 +94,14 @@ export function ladderRules() {
 }
 
 export function collapseRules(classic = false, expedition = false) {
+  return buildCollapseRules(expedition ? EXPEDITION_COLLAPSE_BRANCH : classic ? CLASSIC_COLLAPSE_BRANCH : COLLAPSE_BRANCH, classic);
+}
+
+export function atlasRules() {
+  return buildCollapseRules(ATLAS_COLLAPSE_BRANCH, false);
+}
+
+function buildCollapseRules(branch, classic) {
   const keys = Array.from({length:MINE_STAGE_COUNT}, (_, index) => `s${index+1}`);
   const stages = keys.map((_, index) => ({'.validate':
     `newData.isNumber() && newData.val() % 1 == 0 && ((newData.parent().child('cleared').val() >= ${index+1} && newData.val() >= 1 && newData.val() <= ${stageShotLimit(index+1,classic)}) || (newData.parent().child('cleared').val() < ${index+1} && newData.val() == 0))`}));
@@ -101,7 +109,7 @@ export function collapseRules(classic = false, expedition = false) {
   const rule = rules.proof.$uid;
   rule.cleared = {'.validate':`newData.isNumber() && newData.val() % 1 == 0 && newData.val() >= 1 && newData.val() <= ${MINE_STAGE_COUNT}`};
   rule['.validate'] = `newData.hasChildren(${JSON.stringify(['rank', 'cleared', ...keys])}) && ${rank} == ${board}.child('rank').val() && ${rank} == newData.child('cleared').val() * ${COLLAPSE_RANK_STEP} - (${keys.map(key => `newData.child('${key}').val()`).join(' + ')})`;
-  return {[expedition ? EXPEDITION_COLLAPSE_BRANCH : classic ? CLASSIC_COLLAPSE_BRANCH : COLLAPSE_BRANCH]:rules};
+  return {[branch]:rules};
 }
 
 function recordRules(maxRank, shotKeys, shotRules, seeded) {

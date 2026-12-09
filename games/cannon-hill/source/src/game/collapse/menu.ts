@@ -6,7 +6,7 @@ import './campaign.css';
 
 const aliasKey = 'jpml.warureu.target.nickname.v1';
 const COURSE_TITLES: Record<CollapseEdition,string> = {
-  expedition:'정규 코스', canyon:'무작위 협곡', classic:'기존 광산',
+  atlas:'시대 횡단', expedition:'이전 정규 코스', canyon:'무작위 협곡', classic:'기존 광산',
 };
 const saved = (key: string) => {
   try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
@@ -40,7 +40,7 @@ export class CollapseMenu {
           <button class="btn ghost" data-action="board">누적 순위</button>
         </header>
         <div class="campaign-edition">
-          <div><strong>${edition === 'expedition' ? '정규 랭킹' : '이전 코스'}</strong>${edition === 'expedition' ? '<small>모두 같은 전장과 바람</small>' : ''}</div>
+          <div><strong>${edition === 'atlas' ? '정규 랭킹' : '이전 코스'}</strong>${edition === 'atlas' || edition === 'expedition' ? '<small>모두 같은 전장과 바람</small>' : ''}</div>
           <select aria-label="코스 선택">${Object.entries(COURSE_TITLES).map(([id,label]) =>
             `<option value="${id}"${id === edition ? ' selected' : ''}>${label}</option>`).join('')}</select>
         </div>
@@ -90,6 +90,7 @@ export class CollapseMenu {
       return `<button class="campaign-tab" data-chapter="${index}" aria-label="${index + 1}구역 ${name}${locked ? ' 잠김' : ''}" aria-pressed="${index === this.chapter}">${String(index + 1).padStart(2,'0')}</button>`;
     }).join('');
     const [name, description, background, color] = course[this.chapter]!;
+    const namedStages = this.edition === 'atlas' || this.edition === 'expedition';
     const base = this.chapter * CHAPTER_SIZE;
     const next = this.progress.length+1;
     const section = this.root.querySelector<HTMLElement>('.campaign-chapter')!;
@@ -100,12 +101,12 @@ export class CollapseMenu {
         <div><p>${base + 1}–${base + CHAPTER_SIZE}단계</p><h2>${name}</h2><p>${description}</p></div>
       </div>
       ${this.chapter === Math.floor(Math.min(this.progress.length,MINE_STAGE_COUNT-1)/CHAPTER_SIZE) && this.progress.length < MINE_STAGE_COUNT ?
-        `<button class="btn primary campaign-continue" data-stage="${next}">${next}단계 · ${this.edition === 'expedition'
-          ? mineStage(next,false,0,true).name : this.edition === 'classic' ? '시작' : '무작위 전장'} →</button>` : ''}
+        `<button class="btn primary campaign-continue" data-stage="${next}">${next}단계 · ${namedStages
+          ? mineStage(next,this.edition).name : this.edition === 'classic' ? '시작' : '무작위 전장'} →</button>` : ''}
       <ol class="campaign-stages">${Array.from({length:CHAPTER_SIZE}, (_, index) => {
-        const number = base + index + 1, stage = mineStage(number,this.edition === 'classic',0,this.edition === 'expedition');
+        const number = base + index + 1, stage = mineStage(number,this.edition);
         const shots = this.progress[number - 1], locked = !stageUnlocked(this.progress,number);
-        const name = this.edition === 'expedition' ? `<span class="campaign-map-name" title="${stage.name}">${stage.name}</span>` : '';
+        const name = namedStages ? `<span class="campaign-map-name" title="${stage.name}">${stage.name}</span>` : '';
         return `<li><button type="button" data-stage="${number}" ${locked ? 'disabled' : ''} class="campaign-stage" data-state="${shots ? 'done' : locked ? 'locked' : 'next'}"><strong>${number}단계</strong>${name}<small>${shots ? `통과 · ${shots}발` : locked ? '잠김' : `최대 ${stage.shots}발`}</small></button></li>`;
       }).join('')}</ol>`;
   }

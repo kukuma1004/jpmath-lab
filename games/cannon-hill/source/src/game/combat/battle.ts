@@ -98,8 +98,8 @@ export class Battle {
   constructor(cfg: BattleConfig, empty = false) {
     this.cfg = cfg;
     this.loadouts = cfg.chars.map((id, seat) => id === ALIEN.id ? rollAlienLoadout(cfg.seed, seat) : null);
-    const stage = this.collapseCourse = cfg.collapse ? mineStage(cfg.collapseStage,cfg.collapseClassic,cfg.collapseVariant,cfg.collapseExpedition) : null;
-    const def = mapDef(cfg.mapId, stage, cfg.collapseClassic);
+    const stage = this.collapseCourse = cfg.collapse ? mineStage(cfg.collapseStage,cfg.collapseEdition,cfg.collapseVariant) : null;
+    const def = mapDef(cfg.mapId, stage, cfg.collapseEdition === 'classic');
     this.ringOutY = def.ringOutY ?? WORLD_H + 30;
     this.rng = new Rng(cfg.seed);
     if (empty) {

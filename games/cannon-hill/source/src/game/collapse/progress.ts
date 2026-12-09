@@ -44,7 +44,7 @@ export function loadCampaign(edition: CollapseEdition = 'canyon'): number[] {
       }
       return progress;
     }
-    if (edition === 'expedition') return [];
+    if (edition === 'atlas' || edition === 'expedition') return [];
     if (edition === 'canyon') return loadCampaign('classic').slice(0,1);
     const legacy = JSON.parse(localStorage.getItem('jpml.warureu.collapse.mine-v1') ?? 'null');
     if (legacy?.falls === 2 && Number.isInteger(legacy.shots) && legacy.shots >= 1 && legacy.shots <= mineStage().shots) {

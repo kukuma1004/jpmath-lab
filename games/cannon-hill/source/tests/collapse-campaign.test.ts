@@ -59,7 +59,7 @@ describe('붕괴 캠페인', () => {
   });
 
   it('한 단계에서도 여러 구조와 충돌 지형 및 안전한 출발점이 나온다', () => {
-    const battles = Array.from({length:CANYON_VARIANTS}, (_,index) => new Battle(campaignBattle(3,false,index+1)));
+    const battles = Array.from({length:CANYON_VARIANTS}, (_,index) => new Battle(campaignBattle(3,'canyon',index+1)));
     const opening = battles[0]!;
     expect(new Set(battles.map(battle => battle.collapseCourse!.name)).size).toBeGreaterThan(1);
     expect(new Set(battles.map(battle => JSON.stringify(battle.fighters.map(fighter => [fighter.x,fighter.y])))).size).toBe(CANYON_VARIANTS);
@@ -68,9 +68,9 @@ describe('붕괴 캠페인', () => {
       expect(battle.collapseCourse!.shots).toBe(opening.collapseCourse!.shots);
       expect(battle.fighters.every(fighter => spotScore(battle.terrain,fighter.x,fighter.y) >= 0)).toBe(true);
     }
-    const repeat = new Battle(campaignBattle(3,false,1));
+    const repeat = new Battle(campaignBattle(3,'canyon',1));
     expect(repeat.terrain.cells.every((cell,index) => cell === opening.terrain.cells[index])).toBe(true);
-    expect(campaignBattle(3,true,1)).toEqual(campaignBattle(3,true,2));
+    expect(campaignBattle(3,'classic',1)).toEqual(campaignBattle(3,'classic',2));
   });
 
   it('새 협곡의 입구부터 구조가 달라지고 기존 광산 기록은 별도로 이어진다', () => {
@@ -78,24 +78,40 @@ describe('붕괴 캠페인', () => {
     expect(new Set(MINE_STAGES.map(stage=>stage.name)).size).toBe(8);
     expect(mineStage(2).joints.every(joint=>joint.x1-joint.x0>joint.y1-joint.y0)).toBe(true);
     expect(mineStage(3).joints.map(joint=>joint.label)).toEqual(['왼쪽 교각','오른쪽 교각']);
-    expect(mineStage(3,true).joints.map(joint=>joint.label)).not.toEqual(['왼쪽 교각','오른쪽 교각']);
+    expect(mineStage(3,'classic').joints.map(joint=>joint.label)).not.toEqual(['왼쪽 교각','오른쪽 교각']);
 
     vi.stubGlobal('localStorage',{getItem:(name:string)=>name.endsWith('campaign-v1') ? '[2,3,2,1,2]' : null});
     expect(loadCampaign('classic')).toEqual([2,3,2,1,2]);
     expect(loadCampaign()).toEqual([2]);
     expect(loadCampaign('expedition')).toEqual([]);
+    expect(loadCampaign('atlas')).toEqual([]);
   });
 
   it('정규 코스 100개 전장의 실제 지형이 다르고 같은 단계는 항상 재현된다', () => {
-    const course = Array.from({length:MINE_STAGE_COUNT}, (_,index) => mineStage(index+1,false,0,true));
+    const course = Array.from({length:MINE_STAGE_COUNT}, (_,index) => mineStage(index+1,'expedition'));
     expect(new Set(course.map(stage => stage.name)).size).toBe(14);
     expect(new Set(course.map(({wood,core,rock}) => JSON.stringify([wood,core,rock]))).size).toBe(MINE_STAGE_COUNT);
     for (const stage of course) {
-      const config = campaignBattle(stage.number,false,0,true);
-      expect(campaignBattle(stage.number,false,7,true)).toEqual(config);
+      const config = campaignBattle(stage.number,'expedition');
+      expect(campaignBattle(stage.number,'expedition',7)).toEqual(config);
       const battle = new Battle(config);
       expect(battle.wind).toBe(stage.wind);
       expect(battle.fighters.every(fighter => spotScore(battle.terrain,fighter.x,fighter.y) >= 0)).toBe(true);
+    }
+  });
+
+  it('시대 횡단은 100개 구조도가 겹치지 않고 현대와 미래 전장도 같은 조건으로 재현된다', () => {
+    const course = Array.from({length:MINE_STAGE_COUNT}, (_,index) => mineStage(index+1,'atlas'));
+    expect(new Set(course.map(stage=>stage.structure)).size).toBe(MINE_STAGE_COUNT);
+    expect(new Set(course.map(({wood,core,rock})=>JSON.stringify([wood,core,rock]))).size).toBe(MINE_STAGE_COUNT);
+    expect(new Set(course.filter(stage=>stage.surface).map(stage=>stage.background)).size).toBe(4);
+    for (const stage of course) {
+      const config = campaignBattle(stage.number,'atlas');
+      const battle = new Battle(config);
+      expect(campaignBattle(stage.number,'atlas',7)).toEqual(config);
+      expect(battle.wind).toBe(stage.wind);
+      expect(battle.fighters).toHaveLength(stage.spawns.length);
+      expect(battle.fighters.every(fighter=>spotScore(battle.terrain,fighter.x,fighter.y)>=0)).toBe(true);
     }
   });
 

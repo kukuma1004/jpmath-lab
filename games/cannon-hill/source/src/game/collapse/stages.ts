@@ -3,6 +3,8 @@ import { CHAPTER_SIZE, MINE_STAGE_COUNT, stageShotLimit } from './rank';
 import { CANYON_CHAPTERS, canyonStage } from './canyon';
 import { EXPEDITION_CHAPTERS, expeditionStage } from './expedition';
 import type { CollapseEdition } from './rank';
+import { atlasStage } from './atlas';
+import { ATLAS_CHAPTERS } from './atlasPlans';
 export { CHAPTER_SIZE, MINE_STAGE_COUNT } from './rank';
 const CLASSIC_CHAPTERS = [
   ['매달린 광산', '공용 연결부와 개별 지지대', 'hanging-mine', '#efbe77'],
@@ -34,6 +36,8 @@ export interface MineStage {
   rock: readonly Box[];
   ringOutY: number;
   variant?: number;
+  structure?: string;
+  surface?: 'industrial' | 'orbital';
   launchPad?: { flat: number; edge: number; foot: number };
 }
 
@@ -105,20 +109,24 @@ export const MINE_STAGES: readonly MineStage[] = Array.from({length:MINE_STAGE_C
   index ? canyonStage(index+1) : CLASSIC_STAGES[0]!);
 
 export function mineChapters(edition: CollapseEdition) {
-  return edition === 'expedition' ? EXPEDITION_CHAPTERS : edition === 'classic' ? CLASSIC_CHAPTERS : CANYON_CHAPTERS;
+  const chapters = { atlas:ATLAS_CHAPTERS, expedition:EXPEDITION_CHAPTERS, classic:CLASSIC_CHAPTERS, canyon:CANYON_CHAPTERS };
+  return chapters[edition];
 }
 
-export function mineStage(number = 1, classic = false, variant = 0, expedition = false): MineStage {
-  if (expedition) return expeditionStage(Number.isInteger(number) && number >= 1 && number <= MINE_STAGE_COUNT ? number : 1);
-  const stage = (classic ? CLASSIC_STAGES : MINE_STAGES)[number - 1] ?? MINE_STAGES[0]!;
-  return !classic && variant ? canyonStage(stage.number,variant) : stage;
+export function mineStage(number = 1, edition: CollapseEdition = 'canyon', variant = 0): MineStage {
+  const stageNumber = Number.isInteger(number) && number >= 1 && number <= MINE_STAGE_COUNT ? number : 1;
+  if (edition === 'atlas') return atlasStage(stageNumber);
+  if (edition === 'expedition') return expeditionStage(stageNumber);
+  if (edition === 'classic') return CLASSIC_STAGES[stageNumber - 1]!;
+  return variant ? canyonStage(stageNumber,variant) : MINE_STAGES[stageNumber - 1]!;
 }
 
-export function campaignBattle(number: number, classic = false, variant = 0, expedition = false) {
-  const stage = mineStage(number,classic,variant,expedition);
-  const seed = expedition ? 40873 + stage.number * 631 : !stage.variant && stage.number === 1 ? mineConfig.seed : 591 + stage.number * 79 + 7919 * (stage.variant ?? 0);
-  return {...mineConfig, seed,
-    collapseStage:stage.number, collapseClassic:classic, collapseVariant:stage.variant, collapseExpedition:expedition,
+export function campaignBattle(number: number, edition: CollapseEdition = 'canyon', variant = 0) {
+  const stage = mineStage(number,edition,variant);
+  const seed = edition === 'atlas' ? 73063 + stage.number * 907
+    : edition === 'expedition' ? 40873 + stage.number * 631
+    : !stage.variant && stage.number === 1 ? mineConfig.seed : 591 + stage.number * 79 + 7919 * (stage.variant ?? 0);
+  return {...mineConfig, seed, collapseStage:stage.number, collapseEdition:edition, collapseVariant:stage.variant,
     chars:['general','dokkaebi','turtle','driller'].slice(0,stage.spawns.length),
     controllers:stage.spawns.map(() => 'human' as const)};
 }
