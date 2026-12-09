@@ -1,13 +1,13 @@
-import { armSample, bowlingStance, CameraSwing } from './camera-swing.js';
+import { armSample, bowlingStance, CameraGrip } from './camera-swing.js';
 import { clamp } from './stroke.js';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
 const ARM_PREFERENCE = 'jp-lane-21-throwing-arm';
 const swingLabels = {
-  lower: '던질 팔을 아래로 편하게 내려요.',
-  arming: '팔을 찾았어요.',
-  ready: '준비 완료. 아래에서 앞으로 스윙해요.',
+  lower: '공을 잡으려면 팔을 아래로 내려요.',
+  arming: '팔을 잠깐 유지해 공을 잡아요.',
+  ready: '공을 잡았어요. 몸을 옆으로 옮겨 위치를 맞춰요.',
   back: '그대로 앞으로 굴려요.',
   swing: '스윙 중',
   lost: '팔이 잠깐 가려졌어요.',
@@ -17,7 +17,7 @@ const swingLabels = {
 };
 
 export function cameraControl({ video, panel, overlay, armSelect, progressBar, shotInfo, status, toggle, canPlay, onStroke, onStance, onTracking, onChange }) {
-  const swing = new CameraSwing();
+  const grip = new CameraGrip();
   const paint = overlay.getContext('2d');
   let active = false;
   let tracking = false;
@@ -79,7 +79,7 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
     video.srcObject = null;
     landmarker?.close();
     landmarker = null;
-    swing.reset();
+    grip.reset();
     resetStance();
     wasPlaying = false;
     confirmedUntil = 0;
@@ -103,7 +103,7 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
 
   armSelect.addEventListener('change', () => {
     try { localStorage.setItem(ARM_PREFERENCE, armSelect.value); } catch { /* Optional persistence. */ }
-    swing.reset();
+    grip.reset();
     drawArm(null);
     if (tracking && canPlay()) {
       onStance(board);
@@ -118,7 +118,7 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
     if (!canPlay()) {
       if (wasPlaying) {
         onStance(board);
-        swing.reset();
+        grip.reset();
         resetStance();
         drawArm(null);
         wasPlaying = false;
@@ -138,7 +138,7 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
       const result = landmarker.detectForVideo(video, now);
       const pose = result.landmarks[0];
       const arm = armSample(pose, aspect, armSelect.value, result.worldLandmarks?.[0]);
-      const { phase, stroke, released, progress } = swing.track(arm, now);
+      const { phase, stroke, released, progress, holding } = grip.track(arm, now);
       drawArm(arm, phase);
       show(phase, undefined, progress);
       const standing = phase === 'ready' || phase === 'back';
@@ -157,12 +157,12 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
         const turn = stroke.hook < -0.04 ? '왼쪽 훅' : stroke.hook > 0.04 ? '오른쪽 훅' : '직구';
         const info = turn + ' · 힘 ' + Math.round(stroke.power * 100) + '%';
         if (info !== shotInfo.textContent) shotInfo.textContent = info;
-      } else if (standing && shotInfo.textContent !== '몸을 옆으로 옮겨 공 위치를 맞춰요.') {
-        shotInfo.textContent = '몸을 옆으로 옮겨 공 위치를 맞춰요.';
+      } else if (standing && shotInfo.textContent !== '아래에서 앞으로 한 번에 스윙해요.') {
+        shotInfo.textContent = '아래에서 앞으로 한 번에 스윙해요.';
       }
       if (released) confirmedUntil = now + 650;
       if (stroke) onStroke({ ...stroke, x: board, aim: clamp(board + stroke.aim, -0.82, 0.82) }, released);
-      else if (phase !== 'lost') onStance(board);
+      else if (phase !== 'lost') onStance(board, Boolean(holding));
     } catch {
       stop('팔을 인식할 수 없어요. 카메라를 다시 켜거나 공을 직접 밀어 주세요.');
     }
@@ -202,6 +202,7 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
       if (request !== generation) return;
       aspect = video.videoWidth / video.videoHeight || 4 / 3;
       video.style.aspectRatio = String(aspect);
+      panel.style.setProperty('--camera-aspect', aspect);
       overlay.width = video.videoWidth;
       overlay.height = video.videoHeight;
       show('loading', '팔 동작 인식을 준비하는 중이에요.');

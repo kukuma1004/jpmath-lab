@@ -658,9 +658,9 @@ const camera = cameraControl({
     updateAim({ x, aim, hook, power, loft }, !released, (power - 0.2) / 0.8);
     if (released) throwBall();
   },
-  onStance(x) {
-    if (held || intent.x !== x || intent.aim !== x) {
-      updateAim({ ...defaultIntent, x, aim: x }, false, 0);
+  onStance(x, gripping = false) {
+    if (held !== gripping || intent.x !== x || intent.aim !== x || intent.hook) {
+      updateAim({ ...defaultIntent, x, aim: x }, gripping, gripping ? 0.12 : 0);
     }
   },
   onTracking: gesture.cancel,

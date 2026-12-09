@@ -7,6 +7,7 @@ const SHORT_SWING = 28;
 const RELEASE_LINE = 40;
 const MIN_RISE = 10;
 const MIN_SPEED = 0.24;
+const GRAB_TIME = 240;
 const POWER_DISTANCE = 47;
 const SPEED_WINDOW = 115;
 const MAX_SWING_TIME = 1250;
@@ -152,7 +153,10 @@ export class CameraSwing {
     const x = (arm.x - anchor.x) * scale;
     if (reach < -9) this.backAt ??= now;
     // A longer backswing can look like a forward lift when the wrist disappears against the torso.
-    if (!this.returnedLow && this.backAt !== null && now - this.backAt >= 130 && arm.tucked && rise >= 8) {
+    const longBackswing = this.backAt !== null && now - this.backAt >= 130;
+    const sustainedTuck = now - this.samples[0].time >= 230 && forward >= (this.peak?.forward ?? 0) - 2;
+    if (!this.returnedLow && arm.tucked && rise >= 8
+        && (longBackswing || sustainedTuck)) {
       this.behind = true;
     }
     if (this.behind) {
@@ -201,5 +205,40 @@ export class CameraSwing {
     }
     return { phase: 'swing', stroke: delivery(this.samples), released: false,
       progress: clamp(peak.forward / RELEASE_LINE, 0, 1) };
+  }
+}
+
+export class CameraGrip {
+  swing = new CameraSwing();
+  start = null;
+  lastTime = null;
+  holding = false;
+
+  reset() {
+    this.swing.reset();
+    this.start = null;
+    this.lastTime = null;
+    this.holding = false;
+  }
+
+  track(arm, now) {
+    if (!this.holding) {
+      if (this.lastTime !== null && now - this.lastTime > MAX_FRAME_GAP) this.start = null;
+      this.lastTime = now;
+      if (!arm?.lowered) {
+        this.start = null;
+        return { phase: arm ? 'lower' : 'seek' };
+      }
+      const start = this.start;
+      if (!start || Math.hypot(arm.x - start.x, arm.y - start.y, (arm.depth - start.depth) * 0.35) > start.size * 0.20) {
+        this.start = { ...arm, time: now };
+      }
+      const progress = clamp((now - this.start.time) / GRAB_TIME, 0, 1);
+      if (progress < 1) return { phase: 'arming', progress };
+      this.holding = true;
+    }
+    const motion = this.swing.track(arm, now);
+    if (motion.released || motion.phase === 'seek') this.reset();
+    return { ...motion, phase: motion.phase === 'arming' ? 'ready' : motion.phase, holding: this.holding };
   }
 }

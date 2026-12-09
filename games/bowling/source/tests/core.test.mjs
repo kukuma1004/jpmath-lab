@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countPins, createMatch, currentSeat, FULL_RACK, recordDelivery, scorecard, totalScore } from '../src/rules.js';
 import { aimGuide, BALL_RADIUS, physicsReady, RACK, sanitizeIntent, simulateDelivery } from '../src/physics.js';
-import { armSample, bowlingStance, CameraSwing } from '../src/camera-swing.js';
+import { armSample, bowlingStance, CameraGrip, CameraSwing } from '../src/camera-swing.js';
 import { measureStroke } from '../src/stroke.js';
 
 function drop(mask, count) {
@@ -355,6 +355,25 @@ test('only the selected arm can prepare, roll or affect a throw', () => {
     assert.equal(release.released, true);
     assert.equal(move(330, { y: 0.587, depth: 0.17 }).released, undefined);
   }
+});
+
+test('a camera delivery starts by deliberately holding the ball and regrips after a reset', () => {
+  const grip = new CameraGrip();
+  const move = (time, options) => grip.track(armSample(testPose(options), 4 / 3, 'right'), time);
+  assert.equal(move(0).phase, 'arming');
+  assert.equal(move(85, { y: 0.68, depth: 0.1 }).phase, 'arming');
+  assert.equal(move(160, { y: 0.61, depth: 0.16 }).holding, undefined);
+  assert.equal(move(205).phase, 'arming');
+  assert.equal(move(390).holding, undefined);
+  assert.equal(move(455).holding, true);
+  assert.equal(move(500, { bodyX: -0.09 }).phase, 'ready');
+  move(545, { y: 0.70, depth: 0.05 });
+  move(585, { y: 0.66, depth: 0.10 });
+  const released = move(630, { y: 0.61, depth: 0.16 });
+  assert.equal(released.released, true);
+  assert.equal(released.holding, false);
+  grip.reset();
+  assert.equal(move(720).phase, 'arming');
 });
 
 test('camera hooks follow late arm curvature while a straight diagonal still aims diagonally', async () => {

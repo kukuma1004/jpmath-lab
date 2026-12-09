@@ -37,37 +37,56 @@
 #ball-grab[data-spin="left"]::before { transform:scaleX(-1); }
 
 #camera-toggle[aria-pressed="true"] { color:#d6ffa9; border-color:#b5de88; background:#23391e; }
-.shell:has(.camera-panel[data-tracking="true"]) .play-help { visibility:hidden; }
-.camera-panel {
-  position:absolute; z-index:4; inset:10px 10px auto auto;
-  width:min(196px, 44%); overflow:hidden; border:1px solid #a79268; border-radius:9px;
-  background:#121e1b; color:#edf6df; box-shadow:0 4px 18px #0009;
+.shell[data-screen="play"]:has(.camera-panel[data-tracking="true"]) .play-help { display:none; }
+.lane-view { min-width:0; }
+.shell:is([data-screen="play"],[data-screen="result"]) .lane-view {
+  display:flex; flex:1 1 0; flex-direction:column; min-height:0; gap:8px;
 }
-.camera-preview { position:relative; background:#07100e; }
+.camera-panel {
+  display:grid; grid-template-columns:minmax(0, 60%) minmax(0, 1fr); flex:none;
+  overflow:hidden; border:1px solid #a79268; border-radius:9px;
+  background:#121e1b; color:#edf6df;
+}
+.camera-preview { display:grid; place-items:center; background:#07100e; min-width:0; }
+.camera-feed { position:relative; width:min(100%, calc(29svh * var(--camera-aspect, 1.333))); }
 .camera-preview video { display:block; width:100%; aspect-ratio:4 / 3; transform:scaleX(-1); }
 .camera-arm-overlay { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+.camera-controls { align-self:center; min-width:0; padding:6px 9px; }
 .camera-swing-progress { height:3px; background:#364435; }
 .camera-swing-progress::before {
   content:""; display:block; width:100%; height:100%; background:#c2efa4;
   transform:scaleX(var(--swing-progress, 0)); transform-origin:left;
 }
 .camera-panel:not([data-tracking="true"]) .camera-swing-progress { display:none; }
+.camera-panel[data-phase="error"] { grid-template-columns:minmax(0, 1fr); }
 .camera-panel[data-phase="error"] :is(.camera-preview,.camera-privacy,.camera-arm-choice) { display:none; }
 .camera-arm-choice {
   display:flex; align-items:center; justify-content:space-between; gap:4px;
-  margin:4px 7px 0; color:#dbe5d5; font-size:11px; white-space:nowrap;
+  margin:5px 0 0; color:#dbe5d5; font-size:11px; white-space:nowrap;
 }
 .camera-arm-choice select {
   color:inherit; font:inherit; min-height:30px; padding:3px; border:1px solid #596853;
   border-radius:5px; background:#22332a; color-scheme:dark;
 }
 .camera-arm-choice select:focus-visible { outline:2px solid #c2efa4; outline-offset:2px; }
-.camera-panel p { margin:0; padding:5px 8px; font-size:11px; line-height:1.38; }
-.camera-panel .camera-shot-info { padding-top:0; color:#d6ffa9; }
-.camera-panel .camera-privacy { padding-top:0; color:#bbcebb; font-size:10px; }
+.camera-panel p { margin:5px 0 0; font-size:12px; line-height:1.32; }
+.camera-panel .camera-shot-info { color:#d6ffa9; }
+.camera-panel .camera-privacy { color:#bbcebb; font-size:10px; }
 
 @media (max-width:370px) {
   .shell[data-screen="play"] .brand-sport { display:none; }
-  .camera-panel { width:min(125px, 40%); }
-  .camera-panel[data-phase="wait"] :is(.camera-preview,.camera-privacy) { display:none; }
+  .camera-panel { grid-template-columns:minmax(0, 57%) minmax(0, 1fr); }
+}
+
+@media (min-width:761px) {
+  .shell[data-screen="play"] .lane-view:has(.camera-panel:not([hidden])) {
+    display:grid; grid-template-columns:minmax(0, 1fr) clamp(275px, 30%, 400px);
+    grid-template-rows:minmax(0, 1fr);
+  }
+  .shell[data-screen="play"] .lane-view:has(.camera-panel:not([hidden])) .stage {
+    grid-area:1/1; height:100%;
+  }
+  .camera-panel { grid-area:1/2; grid-template-columns:1fr; align-self:start; }
+  .camera-feed { width:min(100%, calc(45svh * var(--camera-aspect, 1.333))); }
+  .camera-controls { padding:10px 12px; }
 }

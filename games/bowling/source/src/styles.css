@@ -201,4 +201,3 @@ button:disabled { opacity: .43; cursor: default; }
 .pin-map[hidden] { display:none; }
 .pin-map i { width:74%; aspect-ratio:1; border:1px solid #9d825b; border-radius:50%; }
 .pin-map i.standing { background:#ffe9b1; border-color:#fff4d6; }
-.stage:has(.camera-panel:not([hidden])) .pin-map { right:auto; left:10px; }
