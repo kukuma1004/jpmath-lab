@@ -44,7 +44,7 @@ export function measureStroke(points, throwDistance, releaseTime = points.at(-1)
   const speed = releaseSpeed(points, throwDistance, releaseTime);
   const stretch = Math.sqrt(clamp(forward / throwDistance, 0, 1));
   return {
-    forward, hook,
+    forward, hook, bend,
     aim: clamp(early * 1.25 + clamp(late - early, -0.45, 0.45) * 0.075, -0.82, 0.82),
     power: 0.31 + stretch * 0.21 + speed * 0.48,
     loft: 0.10 + speed * 0.80,

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countPins, createMatch, currentSeat, FULL_RACK, recordDelivery, scorecard, totalScore } from '../src/rules.js';
 import { aimGuide, BALL_RADIUS, physicsReady, RACK, sanitizeIntent, simulateDelivery } from '../src/physics.js';
-import { armSample, bowlingStance, CameraGrip, CameraSwing } from '../src/camera-swing.js';
+import { armSample, bowlingStance, CameraGrip, CameraPlacement, CameraSwing } from '../src/camera-swing.js';
 import { measureStroke } from '../src/stroke.js';
 
 function drop(mask, count) {
@@ -291,10 +291,11 @@ test('a continuous backswing is preparation, followed by one early forward relea
   assert.equal(move(92, 0.67, -0.13).phase, 'back');
   assert.equal(move(145, 0.66, 0).released, false);
   move(181, 0.65, 0.07);
-  const release = move(222, 0.60, 0.17);
+  assert.equal(move(222, 0.60, 0.17).released, false);
+  const release = move(256, 0.54, 0.21);
   assert.equal(release.released, true);
   assert.ok(release.stroke.power > 0.75);
-  assert.equal(move(256, 0.54, 0.21).released, undefined);
+  assert.equal(move(295, 0.53, 0.21).released, undefined);
 });
 
 test('a depth spike while the wrist is near the elbow cannot prepare a throw', () => {
@@ -327,7 +328,8 @@ test('a longer swing behind the torso waits for the arm to swing back down', () 
   move(470, 0.74, 0);
   move(520, 0.711, 0.045);
   move(570, 0.671, 0.102);
-  assert.equal(move(615, 0.61, 0.163).released, true);
+  assert.equal(move(615, 0.61, 0.163).released, false);
+  assert.equal(move(655, 0.58, 0.19).released, true);
 });
 
 test('only the selected arm can prepare, roll or affect a throw', () => {
@@ -351,9 +353,10 @@ test('only the selected arm can prepare, roll or affect a throw', () => {
     assert.equal(move(165, {}, { y: 0.619, depth: 0.16 }).phase, 'ready');
     move(205, { y: 0.70, depth: 0.05 }, { y: 0.70, depth: 0.05 });
     move(247, { y: 0.665, depth: 0.096 }, { y: 0.665, depth: 0.096 });
-    const release = move(290, { y: 0.612, depth: 0.15 }, { y: 0.612, depth: 0.15 });
+    assert.equal(move(290, { y: 0.612, depth: 0.15 }, { y: 0.612, depth: 0.15 }).released, false);
+    const release = move(330, { y: 0.587, depth: 0.17 });
     assert.equal(release.released, true);
-    assert.equal(move(330, { y: 0.587, depth: 0.17 }).released, undefined);
+    assert.equal(move(370, { y: 0.581, depth: 0.18 }).released, undefined);
   }
 });
 
@@ -369,11 +372,71 @@ test('a camera delivery starts by deliberately holding the ball and regrips afte
   assert.equal(move(500, { bodyX: -0.09 }).phase, 'ready');
   move(545, { y: 0.70, depth: 0.05 });
   move(585, { y: 0.66, depth: 0.10 });
-  const released = move(630, { y: 0.61, depth: 0.16 });
+  assert.equal(move(630, { y: 0.61, depth: 0.16 }).released, false);
+  const released = move(668, { y: 0.58, depth: 0.18 });
   assert.equal(released.released, true);
   assert.equal(released.holding, false);
   grip.reset();
   assert.equal(move(720).phase, 'arming');
+});
+
+test('small body shifts and hand slides move placement in both directions without jitter', () => {
+  const placement = new CameraPlacement();
+  const place = options => {
+    const pose = testPose(options);
+    let x;
+    for (let frame = 0; frame < 8; frame++) {
+      x = placement.update(armSample(pose, 4 / 3, 'right'), bowlingStance(pose));
+    }
+    return x;
+  };
+  assert.equal(place(), 0);
+  assert.equal(place({ bodyX: 0.005, x: 0.354 }), 0);
+  assert.ok(place({ bodyX: -0.032 }) > 0.07);
+  assert.ok(place({ bodyX: 0.032 }) < -0.07);
+  assert.ok(place({ x: 0.319 }) > 0.07);
+  assert.ok(place({ x: 0.381 }) < -0.07);
+  assert.equal(place(), 0);
+});
+
+test('sliding the held hand sideways preserves a straight forward delivery', () => {
+  const swing = new CameraSwing();
+  const move = (time, x = 0.35, y = 0.74, depth = 0) =>
+    swing.track(armSample(testPose({ x, y, depth }), 4 / 3, 'right'), time);
+  move(0);
+  move(113);
+  for (let time = 150; time <= 335; time += 37) assert.equal(move(time, 0.304).phase, 'ready');
+  move(377, 0.304, 0.700, 0.048);
+  move(415, 0.304, 0.665, 0.098);
+  move(454, 0.304, 0.611, 0.16);
+  const shot = move(493, 0.304, 0.586, 0.18);
+  assert.equal(shot.released, true);
+  assert.ok(Math.abs(shot.stroke.aim) < 0.035);
+  assert.equal(shot.stroke.hook, 0);
+});
+
+test('a small turn just after the release line adds hook while preserving aim and power', () => {
+  const throwWith = lateral => {
+    const swing = new CameraSwing();
+    const move = (time, y = 0.74, depth = 0, x = 0.35) =>
+      swing.track(armSample(testPose({ x, y, depth }), 4 / 3, 'right'), time);
+    move(0);
+    move(113);
+    move(155, 0.70, 0.048);
+    move(195, 0.664, 0.098);
+    assert.equal(move(237, 0.611, 0.16).released, false);
+    const shot = move(277, 0.588, 0.178, 0.35 + lateral);
+    assert.equal(shot.released, true);
+    return shot.stroke;
+  };
+  const straight = throwWith(0);
+  assert.equal(straight.hook, 0);
+  for (const side of [-1, 1]) {
+    const turned = throwWith(side * 0.020);
+    assert.ok(-side * turned.hook >= 0.08);
+    assert.equal(turned.aim, straight.aim);
+    assert.equal(turned.power, straight.power);
+  }
 });
 
 test('camera hooks follow late arm curvature while a straight diagonal still aims diagonally', async () => {

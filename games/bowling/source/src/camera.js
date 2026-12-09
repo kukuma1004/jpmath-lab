@@ -1,4 +1,4 @@
-import { armSample, bowlingStance, CameraGrip } from './camera-swing.js';
+import { armSample, bowlingStance, CameraGrip, CameraPlacement } from './camera-swing.js';
 import { clamp } from './stroke.js';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
@@ -7,7 +7,7 @@ const ARM_PREFERENCE = 'jp-lane-21-throwing-arm';
 const swingLabels = {
   lower: '공을 잡으려면 팔을 아래로 내려요.',
   arming: '팔을 잠깐 유지해 공을 잡아요.',
-  ready: '공을 잡았어요. 몸을 옆으로 옮겨 위치를 맞춰요.',
+  ready: '공을 잡았어요. 몸이나 손을 옆으로 옮겨요.',
   back: '그대로 앞으로 굴려요.',
   swing: '스윙 중',
   lost: '팔이 잠깐 가려졌어요.',
@@ -18,6 +18,7 @@ const swingLabels = {
 
 export function cameraControl({ video, panel, overlay, armSelect, progressBar, shotInfo, status, toggle, canPlay, onStroke, onStance, onTracking, onChange }) {
   const grip = new CameraGrip();
+  const placement = new CameraPlacement();
   const paint = overlay.getContext('2d');
   let active = false;
   let tracking = false;
@@ -30,8 +31,6 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
   let lastCheck = -Infinity;
   let lastVideoTime = -1;
   let confirmedUntil = 0;
-  let center = null;
-  let board = 0;
   try {
     if (localStorage.getItem(ARM_PREFERENCE) === 'left') armSelect.value = 'left';
   } catch { /* The choice still works for this tab. */ }
@@ -59,11 +58,6 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
     }
   }
 
-  function resetStance() {
-    center = null;
-    board = 0;
-  }
-
   function stop(message = '') {
     if (!active) {
       if (message) status.textContent = message;
@@ -80,7 +74,7 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
     landmarker?.close();
     landmarker = null;
     grip.reset();
-    resetStance();
+    placement.reset();
     wasPlaying = false;
     confirmedUntil = 0;
     drawArm(null);
@@ -104,9 +98,10 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
   armSelect.addEventListener('change', () => {
     try { localStorage.setItem(ARM_PREFERENCE, armSelect.value); } catch { /* Optional persistence. */ }
     grip.reset();
+    placement.reset();
     drawArm(null);
     if (tracking && canPlay()) {
-      onStance(board);
+      onStance(0);
       shotInfo.hidden = true;
       show('seek');
     }
@@ -117,9 +112,9 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
     frameId = requestAnimationFrame(frame);
     if (!canPlay()) {
       if (wasPlaying) {
-        onStance(board);
+        onStance(placement.x);
         grip.reset();
-        resetStance();
+        placement.reset();
         drawArm(null);
         wasPlaying = false;
       }
@@ -142,25 +137,18 @@ export function cameraControl({ video, panel, overlay, armSelect, progressBar, s
       drawArm(arm, phase);
       show(phase, undefined, progress);
       const standing = phase === 'ready' || phase === 'back';
-      if (phase === 'ready') {
-        const stance = bowlingStance(pose);
-        if (stance) {
-          center ??= stance;
-          const shift = (stance.x - center.x) / center.width;
-          const target = clamp((shift - clamp(shift, -0.07, 0.07)) * 0.47, -0.44, 0.44);
-          board += (target - board) * 0.40;
-          if (Math.abs(target - board) < 0.004) board = target;
-        }
-      }
+      const board = phase === 'ready' && arm ? placement.update(arm, bowlingStance(pose)) : placement.x;
       shotInfo.hidden = !stroke && !standing;
       if (stroke) {
         const turn = stroke.hook < -0.04 ? '왼쪽 훅' : stroke.hook > 0.04 ? '오른쪽 훅' : '직구';
         const info = turn + ' · 힘 ' + Math.round(stroke.power * 100) + '%';
         if (info !== shotInfo.textContent) shotInfo.textContent = info;
-      } else if (standing && shotInfo.textContent !== '아래에서 앞으로 한 번에 스윙해요.') {
-        shotInfo.textContent = '아래에서 앞으로 한 번에 스윙해요.';
+      } else if (standing) {
+        const position = board < -0.065 ? '왼쪽' : board > 0.065 ? '오른쪽' : '중앙';
+        const info = position + ' · 끝을 휘면 훅';
+        if (info !== shotInfo.textContent) shotInfo.textContent = info;
       }
-      if (released) confirmedUntil = now + 650;
+      if (released) confirmedUntil = now + 1000;
       if (stroke) onStroke({ ...stroke, x: board, aim: clamp(board + stroke.aim, -0.82, 0.82) }, released);
       else if (phase !== 'lost') onStance(board, Boolean(holding));
     } catch {

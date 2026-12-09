@@ -5,6 +5,7 @@ const LOST_GRACE = 160;
 const MAX_FRAME_GAP = 350;
 const SHORT_SWING = 28;
 const RELEASE_LINE = 40;
+const FOLLOW_THROUGH_MS = 56;
 const MIN_RISE = 10;
 const MIN_SPEED = 0.24;
 const GRAB_TIME = 240;
@@ -57,6 +58,37 @@ export function bowlingStance(pose) {
   return width >= 0.08 ? { x: 1 - (left.x + right.x) * 0.5, width } : null;
 }
 
+function outsideDeadZone(value, radius) {
+  return value - clamp(value, -radius, radius);
+}
+
+export class CameraPlacement {
+  constructor() {
+    this.reset();
+  }
+
+  reset() {
+    this.x = 0;
+    this.bodyHome = this.armHome = null;
+    this.bodyOffset = 0;
+  }
+
+  update(arm, stance) {
+    if (stance) {
+      this.bodyHome ??= stance;
+      const bodyShift = (stance.x - this.bodyHome.x) / this.bodyHome.width;
+      this.bodyOffset = outsideDeadZone(bodyShift, 0.028) * 0.90;
+    }
+    this.armHome ??= arm;
+    // The hand is measured relative to its shoulder. A step and a hand slide add independently.
+    const handSlide = (arm.x - this.armHome.x) / this.armHome.size;
+    const target = clamp(this.bodyOffset + outsideDeadZone(handSlide, 0.045) * 0.78, -0.44, 0.44);
+    const remaining = target - this.x;
+    this.x = Math.abs(remaining) < 0.006 ? target : this.x + remaining * 0.46;
+    return this.x;
+  }
+}
+
 function smoothArm(arm, last, gap) {
   if (!last) return arm;
   const dx = arm.x - last.x, dy = arm.y - last.y, dz = arm.depth - last.depth;
@@ -71,7 +103,8 @@ function smoothArm(arm, last, gap) {
 function delivery(samples) {
   const stroke = measureStroke(samples, POWER_DISTANCE);
   const speed = releaseSpeed(samples, POWER_DISTANCE, samples.at(-1).time, SPEED_WINDOW);
-  const hook = Math.abs(stroke.hook) >= 0.12 ? clamp(stroke.hook * 0.85, -0.78, 0.78) : 0;
+  const bend = outsideDeadZone(stroke.bend, 0.085);
+  const hook = clamp(bend / 0.34, -0.78, 0.78) * clamp((stroke.forward - 17) / 14, 0, 1);
   return { ...stroke, aim: stroke.aim * 0.78, hook,
     power: 0.33 + 0.20 * Math.sqrt(clamp(stroke.forward / POWER_DISTANCE, 0, 1)) + 0.47 * speed,
     loft: 0.04 + speed * 0.28 };
@@ -88,6 +121,7 @@ export class CameraSwing {
 
   reset() {
     this.anchor = this.last = this.lastRaw = this.peak = this.returnTo = this.missingSince = null;
+    this.release = null;
     this.backAt = null;
     this.behind = this.returnedLow = false;
     this.returnPhase = 'return';
@@ -95,8 +129,13 @@ export class CameraSwing {
     this.samples = [];
   }
 
-  finish() {
-    const stroke = delivery(this.samples.slice(0, this.peak.index + 1));
+  finish(release = this.peak) {
+    const stroke = delivery(this.samples.slice(0, release.index + 1));
+    const follow = this.peak;
+    if (follow.index > release.index && follow.time - release.time <= FOLLOW_THROUGH_MS) {
+      const { hook } = delivery(this.samples.slice(0, follow.index + 1));
+      if (Math.abs(hook) > Math.abs(stroke.hook) && hook * stroke.hook >= 0) stroke.hook = hook;
+    }
     const returnTo = this.anchor;
     this.reset();
     this.returnTo = returnTo;
@@ -104,6 +143,8 @@ export class CameraSwing {
   }
 
   track(arm, now) {
+    // Capture a final forward sample for spin. Aim and speed come from the release itself.
+    if (this.release && (!arm || now - this.release.time > FOLLOW_THROUGH_MS)) return this.finish(this.release);
     if (!arm) {
       if (this.returnTo) return { phase: this.returnPhase };
       if (this.samples.length && now - this.last.time <= MAX_FRAME_GAP) {
@@ -151,6 +192,15 @@ export class CameraSwing {
     const reach = (arm.depth - anchor.depth) * scale;
     const forward = rise + clamp(reach * 0.64, -22, 36);
     const x = (arm.x - anchor.x) * scale;
+    if (this.release) {
+      const release = this.release;
+      if (forward >= release.forward - 2.5 && !arm.tucked && reach >= -7) {
+        const followForward = Math.max(forward, release.forward);
+        this.samples.push({ x, y: -followForward, time: now });
+        this.peak = { index: this.samples.length - 1, forward: followForward, time: now };
+      }
+      return this.finish(release);
+    }
     if (reach < -9) this.backAt ??= now;
     // A longer backswing can look like a forward lift when the wrist disappears against the torso.
     const longBackswing = this.backAt !== null && now - this.backAt >= 130;
@@ -174,6 +224,9 @@ export class CameraSwing {
       // Let the resting height follow a lowering arm as it passes the hip in a longer approach.
       if (arm.lowered && arm.y > anchor.y + anchor.size * 0.10) {
         this.anchor = { ...anchor, x: arm.x, y: arm.y };
+      } else if (arm.lowered && Math.abs(rise) < 5 && Math.abs(reach) < 8) {
+        // Moving the held ball sideways sets its position. Start measuring aim at the new spot.
+        this.anchor = { ...anchor, x: arm.x };
       }
       this.samples[0].time = now;
       return { phase: reach < -9 ? 'back' : 'ready' };
@@ -195,8 +248,10 @@ export class CameraSwing {
     const peak = this.peak;
     const age = now - this.samples[0].time;
     const atApex = peak.forward - forward >= 5 || now - peak.time >= 78;
-    if (age <= MAX_SWING_TIME && peak.valid
-        && (peak.forward >= RELEASE_LINE || (peak.forward >= SHORT_SWING && atApex))) return this.finish();
+    if (age <= MAX_SWING_TIME && peak.valid) {
+      if (atApex && peak.forward >= SHORT_SWING) return this.finish();
+      if (peak.forward >= RELEASE_LINE) this.release = peak;
+    }
     if (age > MAX_SWING_TIME || now - peak.time > MAX_SWING_IDLE || forward < peak.forward - 15) {
       this.reset();
       this.returnTo = anchor;
