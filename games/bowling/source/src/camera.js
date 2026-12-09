@@ -1,21 +1,22 @@
-import { armSamples, bowlingStance, CameraSwing } from './camera-swing.js';
+import { armSample, bowlingStance, CameraSwing } from './camera-swing.js';
 import { clamp } from './stroke.js';
 
 const WASM = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.3.0/wasm';
 const MODEL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task';
+const ARM_PREFERENCE = 'jp-lane-21-throwing-arm';
 const swingLabels = {
-  seek: '정면에서 어깨부터 손목까지 보여 주세요.',
   lower: '던질 팔을 아래로 편하게 내려요.',
   arming: '팔을 찾았어요.',
-  ready: '준비 완료. 아래에서 앞으로 굴려요.',
+  ready: '준비 완료. 아래에서 앞으로 스윙해요.',
   back: '그대로 앞으로 굴려요.',
   swing: '스윙 중',
   lost: '팔이 잠깐 가려졌어요.',
+  short: '팔을 내리고 앞으로 한 번 더 스윙해요.',
   return: '투구 완료',
   wait: '다음 투구를 기다리는 중이에요.',
 };
 
-export function cameraControl({ video, panel, overlay, progressBar, shotInfo, status, toggle, canPlay, onStroke, onStance, onTracking, onChange }) {
+export function cameraControl({ video, panel, overlay, armSelect, progressBar, shotInfo, status, toggle, canPlay, onStroke, onStance, onTracking, onChange }) {
   const swing = new CameraSwing();
   const paint = overlay.getContext('2d');
   let active = false;
@@ -31,30 +32,30 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
   let confirmedUntil = 0;
   let center = null;
   let board = 0;
+  try {
+    if (localStorage.getItem(ARM_PREFERENCE) === 'left') armSelect.value = 'left';
+  } catch { /* The choice still works for this tab. */ }
 
-  function drawArms(arms, side, readySides) {
+  function drawArm(arm, phase) {
     if (!paint) return;
     const { width, height } = overlay;
     paint.clearRect(0, 0, width, height);
-    for (let index = 0; index < arms.length; index++) {
-      const arm = arms[index];
-      if (!arm) continue;
-      const activeArm = side === index || readySides?.includes(index);
+    if (!arm) return;
+    const ready = phase === 'ready' || phase === 'back' || phase === 'swing' || phase === 'return';
+    paint.beginPath();
+    for (const point of arm.joints) paint.lineTo((1 - point.x) * width, point.y * height);
+    paint.lineJoin = paint.lineCap = 'round';
+    paint.lineWidth = width * 0.021;
+    paint.strokeStyle = '#10251d';
+    paint.stroke();
+    paint.lineWidth = width * 0.012;
+    paint.strokeStyle = ready ? '#b8f58a' : '#d4e4d7aa';
+    paint.stroke();
+    for (const point of arm.joints) {
       paint.beginPath();
-      for (const point of arm.joints) paint.lineTo((1 - point.x) * width, point.y * height);
-      paint.lineJoin = paint.lineCap = 'round';
-      paint.lineWidth = width * 0.021;
-      paint.strokeStyle = '#10251d';
-      paint.stroke();
-      paint.lineWidth = width * 0.012;
-      paint.strokeStyle = activeArm ? '#b8f58a' : '#d4e4d7aa';
-      paint.stroke();
-      for (const point of arm.joints) {
-        paint.beginPath();
-        paint.arc((1 - point.x) * width, point.y * height, width * 0.013, 0, 2 * Math.PI);
-        paint.fillStyle = paint.strokeStyle;
-        paint.fill();
-      }
+      paint.arc((1 - point.x) * width, point.y * height, width * 0.013, 0, 2 * Math.PI);
+      paint.fillStyle = paint.strokeStyle;
+      paint.fill();
     }
   }
 
@@ -82,7 +83,7 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
     resetStance();
     wasPlaying = false;
     confirmedUntil = 0;
-    drawArms([]);
+    drawArm(null);
     shotInfo.hidden = true;
     panel.hidden = !message;
     panel.dataset.tracking = 'false';
@@ -92,11 +93,24 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
     onChange();
   }
 
-  function show(phase, message = swingLabels[phase], progress = 0) {
+  function show(phase, message, progress = 0) {
+    const sideLabel = armSelect.value === 'left' ? '왼팔' : '오른팔';
+    message ??= phase === 'seek' ? sideLabel + '의 어깨부터 손목까지 보여 주세요.' : swingLabels[phase];
     if (panel.dataset.phase !== phase) panel.dataset.phase = phase;
     if (message !== status.textContent) status.textContent = message;
     progressBar.style.setProperty('--swing-progress', progress);
   }
+
+  armSelect.addEventListener('change', () => {
+    try { localStorage.setItem(ARM_PREFERENCE, armSelect.value); } catch { /* Optional persistence. */ }
+    swing.reset();
+    drawArm(null);
+    if (tracking && canPlay()) {
+      onStance(board);
+      shotInfo.hidden = true;
+      show('seek');
+    }
+  });
 
   function frame(now) {
     if (!active) return;
@@ -106,7 +120,7 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
         onStance(board);
         swing.reset();
         resetStance();
-        drawArms([]);
+        drawArm(null);
         wasPlaying = false;
       }
       if (now >= confirmedUntil && panel.dataset.phase !== 'wait') {
@@ -123,10 +137,10 @@ export function cameraControl({ video, panel, overlay, progressBar, shotInfo, st
     try {
       const result = landmarker.detectForVideo(video, now);
       const pose = result.landmarks[0];
-      const arms = armSamples(pose, aspect, result.worldLandmarks?.[0]);
-      const { phase, stroke, released, progress, side, readySides } = swing.track(arms, now);
-      drawArms(arms, side, readySides);
-      show(phase, swingLabels[phase], progress);
+      const arm = armSample(pose, aspect, armSelect.value, result.worldLandmarks?.[0]);
+      const { phase, stroke, released, progress } = swing.track(arm, now);
+      drawArm(arm, phase);
+      show(phase, undefined, progress);
       const standing = phase === 'ready' || phase === 'back';
       if (phase === 'ready') {
         const stance = bowlingStance(pose);

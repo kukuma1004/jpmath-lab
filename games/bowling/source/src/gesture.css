@@ -52,7 +52,16 @@
   transform:scaleX(var(--swing-progress, 0)); transform-origin:left;
 }
 .camera-panel:not([data-tracking="true"]) .camera-swing-progress { display:none; }
-.camera-panel[data-phase="error"] :is(.camera-preview,.camera-privacy) { display:none; }
+.camera-panel[data-phase="error"] :is(.camera-preview,.camera-privacy,.camera-arm-choice) { display:none; }
+.camera-arm-choice {
+  display:flex; align-items:center; justify-content:space-between; gap:4px;
+  margin:4px 7px 0; color:#dbe5d5; font-size:11px; white-space:nowrap;
+}
+.camera-arm-choice select {
+  color:inherit; font:inherit; min-height:30px; padding:3px; border:1px solid #596853;
+  border-radius:5px; background:#22332a; color-scheme:dark;
+}
+.camera-arm-choice select:focus-visible { outline:2px solid #c2efa4; outline-offset:2px; }
 .camera-panel p { margin:0; padding:5px 8px; font-size:11px; line-height:1.38; }
 .camera-panel .camera-shot-info { padding-top:0; color:#d6ffa9; }
 .camera-panel .camera-privacy { padding-top:0; color:#bbcebb; font-size:10px; }

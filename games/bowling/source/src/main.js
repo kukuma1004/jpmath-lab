@@ -651,6 +651,7 @@ const gesture = ballGesture($('ball-grab'), {
 const cameraButton = $('camera-toggle');
 const camera = cameraControl({
   video: $('camera-video'), panel: $('camera-panel'), overlay: $('camera-arm-overlay'),
+  armSelect: $('camera-arm-select'),
   progressBar: $('camera-swing-progress'), shotInfo: $('camera-shot-info'),
   status: $('camera-status'), toggle: cameraButton, canPlay: mayPlay,
   onStroke({ x, aim, hook, power, loft }, released) {
