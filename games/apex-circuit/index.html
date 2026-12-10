@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=38">
-  <script type="module" src="./game.js?v=40"></script>
+  <link rel="stylesheet" href="./style.css?v=39">
+  <script type="module" src="./game.js?v=41"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -71,9 +71,15 @@
           </div>
         </section>
         <div class="garage-launch">
+          <div class="cpu-level" role="group" aria-label="일반 레이스 CPU 실력">
+            <span>CPU 실력</span>
+            <button type="button" data-cpu-level="easy" aria-pressed="false">쉬움</button>
+            <button type="button" data-cpu-level="normal" aria-pressed="true">보통</button>
+            <button type="button" data-cpu-level="hard" aria-pressed="false">어려움</button>
+          </div>
           <button type="button" id="start" class="garage-record">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20V4m0 1c5-4 10 4 16 0v9c-6 4-11-4-16 0"/></svg>
-            <span>일반 레이스</span><small>CPU와 3랩</small>
+            <span>일반 레이스</span><small id="start-detail">CPU와 3랩</small>
           </button>
           <button type="button" id="practice-start" class="garage-record">
             <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="13" r="7.5"/><path d="M9.5 2.5h5M12 5.5v-3m0 7v3.5l2.5 1.5M17.5 7.5l1.9-2"/></svg>
@@ -156,6 +162,7 @@
           <div><dt id="result-best-label">내 최고 랩</dt><dd id="result-best">—</dd></div>
         </dl>
         <ol id="result-splits" role="list" aria-label="구간 기록" hidden></ol>
+        <ol id="result-field" class="result-field" role="list" aria-label="최종 순위" hidden></ol>
         <p id="practice-result-note" class="ranking-status" role="status" hidden></p>
         <p id="official-result-message" class="ranking-status" role="status" hidden></p>
         <div class="result-actions">

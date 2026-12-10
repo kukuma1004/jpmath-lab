@@ -45,6 +45,13 @@ const RIVAL_PLAN_INTERVAL = .14;
 const RIVAL_CHASE_RANGE = 70;
 const RIVAL_CHASE_TURBO = .06;
 const RIVAL_TURBO_SCALE = .90;
+// CPU strength for the normal race only. 'normal' is the original tuning;
+// the player's car and the official and practice runs never read this.
+export const rivalLevels = {
+  easy: { name: '쉬움', pace: .82, turbo: .84, chase: .3 },
+  normal: { name: '보통', pace: 1, turbo: 1, chase: 1 },
+  hard: { name: '어려움', pace: 1.2, turbo: 1.12, chase: 1.6 },
+};
 
 // Lane is a signed distance from the course center, positive to the driver's right.
 // The four CPU drivers choose different lines and approach speeds.
@@ -122,11 +129,12 @@ function compareCars(first, second) {
   return second.distance - first.distance || first.id - second.id;
 }
 
-export function createRace(track, vehicle = vehicleSpecs[0], { official = track.official === true, practice = false } = {}) {
+export function createRace(track, vehicle = vehicleSpecs[0], { official = track.official === true, practice = false, level = 'normal' } = {}) {
   const unassisted = official || practice;
   const centeringStrength = unassisted ? 0 : COAST_CENTERING;
   const laps = official ? officialEvent.laps : practice ? 1 : 3;
   const rivals = official || practice ? [] : RIVALS;
+  const strength = rivalLevels[level] || rivalLevels.normal;
   if (official) vehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
   const finishDistance = track.length * laps;
   const laneLimit = track.halfWidth - CAR_WIDTH * 0.52;
@@ -154,6 +162,8 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     order,
     events,
     laps,
+    level: rivals.length ? (rivalLevels[level] ? level : 'normal') : null,
+    finishDistance,
     lapEnds: [],
     lapTimes: [],
     time: 0,
@@ -380,9 +390,11 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     if (car.boosting && !wasBoosting) car.boostStarts++;
     const recovery = CHARGE_RATE + (car.drifting ? .30 : 0) + (car.drafting ? .10 : 0);
     car.boostReserve = clamp(car.boostReserve + dt * (car.boosting ? -(spec.boostDrain || BOOST_DRAIN) : recovery), 0, 1);
-    const straightSpeed = spec.cruiseSpeed * rival.speed / 34 + 1.2 + Math.sin(elapsed * .54) * .35;
+    const straightSpeed = (spec.cruiseSpeed * rival.speed / 34 + 1.2 + Math.sin(elapsed * .54) * .35) * strength.pace;
     const pace = straightSpeed * (1 - Math.min(.14, turn * 1.55 / spec.grip)) + (car.drafting ? 3.4 : 0);
-    const speedLimit = spec.topSpeed * (RIVAL_TURBO_SCALE + (rival.skill - .88) * .30 + chase * RIVAL_CHASE_TURBO);
+    // The cap only binds on 'hard': the original tuning stays below the car's top speed.
+    const speedLimit = Math.min(spec.topSpeed * 1.06,
+      spec.topSpeed * (RIVAL_TURBO_SCALE + (rival.skill - .88) * .30 + chase * RIVAL_CHASE_TURBO * strength.chase) * strength.turbo);
     const turboSpeed = Math.max(pace, speedLimit);
     car.speed = Math.min(car.speed, speedLimit);
     const target = car.finished ? 20 : car.boosting ? turboSpeed : pace;

@@ -1046,3 +1046,75 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
     width: min(calc(100% - var(--column) - 12px), 490px);
   }
 }
+
+/* CPU strength for the normal race, in the launch grid above the three records. */
+.cpu-level {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid #82909d77;
+  background: #172432ed;
+  pointer-events: auto;
+}
+.cpu-level > span { padding: 0 7px 0 5px; color: #d0dce6; font-size: 11px; font-weight: 800; white-space: nowrap; }
+.cpu-level button {
+  min-width: 0;
+  min-height: 30px;
+  border: 1px solid transparent;
+  color: #d1dae0;
+  background: transparent;
+  font-size: 12px;
+  font-weight: 800;
+}
+.cpu-level button[aria-pressed="true"] { border-color: #82909d70; border-bottom: 2px solid var(--lemon); color: var(--lemon); background: #2e302b; }
+.cpu-level button:focus-visible { outline-offset: -3px; }
+@media (hover: hover) { .cpu-level button:hover { border-color: var(--cream); } }
+@media (orientation: landscape) and (max-height: 620px) {
+  .cpu-level button { min-height: 28px; }
+}
+
+/* Final order of the normal race. */
+.result-field { display: grid; gap: 2px; margin: 0 0 12px; padding: 0; list-style: none; }
+.result-field li {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px;
+  padding: 3px 7px;
+  background: #1b2d39;
+  font-size: 13px;
+}
+.result-field b { color: var(--muted); font: 700 15px/1 var(--display); }
+.result-field span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 750; }
+.result-field strong { font: 700 16px/1.2 var(--display); font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted); }
+.result-field li[data-me] { background: #2e302b; box-shadow: inset 3px 0 var(--lemon); }
+.result-field li[data-me] :is(b, span, strong) { color: var(--lemon); }
+.result-field li:first-child strong { color: var(--cream); }
+@media (max-height: 520px) and (orientation: landscape) {
+  .result-field { grid-area: note; margin: 0; }
+  .result-field li { padding: 2px 7px; font-size: 12px; }
+}
+/* Laptop and tablet landscape: the standings would push the buttons below the fold, so use two columns. */
+@media (orientation: landscape) and (min-height: 521px) and (max-height: 740px) and (min-width: 640px) {
+  .result-screen .session-panel:has(#result-field:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    grid-template-areas: "heading splits" "stats field" "actions actions";
+    align-items: start;
+    gap: 10px 18px;
+    width: min(100%, 660px);
+  }
+  .session-panel:has(#result-field:not([hidden])) .result-heading { grid-area: heading; }
+  .session-panel:has(#result-field:not([hidden])) .result-stats { grid-area: stats; margin: 0; }
+  .session-panel:has(#result-field:not([hidden])) #result-splits { grid-area: splits; margin: 0; }
+  .session-panel:has(#result-field:not([hidden])) .result-field { grid-area: field; margin: 0; }
+  .session-panel:has(#result-field:not([hidden])) .result-actions { grid-area: actions; grid-template-columns: 1.35fr 1fr 1fr; }
+  .session-panel:has(#result-field:not([hidden])) .result-actions .race-button { grid-column: auto; }
+}
+/* Short phones in portrait: win back the few pixels the standings cost. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .session-panel:has(#result-field:not([hidden])) .result-stats { margin: 12px 0; }
+}

@@ -1,7 +1,7 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
-import { createRace, vehicleSpecs } from './race.js?v=39';
+import { createRace, rivalLevels, vehicleSpecs } from './race.js?v=40';
 import { buildWorld } from './world.js?v=34';
 import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=40';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=37';
@@ -20,6 +20,7 @@ const musicKey = 'jp-apex-circuit-music';
 const courseKey = 'jp-apex-circuit-course';
 const vehicleKey = 'jp-apex-circuit-vehicle';
 const ghostKey = 'jp-apex-circuit-practice-ghost';
+const levelKey = 'jp-apex-circuit-cpu-level';
 const roadRoster = vehicleSpecs.filter(spec => spec.cosmetic);
 const officialVehicle = vehicleSpecs.find(spec => spec.id === officialEvent.vehicle);
 function read(key) {
@@ -438,6 +439,8 @@ function setup() {
   let race, map, activeWorld;
   let garageSelection, officialRound, officialName, runNumber = 0;
   let practice = false, practiceRun = null, showGhost = read(ghostKey) !== 'off';
+  let rivalLevel = rivalLevels[read(levelKey)] ? read(levelKey) : 'normal';
+  const levelButtons = [...document.querySelectorAll('[data-cpu-level]')];
   const practiceSession = new Map();
   const practiceStorage = {
     read,
@@ -542,8 +545,12 @@ function setup() {
     vehicle = officialVehicle;
     if (reload) loadSelection();
   }
+  function syncRivalLevel() {
+    for (const button of levelButtons) button.setAttribute('aria-pressed', String(button.dataset.cpuLevel === rivalLevel));
+    setText(byId('start-detail'), `CPU ${rivalLevels[rivalLevel].name} · 3랩`);
+  }
   function resetMode() {
-    race = createRace(track, vehicle, { official: !!officialRound, practice });
+    race = createRace(track, vehicle, { official: !!officialRound, practice, level: rivalLevel });
     document.body.dataset.mode = officialRound ? 'official' : practice ? 'practice' : 'arcade';
     setText(byId('lap-count'), `/ ${race.laps}`);
   }
@@ -806,12 +813,40 @@ function setup() {
       setText(nodes['result-best'], formatTime(best));
     }
     setText(nodes['result-rank'], race.place);
+    setText(nodes['result-course'], race.level ? `${track.name} · CPU ${rivalLevels[race.level].name}` : track.name);
+    showField(official || practice ? null : race);
     if (!practice) {
       setText(nodes['result-time'], formatTime(race.time));
       setText(nodes['result-lap'], formatTime(race.bestLap));
       showSplits(race.lapTimes, '랩', race.lapTimes.indexOf(race.bestLap));
     }
     nodes.menu.focus({ preventScroll: true });
+  }
+  // Final order of the normal race. A rival still on track when the player
+  // finishes gets an estimated gap from its remaining distance.
+  function showField(result) {
+    const list = byId('result-field');
+    if (!result || result.cars.length < 2) {
+      list.hidden = true;
+      return;
+    }
+    const arrival = car => car.finished ? car.time
+      : result.time + Math.max(0, result.finishDistance - car.distance) / Math.max(car.speed, 20);
+    const leader = arrival(result.order[0]);
+    list.replaceChildren(...result.order.map((car, index) => {
+      const row = document.createElement('li');
+      const place = document.createElement('b');
+      const name = document.createElement('span');
+      const time = document.createElement('strong');
+      place.textContent = index + 1;
+      name.textContent = car.id === 0 ? '나' : car.name;
+      time.textContent = index === 0 ? formatTime(leader)
+        : `${car.finished ? '' : '약 '}+${(arrival(car) - leader).toFixed(2)}초`;
+      if (car.id === 0) row.dataset.me = '';
+      row.append(place, name, time);
+      return row;
+    }));
+    list.hidden = false;
   }
   function showCountdown(beat) {
     if (previousBeat === beat) return;
@@ -1007,6 +1042,16 @@ function setup() {
   }
 
   nodes.start.addEventListener('click', start);
+  for (const button of levelButtons) button.addEventListener('click', () => {
+    if (state !== 'menu' || rivalLevel === button.dataset.cpuLevel) return;
+    rivalLevel = button.dataset.cpuLevel;
+    save(levelKey, rivalLevel);
+    syncRivalLevel();
+    if (!officialRound && !practice) {
+      resetMode();
+      rememberPoses();
+    }
+  });
   byId('practice-start').addEventListener('click', () => {
     if (state !== 'menu' || officialRound) return;
     practice = true;
@@ -1162,6 +1207,7 @@ function setup() {
     };
   }
   updateSound();
+  syncRivalLevel();
   garage.select(vehicle.id, track.id);
   loadSelection();
   requestAnimationFrame(animate);

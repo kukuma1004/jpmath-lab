@@ -278,3 +278,23 @@ test('rail scraping and reset cannot retain a drift reward or CPU boost state',(
   assert.ok(!race.drifting&&!race.boosting&&race.driftPower===0&&race.time===0);
   assert.ok(race.cars.every(c=>!c.boosting&&c.speed===0),'restart clears held turbo and motion');
 });
+test('CPU level changes only the normal race rivals and keeps normal identical to the default',()=>{
+  const track=tracks.find(t=>t.id==='sunset'),spec=vehicleSpecs[0];
+  const finish=level=>{
+    const race=createRace(track,spec,level?{level}:{});
+    for(let frame=0;frame<60*90&&!race.cars.slice(1).every(c=>c.finished);frame++)race.step(1/60,{steer:0,brake:false,boost:false});
+    const rivals=race.cars.slice(1);
+    assert.ok(rivals.every(c=>c.finished),`${level} rivals finish`);
+    return {race,mean:rivals.reduce((sum,c)=>sum+c.time,0)/rivals.length};
+  };
+  const plain=finish(null),easy=finish('easy'),normal=finish('normal'),hard=finish('hard');
+  assert.deepEqual(normal.race.cars.map(c=>c.time),plain.race.cars.map(c=>c.time));
+  assert.equal(normal.race.level,'normal');
+  assert.ok(easy.mean>normal.mean+4,`easy ${easy.mean} vs normal ${normal.mean}`);
+  assert.ok(hard.mean<normal.mean-2,`hard ${hard.mean} vs normal ${normal.mean}`);
+  for(const mode of [{practice:true},{official:true}]){
+    const race=createRace(track,spec,{...mode,level:'hard'});
+    assert.equal(race.level,null);
+    assert.equal(race.cars.length,1);
+  }
+});
