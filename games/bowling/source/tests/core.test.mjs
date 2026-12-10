@@ -472,3 +472,22 @@ test('camera hooks follow late arm curvature while a straight diagonal still aim
     assert.ok(direction * (ballX[1] - ballX[0]) > 0.12);
   }
 });
+
+test('computer opponent releases valid throws and reads spares by level', async () => {
+  const { CPU_LEVELS, cpuCandidates, cpuIntent } = await import('../src/cpu.js');
+  let seed = 7;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (const level of Object.keys(CPU_LEVELS)) {
+    for (const mask of [FULL_RACK, 0b1000000000, 0b0000001001, 0b0000000001]) {
+      for (let i = 0; i < 40; i++) assert.ok(sanitizeIntent(cpuIntent(mask, level, null, random)), level + ' throw is valid');
+    }
+    assert.equal(cpuCandidates(FULL_RACK, level, random).length, 1);
+  }
+  assert.equal(cpuCandidates(0b1000000000, 'easy', random).length, 1);
+  assert.equal(cpuCandidates(0b1000000000, 'hard', random).length, 7);
+  const corner = cpuCandidates(0b1000000000, 'hard', random)[0];
+  assert.ok(corner.aim > 0.35, 'the 10-pin line aims at the right edge');
+  await physicsReady;
+  const read = cpuIntent(0b1000000000, 'hard', (mask, intent) => simulateDelivery(mask, intent).standingAfter, random);
+  assert.ok(sanitizeIntent(read));
+});

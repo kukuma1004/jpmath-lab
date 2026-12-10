@@ -9,13 +9,11 @@ Node.js 24와 PowerShell에서 이 디렉터리를 기준으로 실행한다.
 ```powershell
 Set-Location source
 npm ci
-$env:VITE_BOWLING_ROOM_URL = 'wss://jp-math-lab-lane-21.onrender.com/ws'
 npm run build
-Remove-Item Env:VITE_BOWLING_ROOM_URL
 Copy-Item -Path 'dist/*' -Destination '..' -Recurse -Force
 ```
 
-`games/bowling/index.html`가 가리키는 해시 자산과 표면 텍스처를 함께 게시한다. 이전 빌드의 HTML을 받은 브라우저가 사용하는 파일도 유지한다.
+`VITE_BOWLING_ROOM_URL`은 지정하지 않는다. 게시 주소에서는 `main.js`가 `wss://jp-math-lab-lane-21.onrender.com/ws-v2`를 고르며, 이렇게 빌드해야 게시된 자산 해시가 재현된다. `games/bowling/index.html`가 가리키는 해시 자산과 표면 텍스처를 함께 게시한다. 이전 빌드의 HTML을 받은 브라우저가 사용하는 파일도 유지한다.
 
 ## 초대방 서비스
 

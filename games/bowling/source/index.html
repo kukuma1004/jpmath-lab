@@ -86,6 +86,12 @@
             <div class="mode-options" role="group" aria-labelledby="mode-label">
               <button type="button" data-mode="duel" aria-pressed="true"><strong>1:1</strong><span>개인전</span></button>
               <button type="button" data-mode="doubles" aria-pressed="false"><strong>2:2</strong><span>팀 릴레이</span></button>
+              <button type="button" data-mode="cpu" aria-pressed="false"><strong>CPU</strong><span>컴퓨터 대전</span></button>
+            </div>
+            <div id="cpu-levels" class="segmented levels" role="group" aria-label="컴퓨터 난이도" hidden>
+              <button type="button" data-level="easy" aria-pressed="false">초급</button>
+              <button type="button" data-level="normal" aria-pressed="true">중급</button>
+              <button type="button" data-level="hard" aria-pressed="false">고수</button>
             </div>
             <p id="mode-note" class="mode-note">두 사람이 한 프레임씩 번갈아 던집니다.</p>
             <div class="segmented lengths" role="group" aria-label="경기 길이">
@@ -112,6 +118,7 @@
           <p class="field-label">경기 결과</p>
           <h2 id="winner"></h2>
           <p id="result-score" class="result-score"></p>
+          <p id="result-best" class="result-best" hidden></p>
           <button type="button" id="retry" class="action">다시 경기</button>
         </section>
         <div class="play-help">

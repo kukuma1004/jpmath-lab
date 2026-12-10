@@ -5,6 +5,7 @@ import { cameraControl } from './camera.js';
 import { LaneScene } from './lane.js';
 import { FULL_RACK, countPins, createMatch, currentSeat, recordDelivery, scorecard, totalScore } from './rules.js';
 import { FRAME_RATE, aimGuide, physicsReady, pinIsStanding, releaseHeight, restingView, simulateDelivery } from './physics.js';
+import { CPU_LEVELS, cpuCandidates, cpuRelease, trialIntent } from './cpu.js';
 
 const $ = id => document.getElementById(id);
 const buttons = selector => Array.from(document.querySelectorAll(selector));
@@ -12,6 +13,34 @@ const shell = document.querySelector('.shell');
 const sessionKey = 'jp-lane-21-invite-v2';
 const defaultIntent = { x: 0, aim: 0, hook: 0, power: 0.78, loft: 0.28 };
 const seatNames = ['A팀 1번', 'B팀 1번', 'A팀 2번', 'B팀 2번'];
+const levelKey = 'jp-lane-21-cpu-level';
+const bestKey = 'jp-lane-21-cpu-best-v1';
+const CPU_THINK_MS = 1100;
+
+function stored(key, fallback) {
+  try { return localStorage.getItem(key) ?? fallback; }
+  catch { return fallback; }
+}
+
+function remember(key, value) {
+  try { localStorage.setItem(key, value); }
+  catch { /* Storage is optional; the match still plays. */ }
+}
+
+function bestScores() {
+  try { return JSON.parse(stored(bestKey, '{}')) || {}; }
+  catch { return {}; }
+}
+
+function saveBest(frames, score) {
+  const scores = bestScores();
+  const previous = Number(scores[frames]) || 0;
+  if (score > previous) {
+    scores[frames] = score;
+    remember(bestKey, JSON.stringify(scores));
+  }
+  return { score, best: Math.max(score, previous), isNew: score > previous };
+}
 
 
 const pinMap = $('pin-map');
@@ -42,6 +71,9 @@ let scene;
 let ready = false;
 let place = 'local';
 let mode = 'duel';
+let cpuLevel = CPU_LEVELS[stored(levelKey, 'normal')] ? stored(levelKey, 'normal') : 'normal';
+let opponent = null;
+let cpuThink = null;
 let limit = 4;
 let match = null;
 let intent = { ...defaultIntent };
@@ -83,13 +115,19 @@ function notice(message = '') {
 }
 
 function seatName(format, seat) {
+  if (opponent && format === 'duel') return seat === 0 ? '나' : '컴퓨터 · ' + CPU_LEVELS[opponent.level].name;
   return format === 'doubles' ? seatNames[seat] : seat === 0 ? 'A 선수' : 'B 선수';
+}
+
+function sideLabel(side) {
+  if (opponent) return side === 0 ? '나' : 'CPU';
+  return match.mode === 'doubles' ? (side === 0 ? 'A팀' : 'B팀') : side === 0 ? 'A' : 'B';
 }
 
 function marksRow(card, side) {
   const cells = scorecard(card, match.limit);
   const sum = totalScore(card, match.limit);
-  return '<tr><th scope="row">' + (side === 0 ? 'A' : 'B') + '</th>'
+  return '<tr><th scope="row">' + (opponent ? sideLabel(side) : side === 0 ? 'A' : 'B') + '</th>'
     + cells.map((frame, index) => {
       const active = match.winner === null && match.side === side && match.frame === index;
       return '<td' + (active ? ' data-active="true"' : '') + '><span>' + frame.marks.join('')
@@ -101,8 +139,8 @@ function renderScore() {
   const scores = match.cards.map(card => totalScore(card, match.limit));
   $('hud-a').textContent = scores[0];
   $('hud-b').textContent = scores[1];
-  $('hud-a-name').textContent = match.mode === 'doubles' ? 'A팀' : 'A';
-  $('hud-b-name').textContent = match.mode === 'doubles' ? 'B팀' : 'B';
+  $('hud-a-name').textContent = sideLabel(0);
+  $('hud-b-name').textContent = sideLabel(1);
   $('hud-frame').textContent = match.winner !== null ? '경기 종료'
     : (match.frame + 1) + ' / ' + match.limit + ' 프레임';
   const frames = Array.from({ length: match.limit }, (_, i) => '<th scope="col">' + (i + 1) + '</th>').join('');
@@ -115,16 +153,28 @@ function connectedToRoom() {
   return room && socket?.readyState === WebSocket.OPEN;
 }
 
+function cpuTurn() {
+  return Boolean(opponent && !room && match && match.winner === null && currentSeat(match) === 1);
+}
+
 function mayPlay() {
-  return ready && match && match.winner === null && !shot && !requestPending
+  return ready && match && match.winner === null && !shot && !requestPending && !cpuTurn()
     && (!room || (connectedToRoom() && room.seats.every(Boolean) && room.seat === currentSeat(match)));
 }
 
 function renderSetup() {
   for (const button of buttons('[data-place]')) button.setAttribute('aria-pressed', button.dataset.place === place);
-  for (const button of buttons('[data-mode]')) button.setAttribute('aria-pressed', button.dataset.mode === mode);
+  if (place === 'invite' && mode === 'cpu') mode = 'duel';
+  for (const button of buttons('[data-mode]')) {
+    button.setAttribute('aria-pressed', button.dataset.mode === mode);
+    if (button.dataset.mode === 'cpu') button.hidden = place === 'invite';
+  }
   for (const button of buttons('[data-frames]')) button.setAttribute('aria-pressed', Number(button.dataset.frames) === limit);
+  for (const button of buttons('[data-level]')) button.setAttribute('aria-pressed', button.dataset.level === cpuLevel);
+  $('cpu-levels').hidden = mode !== 'cpu';
+  const best = Number(bestScores()[limit]) || 0;
   $('mode-note').textContent = mode === 'duel' ? '두 사람이 한 프레임씩 번갈아 던집니다.'
+    : mode === 'cpu' ? '컴퓨터와 한 프레임씩 번갈아 던집니다.' + (best ? ' 내 최고 ' + best + '점 (' + limit + '프레임)' : '')
     : 'A1 → B1 → A2 → B2 순서로 투구하고 팀 점수를 공유합니다.';
   $('join').hidden = place !== 'invite';
   $('join').querySelector('button').disabled = connecting || !ready;
@@ -161,12 +211,21 @@ function renderGame() {
   $('turn-note').textContent = shot ? shot.note : requestPending ? '투구 전송 중'
     : room && (!connectedToRoom() || !room.seats.every(Boolean)) ? '참가자의 연결을 기다리는 중'
     : room && !isMine ? seatName(match.mode, seat) + '의 투구를 기다리는 중'
-    : held ? '공을 잡았습니다.' : '투구 준비';
+    : cpuTurn() ? '컴퓨터가 조준하는 중'
+    : held ? '공을 잡았습니다.' : opponent ? '내 차례 · 투구 준비' : '투구 준비';
   renderScore();
   if (match.winner !== null) {
     const [a, b] = match.cards.map(card => totalScore(card, match.limit));
     $('winner').textContent = match.winner === 'tie' ? '무승부'
+      : opponent ? (match.winner === 0 ? '내가 이겼어요!' : '컴퓨터 승리')
       : (match.mode === 'doubles' ? (match.winner === 0 ? 'A팀' : 'B팀') : seatName('duel', match.winner)) + ' 승리';
+    const record = opponent?.result;
+    $('result-best').hidden = !record;
+    if (record) {
+      $('result-best').dataset.new = String(record.isNew);
+      $('result-best').textContent = record.isNew ? '새 최고 기록 · ' + record.score + '점'
+        : '내 최고 ' + record.best + '점 (' + match.limit + '프레임)';
+    }
     $('result-score').textContent = a + ' : ' + b;
     $('retry').textContent = room && !room.host ? '방장의 재경기 대기' : '다시 경기';
     $('retry').disabled = Boolean(room && (!room.host || !connectedToRoom() || !room.seats.every(Boolean)));
@@ -222,6 +281,9 @@ function aimChanged() {
 
 function beginMatch(next) {
   scores.open = false;
+  cpuThink = null;
+  if (!next) opponent = null;
+  else if (opponent) opponent.result = null;
   stopRollSound();
   match = next;
   shot = null;
@@ -341,6 +403,9 @@ function revealDelivery(currentShot) {
   const { replay, packet } = currentShot;
   const feedback = packet ? packet.feedback : recordDelivery(match, replay.standingAfter);
   if (packet) match = packet.match;
+  if (opponent && match.winner !== null && !opponent.result) {
+    opponent.result = saveBest(match.limit, totalScore(match.cards[0], match.limit));
+  }
   currentShot.banner = true;
   const banner = $('shot-banner');
   banner.textContent = feedback.mark === 'X' ? '스트라이크!'
@@ -353,8 +418,47 @@ function revealDelivery(currentShot) {
   banner.hidden = false;
 }
 
+function showComputerLine(line) {
+  intent = trialIntent(line);
+  held = false;
+  strength = 0;
+  aimChanged();
+}
+
+// One test roll per animation frame keeps the lane smooth while the computer reads a spare.
+function stepComputer(now) {
+  if (!ready || shot || !cpuTurn()) {
+    cpuThink = null;
+    return;
+  }
+  if (!cpuThink || cpuThink.match !== match || cpuThink.serial !== match.serial) {
+    const candidates = cpuCandidates(match.standing, opponent.level);
+    cpuThink = { match, serial: match.serial, candidates, next: candidates.length > 1 ? 0 : 1,
+      best: candidates[0], bestLeft: Infinity, start: now };
+    showComputerLine(candidates[0]);
+    render();
+    return;
+  }
+  const think = cpuThink;
+  if (think.next < think.candidates.length) {
+    const line = think.candidates[think.next++];
+    const left = countPins(simulateDelivery(match.standing, trialIntent(line)).standingAfter);
+    if (left < think.bestLeft) {
+      think.best = line;
+      think.bestLeft = left;
+      showComputerLine(line);
+    }
+    if (!left) think.next = think.candidates.length;
+    return;
+  }
+  if (now - think.start < CPU_THINK_MS) return;
+  cpuThink = null;
+  animateDelivery(cpuRelease(think.best, opponent.level), match.standing, null);
+}
+
 function tick(now) {
   const dt = Math.min((now - lastFrame) / 1000, 0.1);
+  stepComputer(now);
   lastFrame = now;
   const currentShot = shot;
   if (currentShot) {
@@ -588,11 +692,17 @@ for (const button of buttons('[data-frames]')) button.addEventListener('click', 
   limit = Number(button.dataset.frames);
   renderSetup();
 });
+for (const button of buttons('[data-level]')) button.addEventListener('click', () => {
+  cpuLevel = button.dataset.level;
+  remember(levelKey, cpuLevel);
+  renderSetup();
+});
 $('start').addEventListener('click', () => {
   unlockSound();
   if (place === 'local') {
     notice();
-    beginMatch(createMatch(mode, limit));
+    opponent = mode === 'cpu' ? { level: cpuLevel, result: null } : null;
+    beginMatch(createMatch(mode === 'cpu' ? 'duel' : mode, limit));
   } else {
     openInvite({ type: 'create', mode, frames: limit });
   }
