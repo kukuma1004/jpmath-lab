@@ -6,6 +6,7 @@ const BALL_RADIUS = 0.108;
 const DECK_FRONT = -12;
 const PIVOT_HEIGHT = 0.164;
 const PIN_TOP = 0.378;
+const RETURN_Z = 0.52;
 
 function sceneZ(z) {
   // Compress the long roll for the camera while keeping the pin rack in full scale.
@@ -409,16 +410,13 @@ function buildAlley(scene) {
   box.add(darkMetal, 1.12, 0.008, 0.057, 0, 0.0047, 0.632);
   for (const side of [-1, 1]) {
     const x = side * 1.28;
-    box.add(panel, 0.40, 0.06, 1.16, x, 0.075, 1.19);
-    box.add(floorPedestal, 0.28, 0.16, 0.79, x, -0.009, 1.15);
-    box.add(darkMetal, 0.38, 0.20, 0.39, x, 0.154, 0.77);
-    box.add(casing, 0.34, 0.052, 0.34, x, 0.271, 0.77);
-    box.add(dimMint, 0.26, 0.012, 0.019, x, 0.298, 0.888);
-    for (const rail of [-1, 1]) {
-      box.add(brass, 0.027, 0.026, 0.70, x + rail * 0.14, 0.122, 1.38);
-    }
+    box.add(floorPedestal, 0.30, 0.10, 0.98, x, 0.02, RETURN_Z + 0.60);
+    box.add(casing, 0.22, 0.07, 0.95, x, 0.105, RETURN_Z + 0.61);
+    box.add(casing, 0.41, 0.13, 0.27, x, 0.065, RETURN_Z + 0.005);
+    box.add(brass, 0.42, 0.018, 0.28, x, 0.128, RETURN_Z + 0.005);
   }
   box.finish();
+  buildBallReturns(scene, { brass, pit, glow: mint });
   addFixtureLight(scene);
 
   const marking = new THREE.MeshBasicMaterial({ color: 0x493939, side: THREE.DoubleSide });
@@ -451,14 +449,113 @@ function buildAlley(scene) {
   scene.add(marks, dots);
 
   const racks = [
-    [-1.28, 1.16, 0x40596c], [-1.28, 1.40, 0x563c44], [-1.28, 1.63, 0x343950],
-    [1.28, 1.19, 0x3d5a53], [1.28, 1.42, 0x4d4243], [1.28, 1.65, 0x344b63],
+    [-1.28, RETURN_Z + 0.40, 0x40596c], [-1.28, RETURN_Z + 0.64, 0x563c44], [-1.28, RETURN_Z + 0.87, 0x343950],
+    [1.28, RETURN_Z + 0.43, 0x3d5a53], [1.28, RETURN_Z + 0.66, 0x4d4243], [1.28, RETURN_Z + 0.89, 0x344b63],
   ];
   const reserveGeometry = new THREE.SphereGeometry(0.094, 16, 12);
   for (const [x, z, color] of racks) {
     const prop = new THREE.Mesh(reserveGeometry, standard(color, 0.31, 0.08));
     prop.position.set(x, 0.195, z);
     scene.add(prop);
+  }
+}
+
+// The two ball returns sit closest to the bowler's view, so they get rounded
+// lacquer hoods with a lit throat instead of stacked boxes.
+function buildBallReturns(scene, { brass, pit, glow }) {
+  const lacquer = new THREE.MeshPhysicalMaterial({
+    color: 0x1f3a31, roughness: 0.34, metalness: 0.06, clearcoat: 0.85, clearcoatRoughness: 0.2,
+  });
+  const parts = [
+    // Back half of a dome, open toward the bowler.
+    [new THREE.SphereGeometry(1, 30, 12, Math.PI, Math.PI, 0, Math.PI / 2), lacquer, [0.205, 0.235, 0.27], [0, 0.137, RETURN_Z + 0.14]],
+    [new THREE.CircleGeometry(1, 24, 0, Math.PI), pit, [0.168, 0.196, 1], [0, 0.138, RETURN_Z + 0.08]],
+    [new THREE.TorusGeometry(1, 0.075, 8, 30, Math.PI), brass, [0.207, 0.236, 0.2], [0, 0.137, RETURN_Z + 0.14]],
+    [new THREE.TorusGeometry(1, 0.05, 6, 30, Math.PI), glow, [0.178, 0.205, 0.2], [0, 0.137, RETURN_Z + 0.133]],
+  ];
+  const rail = new THREE.CylinderGeometry(0.012, 0.012, 0.92, 10);
+  rail.rotateX(Math.PI / 2);
+  parts.push([rail, brass, [1, 1, 1], [-0.085, 0.155, RETURN_Z + 0.62]], [rail, brass, [1, 1, 1], [0.085, 0.155, RETURN_Z + 0.62]]);
+  const stamp = new THREE.Object3D();
+  for (const [geometry, material, scale, offset] of parts) {
+    const mesh = new THREE.InstancedMesh(geometry, material, 2);
+    [-1, 1].forEach((side, index) => {
+      stamp.position.set(side * 1.28 + offset[0], offset[1], offset[2]);
+      stamp.scale.set(...scale);
+      stamp.updateMatrix();
+      mesh.setMatrixAt(index, stamp.matrix);
+    });
+    mesh.computeBoundingSphere();
+    scene.add(mesh);
+  }
+}
+
+// Sparks thrown off the pin deck for a strike or spare.
+class DeckBurst {
+  constructor(scene) {
+    this.count = 90;
+    const geometry = new THREE.BufferGeometry();
+    this.positions = new Float32Array(this.count * 3);
+    this.velocities = new Float32Array(this.count * 3);
+    geometry.setAttribute('position', new THREE.BufferAttribute(this.positions, 3).setUsage(THREE.DynamicDrawUsage));
+    const sprite = texture(32, 32, (ctx) => {
+      const fade = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      fade.addColorStop(0, '#ffffff');
+      fade.addColorStop(0.3, '#ffffffcc');
+      fade.addColorStop(1, '#ffffff00');
+      ctx.fillStyle = fade;
+      ctx.fillRect(0, 0, 32, 32);
+    });
+    this.material = new THREE.PointsMaterial({
+      map: sprite, size: 0.05, transparent: true, depthWrite: false, opacity: 0,
+      blending: THREE.AdditiveBlending, toneMapped: false,
+    });
+    this.points = new THREE.Points(geometry, this.material);
+    this.points.frustumCulled = false;
+    this.points.visible = false;
+    scene.add(this.points);
+    this.age = 0;
+    this.life = 0;
+  }
+
+  fire(color, strength) {
+    const random = randomSequence(Math.floor(performance.now()) | 1);
+    for (let i = 0; i < this.count; i++) {
+      const k = i * 3;
+      this.positions[k] = (random() - 0.5) * 0.7;
+      this.positions[k + 1] = 0.08 + random() * 0.32;
+      this.positions[k + 2] = -12.35 - random() * 0.7;
+      const angle = random() * Math.PI * 2;
+      const spread = (0.35 + random() * 1.0) * strength;
+      this.velocities[k] = Math.cos(angle) * spread;
+      this.velocities[k + 1] = (1.1 + random() * 1.7) * strength;
+      this.velocities[k + 2] = Math.sin(angle) * spread * 0.6 + 0.4;
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.material.color.setHex(color);
+    this.material.size = 0.038 + 0.02 * strength;
+    this.age = 0;
+    this.life = 1.15;
+    this.points.visible = true;
+  }
+
+  update(delta) {
+    if (!this.points.visible) return;
+    this.age += delta;
+    const t = this.age / this.life;
+    if (t >= 1) {
+      this.points.visible = false;
+      return;
+    }
+    for (let i = 0; i < this.count; i++) {
+      const k = i * 3;
+      this.velocities[k + 1] -= 3.4 * delta;
+      this.positions[k] += this.velocities[k] * delta;
+      this.positions[k + 1] = Math.max(0.01, this.positions[k + 1] + this.velocities[k + 1] * delta);
+      this.positions[k + 2] += this.velocities[k + 2] * delta;
+    }
+    this.points.geometry.attributes.position.needsUpdate = true;
+    this.material.opacity = t < 0.12 ? t / 0.12 : 1 - (t - 0.12) / 0.88;
   }
 }
 
@@ -719,6 +816,10 @@ export class LaneScene {
     this.rollGlint.frustumCulled = false;
     this.scene.add(this.rollGlint);
     this.guide = new AimGuide(this.scene);
+    this.burst = new DeckBurst(this.scene);
+    this.cheer = 0;
+    this.deckTint = new THREE.Color(0xffe4c7);
+    this.cheerTint = new THREE.Color();
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.width = 0;
     this.height = 0;
@@ -744,6 +845,15 @@ export class LaneScene {
     this.camera.fov = Math.max(39, Math.min(51, 50 - this.camera.aspect * 6.7));
     this.camera.updateProjectionMatrix();
     return true;
+  }
+
+  // kind is 'strike' or 'spare'; the deck lamp flares and sparks fly.
+  celebrate(kind, team) {
+    const gold = 0xffd27a;
+    const color = kind === 'strike' ? gold : team ? CORAL : PALE_MINT;
+    this.cheerTint.setHex(color);
+    this.cheer = kind === 'strike' ? 1 : 0.6;
+    if (!this.reducedMotion.matches) this.burst.fire(color, kind === 'strike' ? 1 : 0.7);
   }
 
   updateRollGlint(view, team) {
@@ -834,7 +944,10 @@ export class LaneScene {
     if (view.impact && !this.lastImpact) this.impactEnergy = 1;
     this.lastImpact = view.impact;
     this.impactEnergy *= Math.exp(-delta * 5);
-    this.deckLight.intensity = 2.35 + (animate ? this.impactEnergy * 1.05 : 0);
+    this.cheer *= Math.exp(-delta * 2.2);
+    this.burst.update(delta);
+    this.deckLight.intensity = 2.35 + (animate ? this.impactEnergy * 1.05 : 0) + this.cheer * 3.2;
+    this.deckLight.color.copy(this.deckTint).lerp(this.cheerTint, Math.min(1, this.cheer * 0.8));
     const sway = animate ? Math.sin(this.frameTime * 47) * this.impactEnergy * 0.011 : 0;
     const focusZ = Math.max(-13.25, camera.position.z - 8.35);
     camera.lookAt(sway + camera.position.x * 0.62, 0.17, focusZ);

@@ -408,8 +408,12 @@ function revealDelivery(currentShot) {
   }
   currentShot.banner = true;
   const banner = $('shot-banner');
-  banner.textContent = feedback.mark === 'X' ? '스트라이크!'
-    : feedback.mark === '/' ? '스페어!' : replay.gutter ? '거터' : feedback.pins + '핀';
+  const kind = feedback.mark === 'X' ? 'strike' : feedback.mark === '/' ? 'spare' : replay.gutter ? 'gutter' : 'pins';
+  banner.dataset.kind = kind;
+  banner.dataset.team = currentShot.team ? 'b' : 'a';
+  banner.textContent = kind === 'strike' ? '스트라이크!'
+    : kind === 'spare' ? '스페어!' : kind === 'gutter' ? '거터' : feedback.pins + '핀';
+  if (kind === 'strike' || kind === 'spare') scene?.celebrate(kind, currentShot.team);
   const standingAfter = packet?.standingAfter ?? replay.standingAfter;
   const remaining = countPins(standingAfter);
   showRack(standingAfter);
@@ -797,6 +801,7 @@ window.addEventListener('pagehide', () => {
 
 try {
   scene = new LaneScene($('lane'));
+  if (new URLSearchParams(location.search).has('qa')) window.__lane = scene;
   await physicsReady;
   ready = true;
 } catch {

@@ -205,3 +205,41 @@ button:disabled { opacity: .43; cursor: default; }
 .pin-map[hidden] { display:none; }
 .pin-map i { width:74%; aspect-ratio:1; border:1px solid #9d825b; border-radius:50%; }
 .pin-map i.standing { background:#ffe9b1; border-color:#fff4d6; }
+
+/* Shot callouts: a strike and a spare get a lit band, a gutter stays quiet. */
+.shot-banner[data-kind="pins"] { font-family:var(--numerals); letter-spacing:-.01em; }
+.shot-banner:is([data-kind="strike"], [data-kind="spare"]) {
+  inset:auto 0 44%; padding:10px 42px 12px; border:0; border-radius:0;
+  background:linear-gradient(90deg, #0c120f00, #0c120fe0 16%, #0c120fe0 84%, #0c120f00);
+  box-shadow:none; overflow:visible;
+  font:italic 900 clamp(34px, 7.4vw, 80px)/1 var(--numerals); letter-spacing:-.035em;
+}
+.shot-banner:is([data-kind="strike"], [data-kind="spare"])::before,
+.shot-banner:is([data-kind="strike"], [data-kind="spare"])::after {
+  content:""; position:absolute; left:8%; right:8%; height:2px;
+  background:linear-gradient(90deg, #0000, currentColor 30%, currentColor 70%, #0000);
+}
+.shot-banner:is([data-kind="strike"], [data-kind="spare"])::before { top:0; }
+.shot-banner:is([data-kind="strike"], [data-kind="spare"])::after { bottom:0; }
+.shot-banner[data-kind="strike"] { color:#ffd979; text-shadow:0 3px 0 #7a4a12, 0 0 28px #ffb84d8c; }
+.shot-banner[data-kind="spare"] { color:var(--mint); font-size:clamp(28px, 6vw, 64px); text-shadow:0 3px 0 #2c4a22, 0 0 24px #c5f69d66; }
+.shot-banner[data-kind="spare"][data-team="b"] { color:var(--coral); text-shadow:0 3px 0 #5a2a1a, 0 0 24px #ffac8766; }
+.shot-banner[data-kind="gutter"] { color:#bdb5a4; border-color:#5d5546; background:#151816; font-size:clamp(15px, 2.4vw, 22px); }
+@media (max-width:620px) {
+  .shot-banner:is([data-kind="strike"], [data-kind="spare"]) { inset-block-end:40%; padding-inline:26px; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .shot-banner[data-kind="strike"]:not([hidden]) { animation:strike-in .5s cubic-bezier(.17,.9,.3,1.2) both; }
+  .shot-banner[data-kind="spare"]:not([hidden]) { animation:spare-in .38s cubic-bezier(.2,.8,.3,1.1) both; }
+  .shot-banner[data-kind="gutter"]:not([hidden]) { animation:gutter-shake .42s ease-out both; }
+  @keyframes strike-in {
+    0% { opacity:0; scale:1.9; filter:blur(6px); }
+    55% { opacity:1; scale:.94; filter:blur(0); }
+    100% { opacity:1; scale:1; }
+  }
+  @keyframes spare-in { from { opacity:0; translate:-36px 0; } to { opacity:1; translate:0 0; } }
+  @keyframes gutter-shake {
+    0%, 100% { translate:0 0; }
+    20% { translate:-6px 0; } 40% { translate:5px 0; } 60% { translate:-3px 0; } 80% { translate:2px 0; }
+  }
+}
