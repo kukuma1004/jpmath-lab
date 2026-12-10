@@ -1118,3 +1118,105 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
 @media (orientation: portrait) and (max-height: 700px) {
   .session-panel:has(#result-field:not([hidden])) .result-stats { margin: 12px 0; }
 }
+
+/* Race HUD: slanted race plates, a rev wedge over the speed, coloured callouts. */
+.race-stats { gap: 0; filter: drop-shadow(0 8px 16px #08101866); }
+.race-stats > div {
+  margin-right: -7px;
+  padding: 6px 20px 8px 15px;
+  border: 0;
+  background: linear-gradient(180deg, #182a3bf2, #0d1621ee);
+  box-shadow: inset 0 1px 0 #f9f4d652;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 11px) 100%, 0 100%);
+}
+.race-stats > div + div { padding-left: 22px; clip-path: polygon(11px 0, 100% 0, calc(100% - 11px) 100%, 0 100%); }
+.race-stats .rank-stat { border-left: 0; background: linear-gradient(180deg, #fdfaa6, var(--lemon) 55%, #e4df5d); color: var(--ink); }
+.race-stats .rank-stat :is(.stat-label, small) { color: #101a25b8; }
+.race-stats #rank { color: var(--ink); }
+#practice-hud, #practice-hud[data-pace] { border-bottom: 0; box-shadow: inset 0 1px 0 #f9f4d652, inset 0 -3px 0 var(--pace, #81a9ac); }
+#practice-hud[data-pace="ahead"] { --pace: var(--cyan); }
+#practice-hud[data-pace="behind"] { --pace: var(--salmon); }
+.map-frame {
+  border: 0;
+  background: linear-gradient(180deg, #182a3be6, #0d1621dc);
+  box-shadow: inset 0 1px 0 #f9f4d652, inset 3px 0 0 var(--cyan);
+  clip-path: polygon(11px 0, 100% 0, 100% 100%, 0 100%, 0 11px);
+}
+.telemetry { padding: 8px 12px 11px; border-bottom: 0; background: linear-gradient(90deg, #101a2500, #101a25c8 36%); }
+.rev-meter {
+  --lit: calc(var(--rev, 0) * 100%);
+  height: 22px;
+  margin-bottom: 5px;
+  background:
+    linear-gradient(90deg, transparent var(--lit), #3a4a58 var(--lit)),
+    linear-gradient(90deg, var(--cyan), var(--lemon) 68%, var(--salmon));
+  clip-path: polygon(0 72%, 100% 0, 100% 100%, 0 100%);
+  -webkit-mask: repeating-linear-gradient(105deg, #000 0 5px, transparent 5px 8px);
+  mask: repeating-linear-gradient(105deg, #000 0 5px, transparent 5px 8px);
+}
+.is-boosting .rev-meter {
+  background:
+    linear-gradient(90deg, transparent var(--lit), #3a4a58 var(--lit)),
+    linear-gradient(90deg, #fff4c4, var(--thrust, #ffcf57));
+}
+.is-boosting .speed-stat strong { text-shadow: 0 0 18px #ffcf5788, 0 1px 8px #101a25; }
+.boost-track {
+  height: 9px;
+  border: 0;
+  background: #0b131cd9;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px);
+  mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px);
+}
+#feedback {
+  --accent: var(--cyan);
+  padding: 7px 26px 8px;
+  border-left: 0;
+  background: linear-gradient(90deg, #101a25f2, #152536ee);
+  box-shadow: inset 0 -3px 0 var(--accent);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+  color: var(--cream);
+  font: 800 clamp(15px, 1.8vw, 20px)/1.25 system-ui, "Malgun Gothic", sans-serif;
+  letter-spacing: -.01em;
+}
+#feedback[data-kind="overtake"] { --accent: var(--lemon); color: var(--lemon); font-size: clamp(19px, 2.5vw, 27px); font-style: italic; }
+#feedback[data-kind="drift"] { --accent: #ffc65b; color: #ffd27a; }
+#feedback[data-kind="boost"] { --accent: var(--cyan); color: var(--cyan); }
+#feedback[data-kind="warn"] { --accent: var(--salmon); color: #ffb39b; }
+#feedback[data-kind="lap"] { --accent: var(--lemon); }
+#feedback[data-kind="air"] { --accent: #a9d2ff; color: #cfe5ff; }
+#official-course { word-break: keep-all; }
+
+@media (any-pointer: coarse), (max-width: 740px) {
+  .touch-pair button {
+    border: 1px solid #f9f4d64f;
+    border-radius: 0;
+    background: linear-gradient(180deg, #1b2d3fec, #0d1621f2);
+    box-shadow: inset 0 1px 0 #f9f4d645;
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  }
+  .touch-pair button span { color: var(--cyan); }
+  .touch-pair button:is(:active, .is-held, [data-held="true"]) span { color: var(--ink); }
+  /* The boost button fills up as the reserve charges. */
+  .touch-pair button[data-control="boost"] {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1px;
+    background: linear-gradient(0deg, var(--lemon) calc(var(--charge, 0) * 100%), #8f8c55 calc(var(--charge, 0) * 100%));
+    border-color: var(--lemon);
+    font-size: 13px;
+  }
+  .touch-pair button[data-control="boost"] svg { width: 22px; height: 22px; }
+}
+@media (max-width: 460px) and (orientation: portrait) {
+  /* Under the map, the speed reads as one instrument stack with it and stays off the car. */
+  .telemetry {
+    top: calc(var(--top) + 126px + 74px);
+    width: 113px;
+    padding: 6px 8px 8px;
+    background: linear-gradient(180deg, #0d1621dc, #101a25cc);
+    box-shadow: inset 3px 0 0 var(--cyan);
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
+  }
+  .rev-meter { height: 14px; margin-bottom: 3px; }
+}

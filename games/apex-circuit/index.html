@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,800;1,900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./style.css?v=39">
-  <script type="module" src="./game.js?v=41"></script>
+  <link rel="stylesheet" href="./style.css?v=40">
+  <script type="module" src="./game.js?v=42"></script>
 </head>
 <body data-state="loading">
   <canvas id="world" tabindex="0" aria-label="레이스 화면. 방향키 또는 A D로 조향, 아래 방향키 또는 S로 드리프트, 스페이스로 부스터"></canvas>
@@ -116,6 +116,7 @@
         <canvas id="minimap" width="176" height="112" aria-label="코스와 차량 위치 지도"></canvas>
       </div>
       <div class="telemetry">
+        <div class="rev-meter" aria-hidden="true"></div>
         <div class="speed-stat"><strong id="speed">0</strong><small>KM/H</small></div>
         <div class="boost-gauge" aria-label="부스터">
           <div class="boost-caption"><span id="boost-label">부스터</span><span><strong id="boost-value">0</strong>%</span></div>
@@ -133,7 +134,7 @@
       </div>
       <div class="touch-pair action-controls">
         <button type="button" data-control="brake" aria-label="길게 누르면 감속, 조향과 함께 누르면 드리프트">감속<small aria-hidden="true">+ 조향 드리프트</small></button>
-        <button type="button" data-control="boost">부스터</button>
+        <button type="button" data-control="boost"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2 5 13.4h5.6L9.4 22 19 9.9h-5.8z"/></svg>부스터</button>
       </div>
     </div>
 

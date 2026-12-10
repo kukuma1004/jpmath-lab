@@ -478,6 +478,8 @@ function setup() {
   let lastHUD = '', lastMapUpdate = -1, lastStateRendered;
   const projected = new T.Vector3();
   const boostLabel = byId('boost-label');
+  const telemetry = document.querySelector('.telemetry');
+  const boostButton = document.querySelector('[data-control="boost"]');
 
   function showroomReflection(enabled) {
     vehicles[0].model.traverse(object => {
@@ -854,32 +856,42 @@ function setup() {
     setText(nodes.countdown, beat);
     audio.signal('ready');
   }
-  function note(message, duration = .94, priority = 0) {
+  // kind colours the callout: overtake, drift, boost, warn, lap or air.
+  function note(message, duration = .94, priority = 0, kind = '') {
     if (feedbackTime > 0 && priority < feedbackPriority) return;
+    const fresh = nodes.feedback.textContent !== message;
     feedbackTime = duration;
     feedbackPriority = priority;
+    nodes.feedback.dataset.kind = kind;
     setText(nodes.feedback, message);
+    if (fresh && !motion.matches) {
+      nodes.feedback.animate([
+        { opacity: 0, scale: '.72' },
+        { opacity: 1, scale: '1.06', offset: .65 },
+        { opacity: 1, scale: '1' },
+      ], { duration: 260, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    }
   }
   function playEvent(event) {
     audio.signal(event);
     effects.event(event, race.cars[0], motion.matches, track);
     switch (event) {
-      case 'shortcut': note(race.cars[0].shortcut?.name || '지름길 진입', 1.2); break;
-      case 'drift': note('드리프트 충전 + 터보!', .9); break;
-      case 'overtake': note('추월!', .65); break;
+      case 'shortcut': note(race.cars[0].shortcut?.name || '지름길 진입', 1.2, 0, 'lap'); break;
+      case 'drift': note('드리프트 충전 + 터보!', .9, 0, 'drift'); break;
+      case 'overtake': note(`추월! ${race.place}위`, .8, 0, 'overtake'); break;
       case 'launch': {
         const marker = (race.cars[0].distance % track.length + track.length) % track.length;
         const gap = track.gaps.find(item => marker >= item.start - .8 && marker <= item.end);
-        note(gap ? `${gap.drop}m 드롭` : '도약!', .94, 1);
+        note(gap ? `${gap.drop}m 드롭` : '도약!', .94, 1, 'air');
         break;
       }
-      case 'land': note('착지!', .58, 1); break;
-      case 'charge': note('부스터 충전'); break;
-      case 'wall': note('가드레일 접촉', .68); break;
-      case 'bump': note('차량 접촉', .64); break;
+      case 'land': note('착지!', .58, 1, 'air'); break;
+      case 'charge': note('부스터 충전', .94, 0, 'boost'); break;
+      case 'wall': note('가드레일 접촉', .68, 0, 'warn'); break;
+      case 'bump': note('차량 접촉', .64, 0, 'warn'); break;
       case 'lap': {
         const nextLap = race.lap === race.laps ? '마지막 바퀴' : `${race.lap}랩 진입`;
-        note(`${nextLap} · 직전 ${formatTime(race.lapTimes.at(-1))}`, 1.5);
+        note(`${nextLap} · 직전 ${formatTime(race.lapTimes.at(-1))}`, 1.5, 0, 'lap');
         break;
       }
       case 'finish': finish(); break;
@@ -908,8 +920,8 @@ function setup() {
       if (practiceRun) {
         const first = practiceRun.splits[0], second = practiceRun.splits[1];
         recordPracticeFrame();
-        if (first === null && practiceRun.splits[0] !== null) note(`1구간 ${formatTime(practiceRun.splits[0])}`, 1.35, 1);
-        if (second === null && practiceRun.splits[1] !== null) note(`2구간 ${formatTime(practiceRun.splits[1])}`, 1.35, 1);
+        if (first === null && practiceRun.splits[0] !== null) note(`1구간 ${formatTime(practiceRun.splits[0])}`, 1.35, 1, 'lap');
+        if (second === null && practiceRun.splits[1] !== null) note(`2구간 ${formatTime(practiceRun.splits[1])}`, 1.35, 1, 'lap');
       }
       for (const event of race.events) playEvent(event);
     }
@@ -940,6 +952,10 @@ function setup() {
       lastHUD = next;
       ['rank', 'lap', 'race-time', 'speed', 'boost-value'].forEach((id, i) => setText(nodes[id], display[i]));
       nodes['boost-fill'].style.setProperty('--charge', percent / 100);
+      boostButton.style.setProperty('--charge', percent / 100);
+      // The rev wedge reads the speed against this car's own top speed.
+      const top = vehicleSpecs.find(spec => spec.id === race.cars[0].vehicleId)?.topSpeed || 56;
+      telemetry.style.setProperty('--rev', Math.min(1, race.cars[0].speed / (top * 1.08)).toFixed(3));
     }
     if (lastMapUpdate < 0 || Math.abs(lastMapUpdate - race.time) >= .032) {
       map(race.cars);
