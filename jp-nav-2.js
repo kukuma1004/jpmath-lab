@@ -56,6 +56,7 @@
           <section class="menu-group" style="--group-index:2">
             <p class="menu-group-label"><span>03</span> 탐구하기</p>
             <div class="menu-group-links">
+              <a href="${siteHref('풀이길잡이/')}"><strong>수학 풀이 지침서</strong><small>대수 · 미적분Ⅰ · 확률과 통계</small></a>
               <a href="${siteHref('수능문제/')}"><strong>수능 문제 탐구</strong><small>기출의 조건을 질문으로 바꾸기</small></a>
               <a href="${siteHref('AI킬러문제/')}"><strong>AI 킬러문제</strong><small>새로 만든 문제. 전환을 찾아야 풀린다</small></a>
               <a href="${siteHref('주제탐구/')}"><strong>주제탐구</strong><small>호기심을 탐구로 연결하기</small></a>

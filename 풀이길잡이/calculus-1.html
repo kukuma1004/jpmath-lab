@@ -1,0 +1,672 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="극한·연속 · 미분 · 적분에서 막혔을 때 바로 써볼 풀이 100개.">
+  <title>미적분Ⅰ 풀이 지침서 · JP Math Lab</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="guide.css?v=1">
+  <script src="../vendor/katex/katex.min.js" defer></script>
+  <script src="guide.js?v=1" defer></script>
+</head>
+<body class="subject-page calculus-1">
+  <header class="masthead">
+    <div class="wrap">
+      <p class="series"><a href="../">제이피매쓰랩</a><span aria-hidden="true">/</span><a href="./">수학 풀이 지침서</a></p>
+      <h1>미적분Ⅰ 풀이 지침서</h1>
+      <p class="intro">극한·연속 · 미분 · 적분 <span aria-hidden="true">·</span> 풀이 100개</p>
+    </div>
+  </header>
+  <div class="tools">
+    <div class="wrap">
+      <nav aria-label="과목 바꾸기"><a href="algebra.html">대수</a><a href="calculus-1.html" aria-current="page">미적분Ⅰ</a><a href="probability.html">확통</a></nav>
+      <a href="#chapter-list" class="chapter-jump">단원</a>
+      <div class="search"><input id="lookup" type="search" aria-label="미적분Ⅰ 풀이 항목 검색" placeholder="조건 검색"></div>
+    </div>
+  </div>
+  <main id="topics" class="wrap">
+    <nav class="chapter-index" id="chapter-list" aria-label="단원 목록">
+      <a href="#all" class="all-link">전체 100개</a>
+      <a href="#chapter-limits">극한의 식 변형</a>
+      <a href="#chapter-continuity">방향과 연속</a>
+      <a href="#chapter-tangent">미분계수와 접선</a>
+      <a href="#chapter-turning">도함수의 부호와 극값</a>
+      <a href="#chapter-degree-chain">이차·삼차·사차의 연결</a>
+      <a href="#chapter-roots">교점·실근·매개변수</a>
+      <a href="#chapter-areas">정적분과 넓이</a>
+      <a href="#chapter-ratios">넓이비·중근·거리</a>
+      <a href="#chapter-accumulation">적분으로 정의된 함수</a>
+      <a href="#chapter-motion">속도·변위와 조건 결합</a>
+    </nav>
+    <p class="search-status" id="search-status" role="status" hidden></p>
+    <section id="chapter-limits" class="subject" aria-labelledby="chapter-limits-title">
+      <h2 id="chapter-limits-title">극한의 식 변형</h2>
+      <div class="cards">
+        <article class="card" id="indeterminate-first">
+          <h3>대입하자마자 <span class="formula">0/0</span>이 나올 때</h3>
+          <p class="lead">숫자 0으로 결론 내리기 전에 분자와 분모가 0이 되는 이유를 찾자. 다항식이면 먼저 공통인수부터 찾는다.</p>
+          <p class="clue">공통인수는 해당 점을 뺀 근방에서 약분하고, 그 뒤 극한을 구한다.</p>
+        </article>
+        <article class="card" id="factor-order">
+          <h3>분모가 제곱으로 0이 될 때</h3>
+          <p class="lead">유한한 극한이라면 분자도 그만큼의 차수로 0이 되어야 한다. 다항식이면 인수의 중복도로 조건을 건다.</p>
+          <p class="clue">분모가 <span class="formula">(x-a)^2</span>이면 분자의 값과 첫 미분계수가 모두 0이다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">\lim_{x\to2}\frac{x^2+ax+b}{(x-2)^2}=1</span>일 때 <span class="formula">a,b</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer">분자는 <span class="formula">(x-2)^2</span>여야 하므로 <span class="formula">a=-4,b=4</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="rationalize">
+          <h3>두 근호를 빼니 극한이 <span class="formula">0/0</span>일 때</h3>
+          <p class="lead">켤레를 곱해 근호의 차를 제곱의 차로 바꾸자. <span class="formula">\sqrt u-\sqrt v=(u-v)/(\sqrt u+\sqrt v)</span>다.</p>
+          <p class="clue">켤레의 합이 0으로 가는 경우에는 한 번 더 얼마나 빠르게 0이 되는지 본다.</p>
+        </article>
+        <article class="card" id="highest-power">
+          <h3>무한대에서 다항식 비를 볼 때</h3>
+          <p class="lead">분자·분모를 분모의 최고차 거듭제곱으로 나누자. 차수가 같으면 최고차항 계수의 비가 남는다.</p>
+          <p class="clue">차수가 다를 때는 남은 거듭제곱과 <span class="formula">x</span>가 향하는 방향에서 부호를 읽는다.</p>
+        </article>
+        <article class="card" id="infinity-root">
+          <h3>무한대에서 근호 밖으로 <span class="formula">x</span>를 꺼낼 때</h3>
+          <p class="lead"><span class="formula">\sqrt{x^2}=|x|</span>부터 쓰자. <span class="formula">x\to-\infty</span>라면 <span class="formula">|x|=-x</span>다.</p>
+          <p class="clue">이 부호가 달라지면 근호끼리 뺀 항의 상쇄 여부도 바뀐다.</p>
+        </article>
+        <article class="card" id="squeeze">
+          <h3>작아지는 항에 흔들리는 식이 곱해질 때</h3>
+          <p class="lead">흔들리는 항의 절댓값에 상한을 잡자. 전체 절댓값이 0으로 가는 식보다 작으면 극한은 0이다.</p>
+          <p class="clue">두 항이 모두 수렴하는지와 상관없이, 상한을 실제로 잡을 수 있는지 확인한다.</p>
+        </article>
+        <article class="card" id="reciprocal-divergence">
+          <h3>분모만 0으로 갈 때</h3>
+          <p class="lead">분자가 0이 아니면 분모가 어느 부호에서 0으로 다가오는지 먼저 보자. 그 부호가 발산 방향을 정한다.</p>
+          <p class="clue">좌우의 발산 방향이 같을 필요는 없다.</p>
+        </article>
+        <article class="card" id="limit-subtract-constant">
+          <h3>극한값이 <span class="formula">L</span>이라고 주어질 때</h3>
+          <p class="lead">식에서 <span class="formula">L</span>을 빼서 0으로 가는 새 식을 만들자. 분수라면 분자를 하나로 묶어 조건이 보인다.</p>
+          <p class="clue">분모도 0으로 가면 새 분자의 0이 되는 차수까지 확인한다.</p>
+        </article>
+        <article class="card" id="difference-quotient-limit">
+          <h3>두 함수값의 차를 <span class="formula">x-a</span>로 나눌 때</h3>
+          <p class="lead"><span class="formula">[f(x)-f(a)]/(x-a)</span> 모양을 만들면 극한이 <span class="formula">f'(a)</span>다.</p>
+          <p class="clue">분자에 같은 점의 함수값이 들어가는지 먼저 확인한다.</p>
+        </article>
+        <article class="card" id="common-denominator">
+          <h3>두 분수가 각각 커지지만 차는 작아 보일 때</h3>
+          <p class="lead">두 극한을 따로 빼기 전에 통분하자. 공통으로 커지는 부분이 한 분자에서 지워질 수 있다.</p>
+          <p class="clue"><span class="formula">\infty-\infty</span>는 부호만 보고 값을 정할 수 없다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-continuity" class="subject" aria-labelledby="chapter-continuity-title">
+      <h2 id="chapter-continuity-title">방향과 연속</h2>
+      <div class="cards">
+        <article class="card" id="one-sided-composition">
+          <h3>합성함수에서 왼쪽·오른쪽이 헷갈릴 때</h3>
+          <p class="lead">안쪽 식이 기준값에 어느 쪽에서 접근하는지를 먼저 보자. 바깥 함수는 그 방향의 극한을 쓴다.</p>
+          <p class="clue"><span class="formula">x\to0</span>의 양쪽에서 <span class="formula">1-x^2</span>는 모두 1의 왼쪽으로 간다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">f(t)=1</span> (<span class="formula">t&lt;1</span>), <span class="formula">f(t)=3</span> (<span class="formula">t\ge1</span>)이면 <span class="formula">\lim_{x\to0}f(1-x^2)</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">1</span>. 안쪽 값은 <span class="formula">x\ne0</span>에서 1보다 작다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="limit-vs-value">
+          <h3>그래프에 빈 점과 꽉 찬 점이 둘 다 있을 때</h3>
+          <p class="lead">빈 점이 말하는 접근값과 꽉 찬 점이 말하는 함수값을 따로 읽자.</p>
+          <p class="clue">점에서 연속이려면 좌극한, 우극한, 함수값이 같아야 한다.</p>
+        </article>
+        <article class="card" id="piecewise-boundary">
+          <h3>구간마다 식이 달라지는 함수의 연속 조건</h3>
+          <p class="lead">경계 왼쪽 식과 오른쪽 식에서 각각 극한을 계산한 뒤 함수값에 맞춘다.</p>
+          <p class="clue">어느 식에 등호가 붙어 있는지가 함수값을 정한다.</p>
+        </article>
+        <article class="card" id="one-sided-sign">
+          <h3>절댓값 때문에 접근 방향마다 식이 달라질 때</h3>
+          <p class="lead">절댓값 안의 영점을 경계로 부호표를 만들자. 열린 구간 각각에서 절댓값을 풀고 극한을 재본다.</p>
+          <p class="clue">식이 바뀌는 후보점과 실제 부호가 바뀌는 점을 구별한다.</p>
+        </article>
+        <article class="card" id="continuity-product">
+          <h3>불연속 함수에 다른 식을 곱하면 이어질 때</h3>
+          <p class="lead">곱하는 식이 그 점에서 0으로 가는지 보자. 나머지 인수가 근방에서 유계면 곱은 0으로 간다.</p>
+          <p class="clue">곱의 함수값도 0이어야 이어진다. 인수가 무한대로 커지면 접근 속도도 비교한다.</p>
+        </article>
+        <article class="card" id="intermediate-value">
+          <h3>해가 적어도 하나 있는지부터 보일 때</h3>
+          <p class="lead">연속구간에서 양끝의 함수값으로 목표 높이를 끼우자. 그 사이 높이는 어딘가에서 지난다.</p>
+          <p class="clue">해가 하나뿐이라는 결론에는 단조성 같은 추가 단서가 필요하다.</p>
+        </article>
+        <article class="card" id="one-sided-denominator">
+          <h3>좌우 극한이 달라지는 위치를 빨리 찾을 때</h3>
+          <p class="lead">부호를 바꾸는 인수부터 표시하자. <span class="formula">(x-a)</span>의 홀수 거듭제곱은 부호가 바뀌고 짝수 거듭제곱은 유지된다.</p>
+          <p class="clue">약분하고 남은 인수의 차수로 판단한다.</p>
+        </article>
+        <article class="card" id="continuous-abs">
+          <h3>절댓값을 씌우자 불연속이 사라질 때</h3>
+          <p class="lead">좌우 극한은 반대 부호라도 크기가 같을 수 있다. 절댓값을 취한 좌극한·우극한·함수값을 각각 비교한다.</p>
+          <p class="clue">원래 함수가 연속이라고 거꾸로 결론 내릴 수는 없다.</p>
+        </article>
+        <article class="card" id="ivt-open-end">
+          <h3>해 존재를 볼 때 구간이 열려 있을 때</h3>
+          <p class="lead">함수값을 실제로 가지는 두 내부 점에서 목표 높이를 끼울 수 있는지 확인하자.</p>
+          <p class="clue">열린 끝점의 극한값과 같은 높이는 구간 안에 없을 수도 있다.</p>
+        </article>
+        <article class="card" id="missing-point">
+          <h3>구멍 하나를 채워 연속으로 만들 때</h3>
+          <p class="lead">먼저 양쪽에서 같은 유한한 값으로 가는지 본다. 같다면 그 극한을 새 함수값으로 채운다.</p>
+          <p class="clue">좌우 극한이 다르거나 발산하면 함수값 하나만 바꿔서는 이어지지 않는다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-tangent" class="subject" aria-labelledby="chapter-tangent-title">
+      <h2 id="chapter-tangent-title">미분계수와 접선</h2>
+      <div class="cards">
+        <article class="card" id="absolute-slope">
+          <h3>절댓값 때문에 좌우 미분계수가 다를 때</h3>
+          <p class="lead"><strong>절댓값 안의 단순근을 찾자.</strong> <span class="formula">u(a)=0</span>, <span class="formula">u'(a)\ne0</span>이면 <span class="formula">|u|</span>는 왼쪽에서 기울기 <span class="formula">-|u'(a)|</span>, 오른쪽에서 <span class="formula">|u'(a)|</span>다.</p>
+          <p class="clue">매끄러운 항을 더해도 기울기 차는 같다. 어느 쪽에서 어느 쪽을 빼는지 확인한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">g(x)=|(x-2)(x+3)|+3x</span>에서 <span class="formula">x=2</span>의 왼쪽 기울기에서 오른쪽 기울기를 빼면?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">-10</span>. <span class="formula">u'(2)=5</span>이므로 두 기울기는 <span class="formula">-5+3</span>과 <span class="formula">5+3</span>이다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="secant-to-tangent">
+          <h3>두 점의 간격이 0으로 줄어들 때</h3>
+          <p class="lead">할선의 기울기를 먼저 쓰자. <span class="formula">[f(a+h)-f(a)]/h</span>의 극한이 접선의 기울기다.</p>
+          <p class="clue">두 점이 모두 움직인다면 어느 점을 기준으로 잡았는지 확인한다.</p>
+        </article>
+        <article class="card" id="tangent-remainder">
+          <h3>접선의 식이 복잡해 보일 때</h3>
+          <p class="lead">접선 <span class="formula">L(x)=f(a)+f'(a)(x-a)</span>를 빼자. 다항식 <span class="formula">f-L</span>은 <span class="formula">a</span>에서 값과 기울기가 모두 0이어서 <span class="formula">(x-a)^2</span>를 인수로 가진다.</p>
+          <p class="clue">접점 외의 교점은 차함수의 다른 근이다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">f(x)=x^3</span>의 <span class="formula">x=1</span> 접선은 곡선과 다른 어디에서 만날까?</p>
+            <details><summary>답과 이유</summary><p class="answer">차함수는 <span class="formula">x^3-3x+2=(x-1)^2(x+2)</span>이므로 <span class="formula">x=-2</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="external-tangent">
+          <h3>곡선 밖의 점에서 그은 접선을 찾을 때</h3>
+          <p class="lead">바깥 점의 <span class="formula">x</span>좌표를 접점으로 놓지 말고 접점 <span class="formula">t</span>를 새로 잡자. <span class="formula">y_0=f(t)+f'(t)(x_0-t)</span>를 풀면 된다.</p>
+          <p class="clue">서로 다른 접점이 같은 직선을 주는 경우 직선의 개수는 따로 센다.</p>
+        </article>
+        <article class="card" id="equal-slopes">
+          <h3>두 점의 접선이 평행하다고 할 때</h3>
+          <p class="lead">같은 높이 조건을 <span class="formula">f'(p)=f'(q)</span>로 옮기자. 원래 그래프에서 보이지 않는 관계가 도함수 그래프에서 보인다.</p>
+          <p class="clue">두 접선이 같은 직선인지까지 알려면 절편도 비교한다.</p>
+        </article>
+        <article class="card" id="normal-line">
+          <h3>접선에 수직인 직선의 기울기</h3>
+          <p class="lead">접선의 기울기가 <span class="formula">m\ne0</span>이면 수직선의 기울기는 <span class="formula">-1/m</span>이다.</p>
+          <p class="clue">접선이 수평이면 수직인 직선은 <span class="formula">x=a</span>로 쓰며 기울기식은 쓰지 않는다.</p>
+        </article>
+        <article class="card" id="symmetric-difference">
+          <h3>양쪽의 함수값을 한꺼번에 뺄 때</h3>
+          <p class="lead"><span class="formula">f(a+h)-f(a-h)</span>를 <span class="formula">f(a)</span> 기준의 두 차로 나누자. 미분 가능하면 <span class="formula">2h</span>로 나눈 극한은 <span class="formula">f'(a)</span>다.</p>
+          <p class="clue">대칭으로 얻은 극한이 존재한다는 사실만으로 미분 가능하다고 결론 내리진 않는다.</p>
+        </article>
+        <article class="card" id="derivative-glue">
+          <h3>구간별 함수가 경계에서 미분 가능해야 할 때</h3>
+          <p class="lead">먼저 함수값이 이어지는지 확인한 뒤 좌우 미분계수를 비교하자.</p>
+          <p class="clue">식의 도함수 값만 우연히 같아도 원래 함수값이 끊기면 미분 가능하지 않다.</p>
+        </article>
+        <article class="card" id="average-slope">
+          <h3>할선과 평행한 접점을 찾아야 할 때</h3>
+          <p class="lead">할선 기울기 <span class="formula">m</span>부터 구한 뒤 구간 안에서 <span class="formula">f'(x)=m</span>을 푼다.</p>
+          <p class="clue">평균값정리를 쓰려면 닫힌구간에서 연속, 열린구간에서 미분 가능이 필요하다.</p>
+        </article>
+        <article class="card" id="line-offset-slope">
+          <h3>상수항이 평균변화율에 영향을 주는지 볼 때</h3>
+          <p class="lead">함수값 두 개를 빼자. 같은 상수항은 소거되므로 그래프를 위아래로 옮겨도 기울기는 같다.</p>
+          <p class="clue">직선항을 빼면 기울기에서 직선의 기울기만큼 함께 뺀다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-turning" class="subject" aria-labelledby="chapter-turning-title">
+      <h2 id="chapter-turning-title">도함수의 부호와 극값</h2>
+      <div class="cards">
+        <article class="card" id="derivative-critical">
+          <h3><span class="formula">f'(a)=0</span>인 점이 모두 극점인지 볼 때</h3>
+          <p class="lead">도함수의 근 양쪽 부호를 확인하자. <span class="formula">+\to-</span>이면 극대, <span class="formula">-\to+</span>이면 극소다.</p>
+          <p class="clue">양옆 부호가 같으면 접선은 수평이어도 극값은 생기지 않는다.</p>
+        </article>
+        <article class="card" id="derivative-multiplicity">
+          <h3>도함수의 부호표를 빨리 그릴 때</h3>
+          <p class="lead">인수분해한 도함수에서 근의 중복도를 보자. 홀수 중복도면 부호가 바뀌고 짝수면 유지된다.</p>
+          <p class="clue">한 구간의 부호만 잡으면 그다음은 근을 건너며 추적할 수 있다.</p>
+        </article>
+        <article class="card" id="endpoint-extrema">
+          <h3>닫힌구간에서 최댓값·최솟값을 구할 때</h3>
+          <p class="lead">양끝과 열린구간의 극값 후보를 같은 표에 놓고 함수값을 비교한다.</p>
+          <p class="clue">극점만 봐서는 끝점에서 가장 크거나 작은 경우를 놓친다.</p>
+        </article>
+        <article class="card" id="strict-increase">
+          <h3>도함수가 중간에 0인데 증가하는지 볼 때</h3>
+          <p class="lead">영점 때문에 흐름이 바뀌는지 확인하자. 도함수가 두 쪽에서 양수이고 영점만 고립되어 있으면 증가가 이어진다.</p>
+          <p class="clue">유한한 구간에서 도함수가 계속 0이면 그 구간은 상수로 남는다.</p>
+        </article>
+        <article class="card" id="second-derivative-shape">
+          <h3>도함수 그래프에서 원함수의 모양을 읽을 때</h3>
+          <p class="lead">도함수의 값은 원함수의 기울기, 도함수 그래프의 기울기는 원함수의 기울기 변화다.</p>
+          <p class="clue">도함수의 봉우리와 골짜기를 원함수의 극값과 구별한다.</p>
+        </article>
+        <article class="card" id="inflection-check">
+          <h3><span class="formula">f''(a)=0</span>만으로 변곡점을 정할 때</h3>
+          <p class="lead">그 점 양쪽에서 <span class="formula">f''</span>의 부호가 실제로 바뀌는지 보자.</p>
+          <p class="clue"><span class="formula">x^4</span>의 원점처럼 0이 되어도 양쪽 부호가 같으면 오목·볼록이 바뀌지 않는다.</p>
+        </article>
+        <article class="card" id="stationary-vs-endpoint">
+          <h3>구간 끝이 미분 불가능해 보일 때</h3>
+          <p class="lead">최대·최소 후보에 끝점은 그대로 남겨 두자. 내부에서 미분계수가 0이라는 조건은 끝점에 적용하지 않는다.</p>
+          <p class="clue">끝점이 포함되는지 괄호부터 확인한다.</p>
+        </article>
+        <article class="card" id="max-min-gap">
+          <h3>극댓값과 극솟값의 차를 직접 대입하기 힘들 때</h3>
+          <p class="lead">두 극점 사이의 도함수 정적분으로 높이 차를 읽자. 해당 구간에서 도함수의 부호가 일정하면 넓이 크기도 바로 보인다.</p>
+          <p class="clue">극댓값과 극솟값의 순서가 아니라 적분 구간의 방향이 부호를 정한다.</p>
+        </article>
+        <article class="card" id="derivative-parameter">
+          <h3>모든 <span class="formula">x</span>에서 증가한다는 조건이 붙을 때</h3>
+          <p class="lead">다항함수면 <span class="formula">f'(x)\ge0</span>으로 옮기고 도함수의 최솟값을 보자.</p>
+          <p class="clue">도함수가 한두 점에서 0이어도 증가할 수 있으므로 등호를 따로 확인한다.</p>
+        </article>
+        <article class="card" id="two-extrema">
+          <h3>삼차함수가 극대와 극소를 모두 가진다고 할 때</h3>
+          <p class="lead">이차 도함수가 서로 다른 두 실근을 가져야 한다. 판별식이 양수인 조건으로 바꾸자.</p>
+          <p class="clue">판별식 0에서는 접선이 수평인 점만 생기고 극값은 생기지 않는다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-degree-chain" class="subject" aria-labelledby="chapter-degree-chain-title">
+      <h2 id="chapter-degree-chain-title">이차·삼차·사차의 연결</h2>
+      <div class="cards">
+        <article class="card wide" id="quartic-chain">
+          <h3>사차함수의 두 변곡점에서 접선 기울기를 비교할 때</h3>
+          <p class="lead"><strong>이차함수까지 내려가자.</strong> <span class="formula">f''</span>의 두 근에서 사차함수의 변곡점을 찾고, 그 사이의 부호 있는 넓이를 삼차함수 <span class="formula">f'</span>의 값 차이로 읽는다.</p>
+          <figure class="graph">
+            <div class="panes">
+              <div class="pane"><b>사차 <span class="formula">f</span></b><canvas id="graph-f" role="img" aria-label="사차함수의 변곡점 a와 b 및 각 점의 접선"></canvas></div>
+              <div class="pane"><b>삼차 <span class="formula">f'</span></b><canvas id="graph-first" role="img" aria-label="같은 x좌표 a와 b에서 삼차 도함수의 높이 차"></canvas></div>
+              <div class="pane"><b>이차 <span class="formula">f''</span></b><canvas id="graph-second" role="img" aria-label="이차함수의 근 a와 b 사이에서 x축 아래의 넓이"></canvas></div>
+            </div>
+            <figcaption>세 그림의 점선은 같은 두 <span class="formula">x</span>좌표다. 오른쪽의 정적분이 가운데의 높이 차, 곧 왼쪽의 접선 기울기 차다.</figcaption>
+          </figure>
+          <p class="clue">기울기의 차 <span class="formula">f'(b)-f'(a)</span>는 음수일 수도 있다. 차의 크기를 묻는다면 절댓값을 취한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">f''(x)=6(x-1)(x-3)</span>이면 <span class="formula">f'(3)-f'(1)</span>은?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">-8</span>. 근 사이 넓이는 <span class="formula">6\cdot2^3/6=8</span>이고 그래프가 <span class="formula">x</span>축 아래에 있다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="parallel-tangents">
+          <h3>삼차함수에 평행한 접선 두 개가 나올 때</h3>
+          <p class="lead"><strong>공통 기울기 <span class="formula">m</span>을 빼자.</strong> <span class="formula">g(x)=f(x)-mx</span>에서 두 접점은 극점이 된다. 두 수평 접선의 나머지 교점까지 찍으면 가로 간격이 <span class="formula">1:2:1</span>이다.</p>
+          <p class="clue">원래 함수의 높이 차가 필요하면 <span class="formula">m\Delta x</span>를 더해 복원한다.</p>
+          <details><summary>왜 1:2:1일까?</summary>
+            <p>두 극점의 중점을 원점으로 옮기면 극점은 <span class="formula">-h, h</span>이고 삼차식은 <span class="formula">c(t^3-3h^2t)+C</span> 꼴이다. <span class="formula">h</span>에서 그은 수평선과의 차는 <span class="formula">c(t-h)^2(t+2h)</span>라서 다른 교점은 <span class="formula">-2h</span>다. 대칭인 쪽의 다른 교점은 <span class="formula">2h</span>다.</p>
+          </details>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">m=2</span>, <span class="formula">q-p=3</span>, <span class="formula">g(q)-g(p)=-4</span>일 때 <span class="formula">f(q)-f(p)</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">2</span>. <span class="formula">-4+2\cdot3</span>으로 복원한다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="cubic-center">
+          <h3>삼차함수 그래프에서 대칭점을 못 찾을 때</h3>
+          <p class="lead">이차항을 없애는 방향으로 평행이동하자. 변곡점이 원점이 되면 상수항을 뺀 식이 홀함수 꼴로 남는다.</p>
+          <p class="clue">두 극점을 가지면 두 극점의 중점이 변곡점이다.</p>
+        </article>
+        <article class="card" id="cubic-tangent-inflection">
+          <h3>삼차함수의 변곡점 접선이 특별한 이유</h3>
+          <p class="lead">변곡점에서 접선을 빼면 차함수의 값, 1차, 2차 항이 모두 사라진다. 삼차항만 남아 접점은 삼중근이다.</p>
+          <p class="clue">접선에 닿으면서 통과하는 모양이 가능하다.</p>
+        </article>
+        <article class="card" id="quartic-triple">
+          <h3>사차함수의 세 극점 사이 관계가 복잡할 때</h3>
+          <p class="lead">삼차 도함수를 <span class="formula">k(x-p)(x-q)(x-r)</span>로 잡자. 극점의 위치가 도함수의 세 단순근이다.</p>
+          <p class="clue">원래 함수의 높이는 도함수를 적분하고 기준 함숫값을 넣어 복원한다.</p>
+        </article>
+        <article class="card" id="quartic-symmetry">
+          <h3>사차함수가 한 직선에 대해 좌우 대칭일 때</h3>
+          <p class="lead">대칭축을 원점으로 옮기면 홀수차 항이 사라진다. <span class="formula">at^4+bt^2+c</span>에서 <span class="formula">u=t^2\ge0</span>로 이차식처럼 본다.</p>
+          <p class="clue"><span class="formula">u&gt;0</span>인 해 하나는 원래 변수에서 대칭인 두 점이다.</p>
+        </article>
+        <article class="card" id="quartic-asymmetric-ratio">
+          <h3><span class="formula">ax^4+bx^3+c</span>에서 정지점 사이의 간격을 볼 때</h3>
+          <p class="lead">도함수는 <span class="formula">x^2(4ax+3b)</span>다. 0의 중근과 <span class="formula">-3b/(4a)</span>의 단순근을 나눠 본다.</p>
+          <p class="clue"><span class="formula">a,b\ne0</span>이면 <span class="formula">f''</span>의 다른 근은 <span class="formula">-b/(2a)</span>라서 0에서 단순근까지 거리의 <span class="formula">2/3</span> 지점이다.</p>
+        </article>
+        <article class="card" id="cubic-roots-average">
+          <h3>삼차함수의 세 교점 가운데 변곡점 좌표</h3>
+          <p class="lead">수평선을 뺀 삼차식의 세 근 합은 이차항과 최고차항으로 정해진다. 그 평균이 변곡점의 <span class="formula">x</span>좌표다.</p>
+          <p class="clue">수평선을 올려도 이차항 계수는 그대로다.</p>
+        </article>
+        <article class="card" id="quadratic-secants">
+          <h3>이차함수에서 두 점을 잇는 기울기</h3>
+          <p class="lead"><span class="formula">ax^2+bx+c</span>의 평균변화율은 <span class="formula">a(p+q)+b</span>다. 중점 <span class="formula">(p+q)/2</span>에서의 접선 기울기와 같다.</p>
+          <p class="clue">양 끝점이 다른 경우에 할선 기울기로 쓸 수 있다.</p>
+        </article>
+        <article class="card" id="integrate-degree">
+          <h3>도함수의 그래프로 원함수를 복원할 때</h3>
+          <p class="lead">도함수를 한 번 적분하면 세로 이동 상수 하나가 남는다. 주어진 함숫값에 맞춰 그 상수를 정하자.</p>
+          <p class="clue"><span class="formula">f''</span>에서 시작하면 기울기 기준과 높이 기준이 각각 하나씩 필요하다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-roots" class="subject" aria-labelledby="chapter-roots-title">
+      <h2 id="chapter-roots-title">교점·실근·매개변수</h2>
+      <div class="cards">
+        <article class="card" id="difference-roots">
+          <h3>두 함수의 교점부터 그리기 어려울 때</h3>
+          <p class="lead">두 함수를 따로 그리기보다 차함수의 영점을 찾자. 차함수가 양수인 구간에서 첫 함수가 더 높다.</p>
+          <p class="clue">두 식을 뺀 순서가 넓이 적분의 부호를 정한다.</p>
+        </article>
+        <article class="card" id="horizontal-root-count">
+          <h3>실근 개수가 매개변수에 따라 달라질 때</h3>
+          <p class="lead"><span class="formula">f(x)=k</span>를 움직이는 수평선으로 보자. 극값에서 교점이 합쳐지거나 갈라진다.</p>
+          <p class="clue">열린구간·닫힌구간 조건이 있으면 끝점의 높이도 경계 후보다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">x^3-3x=k</span>의 서로 다른 실근이 정확히 두 개인 <span class="formula">k</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer">극댓값 2, 극솟값 <span class="formula">-2</span>에 맞을 때다. <span class="formula">k=-2,2</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="parameter-as-slope">
+          <h3><span class="formula">f(x)=mx+b</span>에서 기울기만 바뀔 때</h3>
+          <p class="lead"><span class="formula">x\ne0</span>에서 <span class="formula">m=(f(x)-b)/x</span>로 바꾸자. <span class="formula">m</span>을 수평선 높이로 바꾸면 후보를 세기 쉽다.</p>
+          <p class="clue">나누기 전에 <span class="formula">x=0</span>이 모든 <span class="formula">m</span>의 공통 해인지 점검한다.</p>
+        </article>
+        <article class="card" id="parameter-tangency">
+          <h3>매개변수 경계에서 두 교점이 붙을 때</h3>
+          <p class="lead">차함수 <span class="formula">H</span>에 <span class="formula">H(t)=H'(t)=0</span>을 동시에 걸자. 같은 점에서 높이와 기울기가 맞는다.</p>
+          <p class="clue">끝점에서 교점이 드나드는 경우는 미분계수 조건과 별도로 찾는다.</p>
+        </article>
+        <article class="card" id="cross-or-touch">
+          <h3>근에서 그래프가 통과하는지 되돌아가는지</h3>
+          <p class="lead">차함수의 인수 <span class="formula">(x-a)^m</span>의 홀짝을 보자. 홀수면 부호가 바뀌고 짝수면 유지된다.</p>
+          <p class="clue">세 번 겹치는 근도 한 교점으로 세며 접선과 통과가 함께 가능하다.</p>
+        </article>
+        <article class="card" id="root-count-on-range">
+          <h3>정해진 구간에서만 교점을 셀 때</h3>
+          <p class="lead">도함수 부호가 바뀌는 지점마다 구간을 나눈 뒤 각 조각의 실제 높이 범위를 표시한다.</p>
+          <p class="clue">나눈 구간의 경계에서 교점이 겹치면 한 번만 센다.</p>
+        </article>
+        <article class="card" id="absolute-root-levels">
+          <h3><span class="formula">|f(x)|=k</span>의 실근을 셀 때</h3>
+          <p class="lead"><span class="formula">k&gt;0</span>에서는 높이 <span class="formula">k</span>와 <span class="formula">-k</span>의 교점을 각각 세자.</p>
+          <p class="clue"><span class="formula">k=0</span>에서는 같은 수평선이므로 한 번만 센다. <span class="formula">k&lt;0</span>의 해는 없다.</p>
+        </article>
+        <article class="card" id="factor-shared-root">
+          <h3>여러 다항식이 같은 근을 갖는다고 할 때</h3>
+          <p class="lead">공통근에서 두 식이 모두 0임을 이용해 차나 조합을 만들자. 최고차항부터 소거하면 낮은 차수의 조건이 남는다.</p>
+          <p class="clue">낮은 차수 식의 해는 원래 두 식에 모두 대입한다.</p>
+        </article>
+        <article class="card" id="root-between-extrema">
+          <h3>삼차함수의 서로 다른 실근 세 개를 판단할 때</h3>
+          <p class="lead">극대와 극소가 있으면 두 극값 사이에 <span class="formula">y=0</span>이 엄격하게 놓이는지 보자.</p>
+          <p class="clue">한 극값이 0이면 중근이 생겨 서로 다른 실근은 보통 두 개다.</p>
+        </article>
+        <article class="card" id="constant-line-case">
+          <h3>접선 또는 교점의 해가 무한히 많아 보일 때</h3>
+          <p class="lead">차함수의 모든 계수가 0인지 확인하자. 항등식이면 주어진 구간 전체가 해다.</p>
+          <p class="clue">인수 하나가 사라지는 경우와 다항식 전체가 0이 되는 경우를 구별한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-areas" class="subject" aria-labelledby="chapter-areas-title">
+      <h2 id="chapter-areas-title">정적분과 넓이</h2>
+      <div class="cards">
+        <article class="card" id="signed-area">
+          <h3>넓이와 정적분 값이 뒤섞일 때</h3>
+          <p class="lead"><span class="formula">x</span>축 위는 양수, 아래는 음수로 더한 것이 정적분이다. 실제 넓이는 부호를 모두 양수로 바꿔 더한다.</p>
+          <p class="clue">적분 안의 절댓값은 영점에서 나눠 처리한다.</p>
+        </article>
+        <article class="card" id="relative-area">
+          <h3>두 그래프 사이의 넓이를 구할 때</h3>
+          <p class="lead">교점부터 잡고 각 구간에서 위 함수에서 아래 함수를 뺀다.</p>
+          <p class="clue">위아래가 교점마다 실제로 뒤집히는지 차함수의 부호를 확인한다.</p>
+        </article>
+        <article class="card" id="odd-area">
+          <h3>대칭 구간 적분이 복잡해 보일 때</h3>
+          <p class="lead">중심을 원점으로 옮기자. 홀함수 부분은 양쪽에서 상쇄되고 짝함수 부분은 한쪽의 두 배다.</p>
+          <p class="clue">함수에 상수가 섞이면 그 상수는 홀함수 부분에 포함되지 않는다.</p>
+        </article>
+        <article class="card" id="integral-reflection">
+          <h3>대칭인 두 함수의 적분을 같이 볼 때</h3>
+          <p class="lead"><span class="formula">f(a+t)</span>와 <span class="formula">f(a-t)</span>의 합을 보자. 합이 상수면 대칭구간 적분은 한쪽 길이 곱하기 그 상수다.</p>
+          <p class="clue">대칭 중심이 <span class="formula">0</span>인지 <span class="formula">a</span>인지 반드시 확인한다.</p>
+        </article>
+        <article class="card" id="shift-area">
+          <h3>그래프를 위로 옮겼을 때 적분 변화</h3>
+          <p class="lead">높이를 모두 <span class="formula">c</span>만큼 올리면 정적분은 <span class="formula">c(b-a)</span>만큼 늘어난다.</p>
+          <p class="clue">정적분에서의 변화이며 실제 넓이는 새 영점 위치에 따라 달라질 수 있다.</p>
+        </article>
+        <article class="card" id="polynomial-average">
+          <h3>정적분을 평균 높이로 바꿔 읽을 때</h3>
+          <p class="lead">정적분을 구간 길이 <span class="formula">b-a</span>와 평균 높이의 곱으로 생각하자.</p>
+          <p class="clue">부호 있는 평균이므로 그래프가 축 아래에 있으면 음수가 될 수 있다.</p>
+        </article>
+        <article class="card" id="integral-split">
+          <h3>겹친 구간의 적분이 여러 개 주어질 때</h3>
+          <p class="lead">겹치는 부분부터 색으로 표시하자. <span class="formula">\int_a^c f=\int_a^b f+\int_b^c f</span>를 써서 원하는 조각을 남긴다.</p>
+          <p class="clue">상한과 하한을 바꾸면 정적분의 부호가 바뀐다.</p>
+        </article>
+        <article class="card" id="area-unknown-bound">
+          <h3>넓이 조건에서 적분 끝점을 거꾸로 찾을 때</h3>
+          <p class="lead">한쪽 끝을 움직이는 누적함수를 만들자. 누적함수가 단조인 구간에서 주어진 높이와 만나는 점을 찾는다.</p>
+          <p class="clue">피적분함수에 부호 변화가 있으면 후보가 여러 개일 수 있다.</p>
+        </article>
+        <article class="card" id="abs-outside-vs-inside">
+          <h3>절댓값을 적분 안과 밖 중 어디에 둘 때</h3>
+          <p class="lead"><span class="formula">|\int_a^b f|</span>는 상쇄하고 남은 크기, <span class="formula">\int_a^b|f|</span>는 상쇄 없이 더한 넓이다.</p>
+          <p class="clue">함수가 구간 내에서 같은 부호를 가지면 둘이 같다.</p>
+        </article>
+        <article class="card" id="area-compare-estimate">
+          <h3>넓이 계산 전에 값의 범위를 예상할 때</h3>
+          <p class="lead"><span class="formula">m\le f(x)\le M</span>이면 정적분은 <span class="formula">m(b-a)</span>와 <span class="formula">M(b-a)</span> 사이다. 직사각형 두 개로 끼워 보자.</p>
+          <p class="clue">두 함수 차의 넓이를 비교할 때는 차함수의 상·하한을 잡는다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-ratios" class="subject" aria-labelledby="chapter-ratios-title">
+      <h2 id="chapter-ratios-title">넓이비·중근·거리</h2>
+      <div class="cards">
+        <article class="card" id="area-multiplicity">
+          <h3>두 그래프가 만나거나 접할 때</h3>
+          <p class="lead"><strong>두 식을 빼고 인수를 세자.</strong> 차함수가 <span class="formula">k(x-a)^m(x-b)^n</span>이면 두 교점의 가로 간격 <span class="formula">d</span>로 넓이를 구한다.</p>
+          <div class="ratios" aria-label="두 인수의 중복도별 넓이"><span>한 번씩 <span class="formula">\frac{|k|d^3}{6}</span></span><span>한 번·두 번 <span class="formula">\frac{|k|d^4}{12}</span></span><span>두 번씩 <span class="formula">\frac{|k|d^5}{30}</span></span></div>
+          <p class="clue">접점은 적어도 중근이다. 차함수의 차수나 인수분해로 정확한 중복도를 확인한다.</p>
+          <details><summary>왜 거리가 거듭제곱이 될까?</summary>
+            <p>가로폭이 <span class="formula">d</span>배가 되면 두 거리 인수의 곱에 <span class="formula">d^{m+n}</span>이 붙고, 폭에서 <span class="formula">d</span>가 한 번 더 곱해진다. 한 번·두 번 만나는 경우 폭 1에서 <span class="formula">\int_0^1 t(1-t)^2\,dt=1/12</span>다.</p>
+          </details>
+          <details><summary>한 번 풀어보기</summary>
+            <p>차함수가 <span class="formula">3(x-1)(x-3)^2</span>일 때 두 교점 사이 넓이는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">4</span>. 근의 중복도는 1과 2이고 <span class="formula">d=2</span>이므로 <span class="formula">3\cdot2^4/12</span>다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="five-one-five">
+          <h3>이차식에 같은 폭 세 구간이 나올 때</h3>
+          <p class="lead"><strong>내부 경계가 두 근인지 확인하자.</strong> 맞으면 세 조각의 넓이비는 <span class="formula">5:1:5</span>다.</p>
+          <p class="clue">위로 열린 이차식이면 실제 넓이는 <span class="formula">5+1+5</span>, 정적분은 <span class="formula">5-1+5</span>로 센다.</p>
+          <details><summary>왜 5:1:5일까?</summary>
+            <p>두 근을 0과 1로 옮겨 <span class="formula">t(t-1)</span>을 그려 보자. 가운데 <span class="formula">[0,1]</span>의 넓이는 <span class="formula">1/6</span>, 오른쪽 <span class="formula">[1,2]</span>는 <span class="formula">5/6</span>이다. 왼쪽은 대칭이라 오른쪽과 같다.</p>
+          </details>
+          <details><summary>한 번 풀어보기</summary>
+            <p>최고차항 계수가 2인 이차식에서 세 구간 전체의 정적분이 81이다. 전체 넓이와 두 근의 간격은?</p>
+            <details><summary>답과 이유</summary><p class="answer">넓이 <span class="formula">99</span>, 간격 <span class="formula">3</span>. 정적분 81이 9칸이라 가운데는 9, 전체는 99다. 가운데 넓이 <span class="formula">2d^3/6=9</span>에서 <span class="formula">d=3</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="area-cube-reverse">
+          <h3>이차식의 넓이로 교점 간격을 구할 때</h3>
+          <p class="lead">근 사이 넓이는 <span class="formula">|k|d^3/6</span>이다. 넓이와 최고차항 계수 <span class="formula">k</span>를 알면 거리 <span class="formula">d</span>는 세제곱근으로 돌아온다.</p>
+          <p class="clue">이차식 두 개의 차라면 <span class="formula">k</span>는 차함수의 최고차항 계수다.</p>
+        </article>
+        <article class="card" id="area-common-width">
+          <h3>같은 이차식의 넓이에서 계수만 달라질 때</h3>
+          <p class="lead">두 근이 같으면 차함수의 모양은 세로로만 늘어난다. 넓이비는 최고차항 계수 절댓값의 비다.</p>
+          <p class="clue">근도 달라지면 가로폭 변화의 세제곱을 함께 반영한다.</p>
+        </article>
+        <article class="card" id="area-width-powers">
+          <h3>가로폭이 몇 배 되면 넓이가 몇 배인지</h3>
+          <p class="lead">근의 중복도 합이 <span class="formula">m+n</span>인 곱에서는 폭 변화가 세로 차에 <span class="formula">d^{m+n}</span>, 적분 폭에 <span class="formula">d</span>를 준다.</p>
+          <p class="clue">동일한 중복도와 계수일 때만 거리 거듭제곱의 비를 바로 비교한다.</p>
+        </article>
+        <article class="card" id="tangent-area-cubic">
+          <h3>삼차함수와 한 접선이 만드는 넓이</h3>
+          <p class="lead">접선을 빼면 접점에서 중근, 다른 교점에서 단순근이다. 두 <span class="formula">x</span>좌표의 간격이 <span class="formula">d</span>라면 넓이는 <span class="formula">|k|d^4/12</span>다.</p>
+          <p class="clue">접점이 삼중근인 경우에는 서로 다른 두 교점이 없을 수 있다.</p>
+        </article>
+        <article class="card" id="bitangent-area">
+          <h3>한 직선이 사차함수에 두 번 접할 때</h3>
+          <p class="lead">직선을 빼면 두 접점에서 각각 중근이라 차함수는 <span class="formula">k(x-a)^2(x-b)^2</span>다.</p>
+          <p class="clue">사이에 생기는 넓이는 <span class="formula">|k||b-a|^5/30</span>이고 두 대상을 뺀 순서는 넓이의 크기에 영향을 주지 않는다.</p>
+        </article>
+        <article class="card" id="normalized-distance">
+          <h3>비율만 주어지고 실제 거리를 못 잡을 때</h3>
+          <p class="lead">가로 거리 하나를 <span class="formula">d</span>로 놓고 다른 모든 위치를 그 배수로 적자. 마지막 넓이나 기울기 조건에서 <span class="formula">d</span>를 복원한다.</p>
+          <p class="clue">정규화한 그림에서의 폭 1과 실제 좌표에서의 폭 <span class="formula">d</span>를 구별한다.</p>
+        </article>
+        <article class="card" id="parabola-vertex-area">
+          <h3>이차함수의 근과 꼭짓점이 넓이 조건에 함께 있을 때</h3>
+          <p class="lead">두 근의 중점이 꼭짓점이다. 높이의 크기는 <span class="formula">|k|d^2/4</span>, 근 사이 넓이는 <span class="formula">|k|d^3/6</span>이다.</p>
+          <p class="clue">높이와 폭을 알면 넓이가 외접 직사각형의 <span class="formula">2/3</span>이라는 관계도 쓸 수 있다.</p>
+        </article>
+        <article class="card" id="ratio-residual">
+          <h3>비율을 찾았는데 답이 하나로 정해지지 않을 때</h3>
+          <p class="lead">비율로 정해진 것이 폭인지 높이인지 구분하자. 아직 쓰지 않은 절대 넓이·기울기·기준 위치 중 하나를 식으로 옮긴다.</p>
+          <p class="clue">폭의 방정식에 양의 해가 여럿이면 원래 조건을 모두 대입한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-accumulation" class="subject" aria-labelledby="chapter-accumulation-title">
+      <h2 id="chapter-accumulation-title">적분으로 정의된 함수</h2>
+      <div class="cards">
+        <article class="card" id="integral-sign">
+          <h3>원점 근방에서 적분함수와 <span class="formula">x</span>의 곱을 볼 때</h3>
+          <p class="lead"><strong>두 번의 부호 변화를 같이 보자.</strong> <span class="formula">F(x)=\int_0^x f(t)\,dt</span>이면, <span class="formula">f</span>가 0에서 연속일 때 <span class="formula">F(x)/x\to f(0)</span>이다.</p>
+          <p class="clue"><span class="formula">xF(x)=x^2\cdot F(x)/x</span>. <span class="formula">f(0)\ne0</span>이면 원점 양옆에서 곱의 부호는 같고, <span class="formula">f(0)</span>의 부호를 따른다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">f(0)=-2</span>라면 <span class="formula">xF(x)</span>는 <span class="formula">x=0</span>에서 극대인가, 극소인가?</p>
+            <details><summary>답과 이유</summary><p class="answer">극대. 원점에서 값이 0이고 원점의 양옆에서는 음수다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="variable-upper">
+          <h3>적분 위끝에 문자가 붙을 때</h3>
+          <p class="lead"><span class="formula">F(x)=\int_a^x f(t)\,dt</span>이면 연속인 구간에서 <span class="formula">F'(x)=f(x)</span>다. 누적값이 증가하는 곳은 피적분함수가 양수인 곳이다.</p>
+          <p class="clue"><span class="formula">F(a)=0</span>을 같이 적으면 기준 높이를 잃지 않는다.</p>
+        </article>
+        <article class="card" id="moving-bounds">
+          <h3>적분 구간의 양끝이 같이 움직일 때</h3>
+          <p class="lead">고정된 시작점에서의 누적함수 두 개의 차로 바꾸자. 위끝의 변화는 더하고 아래끝의 변화는 뺀다.</p>
+          <p class="clue">끝점 안쪽 함수의 미분계수도 곱한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">F(x)=\int_x^{2x}(t^2-1)\,dt</span>는 <span class="formula">x&gt;0</span>에서 어디서 가장 작을까?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">F'(x)=2(4x^2-1)-(x^2-1)=7x^2-1</span>. 부호가 바뀌는 <span class="formula">x=1/\sqrt7</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="fixed-integral">
+          <h3>정적분 안에 <span class="formula">x</span>와 계산용 문자가 섞일 때</h3>
+          <p class="lead">적분 기호의 변수가 무엇인지 먼저 표시하자. <span class="formula">\int_0^1 x\,t^2\,dt</span>에서 <span class="formula">x</span>는 <span class="formula">t</span>에 대한 상수다.</p>
+          <p class="clue">위아래 끝이 고정이어도 피적분식에 <span class="formula">x</span>가 있으면 적분 결과가 <span class="formula">x</span>의 함수일 수 있다.</p>
+        </article>
+        <article class="card" id="integral-mean-limit">
+          <h3>짧은 구간의 평균값 극한을 볼 때</h3>
+          <p class="lead"><span class="formula">\frac1h\int_a^{a+h}f(t)\,dt</span>는 폭 <span class="formula">h</span>에 대한 평균 높이다. <span class="formula">f</span>가 <span class="formula">a</span>에서 연속이면 <span class="formula">f(a)</span>에 다가간다.</p>
+          <p class="clue"><span class="formula">h&lt;0</span>에서도 적분 방향과 분모의 음수가 함께 바뀐다.</p>
+        </article>
+        <article class="card" id="cumulative-roots">
+          <h3>누적함수의 근을 피적분함수의 근과 헷갈릴 때</h3>
+          <p class="lead">누적함수의 근은 지금까지 양·음 넓이가 상쇄되어 0이 되는 곳이다.</p>
+          <p class="clue">피적분함수의 근은 누적함수의 도함수가 0인 곳으로, 위치가 다를 수 있다.</p>
+        </article>
+        <article class="card" id="integral-equation-recover">
+          <h3>모든 <span class="formula">x</span>에서 정적분 식이 성립할 때</h3>
+          <p class="lead">양변을 미분해 비교한 뒤 적분 시작점에서 식이 성립하는지 확인하자.</p>
+          <p class="clue">미분만 하면 등식에 들어 있는 상수 정보는 사라진다.</p>
+        </article>
+        <article class="card" id="normalized-integral">
+          <h3>윗끝과 아랫끝이 반대쪽으로 움직일 때</h3>
+          <p class="lead"><span class="formula">F(x)=\int_{-x}^x f(t)\,dt</span>를 미분하면 <span class="formula">f(x)+f(-x)</span>다. 가운데 대칭인 두 끝의 높이를 더한다.</p>
+          <p class="clue">아래끝 미분계수 <span class="formula">-1</span>과 아래끝을 뺀다는 부호가 서로 상쇄된다.</p>
+        </article>
+        <article class="card" id="accumulated-abs">
+          <h3>절댓값 적분으로 만든 함수가 내려갈지 볼 때</h3>
+          <p class="lead"><span class="formula">F(x)=\int_a^x|f(t)|\,dt</span>이면 <span class="formula">F'(x)=|f(x)|\ge0</span>다. 누적값은 감소하지 않는다.</p>
+          <p class="clue">피적분함수가 한 구간 내내 0이면 누적함수는 그 구간에서 일정하다.</p>
+        </article>
+        <article class="card" id="recover-area-from-values">
+          <h3>적분으로 정의한 두 함수값만 주어질 때</h3>
+          <p class="lead"><span class="formula">F(b)-F(a)=\int_a^b f(t)\,dt</span>로 공통 시작점부터의 부분을 없애자.</p>
+          <p class="clue">그 값은 부호 있는 넓이이므로 실제 넓이를 묻는다면 <span class="formula">f</span>의 부호를 확인한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-motion" class="subject" aria-labelledby="chapter-motion-title">
+      <h2 id="chapter-motion-title">속도·변위와 조건 결합</h2>
+      <div class="cards">
+        <article class="card" id="velocity-distance">
+          <h3>속도로 이동거리와 변위를 구분할 때</h3>
+          <p class="lead">변위는 <span class="formula">\int v</span>, 이동거리는 <span class="formula">\int |v|</span>다. 속도가 0이 되는 지점을 표시해 방향이 달라진 구간을 나눈다.</p>
+          <p class="clue">처음 위치를 더하면 최종 위치가 되고, 이동거리에는 처음 위치를 더하지 않는다.</p>
+        </article>
+        <article class="card" id="position-turn">
+          <h3>위치 그래프에서 방향이 바뀌는 순간</h3>
+          <p class="lead">위치의 도함수인 속도의 부호가 바뀌는 순간을 찾자. 순간 속도가 0이어도 양옆 방향이 같을 수 있다.</p>
+          <p class="clue">속도의 극대·극소 조건은 가속도와 관련된다.</p>
+        </article>
+        <article class="card" id="velocity-acceleration">
+          <h3>속력이 커지는지 작아지는지 물을 때</h3>
+          <p class="lead">속도와 가속도의 부호를 나란히 보자. 같은 부호면 속력 증가, 반대 부호면 속력 감소다.</p>
+          <p class="clue">속도가 0인 순간은 좌우 구간에서 따로 판단한다.</p>
+        </article>
+        <article class="card" id="relative-motion">
+          <h3>움직이는 두 점이 만났는지 볼 때</h3>
+          <p class="lead">두 위치의 차를 새 위치로 보자. 처음 간격에 상대속도의 정적분을 더해 0이 되는 때를 찾는다.</p>
+          <p class="clue">속도가 같아지는 때는 위치 차의 정지점이며 곧 만난다는 뜻은 아니다.</p>
+        </article>
+        <article class="card" id="average-speed">
+          <h3>평균속도와 평균속력을 비교할 때</h3>
+          <p class="lead">같은 시간으로 나누되 분자가 각각 변위와 이동거리다.</p>
+          <p class="clue">왕복해서 제자리로 오면 평균속도는 0이어도 평균속력은 양수다.</p>
+        </article>
+        <article class="card" id="velocity-area-constraint">
+          <h3>출발점으로 돌아온 조건이 식으로 안 보일 때</h3>
+          <p class="lead">속도가 양수였던 구간과 음수였던 구간의 넓이 크기가 같다고 놓자. 변위가 0인 조건이다.</p>
+          <p class="clue">정지한 시간이 있으면 0인 구간은 변위와 거리 모두에 기여하지 않는다.</p>
+        </article>
+        <article class="card" id="max-position">
+          <h3>운동 중 가장 오른쪽 위치를 찾을 때</h3>
+          <p class="lead">속도가 0인 내부 후보와 시작·끝의 위치를 비교한다. 위치의 차는 속도 면적으로 읽는다.</p>
+          <p class="clue">속도가 가장 큰 시간이 위치가 가장 큰 시간이라는 뜻은 아니다.</p>
+        </article>
+        <article class="card" id="discrete-area-link">
+          <h3>함숫값 차를 여러 구간에서 더할 때</h3>
+          <p class="lead"><span class="formula">f(k+1)-f(k)=\int_k^{k+1}f'(t)\,dt</span>로 바꾸자. 합치면 인접 구간이 연결되어 양끝만 남는다.</p>
+          <p class="clue">함수값의 합과 함수값 차의 합을 구별한다.</p>
+        </article>
+        <article class="card" id="scale-before-expand">
+          <h3>그래프의 가로·세로 배율이 모두 숨어 있을 때</h3>
+          <p class="lead">가로를 <span class="formula">d</span>배, 세로를 <span class="formula">c</span>배 하면 넓이는 <span class="formula">cd</span>배, 기울기는 <span class="formula">c/d</span>배다. 먼저 어떤 양을 고정했는지 표시한다.</p>
+          <p class="clue">차함수의 계수로 세로 변화가 이미 정해졌는지 확인한다.</p>
+        </article>
+        <article class="card" id="combine-conditions">
+          <h3>비율·넓이·접선 조건이 함께 나올 때</h3>
+          <p class="lead">조건마다 어느 그래프에서 읽는지 쓰자. 교점은 차함수의 근, 기울기는 도함수의 값, 높이 차는 도함수의 적분이다.</p>
+          <p class="clue">한 그래프에서 얻은 좌표를 원래 그래프에 옮길 때 가로 위치와 높이 중 무엇이 유지되는지 확인한다.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="./">지침서 과목 목록</a>
+    <a href="../미적분1/">제이피매쓰랩 미적분Ⅰ 학습실</a>
+    <a href="../AI킬러문제/문제.html?set=4&amp;no=21">평행 접선 실전 문제 · CALC-32</a>
+    <a href="https://m.blog.naver.com/omath/223660127520?referrerCode=1">참고 · 정적분의 활용 | 넓이 공식</a>
+  </footer>
+</body>
+</html>

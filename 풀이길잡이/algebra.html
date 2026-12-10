@@ -1,0 +1,652 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="지수·로그 · 삼각함수 · 수열에서 막혔을 때 바로 써볼 풀이 100개.">
+  <title>대수 풀이 지침서 · JP Math Lab</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="guide.css?v=1">
+  <script src="../vendor/katex/katex.min.js" defer></script>
+  <script src="guide.js?v=1" defer></script>
+</head>
+<body class="subject-page algebra">
+  <header class="masthead">
+    <div class="wrap">
+      <p class="series"><a href="../">제이피매쓰랩</a><span aria-hidden="true">/</span><a href="./">수학 풀이 지침서</a></p>
+      <h1>대수 풀이 지침서</h1>
+      <p class="intro">지수·로그 · 삼각함수 · 수열 <span aria-hidden="true">·</span> 풀이 100개</p>
+    </div>
+  </header>
+  <div class="tools">
+    <div class="wrap">
+      <nav aria-label="과목 바꾸기"><a href="algebra.html" aria-current="page">대수</a><a href="calculus-1.html">미적분Ⅰ</a><a href="probability.html">확통</a></nav>
+      <a href="#chapter-list" class="chapter-jump">단원</a>
+      <div class="search"><input id="lookup" type="search" aria-label="대수 풀이 항목 검색" placeholder="조건 검색"></div>
+    </div>
+  </div>
+  <main id="topics" class="wrap">
+    <nav class="chapter-index" id="chapter-list" aria-label="단원 목록">
+      <a href="#all" class="all-link">전체 100개</a>
+      <a href="#chapter-exponent">지수식의 구조</a>
+      <a href="#chapter-logarithm">로그식의 구조</a>
+      <a href="#chapter-exp-log-graphs">지수·로그 그래프</a>
+      <a href="#chapter-angles">삼각함수의 각과 부호</a>
+      <a href="#chapter-trig-graphs">삼각함수 그래프와 해 개수</a>
+      <a href="#chapter-triangle">삼각형의 길이·각·넓이</a>
+      <a href="#chapter-sequences">등차·등비수열</a>
+      <a href="#chapter-series">수열의 합</a>
+      <a href="#chapter-recurrence">점화식과 반복</a>
+      <a href="#chapter-conditions">귀납과 조건 결합</a>
+    </nav>
+    <p class="search-status" id="search-status" role="status" hidden></p>
+    <section id="chapter-exponent" class="subject" aria-labelledby="chapter-exponent-title">
+      <h2 id="chapter-exponent-title">지수식의 구조</h2>
+      <div class="cards">
+        <article class="card" id="exponential-substitution">
+          <h3>지수식의 밑이 여러 개 보일 때</h3>
+          <p class="lead"><strong>같은 밑으로 쓰고 치환하자.</strong> <span class="formula">4^x=(2^x)^2</span>이므로 <span class="formula">t=2^x</span>로 놓으면 이차식이 된다.</p>
+          <p class="clue"><span class="formula">t&gt;0</span>과 원래 <span class="formula">x</span>의 범위를 모두 옮겨 후보를 걸러낸다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">4^x-5\cdot 2^x+4=0</span>을 <span class="formula">0&lt;x\le2</span>에서 풀어 보자.</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">x=2</span>. <span class="formula">(t-1)(t-4)=0</span>의 두 후보 중 <span class="formula">1&lt;t\le4</span>에 들어오는 건 <span class="formula">t=4</span>다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="reciprocal-exp">
+          <h3>서로 역수인 거듭제곱이 함께 나올 때</h3>
+          <p class="lead"><span class="formula">t=a^x&gt;0</span>로 두고 <span class="formula">a^{-x}=1/t</span>로 바꾸자. <span class="formula">t+1/t</span>만 묶이면 <span class="formula">t^2+t^{-2}=(t+t^{-1})^2-2</span>다.</p>
+          <p class="clue"><span class="formula">t+1/t\ge2</span>라서 계산 전에 가능한 값부터 좁힐 수 있다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">2^x+2^{-x}=3</span>이면 <span class="formula">4^x+4^{-x}</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">3^2-2=7</span>. <span class="formula">x</span>를 구할 필요 없이 바로 복원된다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="common-base">
+          <h3>밑이 8, 4, 2처럼 흩어져 있을 때</h3>
+          <p class="lead">밑을 2로 통일하고 지수를 비교하자. 밑이 <span class="formula">a&gt;0,\ a\ne1</span>이면 <span class="formula">a^u=a^v</span>에서 <span class="formula">u=v</span>다.</p>
+          <p class="clue">부등식이면 밑이 1보다 작은 경우 방향이 바뀐다.</p>
+        </article>
+        <article class="card" id="same-power">
+          <h3>밑보다 지수가 공통으로 보일 때</h3>
+          <p class="lead">양수 밑들의 공통 지수부터 묶자. <span class="formula">a^tb^t=(ab)^t</span>라서 곱이나 비가 일정하면 식이 짧아진다.</p>
+          <p class="clue">밑이 음수거나 0이면 실수 지수의 정의부터 확인한다.</p>
+        </article>
+        <article class="card" id="cross-exponent">
+          <h3>미지수가 양쪽 지수에 흩어질 때</h3>
+          <p class="lead">곱과 나눗셈을 먼저 정리하고 양변에 로그를 취하자. 지수가 앞으로 내려와 <span class="formula">x</span>에 관한 식이 된다.</p>
+          <p class="clue">로그는 양변이 양수일 때 취할 수 있다.</p>
+        </article>
+        <article class="card" id="growth-ratio">
+          <h3>증가량인지 증가율인지 헷갈릴 때</h3>
+          <p class="lead">연속 두 값의 차와 몫을 각각 보자. <span class="formula">a_{n+1}/a_n</span>이 일정하면 등비, <span class="formula">a_{n+1}-a_n</span>이 일정하면 등차다.</p>
+          <p class="clue">매번 20% 증가한다는 말은 <span class="formula">1.2</span>를 곱한다는 뜻이다.</p>
+        </article>
+        <article class="card" id="integer-power-sign">
+          <h3>음수 밑의 거듭제곱끼리 비교할 때</h3>
+          <p class="lead">지수가 정수인지 확인한 뒤 홀짝을 먼저 나누자. 절댓값은 <span class="formula">|a|^n</span>, 부호는 짝수에서 양수, 홀수에서 음수다.</p>
+          <p class="clue">음수끼리 크기를 비교하면 절댓값의 순서가 뒤집힌다.</p>
+        </article>
+        <article class="card" id="fractional-exponent">
+          <h3>분수 지수가 보일 때</h3>
+          <p class="lead">양수 밑에서 분모는 근, 분자는 거듭제곱으로 읽자. <span class="formula">a^{m/n}=(\sqrt[n]{a})^m</span>이다.</p>
+          <p class="clue">제곱근 기호 안의 제곱은 <span class="formula">\sqrt{x^2}=|x|</span>로 나온다.</p>
+        </article>
+        <article class="card" id="exponent-range">
+          <h3>지수가 일정 구간을 움직일 때</h3>
+          <p class="lead">지수의 범위를 먼저 쓰고 밑의 증가·감소를 판정하자. 그다음 경계값을 거듭제곱하면 함수값 범위가 나온다.</p>
+          <p class="clue">원래 경계가 열린 구간이면 함수값 경계도 열린다.</p>
+        </article>
+        <article class="card" id="root-candidates">
+          <h3>지수 치환 뒤 양의 근 개수를 셀 때</h3>
+          <p class="lead">치환한 양수 구간을 수직선에 먼저 표시하고 다항식의 근을 그 위에서 세자.</p>
+          <p class="clue">이차방정식에 실근이 두 개 있어도 치환 범위에는 하나만 들어갈 수 있다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-logarithm" class="subject" aria-labelledby="chapter-logarithm-title">
+      <h2 id="chapter-logarithm-title">로그식의 구조</h2>
+      <div class="cards">
+        <article class="card" id="log-base">
+          <h3>로그의 밑과 진수에 문자가 있을 때</h3>
+          <p class="lead"><strong>정의역을 먼저 잡자.</strong> 밑은 양수이면서 1과 다르고, 진수는 양수다.</p>
+          <p class="clue">부등식은 밑이 1보다 큰 구간과 작은 구간에서 방향이 달라진다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">\log_x(2-x)&gt;0</span>을 만족하는 실수 <span class="formula">x</span>가 있을까?</p>
+            <details><summary>답과 이유</summary><p class="answer">없다. <span class="formula">0&lt;x&lt;1</span>이면 진수가 1보다 크고, <span class="formula">1&lt;x&lt;2</span>이면 진수가 1보다 작아서 두 구간 모두 로그값이 음수다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="log-product-ratio">
+          <h3>로그의 합과 차를 동시에 줄 때</h3>
+          <p class="lead">합은 진수의 곱, 차는 진수의 비로 바꾸자. 양수 조건과 함께 곱과 비가 정해지면 두 진수가 정해진다.</p>
+          <p class="clue">진수 두 개가 각각 양수인지 처음에 적어 둔다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">\log_2 x+\log_2 y=3</span>, <span class="formula">\log_2 x-\log_2 y=1</span>이면 <span class="formula">x,y</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">xy=8</span>, <span class="formula">x/y=2</span>이므로 <span class="formula">x=4,y=2</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="log-domain-intersection">
+          <h3>로그를 여러 개 묶기 전에</h3>
+          <p class="lead">각 진수가 양수인 구간의 교집합을 먼저 적자. 묶은 뒤 생긴 식의 정의역이 더 넓을 수 있다.</p>
+          <p class="clue"><span class="formula">\log(x-1)+\log(x-3)</span>은 <span class="formula">x&gt;3</span>에서만 다룬다.</p>
+        </article>
+        <article class="card" id="log-reciprocal-base">
+          <h3>밑이 서로 역수로 나올 때</h3>
+          <p class="lead"><span class="formula">\log_{1/a}b=-\log_a b</span>로 밑을 통일하자. 나누는 로그값 <span class="formula">\log a</span>의 부호가 반대라서 성립한다.</p>
+          <p class="clue">부등식에서 양변에 음수를 곱하면 방향을 바꾼다.</p>
+        </article>
+        <article class="card" id="log-chain">
+          <h3>로그의 밑과 진수가 이어질 때</h3>
+          <p class="lead"><span class="formula">\log_a b\cdot\log_b c=\log_a c</span>로 가운데 문자를 줄이자. 밑변환한 분자와 분모가 약분된다.</p>
+          <p class="clue">가운데 문자가 밑으로도 쓰이므로 <span class="formula">b\ne1</span>을 확인한다.</p>
+        </article>
+        <article class="card" id="change-of-base">
+          <h3>밑이 달라 로그의 크기를 바로 못 볼 때</h3>
+          <p class="lead">같은 밑으로 바꾸고 공통분모의 부호를 확인하자. <span class="formula">\log_a b=\log b/\log a</span>다.</p>
+          <p class="clue">양수인 진수라고 해서 로그값까지 양수라는 뜻은 아니다.</p>
+        </article>
+        <article class="card" id="log-target">
+          <h3>로그의 값이 정수로 주어질 때</h3>
+          <p class="lead"><span class="formula">\log_a b=c</span>를 <span class="formula">b=a^c</span>로 읽자. 정수 지수이면 가능한 밑과 진수를 인수 구조로 찾기 쉽다.</p>
+          <p class="clue">양수 밑, 밑 <span class="formula">\ne1</span>, 진수 양수 조건을 만족해야 한다.</p>
+        </article>
+        <article class="card" id="log-nested">
+          <h3>로그 안에 다시 로그가 있을 때</h3>
+          <p class="lead">안쪽부터 정의하자. 바깥 로그의 진수는 안쪽 로그값이라서 그 값이 양수여야 한다.</p>
+          <p class="clue"><span class="formula">\log_2(\log_2 x)</span>는 <span class="formula">x&gt;1</span>이어야 한다.</p>
+        </article>
+        <article class="card" id="matching-logs">
+          <h3>양쪽 로그가 같은 밑일 때</h3>
+          <p class="lead">진수끼리 같다고 놓고 풀자. 로그함수는 정의역에서 하나의 값에 하나의 진수만 대응한다.</p>
+          <p class="clue">나온 해를 원래의 두 진수 조건에 모두 넣어 확인한다.</p>
+        </article>
+        <article class="card" id="log-power-choice">
+          <h3>제곱을 로그 밖으로 빼고 싶을 때</h3>
+          <p class="lead"><span class="formula">x\ne0</span>이면 <span class="formula">\log(x^2)=2\log|x|</span>로 쓰자. <span class="formula">|x|</span>가 양수인 것이 핵심이다.</p>
+          <p class="clue"><span class="formula">x&lt;0</span> 후보가 있으면 <span class="formula">2\log x</span>로 바꾸는 순간 해를 잃는다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-exp-log-graphs" class="subject" aria-labelledby="chapter-exp-log-graphs-title">
+      <h2 id="chapter-exp-log-graphs-title">지수·로그 그래프</h2>
+      <div class="cards">
+        <article class="card" id="inverse-coordinate">
+          <h3>지수함수 점을 로그함수 쪽에서 찾을 때</h3>
+          <p class="lead">역함수의 두 좌표를 바꾸자. <span class="formula">y=a^x</span> 위 <span class="formula">(p,q)</span>는 <span class="formula">y=\log_a x</span>에서 <span class="formula">(q,p)</span>가 된다.</p>
+          <p class="clue">평행이동이 들어갔다면 어떤 두 함수가 서로 역인지 식으로 먼저 확인한다.</p>
+        </article>
+        <article class="card" id="exp-log-common">
+          <h3>증가하는 함수와 그 역함수의 교점일 때</h3>
+          <p class="lead">함수가 엄격히 증가하면 공통점은 <span class="formula">y=x</span> 위에 있다. <span class="formula">f(x)=y</span>이고 <span class="formula">f(y)=x</span>이므로 <span class="formula">x&lt;y</span>나 <span class="formula">x&gt;y</span>는 증가성과 모순이다.</p>
+          <p class="clue">감소하는 함수에는 이 판단을 그대로 옮기지 않는다.</p>
+        </article>
+        <article class="card" id="translated-asymptote">
+          <h3>지수·로그 그래프의 이동이 복잡할 때</h3>
+          <p class="lead">대표점 하나와 점근선 하나를 같이 옮기자. <span class="formula">y=a^{x-h}+k</span>의 수평 점근선은 <span class="formula">y=k</span>다.</p>
+          <p class="clue"><span class="formula">y=\log_a(x-h)+k</span>는 수직 점근선이 <span class="formula">x=h</span>이고 정의역은 <span class="formula">x&gt;h</span>다.</p>
+        </article>
+        <article class="card" id="log-diagonal">
+          <h3>로그가 두 함수의 크기 비교에 걸릴 때</h3>
+          <p class="lead">로그 축을 먼저 정하자. <span class="formula">a&gt;1</span>이면 <span class="formula">u&lt;v</span>에서 <span class="formula">\log_a u&lt;\log_a v</span>, <span class="formula">0&lt;a&lt;1</span>이면 반대다.</p>
+          <p class="clue">두 입력은 모두 양수여야 한다.</p>
+        </article>
+        <article class="card" id="exp-intersection">
+          <h3>같은 밑 지수 그래프가 평행이동되어 교차할 때</h3>
+          <p class="lead"><span class="formula">a^{x-h}=a^{-h}a^x</span>로 쓰고 <span class="formula">t=a^x</span>로 두자. 두 그래프의 높이가 같다는 식이 <span class="formula">t</span>의 일차식이 된다.</p>
+          <p class="clue">기울기 역할을 하는 계수가 같으면 상수항도 비교해 해가 없는지 모든 점인지 판정한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">2^x+3=2^{x+1}+1</span>의 해는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">2^x+3=2\cdot2^x+1</span>, 따라서 <span class="formula">2^x=2</span>이고 <span class="formula">x=1</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="log-intersection">
+          <h3>같은 밑 로그의 높이 차가 일정할 때</h3>
+          <p class="lead">두 로그를 차로 묶으면 진수의 비가 일정하다는 뜻이다.</p>
+          <p class="clue">두 진수에 <span class="formula">x</span>가 들어가면 진수의 비를 푼 뒤 공통 정의역을 적용한다.</p>
+        </article>
+        <article class="card" id="exp-line-bounds">
+          <h3>지수 치환값의 경계에서 해가 사라질 때</h3>
+          <p class="lead"><span class="formula">t=a^x</span>가 취하는 범위를 먼저 적자. 전체 실수의 지수함수는 <span class="formula">t&gt;0</span>이므로 <span class="formula">t=0</span>은 교점이 되지 않는다.</p>
+          <p class="clue">이차식에서 한 근이 0을 통과해도 실근의 전체 개수는 그대로일 수 있다.</p>
+        </article>
+        <article class="card" id="log-zero-height">
+          <h3>평행이동한 로그의 영점을 머릿속에서 못 찾을 때</h3>
+          <p class="lead"><span class="formula">\log_a(x-h)+k=0</span>에서 진수가 <span class="formula">a^{-k}</span>라는 것을 읽자. 영점은 <span class="formula">x=h+a^{-k}</span>다.</p>
+          <p class="clue">그래프에서는 점근선에서 오른쪽으로 <span class="formula">a^{-k}</span>만큼 간 점이다.</p>
+        </article>
+        <article class="card" id="vertical-reflection">
+          <h3>지수함수 앞에 음수가 붙을 때</h3>
+          <p class="lead">함숫값을 먼저 범위로 옮기자. <span class="formula">a^x&gt;0</span>이므로 <span class="formula">-ca^x+k</span>에서 <span class="formula">c&gt;0</span>이면 항상 <span class="formula">y&lt;k</span>다.</p>
+          <p class="clue">밑과 앞 계수의 부호를 함께 봐야 증가·감소를 정할 수 있다.</p>
+        </article>
+        <article class="card" id="log-exp-composition">
+          <h3>지수와 로그를 없애기 전에</h3>
+          <p class="lead">같은 밑의 역연산 관계를 쓰자. <span class="formula">a^{\log_a u}=u</span>는 <span class="formula">u&gt;0</span>에서만 쓸 수 있다.</p>
+          <p class="clue"><span class="formula">\log_a(a^v)=v</span>는 <span class="formula">v</span>가 모든 실수여도 성립한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-angles" class="subject" aria-labelledby="chapter-angles-title">
+      <h2 id="chapter-angles-title">삼각함수의 각과 부호</h2>
+      <div class="cards">
+        <article class="card" id="angle-wrap">
+          <h3>각이 한 바퀴를 넘거나 음수일 때</h3>
+          <p class="lead">사인·코사인은 <span class="formula">2\pi</span>의 정수배를 더하거나 빼서 같은 위치로 옮기자.</p>
+          <p class="clue">탄젠트의 반복 간격은 <span class="formula">\pi</span>다. 도 단위와 라디안을 섞지 않는다.</p>
+        </article>
+        <article class="card" id="quadrant-sign">
+          <h3>삼각함수 부호를 잃어버릴 때</h3>
+          <p class="lead">단위원에서 <span class="formula">(\cos\theta,\sin\theta)</span>를 찍고 좌우와 위아래를 보자.</p>
+          <p class="clue">탄젠트 부호는 세로 좌표와 가로 좌표의 부호가 같은지로 정한다.</p>
+        </article>
+        <article class="card" id="negative-angle">
+          <h3>각 앞에 음수가 붙을 때</h3>
+          <p class="lead">단위원에서 <span class="formula">\theta</span>와 <span class="formula">-\theta</span>를 <span class="formula">x</span>축 대칭으로 보자. 코사인은 같고 사인은 부호가 바뀐다.</p>
+          <p class="clue">같은 방법으로 탄젠트의 부호도 바뀌되 정의되는 각인지 확인한다.</p>
+        </article>
+        <article class="card" id="supplement-angle">
+          <h3>두 각의 합이 <span class="formula">\pi</span>일 때</h3>
+          <p class="lead">두 점을 <span class="formula">y</span>축 대칭으로 보자. <span class="formula">\sin(\pi-\theta)=\sin\theta</span>, <span class="formula">\cos(\pi-\theta)=-\cos\theta</span>다.</p>
+          <p class="clue">삼각형에서 같은 사인값으로 두 각 후보가 생기는 이유다.</p>
+        </article>
+        <article class="card" id="cofunction">
+          <h3>사인과 코사인이 서로 다른 각에 있을 때</h3>
+          <p class="lead"><span class="formula">\sin\theta=\cos(\pi/2-\theta)</span>로 통일할 수 있다. 단위원 가로와 세로가 바뀌는 대칭을 쓴다.</p>
+          <p class="clue">등식을 푼 뒤 각의 주기와 문제 범위를 함께 적용한다.</p>
+        </article>
+        <article class="card" id="circle-identity">
+          <h3>사인 하나를 알 때 코사인이 두 후보라면</h3>
+          <p class="lead"><span class="formula">\sin^2\theta+\cos^2\theta=1</span>로 크기부터 구하고 사분면에서 부호를 가져오자.</p>
+          <p class="clue">제곱식에서 나온 양·음 중 하나를 이유 없이 버리면 안 된다.</p>
+        </article>
+        <article class="card" id="sine-sum-product">
+          <h3>사인과 코사인의 합에서 곱을 구할 때</h3>
+          <p class="lead">합을 제곱하자. <span class="formula">(\sin\theta+\cos\theta)^2=1+2\sin\theta\cos\theta</span>다.</p>
+          <p class="clue">곱에서 합으로 거꾸로 갈 때는 합의 부호를 각의 범위에서 확인한다.</p>
+        </article>
+        <article class="card" id="tan-convert">
+          <h3>탄젠트가 있는 식을 분모 없이 쓰고 싶을 때</h3>
+          <p class="lead"><span class="formula">\tan\theta=\sin\theta/\cos\theta</span>를 대입하자. <span class="formula">\cos\theta\ne0</span>인 범위에서만 분모를 없앤다.</p>
+          <p class="clue">변형식이 분모가 0인 각까지 후보로 만들 수 있다.</p>
+        </article>
+        <article class="card" id="same-sine-points">
+          <h3>사인값이 같아 두 각이 나올 때</h3>
+          <p class="lead">높이가 같은 단위원 점을 찾아 같은 점과 <span class="formula">y</span>축 대칭인 점을 모두 잡자.</p>
+          <p class="clue">높이가 <span class="formula">1</span>이나 <span class="formula">-1</span>이면 두 후보가 같은 점이므로 한 번만 센다.</p>
+        </article>
+        <article class="card" id="same-cos-points">
+          <h3>코사인값에서 각을 거꾸로 찾을 때</h3>
+          <p class="lead">가로 좌표가 같은 단위원 점은 <span class="formula">x</span>축 대칭이다. 기준각과 음의 기준각에 주기를 더한다.</p>
+          <p class="clue">코사인값이 <span class="formula">1</span> 또는 <span class="formula">-1</span>이면 대칭 후보가 겹친다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-trig-graphs" class="subject" aria-labelledby="chapter-trig-graphs-title">
+      <h2 id="chapter-trig-graphs-title">삼각함수 그래프와 해 개수</h2>
+      <div class="cards">
+        <article class="card" id="trig-count">
+          <h3>삼각방정식의 해 개수를 놓칠 때</h3>
+          <p class="lead"><strong>괄호 안 각의 구간을 먼저 그리자.</strong> <span class="formula">\theta=ax+b</span>로 옮긴 뒤 한 주기에서 해를 세고 반복한다.</p>
+          <p class="clue">끝점 포함 여부와 극댓값·극솟값에서 만나는 해를 확인한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">0\le x\le2\pi</span>에서 <span class="formula">\cos(2x)=k</span>의 해가 세 개인 <span class="formula">k</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">k=1</span>. 두 주기에서 중간 높이의 해는 4개, 최솟값의 해는 2개다. 최댓값에서는 양끝과 가운데를 모두 세어 3개다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="period-scaling">
+          <h3><span class="formula">\sin(kx+b)</span>의 주기가 바로 안 보일 때</h3>
+          <p class="lead">괄호 안 각이 <span class="formula">2\pi</span> 변하는 데 필요한 <span class="formula">x</span>의 폭을 구하자. 주기는 <span class="formula">2\pi/|k|</span>다.</p>
+          <p class="clue"><span class="formula">k&lt;0</span>일 때 주기의 길이에는 절댓값을 쓴다.</p>
+        </article>
+        <article class="card" id="phase-shift">
+          <h3>괄호 속 상수만 보고 이동량을 정할 때</h3>
+          <p class="lead"><span class="formula">kx+b=k(x+b/k)</span>로 묶자. 기준점이 <span class="formula">x=-b/k</span>이므로 이동량은 <span class="formula">-b/k</span>다.</p>
+          <p class="clue">부호와 나누는 <span class="formula">k</span>를 모두 확인한다.</p>
+        </article>
+        <article class="card" id="trig-height-limit">
+          <h3>삼각함수 방정식이 해를 가질지부터 판단할 때</h3>
+          <p class="lead"><span class="formula">A\sin\theta+B</span>의 범위 <span class="formula">[B-|A|,B+|A|]</span>와 목표 높이를 비교하자.</p>
+          <p class="clue">그래프 일부 구간만 주어지면 그 범위의 최댓값·최솟값을 다시 읽는다.</p>
+        </article>
+        <article class="card" id="trimmed-period">
+          <h3>정확히 한 주기가 안 되는 구간에서 해를 셀 때</h3>
+          <p class="lead">주기 경계를 그어 완전한 구간과 남는 구간을 나누자. 남는 조각에서는 실제 단조 구간을 본다.</p>
+          <p class="clue">공통 경계의 해가 두 번 세어지지 않도록 한쪽을 열린 구간으로 처리한다.</p>
+        </article>
+        <article class="card" id="abs-trig">
+          <h3>절댓값 삼각함수에서 교점이 늘어날 때</h3>
+          <p class="lead"><span class="formula">|\sin x|=k</span>는 <span class="formula">\sin x=k</span>와 <span class="formula">\sin x=-k</span>로 나누자.</p>
+          <p class="clue"><span class="formula">k=0</span>이면 두 식이 같고 <span class="formula">k&lt;0</span>이면 해가 없다.</p>
+        </article>
+        <article class="card" id="trig-comparison">
+          <h3>부등식을 만족하는 각의 길이가 필요할 때</h3>
+          <p class="lead">그래프와 수평선의 교점을 먼저 표시한 뒤 어느 쪽이 위인지 구간마다 보자.</p>
+          <p class="clue">한 주기 결과를 복사할 땐 질문이 구간 길이인지 정수 해 개수인지 확인한다.</p>
+        </article>
+        <article class="card" id="two-angles">
+          <h3><span class="formula">\sin u=\cos v</span>에서 바로 풀기 막힐 때</h3>
+          <p class="lead">코사인을 여각의 사인으로 바꾸고 같은 사인값의 두 가지 각을 쓴다.</p>
+          <p class="clue">둘을 <span class="formula">u=\pi/2-v</span> 하나로만 두면 대칭에서 생긴 해를 놓친다.</p>
+        </article>
+        <article class="card" id="trig-inverse-window">
+          <h3>사인값 하나가 각 하나를 정하는지 판단할 때</h3>
+          <p class="lead">허용 각 구간에서 그래프가 한 방향으로만 움직이는지 먼저 보자.</p>
+          <p class="clue">단조 구간을 두 개 이상 지나는 경우 한 높이에 여러 각이 대응할 수 있다.</p>
+        </article>
+        <article class="card" id="trig-period-overlap">
+          <h3>주기가 다른 두 조건이 동시에 반복될 때</h3>
+          <p class="lead">두 조건이 동시에 원래 상태로 돌아오는 간격을 먼저 찾자. 한 반복 구간 안에서 조건의 교집합을 센다.</p>
+          <p class="clue">각 조건의 해 개수를 곱하기 전에 같은 <span class="formula">x</span>를 묻는지 확인한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-triangle" class="subject" aria-labelledby="chapter-triangle-title">
+      <h2 id="chapter-triangle-title">삼각형의 길이·각·넓이</h2>
+      <div class="cards">
+        <article class="card" id="sine-law-ambiguity">
+          <h3>사인법칙으로 새 각의 사인만 구했을 때</h3>
+          <p class="lead">예각과 보각 후보를 둘 다 쓰자. 이미 아는 각과 더해서 <span class="formula">180^\circ</span> 미만인 후보만 삼각형이 된다.</p>
+          <p class="clue">사인값이 1이면 후보는 직각 하나다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">A=30^\circ</span>, <span class="formula">a=4</span>, <span class="formula">b=4\sqrt3</span>이면 <span class="formula">B</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">\sin B=\sqrt3/2</span>다. <span class="formula">60^\circ,120^\circ</span> 모두 <span class="formula">A+B&lt;180^\circ</span>를 만족한다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="cosine-obtuse">
+          <h3>두 변과 끼인각에서 맞은편 변을 찾을 때</h3>
+          <p class="lead"><span class="formula">c^2=a^2+b^2-2ab\cos C</span>를 쓰고 <span class="formula">C</span>가 예각인지 둔각인지 표시하자.</p>
+          <p class="clue">둔각이면 빼는 항 <span class="formula">2ab\cos C</span>가 음수여서 <span class="formula">c^2&gt;a^2+b^2</span>다.</p>
+        </article>
+        <article class="card" id="area-angle-branch">
+          <h3>넓이와 두 변으로 셋째 변을 구할 때</h3>
+          <p class="lead"><span class="formula">S=ab\sin C/2</span>로 사인을 구한 뒤 코사인의 부호 두 가지를 확인한다.</p>
+          <p class="clue">끼인각이 예각인지 둔각인지 정해지지 않으면 셋째 변이 둘 나올 수 있다.</p>
+        </article>
+        <article class="card" id="circumradius">
+          <h3>변과 맞은편 각이 같이 보일 때</h3>
+          <p class="lead">사인법칙의 공통값 <span class="formula">a/\sin A=2R</span>을 외접원의 지름으로 읽자.</p>
+          <p class="clue">반지름을 묻는다면 얻은 공통값을 2로 나눈다.</p>
+        </article>
+        <article class="card" id="triangle-short-long">
+          <h3>각을 구하지 않고 가장 큰 각을 찾을 때</h3>
+          <p class="lead">가장 긴 변의 맞은편이 가장 큰 각이다. 둔각인지까지 필요하면 코사인법칙의 분자 부호를 본다.</p>
+          <p class="clue">가장 긴 변의 제곱과 다른 두 변 제곱의 합을 비교하면 된다.</p>
+        </article>
+        <article class="card" id="triangle-possible">
+          <h3>계산한 길이가 실제 삼각형을 만들지 확인할 때</h3>
+          <p class="lead">두 변 <span class="formula">a,b</span>가 정해졌으면 셋째 변은 <span class="formula">|a-b|&lt;c&lt;a+b</span>다.</p>
+          <p class="clue">끝값에서는 세 점이 일직선 위라 넓이가 0이다.</p>
+        </article>
+        <article class="card" id="area-common-height">
+          <h3>두 삼각형의 넓이비가 필요할 때</h3>
+          <p class="lead">같은 직선 위의 밑변과 같은 꼭짓점을 찾자. 높이가 같으면 넓이비는 밑변 길이비다.</p>
+          <p class="clue">바깥 점까지 포함한 그림에서도 밑변을 받치는 직선이 같은지 확인한다.</p>
+        </article>
+        <article class="card" id="area-same-angle">
+          <h3>두 삼각형이 같은 각을 공유할 때</h3>
+          <p class="lead">끼인각이 같으면 넓이비는 그 각을 끼는 두 변의 곱의 비다.</p>
+          <p class="clue">끼인각이 보각인 경우도 사인값은 같으므로 같은 판단을 쓸 수 있다.</p>
+        </article>
+        <article class="card" id="triangle-choose-law">
+          <h3>사인법칙과 코사인법칙 중 선택해야 할 때</h3>
+          <p class="lead">맞은편 변·각의 짝이 이미 있으면 사인법칙, 두 변과 끼인각 또는 세 변이 있으면 코사인법칙부터 본다.</p>
+          <p class="clue">그림에서 서로 마주 보는 변·각에 먼저 같은 글자를 붙인다.</p>
+        </article>
+        <article class="card" id="similar-scaling">
+          <h3>닮은 삼각형의 길이와 넓이가 섞일 때</h3>
+          <p class="lead">길이가 <span class="formula">k</span>배면 넓이는 <span class="formula">k^2</span>배다. 넓이비에서 길이비로 돌아올 때는 양의 제곱근을 취한다.</p>
+          <p class="clue">선분 비율을 그대로 넓이비에 넣지 않는다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-sequences" class="subject" aria-labelledby="chapter-sequences-title">
+      <h2 id="chapter-sequences-title">등차·등비수열</h2>
+      <div class="cards">
+        <article class="card" id="arithmetic-midpoint">
+          <h3>떨어진 두 항으로 가운데 항을 찾을 때</h3>
+          <p class="lead">등차수열에서 지표가 대칭이면 두 항의 합이 일정하다. <span class="formula">a_{m-d}+a_{m+d}=2a_m</span>이다.</p>
+          <p class="clue">가운데 지표가 정수가 아니면 두 항의 평균을 실제 한 항과 혼동하지 않는다.</p>
+        </article>
+        <article class="card" id="arithmetic-extreme-sum">
+          <h3>등차수열 부분합의 최댓값이 필요할 때</h3>
+          <p class="lead"><span class="formula">S_{n+1}-S_n=a_{n+1}</span>을 보자. 항이 양수에서 음수로 바뀌는 근처에서 부분합이 꼭대기에 온다.</p>
+          <p class="clue">항이 0이면 이웃한 두 부분합 값이 같을 수 있다.</p>
+        </article>
+        <article class="card" id="arithmetic-jump">
+          <h3>연속하지 않는 두 항의 차가 주어질 때</h3>
+          <p class="lead">등차수열은 <span class="formula">a_q-a_p=(q-p)d</span>다. 항의 차를 지표 간격으로 나눠 공차를 잡는다.</p>
+          <p class="clue">초항부터 나열할 필요 없이 가장 가까운 제시 항을 기준으로 삼는다.</p>
+        </article>
+        <article class="card" id="arithmetic-pairing">
+          <h3>등차수열 합의 양끝만 알 때</h3>
+          <p class="lead">첫째항과 끝항, 둘째항과 끝에서 둘째항을 짝지으면 모든 쌍의 합이 같다.</p>
+          <p class="clue">양끝의 평균에 항의 개수를 곱하면 가운데 항이 있는 경우도 그대로 된다.</p>
+        </article>
+        <article class="card" id="geometric-midpoint">
+          <h3>등비수열에서 가운데 항의 제곱이 보일 때</h3>
+          <p class="lead">대칭 위치의 두 항을 곱하면 <span class="formula">a_{m-d}a_{m+d}=a_m^2</span>다. 지수가 합쳐져 같다.</p>
+          <p class="clue">가운데 항의 부호는 공비 부호와 항 번호로 복원한다.</p>
+        </article>
+        <article class="card" id="geometric-step">
+          <h3>몇 칸씩 건너뛴 등비수열을 볼 때</h3>
+          <p class="lead"><span class="formula">k</span>칸 이동은 <span class="formula">r^k</span>를 곱하는 것과 같다. 건너뛴 항들만 모아 새 등비수열로 읽자.</p>
+          <p class="clue"><span class="formula">k</span>가 짝수이면 <span class="formula">r^k</span>만으로 공비의 부호가 정해지지 않는다.</p>
+        </article>
+        <article class="card" id="geometric-alternation">
+          <h3>등비수열에서 부호가 번갈아 나올 때</h3>
+          <p class="lead">홀수 번째 항과 짝수 번째 항을 따로 보면 공비가 <span class="formula">r^2</span>인 두 수열이다.</p>
+          <p class="clue">원래 첫째항의 부호와 음의 공비로 각 묶음의 부호를 정한다.</p>
+        </article>
+        <article class="card" id="geometric-zero">
+          <h3>이웃한 세 수로 공비를 구할 때</h3>
+          <p class="lead">첫 두 항으로 만든 공비가 둘째 항에서 셋째 항으로도 이어지는지 확인하자.</p>
+          <p class="clue">기준 항이 0이면 나눗셈을 쓰지 말고 <span class="formula">a_{n+1}=ra_n</span> 형태로 확인한다.</p>
+        </article>
+        <article class="card" id="geometric-finite-r1">
+          <h3>등비합에서 분모가 0이 될 때</h3>
+          <p class="lead">공비 <span class="formula">r=1</span>이면 모든 항이 첫째항이므로 합은 <span class="formula">na_1</span>이다.</p>
+          <p class="clue"><span class="formula">1-r</span>로 나누는 공식을 정리하기 전에 <span class="formula">r=1</span>을 따로 처리한다.</p>
+        </article>
+        <article class="card" id="index-end">
+          <h3>주어진 수가 몇 번째 항인지 찾을 때</h3>
+          <p class="lead">일반항에 넣어 구한 지표가 양의 정수인지 확인하자. 사이 값은 항 개수에 포함되지 않는다.</p>
+          <p class="clue">양끝이 포함되는 경우 지표 <span class="formula">p</span>부터 <span class="formula">q</span>까지는 <span class="formula">q-p+1</span>개다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-series" class="subject" aria-labelledby="chapter-series-title">
+      <h2 id="chapter-series-title">수열의 합</h2>
+      <div class="cards">
+        <article class="card" id="partial-sums">
+          <h3>부분합만 있고 일반항이 필요할 때</h3>
+          <p class="lead"><strong>이웃한 합을 빼자.</strong> <span class="formula">S_n-S_{n-1}</span>에는 마지막 항만 남는다.</p>
+          <p class="clue">두 식을 뺄 수 있는 건 <span class="formula">n\ge2</span>부터. 첫째항은 <span class="formula">a_1=S_1</span>로 따로 구한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">S_n=n^2+3n+1\;(n\ge1)</span>일 때 모든 일반항을 구해 보자.</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">a_1=5</span>. <span class="formula">n\ge2</span>에서는 두 합을 빼면 <span class="formula">a_n=2n+2</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="shift-sums">
+          <h3>계수와 거듭제곱이 같이 바뀔 때</h3>
+          <p class="lead"><strong>공비를 곱해 한 칸 밀자.</strong> <span class="formula">S=r+2r^2+\cdots+nr^n</span>에서 <span class="formula">S-rS</span>를 계산하면 같은 거듭제곱의 계수 차가 1이다.</p>
+          <p class="clue">맨 끝에 <span class="formula">-nr^{n+1}</span>이 남는다. <span class="formula">r=1</span>이면 원래 합을 계산한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">S=2+2\cdot2^2+\cdots+5\cdot2^5</span>일 때 <span class="formula">S-2S</span>에서 남는 마지막 항은?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">-5\cdot 2^6=-320</span>. <span class="formula">2S</span>에만 <span class="formula">2^6</span> 항이 있다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="telescoping">
+          <h3>분모에 이웃한 항이 곱으로 보일 때</h3>
+          <p class="lead"><span class="formula">1/[k(k+1)]=1/k-1/(k+1)</span>로 쪼개자. 이어서 더하면 중간 항이 지워진다.</p>
+          <p class="clue">처음과 끝에 남는 항을 한 줄 써 보자.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">\sum_{k=2}^{9}\frac1{k(k+1)}</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">1/2-1/10=2/5</span>. 시작이 2이고 마지막에 <span class="formula">1/(9+1)</span>이 남는다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="telescoping-product">
+          <h3>분자·분모가 한 칸씩 겹치는 곱일 때</h3>
+          <p class="lead"><span class="formula">\prod_{k=1}^n(k+1)/k</span>처럼 항을 펴서 약분되는 위치를 보자.</p>
+          <p class="clue">첫 분모와 마지막 분자에 어떤 지표가 남는지 먼저 표시한다.</p>
+        </article>
+        <article class="card" id="sum-reindex">
+          <h3>합의 시작 지표가 두 식에서 다를 때</h3>
+          <p class="lead">지표를 바꾸면 범위와 일반항을 함께 옮기자. <span class="formula">k=j+1</span>이면 <span class="formula">k=2,\ldots,n</span>은 <span class="formula">j=1,\ldots,n-1</span>이다.</p>
+          <p class="clue">식만 바꾸고 끝 번호를 유지하면 한 항씩 어긋난다.</p>
+        </article>
+        <article class="card" id="sum-pair-reverse">
+          <h3>앞에서부터 더해도 규칙을 못 찾을 때</h3>
+          <p class="lead">합을 거꾸로 한 번 써서 <span class="formula">u_k+u_{n+1-k}</span>를 보자. 쌍의 합이 간단하면 두 합을 합쳐 계산한다.</p>
+          <p class="clue">홀수 개의 가운데 항은 두 합에서 두 번 나온다.</p>
+        </article>
+        <article class="card" id="sum-alternating">
+          <h3>부호가 교대로 바뀌는 합일 때</h3>
+          <p class="lead"><span class="formula">(u_1-u_2)+(u_3-u_4)+\cdots</span>처럼 두 항씩 묶어 보자. 묶은 결과가 등차나 등비인지 확인한다.</p>
+          <p class="clue">항 개수가 홀수라면 마지막 항이 한 개 남는다.</p>
+        </article>
+        <article class="card" id="sum-blocks">
+          <h3>같은 모양의 묶음이 반복될 때</h3>
+          <p class="lead">완전한 묶음의 개수와 나머지를 나눠 세자. 한 묶음 합에 개수를 곱하고 남은 조각을 더한다.</p>
+          <p class="clue">묶음 자체가 일정한지, 차이가 일정한지 먼저 확인한다.</p>
+        </article>
+        <article class="card" id="sum-of-odds">
+          <h3>연속한 홀수의 합이 보일 때</h3>
+          <p class="lead">처음 <span class="formula">n</span>개 홀수의 합은 <span class="formula">n^2</span>다. 중간부터 더하면 두 제곱의 차로 바꾸자.</p>
+          <p class="clue">홀수의 값 <span class="formula">2n-1</span>과 그 항의 번호 <span class="formula">n</span>을 구별한다.</p>
+        </article>
+        <article class="card" id="range-sum">
+          <h3>두 지표 사이의 합을 한 번에 구할 때</h3>
+          <p class="lead"><span class="formula">a_p+\cdots+a_q=S_q-S_{p-1}</span>로 앞부분을 빼자.</p>
+          <p class="clue"><span class="formula">S_p</span>를 빼면 구하려던 <span class="formula">a_p</span>까지 사라진다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-recurrence" class="subject" aria-labelledby="chapter-recurrence-title">
+      <h2 id="chapter-recurrence-title">점화식과 반복</h2>
+      <div class="cards">
+        <article class="card" id="fixed-point">
+          <h3>매번 곱하고 같은 값을 더할 때</h3>
+          <p class="lead"><span class="formula">a_{n+1}=ra_n+b</span>에서 <span class="formula">L=rL+b</span>를 찾아 <span class="formula">a_n-L</span>로 옮기자. 옮긴 수열의 공비는 <span class="formula">r</span>이다.</p>
+          <p class="clue"><span class="formula">r=1</span>에서는 고정값을 나눠 구하는 대신 공차 <span class="formula">b</span>를 본다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">a_1=2</span>, <span class="formula">a_{n+1}=2a_n+3</span>이면 <span class="formula">a_4</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer">고정값은 <span class="formula">-3</span>. <span class="formula">a_4+3=5\cdot2^3</span>이므로 <span class="formula">a_4=37</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="recurrence-differences">
+          <h3>점화식에서 직접 일반항이 안 보일 때</h3>
+          <p class="lead">두 연속 점화식을 빼서 <span class="formula">a_{n+1}-a_n</span>이 어떻게 변하는지 보자.</p>
+          <p class="clue">차로 일반항을 구했으면 망원합과 초항을 써서 원래 수열로 돌아간다.</p>
+        </article>
+        <article class="card" id="recurrence-normalize">
+          <h3>점화식의 더하는 항도 거듭제곱일 때</h3>
+          <p class="lead"><span class="formula">a_{n+1}=ra_n+c r^n</span>에서 <span class="formula">b_n=a_n/r^{n-1}</span>로 두면 <span class="formula">b_{n+1}=b_n+c</span>다.</p>
+          <p class="clue"><span class="formula">r\ne0</span>인지 확인하고 정규화한 항의 지수를 한 칸씩 점검한다.</p>
+        </article>
+        <article class="card" id="recurrence-reciprocal">
+          <h3>수열의 항이 분모에도 나타날 때</h3>
+          <p class="lead"><span class="formula">a_{n+1}=a_n/(1+ca_n)</span>에서 역수를 취하면 <span class="formula">1/a_{n+1}=1/a_n+c</span>다.</p>
+          <p class="clue">해당 항과 원래 분모가 0이 아닌 구간에서 적용한다.</p>
+        </article>
+        <article class="card" id="recurrence-two-steps">
+          <h3>점화식이 두 칸씩 뛰어갈 때</h3>
+          <p class="lead"><span class="formula">a_{n+2}</span>와 <span class="formula">a_n</span>이 이어지면 홀수 번째와 짝수 번째 항을 떼어서 처리하자.</p>
+          <p class="clue">두 갈래에는 각각 첫 항 <span class="formula">a_1,a_2</span>가 필요하다.</p>
+        </article>
+        <article class="card" id="recurrence-involution">
+          <h3>같은 계산을 반복하는데 제자리로 돌아올 때</h3>
+          <p class="lead">변환을 두 번 합성해 보자. <span class="formula">a_{n+1}=c-a_n</span>이면 <span class="formula">a_{n+2}=a_n</span>이다.</p>
+          <p class="clue">초항이 <span class="formula">c/2</span>이면 두 상태가 겹쳐 상수수열이다.</p>
+        </article>
+        <article class="card" id="recurrence-threshold">
+          <h3>항의 크기에 따라 규칙이 달라질 때</h3>
+          <p class="lead">어느 조건에서 규칙이 바뀌는지 표시한 뒤, 처음 넘어가는 지표만 먼저 찾자.</p>
+          <p class="clue">경계값 자체에 어떤 식을 적용하는지 부등호를 확인한다.</p>
+        </article>
+        <article class="card" id="recurrence-reverse">
+          <h3>나중 항에서 앞의 항을 복원할 때</h3>
+          <p class="lead">점화식을 앞 항에 대해 풀 수 있는지 확인하자. <span class="formula">a_{n+1}=ra_n+b</span>는 <span class="formula">r\ne0</span>에서 거꾸로 간다.</p>
+          <p class="clue">제곱이나 절댓값이 있으면 이전 항 후보가 둘일 수 있다.</p>
+        </article>
+        <article class="card" id="recurrence-ratio-sum">
+          <h3>이웃한 두 항의 비가 매번 다를 때</h3>
+          <p class="lead"><span class="formula">a_{n+1}/a_n=r_n</span>을 이어 곱하면 중간 항이 약분된다.</p>
+          <p class="clue">0인 항이 분모에 있는지 확인하고 마지막에 첫째항을 곱해 복원한다.</p>
+        </article>
+        <article class="card" id="recurrence-invariant">
+          <h3>두 수열이 서로의 값을 바꾸는 점화식일 때</h3>
+          <p class="lead">두 식의 합이나 차 중 변하지 않는 조합을 찾아보자. 그 조합을 고정하면 미지수가 줄어든다.</p>
+          <p class="clue"><span class="formula">a_{n+1}=a_n+b_n</span>, <span class="formula">b_{n+1}=-b_n</span>이면 두 단계 뒤를 한 번에 비교한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-conditions" class="subject" aria-labelledby="chapter-conditions-title">
+      <h2 id="chapter-conditions-title">귀납과 조건 결합</h2>
+      <div class="cards">
+        <article class="card" id="induction-start">
+          <h3>증명하려는 범위가 <span class="formula">n=1</span>에서 시작하지 않을 때</h3>
+          <p class="lead">명제가 가장 처음 성립해야 하는 지표에서 확인하자. 귀납 단계도 그 지표부터 이어야 한다.</p>
+          <p class="clue"><span class="formula">n\ge3</span>을 보일 때 첫 확인은 <span class="formula">P(3)</span>다.</p>
+        </article>
+        <article class="card" id="induction-two-steps">
+          <h3>귀납 단계가 두 칸을 건너갈 때</h3>
+          <p class="lead"><span class="formula">P(k)</span>에서 <span class="formula">P(k+2)</span>만 나오면 두 갈래의 시작점을 모두 확인하자.</p>
+          <p class="clue">홀수와 짝수 중 한 갈래의 출발이 빠지면 전체 자연수에 이어지지 않는다.</p>
+        </article>
+        <article class="card" id="induction-inequality">
+          <h3>귀납법의 부등식에서 사용할 항을 못 찾을 때</h3>
+          <p class="lead"><span class="formula">P(k+1)</span>과 <span class="formula">P(k)</span>의 차를 만들고 추가된 부분의 부호를 보자.</p>
+          <p class="clue">음수를 곱하거나 부호를 모르는 식을 나눌 땐 부등호 방향을 확인한다.</p>
+        </article>
+        <article class="card" id="integer-progression-count">
+          <h3>일정 간격의 정수만 세어야 할 때</h3>
+          <p class="lead">허용하는 첫 값과 끝 값을 찾고 항의 개수로 바꾸자. 간격이 <span class="formula">d&gt;0</span>이면 <span class="formula">(끝-처음)/d+1</span>이다.</p>
+          <p class="clue">구간의 양끝이 선택 가능한 수라는 가정부터 확인한다.</p>
+        </article>
+        <article class="card" id="remainder-pattern">
+          <h3>수열에서 나머지가 반복되는지 볼 때</h3>
+          <p class="lead">다음 나머지가 현재 나머지만으로 정해지는지 확인하자. 같은 상태가 다시 나타나면 이후도 반복한다.</p>
+          <p class="clue">반복이 시작되기 전 몇 항을 따로 세어야 할 수 있다.</p>
+        </article>
+        <article class="card" id="parameter-sum-count">
+          <h3>부분합에 대한 부등식에서 <span class="formula">n</span>을 셀 때</h3>
+          <p class="lead">먼저 실수 범위의 부등식을 풀고, 그 안의 양의 정수 지표만 세자.</p>
+          <p class="clue">해 개수가 바뀌는 매개변수 경계는 정수 경계에 걸리는 순간부터 점검한다.</p>
+        </article>
+        <article class="card" id="paired-conditions">
+          <h3>두 범위 조건에서 가능한 지표를 찾을 때</h3>
+          <p class="lead">각 조건을 <span class="formula">n</span>에 대한 범위로 따로 바꾼 뒤 교집합을 찾자.</p>
+          <p class="clue">두 조건 중 하나가 등호를 허용해도 다른 하나가 허용하지 않으면 경계는 빠진다.</p>
+        </article>
+        <article class="card" id="sequence-equality">
+          <h3>서로 다른 두 항이 같다는 조건이 나올 때</h3>
+          <p class="lead">등차에서는 공차부터, 등비에서는 <span class="formula">r^{q-p}=1</span>부터 보자. 등비는 기준 항이 0인지도 확인한다.</p>
+          <p class="clue">실수 공비 <span class="formula">-1</span>도 지표 간격이 짝수이면 같은 값이 나온다.</p>
+        </article>
+        <article class="card" id="discrete-monotone">
+          <h3>수열의 최댓값을 연속 그래프에서 읽고 싶을 때</h3>
+          <p class="lead"><span class="formula">a_{n+1}-a_n</span>의 부호나 연속 그래프의 꼭짓점 주변 정수를 비교하자.</p>
+          <p class="clue">꼭짓점 지표가 정수가 아니면 양옆 후보의 실제 항 값을 대조한다.</p>
+        </article>
+        <article class="card" id="sequence-check-back">
+          <h3>공차·공비 후보를 모두 구한 뒤</h3>
+          <p class="lead">후보마다 빠뜨린 조건 하나를 원래 항이나 부분합에 대입하자. 부호, 첫 항, 항의 개수 중 어떤 것이 남았는지 표시한다.</p>
+          <p class="clue">제곱이나 약분을 거쳤다면 역으로 성립하는지 확인한다.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="./">지침서 과목 목록</a>
+    <a href="../대수/">제이피매쓰랩 대수 학습실</a>
+  </footer>
+</body>
+</html>

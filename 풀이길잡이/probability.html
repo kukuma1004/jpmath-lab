@@ -1,0 +1,648 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="경우의 수 · 확률 · 통계에서 막혔을 때 바로 써볼 풀이 100개.">
+  <title>확률과 통계 풀이 지침서 · JP Math Lab</title>
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="guide.css?v=1">
+  <script src="../vendor/katex/katex.min.js" defer></script>
+  <script src="guide.js?v=1" defer></script>
+</head>
+<body class="subject-page probability">
+  <header class="masthead">
+    <div class="wrap">
+      <p class="series"><a href="../">제이피매쓰랩</a><span aria-hidden="true">/</span><a href="./">수학 풀이 지침서</a></p>
+      <h1>확률과 통계 풀이 지침서</h1>
+      <p class="intro">경우의 수 · 확률 · 통계 <span aria-hidden="true">·</span> 풀이 100개</p>
+    </div>
+  </header>
+  <div class="tools">
+    <div class="wrap">
+      <nav aria-label="과목 바꾸기"><a href="algebra.html">대수</a><a href="calculus-1.html">미적분Ⅰ</a><a href="probability.html" aria-current="page">확통</a></nav>
+      <a href="#chapter-list" class="chapter-jump">단원</a>
+      <div class="search"><input id="lookup" type="search" aria-label="확률과 통계 풀이 항목 검색" placeholder="조건 검색"></div>
+    </div>
+  </div>
+  <main id="topics" class="wrap">
+    <nav class="chapter-index" id="chapter-list" aria-label="단원 목록">
+      <a href="#all" class="all-link">전체 100개</a>
+      <a href="#chapter-sample-space">표본공간과 경우 세기</a>
+      <a href="#chapter-arrangements">배치·간격·조건</a>
+      <a href="#chapter-distributions-count">중복조합·분배·이항정리</a>
+      <a href="#chapter-events">사건과 여사건</a>
+      <a href="#chapter-conditional">조건부확률과 원인 찾기</a>
+      <a href="#chapter-independence">독립과 반복 시행</a>
+      <a href="#chapter-expectations">확률분포·기댓값·분산</a>
+      <a href="#chapter-binomial">이항분포</a>
+      <a href="#chapter-normal">정규분포</a>
+      <a href="#chapter-sampling">표본평균과 추정</a>
+    </nav>
+    <p class="search-status" id="search-status" role="status" hidden></p>
+    <section id="chapter-sample-space" class="subject" aria-labelledby="chapter-sample-space-title">
+      <h2 id="chapter-sample-space-title">표본공간과 경우 세기</h2>
+      <div class="cards">
+        <article class="card" id="ordered-outcomes">
+          <h3>주사위 두 개의 합이나 곱을 셀 때</h3>
+          <p class="lead">눈 두 개를 순서쌍으로 적자. 합이 같은 쌍도 서로 다른 시행 결과다.</p>
+          <p class="clue"><span class="formula">(1,5)</span>와 <span class="formula">(5,1)</span>는 다르고, 같은 눈의 쌍은 하나다.</p>
+        </article>
+        <article class="card" id="uniform-check">
+          <h3>결과의 개수만 세어도 될지 헷갈릴 때</h3>
+          <p class="lead">기본 결과가 모두 같은 확률인지 먼저 확인하자. 다르면 각 결과의 확률을 더해야 한다.</p>
+          <p class="clue">주사위 눈의 합처럼 여러 결과를 묶은 값은 대개 등확률이 아니다.</p>
+        </article>
+        <article class="card" id="order-vs-selection">
+          <h3>순열인지 조합인지 바로 안 보일 때</h3>
+          <p class="lead">같은 대상을 고르고 순서만 바꿨을 때 결과가 달라지는지 묻자. 역할이나 자리가 달라지면 순서를 센다.</p>
+          <p class="clue">한 문제에서 먼저 고르고 나중에 배치하는 두 단계가 모두 필요할 수 있다.</p>
+        </article>
+        <article class="card" id="product-rule">
+          <h3>선택 단계가 여러 번 이어질 때</h3>
+          <p class="lead">단계마다 선택지를 세고 다음 단계의 개수가 앞 선택과 무관하게 같으면 곱한다.</p>
+          <p class="clue">앞에서 무엇을 골랐느냐에 따라 수가 달라지면 그 경우를 나눠 더한다.</p>
+        </article>
+        <article class="card" id="disjoint-cases">
+          <h3>경우를 나눴는데 중복되는지 걱정될 때</h3>
+          <p class="lead">분류 기준 하나를 정해 결과 하나가 꼭 한 그룹에 들어가게 하자.</p>
+          <p class="clue">‘둘 중 하나 이상’처럼 그룹이 겹치면 겹치는 경우를 한 번 빼야 한다.</p>
+        </article>
+        <article class="card" id="exclude-first-zero">
+          <h3>숫자를 나열해 몇 자리 수를 만들 때</h3>
+          <p class="lead">맨 앞자리에 0이 올 수 없으므로 첫 자리부터 고르거나, 전체에서 선두 0을 빼자.</p>
+          <p class="clue">같은 숫자를 다시 쓸 수 있는지에 따라 뒤 자리의 선택지가 달라진다.</p>
+        </article>
+        <article class="card" id="digit-last-rule">
+          <h3>짝수나 5의 배수인 수를 만들 때</h3>
+          <p class="lead">나눗셈 조건을 정하는 일의 자리부터 고르자. 그다음 첫 자리에서 0을 제외한다.</p>
+          <p class="clue">0을 마지막 자리에 썼을 때와 다른 숫자를 썼을 때를 나누면 정확하다.</p>
+        </article>
+        <article class="card" id="equivalent-classes">
+          <h3>순서를 지우고 한꺼번에 나눌 때</h3>
+          <p class="lead">각 결과가 정말 같은 개수의 순서 있는 결과를 만드는지 확인하자.</p>
+          <p class="clue">어떤 결과는 중복 원소 때문에 묶음 크기가 더 작다. 한 값으로 모두 나눌 수 없다.</p>
+        </article>
+        <article class="card" id="binomial-complement-pairs">
+          <h3>서로 다른 두 묶음을 한 번에 고를 때</h3>
+          <p class="lead">선택한 묶음이 정해지면 남은 묶음도 정해지는지 보자.</p>
+          <p class="clue">두 묶음의 이름과 크기가 같아 서로 바꿀 수 있다면 같은 분할을 두 번 셌을 수 있다.</p>
+        </article>
+        <article class="card" id="cases-with-zero">
+          <h3>‘0개 고르는 경우’가 빠지기 쉬울 때</h3>
+          <p class="lead">가능한 개수의 범위를 먼저 적자. 빈 선택도 허용되면 <span class="formula">\binom n0=1</span>이다.</p>
+          <p class="clue">‘적어도 하나’인지 ‘이하’인지에 따라 0개를 포함하는지 달라진다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-arrangements" class="subject" aria-labelledby="chapter-arrangements-title">
+      <h2 id="chapter-arrangements-title">배치·간격·조건</h2>
+      <div class="cards">
+        <article class="card" id="no-adjacency">
+          <h3>고른 자리가 서로 이웃하면 안 될 때</h3>
+          <p class="lead"><strong>필수 간격을 빼고 고르자.</strong> 일렬의 자리 <span class="formula">n</span>개 중 이웃하지 않게 <span class="formula">k</span>개를 고르면, 두 번째 선택을 1칸, 세 번째를 2칸 당기는 식으로 <span class="formula">\binom{n-k+1}{k}</span>가지가 된다.</p>
+          <p class="clue">원형 배열에서는 첫자리와 끝자리도 이웃하는 조건을 챙긴다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p>일렬의 9자리에서 서로 이웃하지 않는 세 자리를 고르는 방법은 몇 가지일까?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">35</span>. 필수 빈칸 두 개를 빼면 7자리 중 3자리를 고르는 것과 같다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="block-adjacent">
+          <h3>특정 두 사람이 꼭 붙어 앉을 때</h3>
+          <p class="lead">두 사람을 한 덩어리로 먼저 배치하자. 덩어리 내부의 자리 바꿈이 허용되면 그 수도 곱한다.</p>
+          <p class="clue">두 사람의 앞뒤가 이미 정해져 있으면 내부 순서는 한 가지다.</p>
+        </article>
+        <article class="card" id="gap-method">
+          <h3>한 종류가 서로 붙지 않아야 할 때</h3>
+          <p class="lead">다른 종류를 먼저 놓고 사이와 양끝에 생긴 틈에 하나씩 넣자.</p>
+          <p class="clue">양끝도 틈인지, 한 틈에 둘을 넣어도 되는지 먼저 확인한다.</p>
+        </article>
+        <article class="card" id="circular-shift">
+          <h3>원탁에서 회전만 다른 배열을 셀 때</h3>
+          <p class="lead">기준이 될 한 사람을 고정한 뒤 나머지를 순서대로 앉히자.</p>
+          <p class="clue">시계 방향과 반시계 방향을 같은 배열로 세는지는 문제에서 따로 확인한다.</p>
+        </article>
+        <article class="card" id="identical-items">
+          <h3>같은 문자가 여러 번 나올 때</h3>
+          <p class="lead">모두 다르다고 세고 같은 문자끼리 순서를 바꾼 경우로 나누자. 또는 각 문자가 들어갈 자리를 차례로 고른다.</p>
+          <p class="clue">횟수가 같다고 서로 다른 종류를 합쳐 나누지 않는다.</p>
+        </article>
+        <article class="card" id="restricted-pairing">
+          <h3>‘붙지 않음’과 또 다른 자리 조건이 함께 있을 때</h3>
+          <p class="lead">자리 조건을 먼저 만족한 전체를 세고, 그 안에서 붙는 경우만 빼 보자.</p>
+          <p class="clue">여사건의 전체 역시 원래 문제의 다른 제한을 만족해야 한다.</p>
+        </article>
+        <article class="card" id="fixed-order">
+          <h3>여러 사람의 상대적 순서만 정해졌을 때</h3>
+          <p class="lead">그 사람들의 들어갈 자리만 고르자. 자리 집합이 정해지면 정해진 순서로 한 가지씩 채운다.</p>
+          <p class="clue">상대 순서가 정해져도 이웃한다는 뜻은 아니다.</p>
+        </article>
+        <article class="card" id="no-adj-circle">
+          <h3>이웃 금지가 원형 자리에서 나올 때</h3>
+          <p class="lead">첫 자리를 고르는 경우와 고르지 않는 경우로 나누자. 고르면 양옆 두 자리를 제외한다.</p>
+          <p class="clue">자리가 구별되는지, 회전이 같은 경우인지 반드시 먼저 구별한다.</p>
+        </article>
+        <article class="card" id="limited-positions">
+          <h3>특정 자리를 쓸 수 없는 사람이 있을 때</h3>
+          <p class="lead">선택지가 가장 적은 자리나 사람부터 고르자. 이후 남은 후보 수가 달라지면 가지를 나눈다.</p>
+          <p class="clue">서로 같은 금지 자리를 공유하는지 표에 표시한다.</p>
+        </article>
+        <article class="card" id="seat-endpoint">
+          <h3>양끝 중 한쪽만 쓸 수 있을 때</h3>
+          <p class="lead">양끝 사용 여부를 분류하자. 양끝을 하나 고르면 사이 자리는 남은 제한대로 다시 센다.</p>
+          <p class="clue">좌우가 구별되는 줄에서 양쪽 경우를 같다고 놓기 전에 조건의 대칭을 확인한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-distributions-count" class="subject" aria-labelledby="chapter-distributions-count-title">
+      <h2 id="chapter-distributions-count-title">중복조합·분배·이항정리</h2>
+      <div class="cards">
+        <article class="card" id="stars-bars">
+          <h3>같은 물건을 다른 칸에 나눌 때</h3>
+          <p class="lead"><span class="formula">x_1+\cdots+x_k=n</span>의 음이 아닌 정수해로 읽고, <span class="formula">n</span>개의 물건 사이에 칸막이 <span class="formula">k-1</span>개를 놓자.</p>
+          <p class="clue">칸이 구별되는 조건이며, 빈 칸이 허용되면 칸막이가 연속할 수 있다.</p>
+        </article>
+        <article class="card" id="positive-distribution">
+          <h3>각 칸에 하나 이상 넣어야 할 때</h3>
+          <p class="lead">각 칸에 하나씩 미리 주고 남은 개수를 분배하자. 양의 정수 조건을 음이 아닌 정수 조건으로 바꾼다.</p>
+          <p class="clue">미리 준 물건 수를 전체에서 빼야 한다.</p>
+        </article>
+        <article class="card" id="capped-distribution">
+          <h3>분배에서 최대 개수가 정해졌을 때</h3>
+          <p class="lead">상한 없이 세고 상한을 넘는 칸이 있는 경우를 빼자. 두 칸이 동시에 넘을 수 있으면 그 겹침을 처리한다.</p>
+          <p class="clue">상한이 <span class="formula">4</span>이면 위반은 <span class="formula">5</span> 이상이다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">x_1+x_2+x_3=9</span>이고 각 <span class="formula">x_i</span>가 1 이상 4 이하인 정수일 때 몇 가지?</p>
+            <details><summary>답과 이유</summary><p class="answer">상한 없는 <span class="formula">\binom82=28</span>에서 세 칸의 위반 <span class="formula">3\binom42=18</span>을 뺀 <span class="formula">10</span>. 두 칸의 동시 위반은 불가능하다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="different-lower-bounds">
+          <h3>칸마다 최소 개수가 다를 때</h3>
+          <p class="lead">각 칸에 요구된 최소만큼 먼저 배정하자. 남은 개수에 대해서만 중복조합을 쓴다.</p>
+          <p class="clue">남은 개수가 음수면 가능한 분배는 없다.</p>
+        </article>
+        <article class="card" id="repetition-vs-arrange">
+          <h3>중복해서 고른 뒤 순서까지 세어야 할 때</h3>
+          <p class="lead">종류별 개수부터 정할지, 자리를 차례로 채울지 정하자. 개수만 세면 중복조합이고 순서를 세면 배치가 더 필요하다.</p>
+          <p class="clue">고른 종류별 개수에 따라 배치 수가 달라질 수 있다.</p>
+        </article>
+        <article class="card" id="binomial-term">
+          <h3>이항전개에서 특정 차수의 항만 찾을 때</h3>
+          <p class="lead"><span class="formula">(u+v)^n</span>에서 <span class="formula">v</span>를 고르는 횟수를 <span class="formula">k</span>로 놓고 <span class="formula">\binom nk u^{n-k}v^k</span>의 지수를 맞추자.</p>
+          <p class="clue">문자 지수만 맞춘 뒤에도 상수 계수의 거듭제곱을 곱해야 한다.</p>
+        </article>
+        <article class="card" id="constant-term">
+          <h3>전개식에서 상수항이 있는지 볼 때</h3>
+          <p class="lead">각 항의 문자 지수를 <span class="formula">k</span>로 써서 0으로 놓자.</p>
+          <p class="clue">구한 <span class="formula">k</span>가 <span class="formula">0,1,\ldots,n</span> 중 하나여야 실제 항이 있다.</p>
+        </article>
+        <article class="card" id="binomial-sum">
+          <h3>이항계수의 합 또는 교대합이 보일 때</h3>
+          <p class="lead"><span class="formula">(1+x)^n</span>에 <span class="formula">x=1</span> 또는 <span class="formula">-1</span>을 대입하자. 합 전체를 전개하지 않아도 된다.</p>
+          <p class="clue">짝수항과 홀수항의 합을 따로 원하면 두 결과를 더하거나 뺀 뒤 2로 나눈다.</p>
+        </article>
+        <article class="card" id="binomial-symmetry">
+          <h3>이항계수 두 개가 같은 이유를 볼 때</h3>
+          <p class="lead"><span class="formula">n</span>개 중 <span class="formula">k</span>개를 고르는 일은 고르지 않은 <span class="formula">n-k</span>개를 정하는 일과 같다.</p>
+          <p class="clue">이 대칭의 기준은 <span class="formula">k=n/2</span>다.</p>
+        </article>
+        <article class="card" id="capacity-by-complement">
+          <h3>적어도 한 칸이 비어야 할 때</h3>
+          <p class="lead">전체 분배에서 모든 칸이 차는 경우를 빼자. 모두 차는 분배는 각 칸에 하나씩 미리 넣으면 된다.</p>
+          <p class="clue">물건 수가 칸 수보다 작으면 비는 칸은 반드시 생긴다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-events" class="subject" aria-labelledby="chapter-events-title">
+      <h2 id="chapter-events-title">사건과 여사건</h2>
+      <div class="cards">
+        <article class="card" id="complement">
+          <h3>‘적어도 하나’의 경우가 너무 많을 때</h3>
+          <p class="lead"><strong>한 번도 안 일어나는 경우를 세자.</strong> 그 확률을 1에서 빼면 된다.</p>
+          <p class="clue">꺼낸 것을 되돌려 놓지 않으면 다음 시행의 분모와 남은 개수도 바뀐다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p>빨간 공 2개와 파란 공 3개 중 하나씩 두 번, 되돌리지 않고 뽑았다. 적어도 하나가 빨강일 때 둘 다 빨강일 확률은?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">1/7</span>. 분모는 <span class="formula">1-(3/5)(2/4)=7/10</span>, 분자는 <span class="formula">(2/5)(1/4)=1/10</span>이다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="union-overlap">
+          <h3>‘A 또는 B’에서 두 사건이 겹칠 때</h3>
+          <p class="lead"><span class="formula">P(A\cup B)=P(A)+P(B)-P(A\cap B)</span>로 겹치는 부분을 한 번 빼자.</p>
+          <p class="clue">‘또는’은 특별한 제한이 없으면 둘 다 일어나는 경우도 포함한다.</p>
+        </article>
+        <article class="card" id="exactly-one">
+          <h3>‘정확히 하나’와 ‘적어도 하나’를 구분할 때</h3>
+          <p class="lead"><span class="formula">A\cup B</span>에서 <span class="formula">A\cap B</span>를 빼면 정확히 하나만 남는다.</p>
+          <p class="clue">단순히 <span class="formula">P(A)+P(B)</span>에서 출발하면 교집합을 두 번 빼야 한다.</p>
+        </article>
+        <article class="card" id="three-overlap">
+          <h3>세 사건 중 하나 이상일 때</h3>
+          <p class="lead">하나씩 더하고 두 사건 겹침을 빼고, 세 사건 겹침을 다시 더하자.</p>
+          <p class="clue">세 사건이 모두 일어난 경우를 처음 세 번 넣고 그다음 세 번 뺐다는 점을 확인한다.</p>
+        </article>
+        <article class="card" id="complement-order">
+          <h3>‘모두 아님’과 ‘모두인 것은 아님’을 구별할 때</h3>
+          <p class="lead">‘모두인 것은 아님’의 반대는 ‘모두’다. ‘모두 아님’은 하나도 일어나지 않는 상황이다.</p>
+          <p class="clue">반대 사건을 짧은 한국어로 써 보면 조건을 잘못 뒤집는 일을 막을 수 있다.</p>
+        </article>
+        <article class="card" id="at-most">
+          <h3>‘두 번 이하’를 반대로 세고 싶을 때</h3>
+          <p class="lead">여사건은 ‘세 번 이상’이다. 경계가 어디에 들어가는지 숫자를 하나 찍어 보자.</p>
+          <p class="clue"><span class="formula">X\le2</span>의 반대는 <span class="formula">X&gt;2</span>이며, 정수이면 <span class="formula">X\ge3</span>이다.</p>
+        </article>
+        <article class="card" id="exclusive-prob">
+          <h3>서로 배반인 사건을 합칠 때</h3>
+          <p class="lead">겹치는 결과가 없으므로 확률을 더한다. 합이 전체 표본공간을 덮는지도 따로 확인한다.</p>
+          <p class="clue">배반이라는 사실만으로 두 확률의 합이 1은 아니다.</p>
+        </article>
+        <article class="card" id="sampling-no-replacement">
+          <h3>비복원 두 번의 확률을 곱하고 싶을 때</h3>
+          <p class="lead">첫 결과 뒤에 남은 개수를 적고 둘째 확률을 다시 쓴다.</p>
+          <p class="clue">같은 색을 연속으로 뽑으면 그 색의 개수와 전체 개수가 모두 줄어든다.</p>
+        </article>
+        <article class="card" id="chance-tree">
+          <h3>한 사건에 도달하는 경로가 여럿일 때</h3>
+          <p class="lead">한 경로를 따라서는 조건부확률을 곱하고, 서로 다른 도달 경로끼리는 더하자.</p>
+          <p class="clue">경로 하나가 다른 경로와 겹치지 않도록 첫 분기를 명확히 정한다.</p>
+        </article>
+        <article class="card" id="range-probability">
+          <h3>성공 횟수가 범위 안일 확률</h3>
+          <p class="lead">각 횟수는 서로 배반이므로 해당 확률을 더한다. 바깥쪽 횟수가 적으면 여사건으로 계산한다.</p>
+          <p class="clue">양끝 횟수를 포함하는지 부등호부터 확인한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-conditional" class="subject" aria-labelledby="chapter-conditional-title">
+      <h2 id="chapter-conditional-title">조건부확률과 원인 찾기</h2>
+      <div class="cards">
+        <article class="card" id="conditional-denominator">
+          <h3>조건이 붙었는데 분모가 헷갈릴 때</h3>
+          <p class="lead"><strong>조건을 통과한 경우만 남기자.</strong> <span class="formula">P(A\mid B)=P(A\cap B)/P(B)</span>. 남은 경우의 확률이 같으면 그 안에서 개수를 세면 된다.</p>
+          <p class="clue">‘합이 10 이상’이 조건이면 조건을 만족한 주사위 쌍만 분모에 넣는다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p>공정한 주사위 두 개의 합이 10 이상일 때, 적어도 하나가 6일 확률은?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">5/6</span>. 합이 10 이상인 순서쌍은 6개이며 <span class="formula">(5,5)</span>만 6을 포함하지 않는다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="reverse-conditional">
+          <h3>결과를 본 뒤 어느 쪽에서 왔는지 물을 때</h3>
+          <p class="lead">원인별로 ‘원인 확률 × 그때 결과 확률’을 먼저 구하자. 그중 원하는 원인의 몫을 구한다.</p>
+          <p class="clue">성공률이 가장 높은 원인이 관측된 성공의 대부분을 만든다는 보장은 없다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p>A를 고를 확률은 <span class="formula">1/3</span>, A와 B의 성공률은 각각 <span class="formula">3/4,1/4</span>다. 성공했다면 A일 확률은?</p>
+            <details><summary>답과 이유</summary><p class="answer">A 성공 경로는 <span class="formula">1/4</span>, B 성공 경로는 <span class="formula">1/6</span>. 따라서 <span class="formula">(1/4)/(1/4+1/6)=3/5</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="conditional-direction">
+          <h3><span class="formula">P(A\mid B)</span>와 <span class="formula">P(B\mid A)</span>를 바꾸기 쉬울 때</h3>
+          <p class="lead">세로줄 오른쪽 사건을 먼저 ‘이미 아는 사실’로 읽자. 그 사건의 확률이 분모다.</p>
+          <p class="clue">두 식의 분자는 같아도 분모가 다르므로 보통 값이 다르다.</p>
+        </article>
+        <article class="card" id="conditional-table">
+          <h3>두 가지 분류 정보가 함께 주어질 때</h3>
+          <p class="lead">행과 열이 있는 표를 만들고 각 칸을 교집합으로 채우자. 조건이 붙으면 해당 행이나 열의 합을 분모로 잡는다.</p>
+          <p class="clue">빈 칸은 전체 합과 행·열 합을 이용해 복원한다.</p>
+        </article>
+        <article class="card" id="multiple-conditions">
+          <h3>조건이 두 개 동시에 붙을 때</h3>
+          <p class="lead"><span class="formula">P(A\mid B\cap C)</span>의 분모가 <span class="formula">P(B\cap C)</span>임을 먼저 쓰자. 둘 다 만족한 경우만 남는다.</p>
+          <p class="clue"><span class="formula">P(B)P(C)</span>로 바꾸려면 두 조건의 독립이 필요하다.</p>
+        </article>
+        <article class="card" id="zero-condition">
+          <h3>조건을 만족하는 경우가 없을 때</h3>
+          <p class="lead">조건의 확률부터 확인하자. <span class="formula">P(B)=0</span>이면 보통의 식 <span class="formula">P(A\mid B)=P(A\cap B)/P(B)</span>로는 정의되지 않는다.</p>
+          <p class="clue">분자가 0이라고 해서 조건부확률이 0인 것은 아니다.</p>
+        </article>
+        <article class="card" id="conditional-complement">
+          <h3>조건 속의 여사건을 쓸 때</h3>
+          <p class="lead">같은 조건을 유지한 채 <span class="formula">P(A^c\mid B)=1-P(A\mid B)</span>로 바꾸자.</p>
+          <p class="clue">조건 <span class="formula">B</span> 자체까지 여사건으로 바꾸면 다른 질문이 된다.</p>
+        </article>
+        <article class="card" id="total-probability">
+          <h3>전체 성공률이 여러 집단에 섞여 있을 때</h3>
+          <p class="lead">집단 비율을 가중치로 써서 집단별 성공률을 더한다.</p>
+          <p class="clue">집단 크기가 다르면 성공률의 단순 평균과 다르다.</p>
+        </article>
+        <article class="card" id="chain-conditional">
+          <h3>세 사건이 정해진 순서로 이어질 때</h3>
+          <p class="lead"><span class="formula">P(A\cap B\cap C)=P(A)P(B\mid A)P(C\mid A\cap B)</span>로 적자.</p>
+          <p class="clue">마지막 조건에 먼저 일어난 정보가 둘 다 필요한지 확인한다.</p>
+        </article>
+        <article class="card" id="conditional-count-vs-chance">
+          <h3>조건 안에서 경우 수와 확률이 엇갈릴 때</h3>
+          <p class="lead">남은 결과의 가중치가 서로 같은지 다시 확인하자. 다르면 해당 결과들의 확률 합을 조건 전체 확률로 나눈다.</p>
+          <p class="clue">묶은 결과에 원래 경로가 몇 개씩 있었는지 세어 보면 차이가 보인다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-independence" class="subject" aria-labelledby="chapter-independence-title">
+      <h2 id="chapter-independence-title">독립과 반복 시행</h2>
+      <div class="cards">
+        <article class="card" id="parity">
+          <h3>시행은 긴데 성공 횟수의 홀짝만 물을 때</h3>
+          <p class="lead"><strong>홀수와 짝수만 기록하자.</strong> 성공하면 홀짝이 바뀌고 실패하면 그대로다. 독립시행이면 현재 두 갈래의 확률에 다음 시행 확률을 곱해 모은다.</p>
+          <p class="clue">‘연속 성공 금지’도 판별해야 한다면 직전 시행이 성공이었는지도 기록한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p>성공 확률이 <span class="formula">1/3</span>인 독립시행을 두 번 한다. 성공 횟수가 짝수일 확률은?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">5/9</span>. 두 번 모두 실패할 확률 <span class="formula">4/9</span>와 모두 성공할 확률 <span class="formula">1/9</span>를 더한다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="independence-test">
+          <h3>사건 둘이 독립인지 판별할 때</h3>
+          <p class="lead"><span class="formula">P(A\cap B)=P(A)P(B)</span>인지 보자. 조건부확률이 정의되면 <span class="formula">P(A\mid B)=P(A)</span>로도 확인할 수 있다.</p>
+          <p class="clue">두 사건이 함께 일어날 수 있다는 사실만으로 독립은 아니다.</p>
+        </article>
+        <article class="card" id="disjoint-vs-independent">
+          <h3>배반과 독립 중 무엇인지 헷갈릴 때</h3>
+          <p class="lead">배반은 같이 일어날 가능성이 0, 독립은 한 사건의 정보가 다른 사건의 확률을 바꾸지 않는다는 뜻이다.</p>
+          <p class="clue">두 확률이 모두 양수이면 배반인 두 사건은 독립일 수 없다.</p>
+        </article>
+        <article class="card" id="pairwise-vs-all">
+          <h3>세 사건이 모두 독립인지 확인할 때</h3>
+          <p class="lead">두 개씩 독립인 조건에 더해 세 사건 교집합의 확률도 셋의 곱인지 본다.</p>
+          <p class="clue">쌍마다 조건이 맞아도 세 사건 전체의 조건이 자동으로 맞지는 않는다.</p>
+        </article>
+        <article class="card" id="constant-success-rate">
+          <h3>이항분포를 써도 되는 반복인지 판단할 때</h3>
+          <p class="lead">시행끼리 독립이고 성공 확률이 매번 같은지 확인하자.</p>
+          <p class="clue">복원하지 않는 표본은 남은 구성에 따라 성공 확률이 바뀔 수 있다.</p>
+        </article>
+        <article class="card" id="first-success">
+          <h3>처음 성공하는 시점이 주어질 때</h3>
+          <p class="lead">처음 <span class="formula">k-1</span>번 실패하고 <span class="formula">k</span>번째에 성공하는 한 순서를 쓰자. 성공 확률이 <span class="formula">p</span>인 독립시행이면 <span class="formula">(1-p)^{k-1}p</span>다.</p>
+          <p class="clue">‘정확히 한 번 성공’과 달리 성공 위치가 이미 정해졌다.</p>
+        </article>
+        <article class="card" id="keep-last-state">
+          <h3>연속 성공이나 실패가 조건에 있을 때</h3>
+          <p class="lead">현재 합계만으로 다음 단계가 판정되는지 보자. 연속 여부가 필요하면 직전 결과도 상태에 넣자.</p>
+          <p class="clue">‘연속 세 번’을 감지하려면 현재 이어진 연속 횟수를 기억한다.</p>
+        </article>
+        <article class="card" id="independent-complement">
+          <h3>독립인 두 사건 중 하나가 안 일어났을 때</h3>
+          <p class="lead">A와 B가 독립이면 A와 <span class="formula">B^c</span>도 독립이다. <span class="formula">P(A\cap B^c)=P(A)-P(A\cap B)</span>에서 확인한다.</p>
+          <p class="clue">여사건을 취해도 되는 것과 서로 다른 사건을 합쳐도 되는 것은 별도다.</p>
+        </article>
+        <article class="card" id="alternating-rates">
+          <h3>성공률이 홀수·짝수 시행마다 다를 때</h3>
+          <p class="lead">홀수 번째와 짝수 번째 시행을 따로 묶어 두 집단의 성공 횟수를 더한다.</p>
+          <p class="clue">확률이 다르면 전체를 하나의 이항분포로 놓을 수 없다.</p>
+        </article>
+        <article class="card" id="stopping-exhaustion">
+          <h3>성공하거나 정해진 횟수가 되면 끝날 때</h3>
+          <p class="lead">멈춘 시점별로 앞의 실패와 마지막 결과를 적자. 끝까지 성공하지 못하는 경로도 넣는다.</p>
+          <p class="clue">최대 횟수에서 멈췄다는 정보와 마지막 시행에 성공했다는 정보는 구별한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-expectations" class="subject" aria-labelledby="chapter-expectations-title">
+      <h2 id="chapter-expectations-title">확률분포·기댓값·분산</h2>
+      <div class="cards">
+        <article class="card" id="expectation">
+          <h3>기댓값에 서로 겹치는 사건이 나올 때</h3>
+          <p class="lead"><strong>각 자리에서 일어났는지만 세자.</strong> 일어나면 1, 아니면 0으로 두면 각 기댓값은 그 사건의 확률이다. 전체 개수의 기댓값은 그 확률들을 더하면 된다.</p>
+          <p class="clue">겹치는 자리쌍처럼 사건이 독립이 아니어도 기댓값은 더할 수 있다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p>빨강 3개와 파랑 2개를 무작위로 일렬 배치한다. 이웃한 빨강 자리쌍 개수의 기댓값은?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">6/5</span>. 이웃 자리쌍 4개 각각이 모두 빨강일 확률은 <span class="formula">(3/5)(2/4)</span>다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="distribution-normalize">
+          <h3>확률분포표의 상수가 비어 있을 때</h3>
+          <p class="lead">모든 확률의 합이 1인 조건으로 상수를 먼저 구한다.</p>
+          <p class="clue">합만 맞아도 음수인 확률이 있으면 분포가 될 수 없다.</p>
+        </article>
+        <article class="card" id="expect-weights">
+          <h3>값의 개수와 기댓값을 헷갈릴 때</h3>
+          <p class="lead">각 값에 그 값이 나올 확률을 곱해 더한다. 단계별 확률이 다른 경우 단순 평균을 내지 않는다.</p>
+          <p class="clue">거의 나오지 않는 큰 값도 확률만큼 기댓값을 바꾼다.</p>
+        </article>
+        <article class="card" id="variance-route">
+          <h3>분산을 계산하는 두 공식 중 고를 때</h3>
+          <p class="lead"><span class="formula">V(X)=E(X^2)-[E(X)]^2</span>로 계산하면 편할 때가 많다.</p>
+          <p class="clue"><span class="formula">E(X^2)</span>는 값을 제곱한 뒤 평균한 것이며, 기댓값의 제곱과 다르다.</p>
+        </article>
+        <article class="card" id="affine-variance">
+          <h3>점수에 상수를 더하고 배율을 바꿀 때</h3>
+          <p class="lead"><span class="formula">E(aX+b)=aE(X)+b</span>, <span class="formula">\sigma(aX+b)=|a|\sigma(X)</span>다. 분포를 옮기는 <span class="formula">b</span>는 퍼짐을 바꾸지 않는다.</p>
+          <p class="clue">분산을 묻는다면 배율의 제곱 <span class="formula">a^2</span>를 곱한다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">Y=2-3X</span>가 <span class="formula">E(Y)=-10,\ \sigma(Y)=9</span>를 만족하면 <span class="formula">E(X),\sigma(X)</span>는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">2-3E(X)=-10</span>, <span class="formula">3\sigma(X)=9</span>이므로 <span class="formula">4,3</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="random-payoff">
+          <h3>보상과 참가비가 같이 나올 때</h3>
+          <p class="lead">보상 기댓값부터 구하고 고정 참가비를 한 번 빼자. 순이익을 새 확률변수로 잡으면 계산이 명확해진다.</p>
+          <p class="clue">매 시행마다 비용이 드는지, 한 번만 드는지 확인한다.</p>
+        </article>
+        <article class="card" id="missing-expectation">
+          <h3>기댓값도 주어지고 확률이 둘 비어 있을 때</h3>
+          <p class="lead">확률의 합이 1인 식과 값에 확률을 곱해 더한 기댓값 식을 함께 쓰자.</p>
+          <p class="clue">두 식이 독립인지, 나온 확률이 0과 1 사이인지 확인한다.</p>
+        </article>
+        <article class="card" id="sum-expectation">
+          <h3>두 확률변수의 합의 평균이 필요할 때</h3>
+          <p class="lead"><span class="formula">E(X+Y)=E(X)+E(Y)</span>다. 평균만 구하면 합의 분포를 전부 만들 필요가 없다.</p>
+          <p class="clue">분산도 똑같이 더하려면 두 변수가 독립인 경우처럼 추가 조건이 필요하다.</p>
+        </article>
+        <article class="card" id="dispersion-zero">
+          <h3>분산이 0이라는 조건을 읽을 때</h3>
+          <p class="lead">평균에서 떨어진 거리 제곱의 평균이 0이다. 양의 확률을 가진 값은 모두 평균과 같다.</p>
+          <p class="clue">확률이 0인 칸에 어떤 값이 적혀 있든 분산에 영향이 없다.</p>
+        </article>
+        <article class="card" id="rough-expectation-check">
+          <h3>기댓값 숫자가 가능한지 빨리 검산할 때</h3>
+          <p class="lead">기댓값은 가능한 최솟값과 최댓값 사이에 있어야 한다. 음수 확률이나 잘못 더한 분모를 점검하자.</p>
+          <p class="clue">기댓값이 실제 후보 중 하나일 필요는 없다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-binomial" class="subject" aria-labelledby="chapter-binomial-title">
+      <h2 id="chapter-binomial-title">이항분포</h2>
+      <div class="cards">
+        <article class="card" id="binomial-one-level">
+          <h3>성공 횟수가 정확히 <span class="formula">k</span>번일 때</h3>
+          <p class="lead">성공 위치를 <span class="formula">\binom nk</span>가지로 고르고, 각 순서의 확률 <span class="formula">p^k(1-p)^{n-k}</span>를 곱한다.</p>
+          <p class="clue">특정한 순서의 확률만 묻는다면 조합을 곱하지 않는다.</p>
+        </article>
+        <article class="card" id="binomial-means">
+          <h3>이항분포의 평균과 표준편차를 구할 때</h3>
+          <p class="lead"><span class="formula">E(X)=np</span>, <span class="formula">V(X)=np(1-p)</span>다. 시행마다 성공 표시를 더한 값으로 읽자.</p>
+          <p class="clue">표준편차는 분산에 제곱근을 취한 값이다.</p>
+        </article>
+        <article class="card" id="binomial-recover">
+          <h3>평균과 분산으로 시행 횟수를 찾을 때</h3>
+          <p class="lead">평균이 양수라면 <span class="formula">V(X)/E(X)=1-p</span>로 먼저 <span class="formula">p</span>를 복원한다.</p>
+          <p class="clue"><span class="formula">n=E(X)/p</span>가 양의 정수인지 확인한다.</p>
+        </article>
+        <article class="card" id="binomial-failures">
+          <h3>실패 횟수가 나올 때</h3>
+          <p class="lead">성공 횟수 <span class="formula">X</span> 대신 <span class="formula">n-X</span>를 보자. 성공 확률 대신 실패 확률 <span class="formula">1-p</span>가 들어간 이항분포다.</p>
+          <p class="clue">평균은 <span class="formula">n(1-p)</span>, 분산은 바뀌지 않는다.</p>
+        </article>
+        <article class="card" id="binomial-ratio">
+          <h3>이웃한 두 성공 횟수의 확률을 비교할 때</h3>
+          <p class="lead"><span class="formula">P(X=k+1)/P(X=k)=\frac{n-k}{k+1}\frac{p}{1-p}</span>만 보면 된다. 결과가 1보다 크면 다음 막대가 더 높다.</p>
+          <p class="clue"><span class="formula">0&lt;p&lt;1</span>에서 쓰며, 1이 되는 곳은 인접 두 확률이 같다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p><span class="formula">X\sim B(5,1/3)</span>에서 확률이 가장 큰 성공 횟수는?</p>
+            <details><summary>답과 이유</summary><p class="answer"><span class="formula">k=1</span>에서 다음과의 비가 1이다. 그 전에는 증가하고 이후에는 감소하여 <span class="formula">1,2</span>가 공동 최댓값이다.</p></details>
+          </details>
+        </article>
+        <article class="card" id="binomial-mirror">
+          <h3>성공 확률이 <span class="formula">1/2</span>일 때 막대를 양쪽에서 읽을 때</h3>
+          <p class="lead"><span class="formula">P(X=k)=P(X=n-k)</span>다. 성공과 실패를 모두 뒤집으면 확률이 같다.</p>
+          <p class="clue"><span class="formula">n</span>이 짝수이면 가운데 막대를 두 번 세지 않는다.</p>
+        </article>
+        <article class="card" id="binomial-conditional-subset">
+          <h3>전체 성공 횟수를 아는 상태에서 위치를 물을 때</h3>
+          <p class="lead"><span class="formula">n</span>번 중 정확히 <span class="formula">k</span>번 성공한 조건에서는 가능한 성공 위치 집합이 등확률이다.</p>
+          <p class="clue">독립이고 성공 확률이 같은 시행에서 각 순서의 확률이 같다는 점을 쓴다.</p>
+        </article>
+        <article class="card" id="binomial-sum-groups">
+          <h3>독립인 두 집단의 성공 횟수를 더할 때</h3>
+          <p class="lead">두 집단의 성공 확률이 같으면 시행 횟수를 합쳐 새 이항분포로 본다.</p>
+          <p class="clue">성공 확률이 다르면 가능한 집단별 성공 횟수 쌍의 확률을 더해야 한다.</p>
+        </article>
+        <article class="card" id="binomial-parity-split">
+          <h3>홀수·짝수 성공 확률을 한 번에 정리할 때</h3>
+          <p class="lead">전체 확률 합은 1이다. 교대합 <span class="formula">\sum_k(-1)^kP(X=k)=(1-2p)^n</span>은 짝수 확률에서 홀수 확률을 뺀 값이다.</p>
+          <p class="clue">두 식을 연립하면 홀짝 확률을 따로 구할 수 있다.</p>
+        </article>
+        <article class="card" id="binomial-at-least-once">
+          <h3>여러 번 시행해 목표 성공 확률을 넘길 때</h3>
+          <p class="lead">한 번 이상 성공할 확률 <span class="formula">1-(1-p)^n</span>으로 바꾸고 필요한 최소 <span class="formula">n</span>을 찾는다.</p>
+          <p class="clue"><span class="formula">0&lt;p&lt;1</span>에서 <span class="formula">1-p</span>는 1보다 작으므로 로그를 쓰면 부등호 방향을 확인한다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-normal" class="subject" aria-labelledby="chapter-normal-title">
+      <h2 id="chapter-normal-title">정규분포</h2>
+      <div class="cards">
+        <article class="card" id="standardize">
+          <h3>값이 평균에서 얼마나 먼지 비교할 때</h3>
+          <p class="lead"><span class="formula">Z=(X-\mu)/\sigma</span>로 표준화하자. 평균을 빼고 표준편차 단위로 잰 거리다.</p>
+          <p class="clue">분모에 분산이 아니라 표준편차를 넣는다.</p>
+        </article>
+        <article class="card" id="normal-symmetry">
+          <h3>표준정규분포표에 음수 쪽 값이 없을 때</h3>
+          <p class="lead">0을 중심으로 음수 쪽 넓이를 양수 쪽으로 옮기자. <span class="formula">P(Z&lt;-a)=P(Z&gt;a)</span>다.</p>
+          <p class="clue">사용하는 표가 왼쪽부터의 넓이인지, 0부터의 넓이인지 먼저 확인한다.</p>
+        </article>
+        <article class="card" id="normal-bounded">
+          <h3>두 값 사이의 정규확률을 구할 때</h3>
+          <p class="lead">양끝을 각각 표준화하고 왼쪽 누적확률의 차를 낸다.</p>
+          <p class="clue">구간이 평균을 걸치는지에 따라 0 기준 표에서 더하기와 빼기가 달라진다.</p>
+        </article>
+        <article class="card" id="normal-tail">
+          <h3>상위 몇 퍼센트에 해당하는 점수를 찾을 때</h3>
+          <p class="lead">오른쪽 꼬리확률이 주어졌으면 누적확률을 <span class="formula">1-꼬리</span>로 바꾼 뒤 표준점수부터 찾자.</p>
+          <p class="clue">마지막에 <span class="formula">x=\mu+\sigma z</span>로 원래 단위에 돌아온다.</p>
+        </article>
+        <article class="card" id="normal-compare">
+          <h3>평균과 표준편차가 다른 시험 점수를 비교할 때</h3>
+          <p class="lead">각 점수를 그 시험의 평균과 표준편차로 표준화해 상대 위치를 비교한다.</p>
+          <p class="clue">두 원점수의 크기 순서가 표준점수 순서와 다를 수 있다.</p>
+        </article>
+        <article class="card" id="normal-mean-center">
+          <h3>좌우 확률이 같다는 조건에서 평균을 찾을 때</h3>
+          <p class="lead">정규곡선의 대칭축이 평균이다. 왼쪽 끝과 오른쪽 끝 바깥의 확률이 같으면 두 끝의 중점이 평균이다.</p>
+          <p class="clue">서로 같은 넓이가 어느 꼬리인지 먼저 그림에서 표시한다.</p>
+        </article>
+        <article class="card" id="normal-spread">
+          <h3>평균이 같은 두 정규곡선의 넓이를 비교할 때</h3>
+          <p class="lead">같은 실제 폭이면 표준편차가 작은 쪽이 더 많은 표준편차 단위를 덮는다.</p>
+          <p class="clue">평균을 중심으로 같은 폭을 비교할 때 특히 바로 보인다.</p>
+        </article>
+        <article class="card" id="normal-transform">
+          <h3>정규변수의 단위를 바꿀 때</h3>
+          <p class="lead"><span class="formula">Y=aX+b</span>에서 <span class="formula">a\ne0</span>이면 정규분포를 유지하며 중심은 <span class="formula">a\mu+b</span>, 표준편차는 <span class="formula">|a|\sigma</span>다.</p>
+          <p class="clue"><span class="formula">a&lt;0</span>으로 부등식을 변환할 때는 방향이 뒤집힌다.</p>
+        </article>
+        <article class="card" id="continuity-correction">
+          <h3>이항분포를 정규분포로 근사할 때</h3>
+          <p class="lead">정수 막대의 양옆 반 칸을 잡자. <span class="formula">X\le k</span>는 연속 근사에서 <span class="formula">Y\le k+0.5</span>에 대응시킨다.</p>
+          <p class="clue">방향과 포함 여부를 먼저 정하고, 이항분포가 정규근사에 적합하게 충분히 퍼져 있는지 살핀다.</p>
+        </article>
+        <article class="card" id="normal-point">
+          <h3>정확히 한 값에 놓일 확률을 묻는다면</h3>
+          <p class="lead">연속 정규분포에서 한 점의 넓이는 0이다. 그래서 <span class="formula">&lt;</span>와 <span class="formula">\le</span>가 확률값을 바꾸지 않는다.</p>
+          <p class="clue">정수 값을 갖는 이항분포에는 그대로 적용할 수 없다.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="chapter-sampling" class="subject" aria-labelledby="chapter-sampling-title">
+      <h2 id="chapter-sampling-title">표본평균과 추정</h2>
+      <div class="cards">
+        <article class="card" id="sample-vs-population">
+          <h3>개별 관측값과 표본평균을 헷갈릴 때</h3>
+          <p class="lead">독립인 표본 <span class="formula">n</span>개를 평균 내면 중심은 <span class="formula">\mu</span>, 표준편차는 <span class="formula">\sigma/\sqrt n</span>이다.</p>
+          <p class="clue">한 사람의 점수를 묻는 문제에서는 <span class="formula">\sqrt n</span>으로 나누지 않는다.</p>
+          <details><summary>한 번 풀어보기</summary>
+            <p>정규모집단의 평균이 60, 표준편차가 12이고 표본크기가 36이다. 표본평균 64 이상은 표준화하면?</p>
+            <details><summary>답과 이유</summary><p class="answer">표준오차가 <span class="formula">12/6=2</span>라서 <span class="formula">P(Z\ge2)</span>.</p></details>
+          </details>
+        </article>
+        <article class="card" id="sample-size-scale">
+          <h3>표본크기가 몇 배 늘 때 퍼짐이 줄어드는 정도</h3>
+          <p class="lead">표준오차는 <span class="formula">1/\sqrt n</span>에 비례한다. 표준오차를 절반으로 줄이려면 표본크기가 네 배 필요하다.</p>
+          <p class="clue">표본평균의 분산은 <span class="formula">1/n</span>에 비례하므로 두 질문을 구별한다.</p>
+        </article>
+        <article class="card" id="normal-sample-rule">
+          <h3>표본평균의 정규분포를 바로 써도 될 때</h3>
+          <p class="lead">정규모집단에서 독립 표집하면 표본평균도 정규분포다. 비정규 모집단이면 큰 표본에서의 근사인지 조건을 본다.</p>
+          <p class="clue">표본평균이 정규에 가까워져도 원자료가 정규분포로 바뀌는 것은 아니다.</p>
+        </article>
+        <article class="card" id="interval-midpoint">
+          <h3>신뢰구간 양끝만 제시됐을 때</h3>
+          <p class="lead">대칭 신뢰구간의 중점이 표본평균이고, 길이의 절반이 오차한계다.</p>
+          <p class="clue">구간 전체 길이와 오차한계를 한 번 더 확인한다.</p>
+        </article>
+        <article class="card" id="interval-width">
+          <h3>신뢰구간을 더 좁히고 싶을 때</h3>
+          <p class="lead">신뢰수준과 모집단 표준편차를 유지하면 표본크기를 늘릴수록 오차한계가 작아진다.</p>
+          <p class="clue">표본크기가 같으면 더 높은 신뢰수준은 더 넓은 구간을 만든다.</p>
+        </article>
+        <article class="card" id="interval-sizing">
+          <h3>오차한계가 목표 이하가 되게 표본크기를 정할 때</h3>
+          <p class="lead">모표준편차를 아는 정규 신뢰구간에서는 <span class="formula">z^*\sigma/\sqrt n</span>을 목표 이하로 놓는다.</p>
+          <p class="clue">표본크기는 정수이므로 필요한 하한을 올림한다.</p>
+        </article>
+        <article class="card" id="confidence-meaning">
+          <h3>95% 신뢰구간의 의미를 해석할 때</h3>
+          <p class="lead">같은 방법으로 표집과 계산을 반복하면, 만들어지는 구간의 약 95%가 참 모평균을 포함한다는 뜻이다.</p>
+          <p class="clue">계산을 끝낸 한 구간에서 참 모평균 자체가 무작위로 움직이는 상황은 아니다.</p>
+        </article>
+        <article class="card" id="proportion-indicator">
+          <h3>표본비율의 중심과 퍼짐을 볼 때</h3>
+          <p class="lead">성공을 1, 실패를 0으로 두면 표본비율은 이 값들의 평균이다. 독립 표본이면 표준오차가 <span class="formula">\sqrt{p(1-p)/n}</span>다.</p>
+          <p class="clue">성공 횟수의 표준편차와 비율의 표준편차는 <span class="formula">n</span>배 차이가 난다.</p>
+        </article>
+        <article class="card" id="sample-mean-difference">
+          <h3>독립 두 표본평균 차의 퍼짐을 구할 때</h3>
+          <p class="lead">독립이라면 빼더라도 분산은 더한다. 각 표본평균의 분산을 더한 뒤 제곱근을 취한다.</p>
+          <p class="clue">같은 사람을 전후 비교한 자료처럼 짝이 있으면 독립이라고 둘 수 없다.</p>
+        </article>
+        <article class="card" id="biased-sampling">
+          <h3>표본이 커졌는데도 평균이 한쪽으로 치우칠 때</h3>
+          <p class="lead">뽑는 방법이 일부 집단을 과소·과대 대표하는지 살피자. 표본크기는 무작위 오차를 줄이지만 모집단을 잘못 대표하는 편향은 저절로 고치지 못한다.</p>
+          <p class="clue">누가 표집될 수 있었는지와, 표집된 사람이 실제로 응답했는지를 나누어 본다.</p>
+        </article>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap">
+    <a href="./">지침서 과목 목록</a>
+    <a href="../확률과통계/">제이피매쓰랩 확률과 통계 학습실</a>
+  </footer>
+</body>
+</html>
