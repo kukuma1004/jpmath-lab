@@ -1,6 +1,6 @@
 import { getOfficialRound, officialEvent } from './official-event.js?v=39';
 import { identity, request } from './online-ranking.js?v=19';
-import { formatTime } from './ranking.js?v=27';
+import { formatTime } from './ranking.js?v=28';
 
 const board = 'https://jpmathlab-default-rtdb.asia-southeast1.firebasedatabase.app/' + officialEvent.board;
 const nicknameKey = 'jp-apex-circuit-official-nickname-v1';

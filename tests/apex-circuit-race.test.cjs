@@ -298,3 +298,23 @@ test('CPU level changes only the normal race rivals and keeps normal identical t
     assert.equal(race.cars.length,1);
   }
 });
+test('wet and snowy roads push a car wider in the same corner, but official rounds stay dry',()=>{
+  const frost=tracks.find(t=>t.id==='frost'),spec=vehicleSpecs.find(v=>v.id==='model-3');
+  const original=spec.grip;
+  function slide(grip){
+    const race=createRace(frost,spec,{grip,practice:true}),car=race.cars[0];
+    // A medium bend at a moderate speed keeps both cars below the slide cap.
+    let distance=0;
+    for(let d=0;d<frost.length;d+=2){const c=Math.abs(frost.sample(d).curve);if(c>.012&&c<.02){distance=d;break;}}
+    car.distance=distance-4;car.speed=22;car.lane=0;
+    let lateral=0;
+    for(let i=0;i<30;i++){race.step(1/60,{});lateral=Math.max(lateral,Math.abs(car.lateralSpeed));}
+    return {race,lateral};
+  }
+  const dry=slide(1),snow=slide(frost.weather.grip);
+  assert.equal(dry.race.grip,1);
+  assert.equal(snow.race.grip,frost.weather.grip);
+  assert.ok(snow.lateral>dry.lateral*1.1,`snow slides wider (${snow.lateral.toFixed(2)} vs ${dry.lateral.toFixed(2)})`);
+  assert.equal(spec.grip,original,'garage stats are not changed by weather');
+  assert.equal(createRace(frost,spec,{official:true,grip:.5}).grip,1,'weekly official rounds ignore weather');
+});

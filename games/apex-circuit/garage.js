@@ -156,10 +156,13 @@ export function bindGarage({ vehicleSpecs, tracks, onVehicle, onCourse }) {
       for (const button of courses) button.setAttribute('aria-pressed', String(button.dataset.course === course));
       const track = tracks.find(item => item.id === course);
       courseTitle.textContent = track.name;
-      byId('course-terrain').textContent = track.subtitle;
+      const sky = track.weather;
+      byId('course-terrain').textContent = sky ? `${track.subtitle} · ${sky.name}` : track.subtitle;
       byId('course-length').textContent = track.length < 1000 ?
         Math.round(track.length) + ' m / 랩' : (track.length / 1000).toFixed(2) + ' km / 랩';
-      byId('garage-description').textContent = track.description;
+      byId('garage-description').textContent = sky ? `${track.description} ${sky.kind === 'snow'
+        ? '눈 쌓인 노면이라 코너에서 바깥으로 많이 밀리니 일찍 꺾으세요.'
+        : '젖은 노면이라 코너에서 조금 더 미끄러집니다.'} (주간 공식전은 맑은 날로 달립니다.)` : track.description;
     }
   }
   select(vehicleSpecs[0].id, tracks[0].id);

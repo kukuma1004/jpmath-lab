@@ -6,7 +6,7 @@ import * as T from './vendor/three.module.min.js';
 import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=34';
 import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=34';
 import { expansion } from './world-expansion.js?v=34';
-import { courseFrame, coursePoint, track } from './track.js?v=27';
+import { courseFrame, coursePoint, track } from './track.js?v=28';
 
 const box = new T.BoxGeometry();
 const dummy = new T.Object3D();

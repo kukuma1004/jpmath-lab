@@ -72,9 +72,9 @@ export function createPracticeRun(track, vehicleId, {
   read = key => localStorage.getItem(key),
   readBackup,
   save = (key, value) => localStorage.setItem(key, value),
+  courseId = track.recordId ?? track.id,
 } = {}) {
   const { length } = track;
-  const courseId = track.recordId ?? track.id;
   const key = `jp-apex-circuit-practice:v1:${encodeURIComponent(courseId)}:${encodeURIComponent(vehicleId)}`;
   const sectorLines = [length / 3, length * 2 / 3, length];
   const ghost = load();

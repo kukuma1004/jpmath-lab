@@ -129,7 +129,7 @@ function compareCars(first, second) {
   return second.distance - first.distance || first.id - second.id;
 }
 
-export function createRace(track, vehicle = vehicleSpecs[0], { official = track.official === true, practice = false, level = 'normal' } = {}) {
+export function createRace(track, vehicle = vehicleSpecs[0], { official = track.official === true, practice = false, level = 'normal', grip = 1 } = {}) {
   const unassisted = official || practice;
   const centeringStrength = unassisted ? 0 : COAST_CENTERING;
   const laps = official ? officialEvent.laps : practice ? 1 : 3;
@@ -145,6 +145,12 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
   const rivalVehicles = rivals.map((_, i) => vehicle.cosmetic
     ? roadRoster[(selected + i + 1) % roadRoster.length] : vehicle);
   cars.forEach((car, i) => { car.vehicleId = i ? rivalVehicles[i - 1].id : vehicle.id; });
+  // Rain and snow scale every car's tyre grip alike. Copies keep the garage stats intact.
+  const surfaceGrip = official ? 1 : Math.min(1, Math.max(.6, grip));
+  if (surfaceGrip !== 1) {
+    vehicle = { ...vehicle, grip: vehicle.grip * surfaceGrip };
+    rivalVehicles.forEach((spec, i) => { rivalVehicles[i] = { ...spec, grip: spec.grip * surfaceGrip }; });
+  }
   const order = cars.slice();
   const events = [];
   const padLaps = new Array(track.pads.length);
@@ -163,6 +169,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     events,
     laps,
     level: rivals.length ? (rivalLevels[level] ? level : 'normal') : null,
+    grip: surfaceGrip,
     finishDistance,
     lapEnds: [],
     lapTimes: [],

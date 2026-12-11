@@ -1,17 +1,18 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
-import { tracks, courseRecordId, rankedTrack } from './track.js?v=27';
-import { createRace, rivalLevels, vehicleSpecs } from './race.js?v=40';
-import { buildWorld } from './world.js?v=34';
-import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=40';
+import { tracks, courseRecordId, dryRecordId, rankedTrack } from './track.js?v=28';
+import { createWeather } from './weather.js?v=1';
+import { createRace, rivalLevels, vehicleSpecs } from './race.js?v=41';
+import { buildWorld } from './world.js?v=35';
+import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=41';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=37';
 import { createAudio } from './audio.js?v=23';
 import { createEffects, createBoostStreaks } from './effects.js?v=34';
-import { bindGarage } from './garage.js?v=21';
-import { bindRanking, formatTime } from './ranking.js?v=27';
+import { bindGarage } from './garage.js?v=22';
+import { bindRanking, formatTime } from './ranking.js?v=28';
 import { getOfficialRound, officialEvent } from './official-event.js?v=39';
-import { bindOfficialRanking } from './official-ranking.js?v=39';
-import { createPracticeRun } from './practice.js?v=37';
+import { bindOfficialRanking } from './official-ranking.js?v=40';
+import { createPracticeRun } from './practice.js?v=38';
 
 const byId = id => document.getElementById(id);
 const recordKey = 'jp-apex-circuit-lap';
@@ -340,8 +341,10 @@ function setup() {
       renderer.shadowMap.needsUpdate = false;
       renderer.clippingPlanes = [roadPlane];
       renderer.setRenderTarget(wetTarget);
+      weatherShown = weather.hide();
       renderer.render(scene, mirrorCamera);
     } finally {
+      weather.show(weatherShown);
       renderer.setRenderTarget(oldTarget);
       renderer.clippingPlanes = oldPlanes;
       renderer.shadowMap.needsUpdate = updateShadows;
@@ -436,7 +439,8 @@ function setup() {
   const audio = createAudio(soundEnabled, savedMusic === null ? soundEnabled : savedMusic === 'on');
   let track = tracks.find(course => course.id === read(courseKey)) || tracks[0];
   let vehicle = vehicleSpecs.find(spec => spec.id === read(vehicleKey)) || vehicleSpecs[0];
-  let race, map, activeWorld;
+  let race, map, activeWorld, weatherShown = false;
+  const weather = createWeather();
   let garageSelection, officialRound, officialName, runNumber = 0;
   let practice = false, practiceRun = null, showGhost = read(ghostKey) !== 'off';
   let rivalLevel = rivalLevels[read(levelKey)] ? read(levelKey) : 'normal';
@@ -549,12 +553,26 @@ function setup() {
   }
   function syncRivalLevel() {
     for (const button of levelButtons) button.setAttribute('aria-pressed', String(button.dataset.cpuLevel === rivalLevel));
-    setText(byId('start-detail'), `CPU ${rivalLevels[rivalLevel].name} · 3랩`);
+    const sky = runWeather();
+    setText(byId('start-detail'), `CPU ${rivalLevels[rivalLevel].name} · 3랩${sky ? ` · ${sky.name}` : ''}`);
+  }
+  // Weekly official rounds and the practice opened from them stay dry: the board
+  // for a week must not change when weather arrives mid-week.
+  function runWeather() {
+    return officialRound || (practice && garageSelection) ? null : track.weather || null;
+  }
+  function practiceCourse() {
+    return { ...practiceStorage, courseId: runWeather() ? courseRecordId(track.id) : dryRecordId(track) };
   }
   function resetMode() {
-    race = createRace(track, vehicle, { official: !!officialRound, practice, level: rivalLevel });
+    const sky = runWeather();
+    race = createRace(track, vehicle, { official: !!officialRound, practice, level: rivalLevel, grip: sky?.grip ?? 1 });
+    if (activeWorld) weather.set(activeWorld.scene, sky, {
+      compact: innerWidth < 850, reduced: motion.matches, pixelRatio: Math.min(2, devicePixelRatio || 1)
+    });
     document.body.dataset.mode = officialRound ? 'official' : practice ? 'practice' : 'arcade';
     setText(byId('lap-count'), `/ ${race.laps}`);
+    syncRivalLevel();
   }
   function loadSelection() {
     let nextWorld = worldCache.get(track.id);
@@ -681,7 +699,7 @@ function setup() {
     clearControls();
     clearMessage();
     setText(nodes['menu-best'], formatTime(best));
-    const practiceBest = createPracticeRun(track, vehicle.id, practiceStorage).best;
+    const practiceBest = createPracticeRun(track, vehicle.id, practiceCourse()).best;
     setText(byId('practice-best'), formatTime(practiceBest?.time));
     setText(nodes.countdown, '');
     signalTime = 0;
@@ -697,7 +715,7 @@ function setup() {
     runNumber++;
     audio.unlock();
     race.reset();
-    practiceRun = practice ? createPracticeRun(track, vehicle.id, practiceStorage) : null;
+    practiceRun = practice ? createPracticeRun(track, vehicle.id, practiceCourse()) : null;
     if (practiceRun) recordPracticeFrame();
     ghostToggle.hidden = !practiceRun?.best;
     ghostToggle.setAttribute('aria-pressed', String(showGhost));
@@ -1007,6 +1025,7 @@ function setup() {
       // Keep the timing comparison active and let the visual overlap pass cleanly.
       ghost.visible = ghost.position.distanceToSquared(vehicles[0].model.position) > 3.65;
     }
+    weather.update(worldTime);
     effects.update(race, effectsDelta, worldTime, motion.matches, state === 'racing', track, vehicle.boostColor, vehicles[0].jets, vehicles);
     if (state !== 'paused' || snap) view.update(track, race, vehicle, state === 'paused' ? pausedState : state, worldTime, dt, motion.matches, snap, player);
     reflectRoad(scene, view.camera, player, snap || state !== lastStateRendered);

@@ -126,16 +126,16 @@ export const tracks = [
   makeCourse({ id: 'sunset', name: '선셋 피어', subtitle: '황혼의 항구', description: '바다를 따라 부두를 돌아 나오는 고속 코스', halfWidth: 7.5 }, sunsetPoints,
     length => ({ pads: [{ distance: 31, lane: -3.25 }, { distance: 165, lane: 3.4 },
       { distance: 256, lane: -2.8 }, { distance: length - 58, lane: 2.9 }], ramps: [{ start: 284, length: 25 }] })),
-  makeCourse({ id: 'summit', name: '스카이라인 드롭', subtitle: '알파인 패스', description: '능선에서 뛰어올라 22m 아래 협곡 도로에 착지하세요.', halfWidth: 7.9 }, summitPoints,
+  makeCourse({ id: 'summit', recordId: 'summit-snow', previousRecords: [{id: 'summit', name: '스카이라인 드롭 · 맑은 날'}], weather: { kind: 'snow', name: '눈', grip: .84, amount: .55 }, name: '스카이라인 드롭', subtitle: '알파인 패스', description: '능선에서 뛰어올라 22m 아래 협곡 도로에 착지하세요.', halfWidth: 7.9 }, summitPoints,
     (length, at) => ({ pads: [{distance: 40, lane: 2.7}, {distance: at(7), lane: 0}, {distance: length - 80, lane: -3}],
       gaps: [{start: at(9), end: at(10), drop: 22}] })),
-  makeCourse({ id: 'metro', recordId:'metro-marina', previousRecords:[{id:'metro',name:'미드나이트 링 · 이전 배치'}], name: '미드나이트 링', subtitle: '심야 도심', description: '강변 순환도로와 타워 지구를 연결하세요. 오른쪽 황색 진입선을 타면 마리나 연결교로 질러갑니다.', halfWidth: 7 }, metroPoints,
+  makeCourse({ id: 'metro', recordId:'metro-rain', previousRecords:[{id:'metro-marina',name:'미드나이트 링 · 맑은 날'},{id:'metro',name:'미드나이트 링 · 이전 배치'}], weather: { kind: 'rain', name: '비', grip: .86, amount: 1 }, name: '미드나이트 링', subtitle: '심야 도심', description: '강변 순환도로와 타워 지구를 연결하세요. 오른쪽 황색 진입선을 타면 마리나 연결교로 질러갑니다.', halfWidth: 7 }, metroPoints,
     (length, at) => ({ pads: [{distance: 56, lane: 2.8}, {distance: at(8), lane: -2.8}, {distance: at(15), lane: 2}, {distance: at(19), lane: -2.8}] })),
-  makeCourse({ id: 'frost', name: '프로스트 패스', subtitle: '빙하 저수지', description: '댐을 건너 눈 덮인 고갯길의 연속 헤어핀을 공략하세요.', halfWidth: 7.4 }, frostPoints,
+  makeCourse({ id: 'frost', recordId: 'frost-snow', previousRecords: [{id: 'frost', name: '프로스트 패스 · 맑은 날'}], weather: { kind: 'snow', name: '함박눈', grip: .76, amount: 1 }, name: '프로스트 패스', subtitle: '빙하 저수지', description: '댐을 건너 눈 덮인 고갯길의 연속 헤어핀을 공략하세요.', halfWidth: 7.4 }, frostPoints,
     (length, at) => ({ pads: [{distance: 44, lane: -2.8}, {distance: at(7)+6, lane: 2}, {distance: at(13), lane: -3}, {distance: at(20)+6, lane: 2.6}] })),
   makeCourse({ id: 'redrock', name: '레드록 캐니언', subtitle: '사암 채석장', description: '붉은 암벽 사이의 긴 고속 코너를 지나 채석장 굽잇길로 진입하세요.', halfWidth: 8.1 }, redrockPoints,
     (length, at) => ({ pads: [{distance: 39, lane: 2.9}, {distance: at(4)+4, lane: -3}, {distance: at(8), lane: 2.5}, {distance: at(14)+6, lane: -2.7}] })),
-  makeCourse({ id: 'windway', recordId: 'windway-offshore', previousRecords: [{id:'windway-slalom',name:'터빈 코즈웨이 · 더블 슬라럼'}, {id: 'windway', name: '터빈 코즈웨이 · 이전 배치'}], name: '터빈 코즈웨이', subtitle: '해상 더블 슬라럼', description: '바다 위 연속 S자를 좌우 드리프트로 연결하고, 외해로 향하는 갈림길에선 왼쪽 정비교 입구를 노리세요.', halfWidth: 8.1 }, windwayPoints,
+  makeCourse({ id: 'windway', recordId: 'windway-rain', previousRecords: [{id:'windway-offshore',name:'터빈 코즈웨이 · 맑은 날'}, {id:'windway-slalom',name:'터빈 코즈웨이 · 더블 슬라럼'}, {id: 'windway', name: '터빈 코즈웨이 · 이전 배치'}], weather: { kind: 'rain', name: '비바람', grip: .86, amount: 1, wind: 7, color: 0x7d8c99, opacity: .6, haze: 0x8a969f }, name: '터빈 코즈웨이', subtitle: '해상 더블 슬라럼', description: '바다 위 연속 S자를 좌우 드리프트로 연결하고, 외해로 향하는 갈림길에선 왼쪽 정비교 입구를 노리세요.', halfWidth: 8.1 }, windwayPoints,
     (length, at) => ({ pads: [{distance: at(3)+5, lane: -2.8}, {distance: at(7)+5, lane: 2.8}, {distance: at(17)+4, lane: -2.3}, {distance: at(21)+4, lane: 2.9}] })),
   makeCourse({ id: 'foundry', recordId: 'foundry-slalom', previousRecords: [{id: 'foundry', name: '아이언웍스 드롭 · 이전 배치'}], name: '아이언웍스 드롭', subtitle: '제철소 S자 고가', description: '연속 S자 고가를 드리프트로 올라가 18m 낙하에 도전하세요. 착지 후에는 외곽 코너로 이어집니다.', halfWidth: 7.8 }, foundryPoints,
     (length, at) => ({ pads: [{distance: at(3)+4, lane: 2.7}, {distance: at(12)-7, lane: 0}, {distance: at(16)+5, lane: -2.6}, {distance: at(21)+5, lane: 2.6}],
@@ -159,6 +159,8 @@ export const rankedTrack = makeCourse({
 }));
 
 export const courseRecordId = id => tracks.find(course => course.id === id)?.recordId || id;
+// Weekly official rounds and their practice run dry, so they keep the pre-weather record key.
+export const dryRecordId = course => course.weather ? course.previousRecords[0].id : course.recordId ?? course.id;
 export const track = tracks[0];
 export const coursePoint = track.point;
 export const courseFrame = track.frame;
