@@ -15,6 +15,12 @@ const GRAVITY = 9.81;
 const RELEASE_Z = -0.12;
 const IDENTITY = [0, 0, 0, 1];
 const SPACING = 0.305;
+const EFFECTIVE_MASS = BALL_MASS / 3.5; // Solid sphere, I = 2mR²/5.
+const BALL_INERTIA = 0.4 * BALL_MASS * BALL_RADIUS * BALL_RADIUS;
+const HOOK_SPIN = 34;
+const SWING_LIMIT = 0.45;
+const GUIDE_STEP = 0.36;
+const GUIDE_END = HEAD_PIN_Z + 0.3;
 
 export const RACK = Array.from({ length: 4 }, (_, row) =>
   Array.from({ length: row + 1 }, (_, column) => [
@@ -57,14 +63,100 @@ function positionAt(intent, z) {
   return intent.x + (intent.aim - intent.x) * t + hook * t * t * t;
 }
 
+function physicalSpeed(intent) {
+  return 3.8 + intent.power * 6.25;
+}
+
+function releaseMotion(intent, speed, slope) {
+  const revs = speed * (0.46 + 0.14 * intent.power) / BALL_RADIUS;
+  return {
+    linear: { x: speed * slope, y: -0.32 + 0.62 * intent.loft, z: -speed },
+    angular: { x: -revs, y: 7 * intent.hook, z: -revs * slope - HOOK_SPIN * intent.hook },
+  };
+}
+
+function laneGrip(z) {
+  // Grip builds as the oil tapers off.
+  const dry = Math.max(0, Math.min(1, (-z - 9) / 5));
+  return 0.014 + 0.23 * dry * dry * (3 - 2 * dry);
+}
+
+// The ball alone on an endless lane, stepped like the full simulation:
+// cheap enough to aim a hook and draw its line while the player swipes.
+function traceRoll(intent, speed, slope, sample) {
+  const { linear, angular } = releaseMotion(intent, speed, slope);
+  let { x: vx, y: vy, z: vz } = linear;
+  let { x: wx, z: wz } = angular;
+  let x = intent.x;
+  let y = releaseHeight(intent.loft);
+  let z = RELEASE_Z;
+  for (let tick = 0; tick < 1200; tick++) {
+    if (y <= BALL_RADIUS + 0.002) {
+      const slipX = vx + wz * BALL_RADIUS;
+      const slipZ = vz - wx * BALL_RADIUS;
+      const slip = Math.hypot(slipX, slipZ);
+      if (slip >= 1e-5) {
+        const impulse = Math.min(EFFECTIVE_MASS * slip, laneGrip(z) * BALL_MASS * GRAVITY * STEP) / slip;
+        const jx = -slipX * impulse;
+        const jz = -slipZ * impulse;
+        vx += jx / BALL_MASS;
+        vz += jz / BALL_MASS;
+        wx -= BALL_RADIUS * jz / BALL_INERTIA;
+        wz += BALL_RADIUS * jx / BALL_INERTIA;
+      }
+    }
+    vy -= GRAVITY * STEP;
+    const lastX = x;
+    const lastZ = z;
+    x += vx * STEP;
+    y = Math.max(BALL_RADIUS, y + vy * STEP);
+    if (y === BALL_RADIUS) vy = Math.max(0, vy);
+    z += vz * STEP;
+    if (sample && sample(x, z) === false) return x;
+    if (z <= HEAD_PIN_Z) return lastX + (x - lastX) * (HEAD_PIN_Z - lastZ) / (z - lastZ);
+  }
+  return x;
+}
+
+// A hooked release leaves outward by as much as the ball will come back,
+// so the aim is the board it reaches at the head pin. Straight balls keep
+// their plain line.
+function releaseSlope(intent, speed) {
+  const distance = RELEASE_Z - HEAD_PIN_Z;
+  let slope = (intent.aim - intent.x) / distance;
+  if (!intent.hook) return slope;
+  for (let i = 0; i < 3; i++) slope += (intent.aim - traceRoll(intent, speed, slope)) / distance;
+  // A slow ball with a big hook would have to start off the lane: keep it on
+  // the boards and let it come back past the aim instead.
+  const side = Math.sign(intent.hook);
+  for (let i = 0; i < 3; i++) {
+    let widest = 0;
+    let widestZ = RELEASE_Z;
+    traceRoll(intent, speed, slope, (x, z) => {
+      if (-side * x > widest) {
+        widest = -side * x;
+        widestZ = z;
+      }
+      return z > HANDOFF_Z;
+    });
+    if (widest <= SWING_LIMIT) break;
+    slope += side * (widest - SWING_LIMIT) / (RELEASE_Z - widestZ);
+  }
+  return slope;
+}
+
 export function aimGuide(intent) {
   const guide = [];
   if (intent.loft !== undefined) {
-    const slope = (intent.aim - intent.x) / (RELEASE_Z - HEAD_PIN_Z);
-    for (let i = 0; i <= 11; i++) {
-      const distance = i * 0.44;
-      guide.push({ x: intent.x + slope * distance, z: RELEASE_Z - distance });
-    }
+    const speed = physicalSpeed(intent);
+    let next = RELEASE_Z;
+    guide.push({ x: intent.x, z: RELEASE_Z });
+    traceRoll(intent, speed, releaseSlope(intent, speed), (x, z) => {
+      if (z > next - GUIDE_STEP && z > GUIDE_END) return true;
+      next = z;
+      guide.push({ x, z });
+      return z > GUIDE_END && Math.abs(x) <= GUTTER_EDGE;
+    });
     return guide;
   }
   for (let i = 0; i <= 60; i++) {
@@ -97,12 +189,11 @@ export function pinIsStanding(p) {
 }
 
 function setRelease(ball, intent, speed) {
-  const slope = (intent.aim - intent.x) / (RELEASE_Z - HEAD_PIN_Z);
-  const revs = speed * (0.46 + 0.14 * intent.power) / BALL_RADIUS;
+  const { linear, angular } = releaseMotion(intent, speed, releaseSlope(intent, speed));
   const wrist = intent.hook * 1.55;
   ball.setRotation({ x: 0, y: Math.sin(wrist), z: 0, w: Math.cos(wrist) }, true);
-  ball.setLinvel({ x: speed * slope, y: -0.32 + 0.62 * intent.loft, z: -speed }, true);
-  ball.setAngvel({ x: -revs, y: 7 * intent.hook, z: -revs * slope - 19 * intent.hook }, true);
+  ball.setLinvel(linear, true);
+  ball.setAngvel(angular, true);
 }
 
 function laneTraction(ball, position) {
@@ -113,11 +204,8 @@ function laneTraction(ball, position) {
   const slip = Math.hypot(slipX, slipZ);
   if (slip < 1e-5) return;
 
-  // Grip builds as the oil tapers off. Contact friction trades slip for spin.
-  const dry = Math.max(0, Math.min(1, (-position.z - 9) / 5));
-  const friction = 0.014 + 0.23 * dry * dry * (3 - 2 * dry);
-  const effectiveMass = BALL_MASS / 3.5; // Solid sphere, I = 2mR²/5.
-  const impulse = Math.min(effectiveMass * slip, friction * BALL_MASS * GRAVITY * STEP) / slip;
+  // Contact friction trades slip for spin.
+  const impulse = Math.min(EFFECTIVE_MASS * slip, laneGrip(position.z) * BALL_MASS * GRAVITY * STEP) / slip;
   ball.applyImpulseAtPoint({ x: -slipX * impulse, y: 0, z: -slipZ * impulse },
     { x: position.x, y: position.y - BALL_RADIUS, z: position.z }, true);
 }
@@ -171,7 +259,7 @@ export function simulateDelivery(mask, rawIntent) {
     .setMass(physicalRelease ? BALL_MASS : 6.35).setFriction(0.20).setRestitution(0.22)
     .setCollisionGroups(0x0002ffff).setActiveEvents(RAPIER.ActiveEvents.COLLISION_EVENTS), ball);
 
-  const speed = physicalRelease ? 3.8 + intent.power * 6.25 : 5.55 + intent.power * 7.45;
+  const speed = physicalRelease ? physicalSpeed(intent) : 5.55 + intent.power * 7.45;
   if (physicalRelease) setRelease(ball, intent, speed);
   const frames = [];
   const maxTicks = Math.ceil((19 / (physicalRelease ? speed * 0.83 : speed) + 1.16) / STEP);

@@ -106,7 +106,17 @@ test('hook moves the guide and ball in both directions and inputs reject non-fin
   assert.equal(sanitizeIntent({ ...input, power: 0.19 }), null);
 });
 
-test('physical releases land under gravity and develop their hook late in either direction', async () => {
+// The ball's board where it crosses `z`, read between recorded frames.
+function boardAt(replay, z) {
+  for (let i = 1; i < replay.frames.length; i++) {
+    const a = replay.frames[i - 1].ball;
+    const b = replay.frames[i].ball;
+    if (a && b && b[2] <= z) return a[0] + (b[0] - a[0]) * (z - a[2]) / (b[2] - a[2]);
+  }
+  return NaN;
+}
+
+test('physical releases land under gravity and a hook swings out and back to the aimed board', async () => {
   await physicsReady;
   const input = { x: 0, aim: 0, hook: 0, power: 0.78, loft: 0 };
   const low = simulateDelivery(FULL_RACK, input);
@@ -115,24 +125,59 @@ test('physical releases land under gravity and develop their hook late in either
   assert.ok(high.frames[0].ball[1] > low.frames[0].ball[1] + 0.1);
   assert.ok(Math.abs(high.frames[high.landingFrame].ball[1] - BALL_RADIUS) < 0.02);
   for (const side of [-1, 1]) {
-    const spun = { ...input, hook: side * 0.45, loft: 0.35 };
-    const slow = simulateDelivery(FULL_RACK, spun);
-    const fast = simulateDelivery(FULL_RACK, { ...spun, power: 1 });
-    const boardAt = (replay, distance) => replay.frames.find(frame => frame.ball?.[2] <= -distance).ball[0];
-    assert.ok(Math.abs(boardAt(slow, 5)) < 0.01);
-    assert.ok(side * (boardAt(slow, 17) - boardAt(slow, 12)) > 0.1);
-    assert.ok(side * boardAt(slow, 17) > side * boardAt(fast, 17));
-    assert.ok(fast.impactFrame < slow.impactFrame);
-    assert.deepEqual(aimGuide(spun), aimGuide({ ...spun, hook: 0 }));
-    assert.ok(aimGuide(spun).at(-1).z > -6);
+    // The aim is the board at the head pin, whatever the hook and speed.
+    for (const [power, hook] of [[0.6, 0.3], [0.6, 0.6], [0.78, 0.6], [0.78, 1], [1, 0.3], [1, 1]]) {
+      const shot = simulateDelivery(0, { x: 0, aim: -side * 0.07, hook: side * hook, power, loft: 0.35 });
+      assert.ok(Math.abs(boardAt(shot, -18) + side * 0.07) < 0.02, `power ${power} hook ${side * hook}`);
+    }
+    // It leaves toward the far side, skids, then turns back late.
+    const spun = { x: 0, aim: -side * 0.07, hook: side * 0.6, power: 0.78, loft: 0.35 };
+    const shot = simulateDelivery(0, spun);
+    const slopeAt = z => (boardAt(shot, z - 0.5) - boardAt(shot, z)) / 0.5;
+    assert.ok(-side * boardAt(shot, -10) > 0.15);
+    assert.ok(side * slopeAt(-6) < 0 && side * slopeAt(-16.5) > 0.03);
+    const entry = replay => side * (boardAt(replay, -17.5) - boardAt(replay, -17)) / 0.5;
+    const slow = simulateDelivery(0, { ...spun, power: 0.6 });
+    const fast = simulateDelivery(0, { ...spun, power: 1 });
+    assert.ok(entry(slow) > entry(fast));
   }
   assert.equal(sanitizeIntent({ ...input, loft: null }), null);
   assert.equal(sanitizeIntent({ ...input, loft: 1.01 }), null);
 });
 
+test('the guide draws the whole hooked line the ball will roll and a straight line without hook', async () => {
+  await physicsReady;
+  for (const intent of [{ x: 0.1, aim: 0, hook: 0.6, power: 0.78, loft: 0.35 }, { x: 0.1, aim: 0, hook: -1, power: 1, loft: 0.35 },
+    { x: -0.2, aim: 0.05, hook: 0.3, power: 0.6, loft: 0.6 }]) {
+    const guide = aimGuide(intent);
+    const shot = simulateDelivery(0, intent);
+    assert.ok(guide.at(-1).z < -17.5);
+    assert.ok(Math.abs(guide.at(-1).x - boardAt(shot, guide.at(-1).z)) < 0.02);
+    for (const point of guide.slice(1)) assert.ok(Math.abs(point.x - boardAt(shot, point.z)) < 0.02);
+  }
+  const straight = aimGuide({ x: -0.2, aim: 0.1, hook: 0, power: 0.8, loft: 0.4 });
+  for (const point of straight) assert.ok(Math.abs(point.x - (-0.2 + 0.3 * (-0.12 - point.z) / 17.88)) < 1e-6);
+});
+
+test('a hook into the pocket strikes over a wider window and mirrors left and right', async () => {
+  await physicsReady;
+  const line = { x: 0, aim: -0.085, hook: 0.55, power: 0.8, loft: 0.565 };
+  for (const x of [-0.1, 0, 0.1]) assert.equal(simulateDelivery(FULL_RACK, { ...line, x }).standingAfter, 0);
+  let hooked = 0;
+  let straight = 0;
+  for (let aim = -0.13; aim <= -0.0399; aim += 0.01) {
+    if (!simulateDelivery(FULL_RACK, { ...line, aim }).standingAfter) hooked++;
+    if (!simulateDelivery(FULL_RACK, { ...line, aim, hook: 0 }).standingAfter) straight++;
+  }
+  assert.ok(hooked >= straight + 2, `hooked ${hooked}, straight ${straight}`);
+  const right = simulateDelivery(FULL_RACK, { ...line, x: 0.1 });
+  const left = simulateDelivery(FULL_RACK, { ...line, x: -0.1, aim: 0.085, hook: -0.55 });
+  for (let i = 0; i < right.impactFrame; i++) assert.ok(Math.abs(right.frames[i].ball[0] + left.frames[i].ball[0]) < 1e-3);
+});
+
 test('physical releases reward pocket accuracy, still clear a corner spare and keep gutters scoreless', async () => {
   await physicsReady;
-  const input = { x: 0, aim: -0.13, hook: 0.45, power: 0.78, loft: 0.35 };
+  const input = { x: 0, aim: -0.085, hook: 0.55, power: 0.8, loft: 0.35 };
   const pocket = simulateDelivery(FULL_RACK, input);
   assert.equal(pocket.standingAfter, 0);
   assert.deepEqual(simulateDelivery(FULL_RACK, input), pocket);
@@ -466,10 +511,11 @@ test('camera hooks follow late arm curvature while a straight diagonal still aim
     const direction = side === 'right' ? 1 : -1;
     assert.ok(direction * hook.hook > 0.45);
     assert.ok(Math.abs(hook.aim) < 0.09);
+    // A camera hook swings out first and curls back to the board it aimed at.
     const intent = { ...hook, x: 0 };
-    const shots = [simulateDelivery(FULL_RACK, { ...intent, hook: 0 }), simulateDelivery(FULL_RACK, intent)];
-    const ballX = shots.map(shot => shot.frames.find(frame => frame.ball?.[2] < -17).ball[0]);
-    assert.ok(direction * (ballX[1] - ballX[0]) > 0.12);
+    const shots = [simulateDelivery(0, { ...intent, hook: 0 }), simulateDelivery(0, intent)];
+    assert.ok(direction * (boardAt(shots[0], -10) - boardAt(shots[1], -10)) > 0.12);
+    assert.ok(Math.abs(boardAt(shots[1], -18) - boardAt(shots[0], -18)) < 0.02);
   }
 });
 

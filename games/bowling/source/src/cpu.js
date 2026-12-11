@@ -5,9 +5,9 @@ import { RACK, sanitizeIntent } from './physics.js';
 // A level changes how well it reads a spare and how far each release
 // drifts from the line it meant to throw.
 export const CPU_LEVELS = {
-  easy: { name: '초급', aim: 0.15, x: 0.16, hook: 0.4, power: 0.2, spareReads: 1 },
-  normal: { name: '중급', aim: 0.06, x: 0.09, hook: 0.16, power: 0.09, spareReads: 3 },
-  hard: { name: '고수', aim: 0.022, x: 0.04, hook: 0.06, power: 0.045, spareReads: 7 },
+  easy: { name: '초급', aim: 0.25, x: 0.16, hook: 0.4, power: 0.2, spareReads: 1 },
+  normal: { name: '중급', aim: 0.08, x: 0.09, hook: 0.16, power: 0.09, spareReads: 3 },
+  hard: { name: '고수', aim: 0.033, x: 0.04, hook: 0.06, power: 0.045, spareReads: 7 },
 };
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
@@ -47,7 +47,8 @@ function spareLine(target, offset) {
 // Lines the computer considers for this rack, best guess first.
 export function cpuCandidates(mask, level = 'normal', random = Math.random) {
   const skill = CPU_LEVELS[level] ?? CPU_LEVELS.normal;
-  if (mask === FULL_RACK) return [{ x: 0.06 + random() * 0.12, aim: 0.06, hook: 0.05, power: 0.9 }];
+  // First ball: a real hook that swings out and comes back into the 1-2 pocket.
+  if (mask === FULL_RACK) return [{ x: -0.12 + random() * 0.24, aim: -0.085, hook: 0.55, power: 0.8 }];
   const target = spareTarget(mask);
   return [0, -0.04, 0.04, -0.08, 0.08, -0.12, 0.12].slice(0, skill.spareReads)
     .map(offset => spareLine(target, offset));
