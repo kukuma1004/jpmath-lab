@@ -25,7 +25,7 @@ export const book = {
       chapters: [
         { no: 1, title: '극한값과 극한 조건', old: '../calculus-1.html#chapter-limits', id: 'calc-limits', page: '미적분1-극한.html' },
         { no: 2, title: '연속과 사잇값 정리', old: '../calculus-1.html#chapter-continuity', id: 'calc-continuity', page: '미적분1-연속.html' },
-        { no: 3, title: '미분계수와 접선', old: '../calculus-1.html#chapter-tangent' },
+        { no: 3, title: '미분계수와 접선', old: '../calculus-1.html#chapter-tangent', id: 'calc-tangent', page: '미적분1-접선.html' },
         { no: 4, title: '도함수의 부호와 극값', old: '../calculus-1.html#chapter-turning' },
         { no: 5, title: '이차·삼차·사차의 연결', old: '../calculus-1.html#chapter-degree-chain' },
         { no: 6, title: '교점·실근·매개변수', old: '../calculus-1.html#chapter-roots' },

@@ -129,3 +129,22 @@ export function countRootsOpen(p, a, b) {
   while (q.length > 1 && pval(q, a).n === 0n) q = pdivRoot(q, a);
   return countRoots(q, a, b) - (pval(q, b).n === 0n ? 1 : 0);
 }
+
+/* ---------- 합성·최대공약수·유리근 ---------- */
+/* p(q(x)) */
+export function pcomp(p, q) { let r = P(0); for (let i = p.length - 1; i >= 0; i--) r = padd(pmul(r, q), [p[i]]); return r; }
+/* 최고차항 계수 1인 최대공약수 */
+export function pgcd(a, b) {
+  a = trim(a); b = trim(b);
+  while (!isZero(b)) [a, b] = [b, pdivmod(a, b)[1]];
+  return pscale(a, div(Q(1), a[a.length - 1]));
+}
+/* 분자 |n| ≤ maxN, 분모 ≤ maxD 인 유리근(작은 것부터) */
+export function ratRoots(p, maxN = 60, maxD = 12) {
+  const seen = new Map();
+  for (let d = 1; d <= maxD; d++) for (let n = -maxN * d; n <= maxN * d; n++) {
+    const x = Q(n, d); const key = show(x);
+    if (!seen.has(key) && pval(p, x).n === 0n) seen.set(key, x);
+  }
+  return [...seen.values()].sort((a, b) => (sub(a, b).n < 0n ? -1 : 1));
+}
