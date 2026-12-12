@@ -1,7 +1,8 @@
 /* 수학 풀이 지침서(책판) 단원 화면.
    <body data-chapter="원고 이름"> 이면 ./data/원고 이름.js 를 읽어 그린다.
    render* 함수는 문자열만 만든다. 나중에 같은 원고로 인쇄본(책)을 뽑을 때 그대로 쓴다. */
-import { figure } from './figures.js';
+import { standards } from './data/standards.js';
+import { readyChapters } from './data/book.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -26,20 +27,23 @@ function renderKey(p) {
   return p.keyTex ? tex(p.keyTex) : esc(p.key);
 }
 
-export function renderProperty(p, index) {
+/* fig: 단원 그림 모듈의 figure(id). 그림과 공식(ruleTex)은 없어도 된다. */
+export function renderProperty(p, index, fig) {
   const links = (p.links || []).map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join('');
+  const picture = p.figure && fig ? fig(p.figure) : '';
+  const stds = [].concat(p.standard).map(code => `<span class="std" title="${esc(standards[code] || '')}">${esc(code)}</span>`).join('');
   return `
-  <article class="prop" id="${esc(p.id)}" data-search="${esc([p.key, p.title, ...p.aka, plain(p.rule), ...p.signals.map(plain)].join(' ').toLowerCase())}">
+  <article class="prop${picture ? ' has-fig' : ''}" id="${esc(p.id)}" data-search="${esc([p.key, p.title, ...p.aka, plain(p.rule), ...p.signals.map(plain)].join(' ').toLowerCase())}">
     <header class="prop-head">
       <p class="prop-no">성질 ${index + 1}</p>
       <p class="prop-key">${renderKey(p)}</p>
       <h3>${md(p.title)}</h3>
       <p class="prop-aka"><span>이렇게도 불러요</span>${p.aka.map(a => `<b>${esc(a)}</b>`).join('')}</p>
     </header>
-    <figure class="prop-fig">${figure(p.figure)}</figure>
+    ${picture ? `<figure class="prop-fig">${picture}</figure>` : ''}
     <div class="prop-rule">
       <p>${md(p.rule)}</p>
-      <div class="prop-formula">${tex(p.ruleTex, true)}</div>
+      ${p.ruleTex ? `<div class="prop-formula">${tex(p.ruleTex, true)}</div>` : ''}
     </div>
     <div class="prop-body">
       <section class="prop-signals">
@@ -61,13 +65,13 @@ export function renderProperty(p, index) {
       </section>
     </div>
     <footer class="prop-foot">
-      <span class="std" title="2022 개정 교육과정 성취기준">${esc(p.standard)}</span>
+      ${stds}
       ${links ? `<span class="prop-links">${links}</span>` : ''}
     </footer>
   </article>`;
 }
 
-export function renderChapter(c) {
+export function renderChapter(c, fig) {
   let n = 0;
   const groups = c.groups.map(g => {
     const items = c.properties.filter(p => p.group === g.id);
@@ -75,7 +79,7 @@ export function renderChapter(c) {
     <section class="group" id="g-${esc(g.id)}" aria-labelledby="g-${esc(g.id)}-t">
       <h2 id="g-${esc(g.id)}-t">${md(g.title)}</h2>
       <p class="group-lead">${md(g.lead)}</p>
-      ${items.map(p => renderProperty(p, n++)).join('')}
+      ${items.map(p => renderProperty(p, n++, fig)).join('')}
     </section>`;
   }).join('');
 
@@ -93,7 +97,13 @@ export function renderChapter(c) {
         <ol>${c.properties.filter(p => p.group === g.id).map(p => `<li><a href="#${esc(p.id)}"><span class="toc-key">${renderKey(p)}</span>${md(p.title)}</a></li>`).join('')}</ol>
       </li>`).join('');
 
+  const ready = readyChapters();
+  const at = ready.findIndex(r => r.id === c.id);
+  const side = (r, dir) => r ? `<a class="chapter-${dir}" href="${esc(r.page)}"><small>${dir === 'prev' ? '← 앞 단원' : '다음 단원 →'}</small>${r.part.no}부 ${r.no}. ${esc(r.title)}</a>` : '<span></span>';
+  const nav = at < 0 ? '' : `<nav class="chapter-nav" aria-label="앞뒤 단원">${side(ready[at - 1], 'prev')}${side(ready[at + 1], 'next')}</nav>`;
+
   return {
+    nav,
     toc: `<p class="toc-part">${c.part.no}부 ${esc(c.part.name)} · ${c.no}단원</p>
       <a class="toc-title" href="#top">${esc(c.title)}</a>
       <ol class="toc-list"><li><a href="#exam">이 단원과 수능</a></li>${toc}<li><a href="#quick">막혔을 때 한 줄</a></li></ol>`,
@@ -123,9 +133,10 @@ async function start() {
   const name = document.body.dataset.chapter;
   if (!name) return;
   const { chapter } = await import(`./data/${name}.js`);
-  const { toc, main } = renderChapter(chapter);
+  const figs = await import(`./figures/${name}.js`).catch(() => ({}));
+  const { toc, main, nav } = renderChapter(chapter, figs.figure);
   document.querySelector('#toc').innerHTML = toc;
-  document.querySelector('#chapter').innerHTML = main;
+  document.querySelector('#chapter').innerHTML = main + nav;
   document.title = `${chapter.title} · 수학 풀이 지침서`;
 
   /* 찾기 */
@@ -143,7 +154,7 @@ async function start() {
     for (const s of sections) s.hidden = words.length > 0 && !s.querySelector('[data-search]:not([hidden])');
     document.querySelector('.exam').hidden = words.length > 0;
     status.hidden = !words.length;
-    status.textContent = found ? `찾은 항목 ${found}개` : '맞는 항목이 없어요. 짧게 다시 찾아 보세요. (예: 5:1:5, 접선, 루트3)';
+    status.textContent = found ? `찾은 항목 ${found}개` : `맞는 항목이 없어요. 짧게 다시 찾아 보세요. (예: ${chapter.searchHint || '접선, 넓이'})`;
   });
 
   /* 목차에서 지금 읽는 곳 표시 */

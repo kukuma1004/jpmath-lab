@@ -5,66 +5,16 @@
    임의의 계수·근으로 여러 번 확인한다. 무리수(√2, √3)가 나오는 성질은
    제곱한 값으로 바꿔 정확히 따지거나, 남는 곳만 실수 오차로 본다.
 
-   실행: node --test tests/guide-book-area-ratio.test.mjs */
+   실행: node --test tests/guide-book-calc-area-ratio.test.mjs */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { pathToFileURL } from 'node:url';
-import path from 'node:path';
+import {
+  Q, add, sub, mul, div, eq, neg, qpow, qabs, show, fact,
+  P, padd, pscale, psub, pmul, ppow, lin, pval, pder, pint, peq, makeRng, TRIALS
+} from './guide-book/exact.mjs';
+import { loadChapter, testPractice } from './guide-book/chapter.mjs';
 
-/* ---------- 정확한 분수 ---------- */
-const gcd = (a, b) => { a = a < 0n ? -a : a; b = b < 0n ? -b : b; while (b) [a, b] = [b, a % b]; return a; };
-function Q(n, d = 1n) {
-  n = BigInt(n); d = BigInt(d);
-  if (d === 0n) throw new Error('0으로 나눔');
-  if (d < 0n) { n = -n; d = -d; }
-  const g = gcd(n, d) || 1n;
-  return { n: n / g, d: d / g };
-}
-const add = (a, b) => Q(a.n * b.d + b.n * a.d, a.d * b.d);
-const sub = (a, b) => Q(a.n * b.d - b.n * a.d, a.d * b.d);
-const mul = (a, b) => Q(a.n * b.n, a.d * b.d);
-const div = (a, b) => Q(a.n * b.d, a.d * b.n);
-const eq = (a, b) => a.n === b.n && a.d === b.d;
-const neg = a => Q(-a.n, a.d);
-const qpow = (a, k) => { let r = Q(1); for (let i = 0; i < k; i++) r = mul(r, a); return r; };
-const qabs = a => (a.n < 0n ? neg(a) : a);
-const show = a => (a.d === 1n ? `${a.n}` : `${a.n}/${a.d}`);
-const fact = k => { let r = 1n; for (let i = 2n; i <= BigInt(k); i++) r *= i; return r; };
-
-/* ---------- 다항식: 계수 배열, 0차부터 ---------- */
-const P = (...cs) => cs.map(c => (typeof c === 'object' ? c : Q(c)));
-const trim = p => { const r = p.slice(); while (r.length > 1 && r[r.length - 1].n === 0n) r.pop(); return r; };
-function padd(p, q) {
-  const r = [];
-  for (let i = 0; i < Math.max(p.length, q.length); i++) r.push(add(p[i] || Q(0), q[i] || Q(0)));
-  return trim(r);
-}
-const pscale = (p, c) => trim(p.map(x => mul(x, c)));
-const psub = (p, q) => padd(p, pscale(q, Q(-1)));
-function pmul(p, q) {
-  const r = Array.from({ length: p.length + q.length - 1 }, () => Q(0));
-  p.forEach((a, i) => q.forEach((b, j) => { r[i + j] = add(r[i + j], mul(a, b)); }));
-  return trim(r);
-}
-const ppow = (p, k) => { let r = P(1); for (let i = 0; i < k; i++) r = pmul(r, p); return r; };
-const lin = r => P(neg(r), 1); /* x - r */
-function pval(p, x) { let r = Q(0); for (let i = p.length - 1; i >= 0; i--) r = add(mul(r, x), p[i]); return r; }
-const pder = p => trim(p.slice(1).map((c, i) => mul(c, Q(i + 1))).concat(p.length === 1 ? [Q(0)] : []));
-function pint(p, a, b) { /* ∫_a^b p(x) dx */
-  const F = [Q(0), ...p.map((c, i) => div(c, Q(i + 1)))];
-  return sub(pval(F, b), pval(F, a));
-}
-const peq = (p, q) => { const r = psub(p, q); return r.length === 1 && r[0].n === 0n; };
-
-/* ---------- 임의 계수 ---------- */
-let seed = 20261212;
-const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-const rint = (lo, hi) => lo + Math.floor(rnd() * (hi - lo + 1));
-const rq = (lo = -9, hi = 9) => Q(rint(lo, hi), rint(1, 6));
-const rqNonzero = () => { let q; do q = rq(); while (q.n === 0n); return q; };
-const TRIALS = 60;
-/* α < β 인 두 유리수 */
-function pair() { const a = rq(); return [a, add(a, Q(rint(1, 12), rint(1, 4)))]; }
+const { rint, rq, rqNonzero, pair } = makeRng();
 
 /* ================== 성질 ================== */
 
@@ -219,8 +169,7 @@ test('사차 1:√2: a(x-α)²(x-β)²+c 에서 f(x)=f(m)의 근은 m, m±√2·
 });
 
 /* ================== 원고와 대조 ================== */
-const dataUrl = pathToFileURL(path.resolve('풀이길잡이/책/data/calc-area-ratio.js')).href;
-const { chapter } = await import(dataUrl);
+const chapter = await loadChapter('calc-area-ratio');
 
 /* '직접 해 보기' 정답을 여기서 다시 계산한다. 키는 원고의 practice.check */
 const checks = {
@@ -290,38 +239,4 @@ const checks = {
   }
 };
 
-test('원고: 성질 카드마다 필요한 칸이 있다', () => {
-  assert.ok(chapter.properties.length >= 10);
-  const ids = new Set();
-  for (const p of chapter.properties) {
-    for (const key of ['id', 'title', 'aka', 'figure', 'rule', 'why', 'signals', 'practice', 'standard']) {
-      assert.ok(p[key], `${p.id || p.title}: ${key} 없음`);
-    }
-    assert.ok(!ids.has(p.id), `${p.id} 중복`); ids.add(p.id);
-    assert.ok(/^\[12(대수|미적Ⅰ|확통)-?\d/.test(p.standard), `${p.id}: 성취기준 코드 모양`);
-  }
-});
-
-test('원고: 직접 해 보기 정답이 계산과 같다', () => {
-  for (const p of chapter.properties) {
-    const fn = checks[p.practice.check];
-    assert.ok(fn, `${p.id}: 검산 함수(${p.practice.check}) 없음`);
-    assert.equal(fn(), p.practice.value, `${p.id} 정답 불일치`);
-  }
-});
-
-test('원고: 독자가 보는 답 글(a)에 검산한 값(value)이 그대로 적혀 있다', () => {
-  const norm = s => s.replace(/\\frac\{(-?\d+)\}\{(\d+)\}/g, '$1/$2').replace(/[$\s]/g, '');
-  for (const p of chapter.properties) {
-    const shown = norm(p.practice.a);
-    for (const part of p.practice.value.split(',')) {
-      const hit = new RegExp(`(^|[^0-9/])${part.replace('/', '\\/')}($|[^0-9/])`).test(shown);
-      assert.ok(hit, `${p.id}: 답 글 "${p.practice.a}"에 ${part} 없음`);
-    }
-  }
-});
-
-test('원고: 교육과정 밖 용어(변곡점·이계도함수)를 본문에 쓰지 않는다', () => {
-  const text = JSON.stringify(chapter);
-  assert.ok(!/변곡점|이계도함수|f''/.test(text), '미적분Ⅰ 범위 밖 용어');
-});
+testPractice(chapter, checks);
