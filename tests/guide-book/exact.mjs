@@ -83,3 +83,49 @@ export function makeRng(seed = 20261212) {
   return { rnd, rint, rq, rqNonzero, pair };
 }
 export const TRIALS = 60;
+
+/* ---------- 실근 세기: 나눗셈과 스투름 열 ---------- */
+export const isZero = p => p.length === 1 && p[0].n === 0n;
+const sgn = a => (a.n > 0n ? 1 : a.n < 0n ? -1 : 0);
+/* p = d·q + r, deg r < deg d */
+export function pdivmod(p, d) {
+  d = trim(d); if (isZero(d)) throw new Error('0으로 나눔');
+  const dn = d.length - 1; let r = trim(p);
+  const q = Array.from({ length: Math.max(r.length - dn, 1) }, () => Q(0));
+  while (!isZero(r) && r.length - 1 >= dn) {
+    const k = r.length - 1 - dn, c = div(r[r.length - 1], d[dn]);
+    q[k] = c;
+    r = psub(r, pmul(Array.from({ length: k + 1 }, (_, i) => (i === k ? c : Q(0))), d));
+  }
+  return [trim(q), r];
+}
+function sturmChain(p) {
+  const chain = [trim(p), pder(p)];
+  while (chain[chain.length - 1].length > 1) {
+    const r = pdivmod(chain[chain.length - 2], chain[chain.length - 1])[1];
+    if (isZero(r)) break;
+    chain.push(pscale(r, Q(-1)));
+  }
+  return chain;
+}
+function changesAt(chain, x) {
+  const s = chain.map(p => {
+    const lead = sgn(p[p.length - 1]);
+    if (x === Infinity) return lead;
+    if (x === -Infinity) return (p.length - 1) % 2 ? -lead : lead;
+    return sgn(pval(p, x));
+  }).filter(v => v !== 0);
+  return s.slice(1).filter((v, i) => v !== s[i]).length;
+}
+/* (a, b] 안의 서로 다른 실근 개수(겹근도 하나로). a 는 근이 아니어야 한다. a, b 는 Q 또는 ±Infinity */
+export function countRoots(p, a = -Infinity, b = Infinity) {
+  if (a !== -Infinity && pval(p, a).n === 0n) throw new Error('왼쪽 끝이 근');
+  const chain = sturmChain(p);
+  return changesAt(chain, a) - changesAt(chain, b);
+}
+/* 열린구간 (a, b) 안의 서로 다른 실근 개수 */
+export function countRootsOpen(p, a, b) {
+  let q = trim(p);
+  while (q.length > 1 && pval(q, a).n === 0n) q = pdivRoot(q, a);
+  return countRoots(q, a, b) - (pval(q, b).n === 0n ? 1 : 0);
+}
