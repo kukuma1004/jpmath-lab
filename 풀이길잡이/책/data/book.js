@@ -27,7 +27,7 @@ export const book = {
         { no: 2, title: '연속과 사잇값 정리', old: '../calculus-1.html#chapter-continuity', id: 'calc-continuity', page: '미적분1-연속.html' },
         { no: 3, title: '미분계수와 접선', old: '../calculus-1.html#chapter-tangent', id: 'calc-tangent', page: '미적분1-접선.html' },
         { no: 4, title: '증가·감소와 극값', old: '../calculus-1.html#chapter-turning', id: 'calc-extrema', page: '미적분1-극값.html' },
-        { no: 5, title: '이차·삼차·사차의 연결', old: '../calculus-1.html#chapter-degree-chain' },
+        { no: 5, title: '다항함수의 그래프 개형', old: '../calculus-1.html#chapter-degree-chain', id: 'calc-polynomial', page: '미적분1-개형.html' },
         { no: 6, title: '교점·실근·매개변수', old: '../calculus-1.html#chapter-roots' },
         { no: 7, title: '정적분과 넓이', old: '../calculus-1.html#chapter-areas' },
         { no: 8, title: '그래프의 비율과 넓이', old: '../calculus-1.html#chapter-ratios', id: 'calc-area-ratio', page: '미적분1-비율과넓이.html' },
