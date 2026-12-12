@@ -83,7 +83,7 @@ export function renderChapter(c) {
   const exam = c.exam.map(e => `
       <div class="exam-row${e.kind === 'forecast' ? ' is-forecast' : ''}">
         <dt>${esc(e.tag)}${e.kind === 'forecast' ? '<small>예측</small>' : ''}</dt>
-        <dd>${md(e.text)}${e.source ? `<cite>${esc(e.source)}</cite>` : ''}</dd>
+        <dd>${md(e.text)}${e.links ? `<span class="exam-links">${e.links.map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join('')}</span>` : ''}${e.source ? `<cite>${esc(e.source)}</cite>` : ''}</dd>
       </div>`).join('');
   const quick = c.quick.map(q => `
       <li data-search="${esc(plain(q.title + ' ' + q.line).toLowerCase())}"><b>${md(q.title)}</b><span>${md(q.line)}</span></li>`).join('');

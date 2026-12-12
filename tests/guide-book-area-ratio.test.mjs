@@ -310,6 +310,17 @@ test('원고: 직접 해 보기 정답이 계산과 같다', () => {
   }
 });
 
+test('원고: 독자가 보는 답 글(a)에 검산한 값(value)이 그대로 적혀 있다', () => {
+  const norm = s => s.replace(/\\frac\{(-?\d+)\}\{(\d+)\}/g, '$1/$2').replace(/[$\s]/g, '');
+  for (const p of chapter.properties) {
+    const shown = norm(p.practice.a);
+    for (const part of p.practice.value.split(',')) {
+      const hit = new RegExp(`(^|[^0-9/])${part.replace('/', '\\/')}($|[^0-9/])`).test(shown);
+      assert.ok(hit, `${p.id}: 답 글 "${p.practice.a}"에 ${part} 없음`);
+    }
+  }
+});
+
 test('원고: 교육과정 밖 용어(변곡점·이계도함수)를 본문에 쓰지 않는다', () => {
   const text = JSON.stringify(chapter);
   assert.ok(!/변곡점|이계도함수|f''/.test(text), '미적분Ⅰ 범위 밖 용어');
