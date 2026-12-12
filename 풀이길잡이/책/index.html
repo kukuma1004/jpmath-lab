@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="2028 수능 대수·미적분Ⅰ·확률과 통계에서 막혔을 때 꺼낼 관점과 꼭 알아 둘 성질을 그림·이유·연습 문제로 묶은 지침서.">
+  <title>수능 수학 풀이 지침서 · JP Math Lab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@700;900&display=swap">
+  <link rel="stylesheet" href="book.css?v=1">
+</head>
+<body class="subject-calculus">
+  <header class="book-bar">
+    <nav class="crumbs" aria-label="현재 위치">
+      <a href="../../">제이피매쓰랩</a><span class="sep" aria-hidden="true">/</span><span>수학 풀이 지침서</span>
+    </nav>
+  </header>
+  <main class="hub">
+    <header class="cover">
+      <p class="eyebrow">2028 수능 대수 · 미적분Ⅰ · 확률과 통계</p>
+      <h1>수능 수학<br>풀이 지침서</h1>
+      <p>공식을 외우는 책이 아니라, 문제를 읽다 손이 멈췄을 때 꺼낼 관점과 알아 두면 풀이가 짧아지는 성질을 모았습니다. 성질마다 그림, 한 줄 이유, 직접 풀어 볼 문제가 붙어 있습니다.</p>
+    </header>
+
+    <section aria-labelledby="exam-2028">
+      <h2 id="exam-2028">2028 수능 수학, 이것만 먼저</h2>
+      <div class="facts">
+        <div class="fact"><b>공통</b><span>선택과목 없이 모든 수험생이 같은 문항을 푼다</span></div>
+        <div class="fact"><b>3과목</b><span>대수 · 미적분Ⅰ · 확률과 통계. 공통수학1·2는 간접 범위</span></div>
+        <div class="fact"><b>11·11·8</b><span>예시문항 30개를 성취기준으로 나누면 대수·미적분Ⅰ·확통</span></div>
+        <div class="fact"><b>30문항</b><span>100분. 문항 수와 시간은 지금과 같다(보도)</span></div>
+      </div>
+      <p class="source">출처: 한국교육과정평가원, 「2028학년도 대학수학능력시험 예시문항 안내」 수학 영역과 부록 '교육과정 근거' 표. 시험 시간은 예시문항 공개 보도(SBS 등).</p>
+
+      <h2>교육과정에서 달라진 곳</h2>
+      <ul class="hub-note">
+        <li><b>확률과 통계 · 원순열이 빠졌다.</b> 순열 성취기준 [12확통01-01]은 중복순열과 같은 것이 있는 순열만 다룬다.</li>
+        <li><b>확률과 통계 · 모비율이 들어왔다.</b> [12확통03-06] 표본비율과 모비율의 관계. 예시문항 6번이 이 성취기준이다.</li>
+        <li><b>확률과 통계 · 정규분포와 이항분포의 관계</b>를 설명하는 것이 성취기준 [12확통03-04]에 적혀 있다(예시 13번).</li>
+        <li><b>대수 · 사인법칙과 코사인법칙</b>은 그대로 대수에 있다 [12대수02-03](예시 19번). <b>수열의 귀납적 정의</b>도 [12대수03-06](예시 14번).</li>
+      </ul>
+
+      <h2>예시문항에서 읽히는 것</h2>
+      <ul class="hub-note">
+        <li>1번부터 12번까지는 대수 → 미적분Ⅰ → 확률과 통계 순서로 번갈아 놓였다. 한 과목만 깊이 파서는 앞부분부터 막힌다.</li>
+        <li>27번(수열)은 제시된 풀이 과정의 빈 곳을 채우는 꼴이다. 공식을 쓰는 힘만큼 남의 풀이를 따라 읽는 힘을 본다.</li>
+        <li>평가원은 넓이 문항(17번)에서 "그래프의 개형과 문제 상황"을 먼저 파악하라고 적었다. 이 책이 그림을 먼저 두는 까닭이다.</li>
+      </ul>
+      <p class="source">위 세 줄 중 첫째·둘째는 예시문항 표와 문항 정보에서 확인한 사실, '까닭'은 이 책의 해석입니다.</p>
+    </section>
+
+    <section aria-labelledby="how">
+      <h2 id="how">이 책을 쓰는 법</h2>
+      <div class="how">
+        <div><b>성질 카드</b><span>5:1:5, 1/12처럼 이름 붙은 결과. 그림 → 한 문장 → 왜 → 언제 꺼내나 → 조심 → 직접 해 보기.</span></div>
+        <div><b>막혔을 때 한 줄</b><span>문제를 읽다 멈췄을 때 떠올릴 첫 문장. 단원 끝에 모았다.</span></div>
+        <div><b>이 단원과 수능</b><span>성취기준, 예시문항, 앞으로의 흐름(예측은 따로 표시).</span></div>
+      </div>
+    </section>
+
+    <section aria-labelledby="contents">
+      <h2 id="contents">차례</h2>
+      <div class="parts">
+        <article class="part subject-algebra">
+          <h3>1부 대수</h3>
+          <p>지수함수와 로그함수 · 삼각함수 · 수열 — 새판 준비 중, 지금은 이전 판으로 연결</p>
+          <ol>
+            <li><a href="../algebra.html#chapter-exponent">지수식의 구조<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-logarithm">로그식의 구조<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-exp-log-graphs">지수·로그 그래프<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-angles">삼각함수의 각과 부호<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-trig-graphs">삼각함수 그래프와 해 개수<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-triangle">삼각형의 길이·각·넓이<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-sequences">등차·등비수열<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-series">수열의 합<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-recurrence">점화식과 반복<small>이전 판</small></a></li>
+            <li><a href="../algebra.html#chapter-conditions">귀납과 조건 결합<small>이전 판</small></a></li>
+          </ol>
+        </article>
+        <article class="part">
+          <h3>2부 미적분Ⅰ</h3>
+          <p>함수의 극한과 연속 · 미분 · 적분</p>
+          <ol>
+            <li><a href="../calculus-1.html#chapter-limits">극한의 식 변형<small>이전 판</small></a></li>
+            <li><a href="../calculus-1.html#chapter-continuity">방향과 연속<small>이전 판</small></a></li>
+            <li><a href="../calculus-1.html#chapter-tangent">미분계수와 접선<small>이전 판</small></a></li>
+            <li><a href="../calculus-1.html#chapter-turning">도함수의 부호와 극값<small>이전 판</small></a></li>
+            <li><a href="../calculus-1.html#chapter-degree-chain">이차·삼차·사차의 연결<small>이전 판</small></a></li>
+            <li><a href="../calculus-1.html#chapter-roots">교점·실근·매개변수<small>이전 판</small></a></li>
+            <li><a href="../calculus-1.html#chapter-areas">정적분과 넓이<small>이전 판</small></a></li>
+            <li><a class="is-new" href="미적분1-비율과넓이.html">8. 그래프의 비율과 넓이<small>새판</small></a></li>
+            <li><a href="../calculus-1.html#chapter-accumulation">적분으로 정의된 함수<small>이전 판</small></a></li>
+            <li><a href="../calculus-1.html#chapter-motion">속도·변위와 조건 결합<small>이전 판</small></a></li>
+          </ol>
+        </article>
+        <article class="part subject-probability">
+          <h3>3부 확률과 통계</h3>
+          <p>경우의 수 · 확률 · 통계 — 새판 준비 중, 지금은 이전 판으로 연결</p>
+          <ol>
+            <li><a href="../probability.html#chapter-sample-space">표본공간과 경우 세기<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-arrangements">배치·간격·조건<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-distributions-count">중복조합·분배·이항정리<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-events">사건과 여사건<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-conditional">조건부확률과 원인 찾기<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-independence">독립과 반복 시행<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-expectations">확률분포·기댓값·분산<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-binomial">이항분포<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-normal">정규분포<small>이전 판</small></a></li>
+            <li><a href="../probability.html#chapter-sampling">표본평균과 추정<small>이전 판</small></a></li>
+          </ol>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
