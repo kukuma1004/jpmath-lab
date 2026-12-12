@@ -31,7 +31,7 @@ export const book = {
         { no: 6, title: '방정식과 부등식', old: '../calculus-1.html#chapter-roots', id: 'calc-roots', page: '미적분1-방정식.html' },
         { no: 7, title: '정적분의 성질과 넓이', old: '../calculus-1.html#chapter-areas', id: 'calc-integral', page: '미적분1-정적분.html' },
         { no: 8, title: '그래프의 비율과 넓이', old: '../calculus-1.html#chapter-ratios', id: 'calc-area-ratio', page: '미적분1-비율과넓이.html' },
-        { no: 9, title: '적분으로 정의된 함수', old: '../calculus-1.html#chapter-accumulation' },
+        { no: 9, title: '적분으로 정의된 함수', old: '../calculus-1.html#chapter-accumulation', id: 'calc-accumulation', page: '미적분1-누적함수.html' },
         { no: 10, title: '속도·변위와 조건 결합', old: '../calculus-1.html#chapter-motion' }
       ]
     },
