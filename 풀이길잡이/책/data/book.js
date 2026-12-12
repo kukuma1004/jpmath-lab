@@ -29,7 +29,7 @@ export const book = {
         { no: 4, title: '증가·감소와 극값', old: '../calculus-1.html#chapter-turning', id: 'calc-extrema', page: '미적분1-극값.html' },
         { no: 5, title: '다항함수의 그래프 개형', old: '../calculus-1.html#chapter-degree-chain', id: 'calc-polynomial', page: '미적분1-개형.html' },
         { no: 6, title: '방정식과 부등식', old: '../calculus-1.html#chapter-roots', id: 'calc-roots', page: '미적분1-방정식.html' },
-        { no: 7, title: '정적분과 넓이', old: '../calculus-1.html#chapter-areas' },
+        { no: 7, title: '정적분의 성질과 넓이', old: '../calculus-1.html#chapter-areas', id: 'calc-integral', page: '미적분1-정적분.html' },
         { no: 8, title: '그래프의 비율과 넓이', old: '../calculus-1.html#chapter-ratios', id: 'calc-area-ratio', page: '미적분1-비율과넓이.html' },
         { no: 9, title: '적분으로 정의된 함수', old: '../calculus-1.html#chapter-accumulation' },
         { no: 10, title: '속도·변위와 조건 결합', old: '../calculus-1.html#chapter-motion' }
