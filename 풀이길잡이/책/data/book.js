@@ -39,7 +39,7 @@ export const book = {
       no: 3, name: '확률과 통계', cls: 'subject-probability', lead: '경우의 수 · 확률 · 통계',
       chapters: [
         { no: 1, title: '중복순열과 같은 것이 있는 순열', old: '../probability.html#chapter-sample-space', id: 'prob-permutation', page: '확통-순열.html' },
-        { no: 2, title: '중복조합과 분배', old: '../probability.html#chapter-arrangements' },
+        { no: 2, title: '중복조합과 분배', old: '../probability.html#chapter-arrangements', id: 'prob-combination', page: '확통-중복조합.html' },
         { no: 3, title: '이항정리', old: '../probability.html#chapter-distributions-count' },
         { no: 4, title: '확률의 뜻과 덧셈정리', old: '../probability.html#chapter-events' },
         { no: 5, title: '조건부확률', old: '../probability.html#chapter-conditional' },
