@@ -1,8 +1,8 @@
-/* 수학 풀이 지침서(책판) 단원 화면.
+/* 「보이면 풀린다」(수학 풀이 지침서 책판) 단원 화면.
    <body data-chapter="원고 이름"> 이면 ./data/원고 이름.js 를 읽어 그린다.
    render* 함수는 문자열만 만든다. 나중에 같은 원고로 인쇄본(책)을 뽑을 때 그대로 쓴다. */
 import { standards } from './data/standards.js';
-import { readyChapters } from './data/book.js';
+import { book, readyChapters } from './data/book.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -145,7 +145,7 @@ async function start() {
   const { toc, main, nav } = renderChapter(chapter, figs.figure);
   document.querySelector('#toc').innerHTML = toc;
   document.querySelector('#chapter').innerHTML = main + nav;
-  document.title = `${chapter.title} · 수학 풀이 지침서`;
+  document.title = `${chapter.title} · ${book.title}`;
 
   /* 찾기 */
   const box = document.querySelector('#lookup');

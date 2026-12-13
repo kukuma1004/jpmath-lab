@@ -21,21 +21,21 @@ export function shellHtml(entry, chapter) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="${esc(chapter.description)}">
-  <title>${esc(chapter.title)} · 수학 풀이 지침서</title>
+  <title>${esc(chapter.title)} · ${esc(book.title)}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@700;900&display=swap">
   <link rel="stylesheet" href="../../vendor/katex/katex.min.css">
   <link rel="stylesheet" href="book.css?v=4">
   <script src="../../vendor/katex/katex.min.js" defer></script>
-  <script type="module" src="book.js?v=4"></script>
+  <script type="module" src="book.js?v=5"></script>
 </head>
 <body class="${esc(entry.part.cls)}" data-chapter="${esc(entry.id)}">
   <header class="book-bar">
     <button class="bar-btn" id="toc-toggle" type="button" aria-expanded="false" aria-controls="toc">목차</button>
     <nav class="crumbs" aria-label="현재 위치">
       <a href="../../" class="hide-sm">제이피매쓰랩</a><span class="sep hide-sm" aria-hidden="true">/</span>
-      <a href="./">수학 풀이 지침서</a><span class="sep hide-sm" aria-hidden="true">/</span>
+      <a href="./">${esc(book.title)}</a><span class="sep hide-sm" aria-hidden="true">/</span>
       <span class="hide-sm">${esc(entry.part.name)}</span>
     </nav>
     <div class="bar-tools">
@@ -48,7 +48,7 @@ export function shellHtml(entry, chapter) {
     <main>
       <div id="chapter"><p style="padding:60px 0;color:#6b7a73">불러오는 중…</p></div>
       <footer class="book-foot">
-        <a href="./">지침서 처음으로</a><a href="${esc(entry.old)}">이전 판(${esc(entry.title)}) 보기</a>
+        <a href="./">책 처음으로</a><a href="${esc(entry.old)}">이전 판(${esc(entry.title)}) 보기</a>
         <p>공식과 '직접 해 보기'의 답은 정확한 분수 계산으로 다시 확인했습니다. 성취기준 번호는 2022 개정 수학과 교육과정(교육부 고시 제2022-33호) 기준입니다.</p>
       </footer>
     </main>

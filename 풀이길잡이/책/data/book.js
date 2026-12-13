@@ -3,7 +3,8 @@
    tools/make-pages.mjs 가 이 표로 단원 쪽 껍데기와 첫 화면 차례를 만든다. */
 
 export const book = {
-  title: '수능 수학 풀이 지침서',
+  title: '보이면 풀린다',
+  subtitle: '수능 수학 풀이 지침서',
   parts: [
     {
       no: 1, name: '대수', cls: 'subject-algebra', lead: '지수함수와 로그함수 · 삼각함수 · 수열',
