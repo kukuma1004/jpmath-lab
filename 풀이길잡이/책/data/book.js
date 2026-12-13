@@ -8,16 +8,16 @@ export const book = {
     {
       no: 1, name: '대수', cls: 'subject-algebra', lead: '지수함수와 로그함수 · 삼각함수 · 수열',
       chapters: [
-        { no: 1, title: '지수식의 구조', old: '../algebra.html#chapter-exponent' },
-        { no: 2, title: '로그식의 구조', old: '../algebra.html#chapter-logarithm' },
-        { no: 3, title: '지수·로그 그래프', old: '../algebra.html#chapter-exp-log-graphs' },
-        { no: 4, title: '삼각함수의 각과 부호', old: '../algebra.html#chapter-angles' },
-        { no: 5, title: '삼각함수 그래프와 해 개수', old: '../algebra.html#chapter-trig-graphs' },
-        { no: 6, title: '삼각형의 길이·각·넓이', old: '../algebra.html#chapter-triangle' },
-        { no: 7, title: '등차·등비수열', old: '../algebra.html#chapter-sequences' },
-        { no: 8, title: '수열의 합', old: '../algebra.html#chapter-series' },
-        { no: 9, title: '점화식과 반복', old: '../algebra.html#chapter-recurrence' },
-        { no: 10, title: '귀납과 조건 결합', old: '../algebra.html#chapter-conditions' }
+        { no: 1, title: '거듭제곱근과 지수법칙', old: '../algebra.html#chapter-exponent', id: 'alg-exponent', page: '대수-지수.html' },
+        { no: 2, title: '로그와 상용로그', old: '../algebra.html#chapter-logarithm' },
+        { no: 3, title: '지수함수와 로그함수의 그래프', old: '../algebra.html#chapter-exp-log-graphs' },
+        { no: 4, title: '지수·로그 방정식과 부등식', old: '../algebra.html#chapter-exp-log-graphs' },
+        { no: 5, title: '일반각·호도법과 삼각함수', old: '../algebra.html#chapter-angles' },
+        { no: 6, title: '삼각함수의 그래프와 방정식', old: '../algebra.html#chapter-trig-graphs' },
+        { no: 7, title: '사인법칙과 코사인법칙', old: '../algebra.html#chapter-triangle' },
+        { no: 8, title: '등차수열과 등비수열', old: '../algebra.html#chapter-sequences' },
+        { no: 9, title: '∑와 여러 가지 수열의 합', old: '../algebra.html#chapter-series' },
+        { no: 10, title: '귀납적 정의와 수학적 귀납법', old: '../algebra.html#chapter-recurrence' }
       ]
     },
     {
