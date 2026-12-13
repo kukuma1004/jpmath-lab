@@ -92,11 +92,13 @@ nav [aria-current] { background: #dce9dd; color: #114b3b; }
 .chapter-index a[aria-current] { border-color: #8eac9e; }
 .search-status { margin: 15px 0; color: var(--muted); font-size: .9rem; }
 .hub-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding-top: 24px; }
-.hub-card { display: grid; gap: 12px; padding: 20px; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--subject-color); border-radius: 8px; text-decoration: none; color: var(--ink); }
+.hub-card { display: grid; gap: 12px; padding: 20px; white-space: normal; min-width: 0; background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--subject-color); border-radius: 8px; text-decoration: none; color: var(--ink); }
 .hub-card:hover, .hub-card:focus-visible { border-color: var(--subject-color); background: #fff; }
 .algebra { --subject-color: #8d4835; }
 .calculus-1 { --subject-color: #165c4b; }
 .probability { --subject-color: #505682; }
+.hub-new { --subject-color: #182d2a; grid-column: 1 / -1; background: #fff; }
+.hub-new .hub-question { min-height: 0; }
 .hub-tag, .hub-count { color: var(--subject-color); font-weight: 700; font-size: .83rem; }
 .hub-card strong { font-size: clamp(1.4rem, 3.3vw, 2rem); letter-spacing: -.045em; }
 .hub-question { color: var(--muted); min-height: 3em; font-size: .93rem; line-height: 1.55; }
