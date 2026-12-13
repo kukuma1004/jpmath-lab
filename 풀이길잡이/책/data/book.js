@@ -11,7 +11,7 @@ export const book = {
         { no: 1, title: '거듭제곱근과 지수법칙', old: '../algebra.html#chapter-exponent', id: 'alg-exponent', page: '대수-지수.html' },
         { no: 2, title: '로그와 상용로그', old: '../algebra.html#chapter-logarithm', id: 'alg-log', page: '대수-로그.html' },
         { no: 3, title: '지수함수와 로그함수의 그래프', old: '../algebra.html#chapter-exp-log-graphs', id: 'alg-graph', page: '대수-지수로그그래프.html' },
-        { no: 4, title: '지수·로그 방정식과 부등식', old: '../algebra.html#chapter-exp-log-graphs' },
+        { no: 4, title: '지수·로그 방정식과 부등식', old: '../algebra.html#chapter-exp-log-graphs', id: 'alg-apply', page: '대수-지수로그활용.html' },
         { no: 5, title: '일반각·호도법과 삼각함수', old: '../algebra.html#chapter-angles' },
         { no: 6, title: '삼각함수의 그래프와 방정식', old: '../algebra.html#chapter-trig-graphs' },
         { no: 7, title: '사인법칙과 코사인법칙', old: '../algebra.html#chapter-triangle' },
