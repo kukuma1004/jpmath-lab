@@ -44,7 +44,7 @@ export const book = {
         { no: 4, title: '확률의 뜻과 덧셈정리', old: '../probability.html#chapter-events', id: 'prob-probability', page: '확통-확률.html' },
         { no: 5, title: '조건부확률', old: '../probability.html#chapter-conditional', id: 'prob-conditional', page: '확통-조건부확률.html' },
         { no: 6, title: '독립과 곱셈정리', old: '../probability.html#chapter-independence', id: 'prob-independence', page: '확통-독립.html' },
-        { no: 7, title: '확률분포와 기댓값', old: '../probability.html#chapter-expectations' },
+        { no: 7, title: '확률분포와 기댓값', old: '../probability.html#chapter-expectations', id: 'prob-distribution', page: '확통-기댓값.html' },
         { no: 8, title: '이항분포', old: '../probability.html#chapter-binomial' },
         { no: 9, title: '정규분포', old: '../probability.html#chapter-normal' },
         { no: 10, title: '표본평균·표본비율과 추정', old: '../probability.html#chapter-sampling' }
