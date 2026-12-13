@@ -107,7 +107,7 @@ export const chapter = {
       standard: '[12확통03-06]'
     },
     {
-      id: 'est-interval', group: 'estimate', key: 'x̄ ± 1.96σ/√n',
+      id: 'est-interval', group: 'estimate', key: 'x̄ ± 1.96σ/√n', keyTex: r`\bar x\pm1.96\,\sigma/\sqrt n`,
       title: '모평균의 신뢰도 95 % 신뢰구간은 x̄를 가운데에 두고 양쪽으로 1.96σ/√n',
       aka: ['모평균의 신뢰구간', '신뢰도 95 %, 99 %', '구간의 가운데는 x̄'],
       figure: 'interval',
@@ -150,7 +150,7 @@ export const chapter = {
       standard: '[12확통03-07]'
     },
     {
-      id: 'est-prop-interval', group: 'estimate', key: '가운데 p̂',
+      id: 'est-prop-interval', group: 'estimate', key: '가운데 p̂', keyTex: r`\text{가운데 }\hat p`,
       title: '모비율의 신뢰구간은 표본비율 p̂를 가운데에 두고 양쪽으로 1.96√(p̂q̂/n)',
       aka: ['모비율의 신뢰구간', '모비율의 추정', 'q̂ = 1 − p̂'],
       rule: r`표본의 크기 $n$이 충분히 클 때 표본비율이 $\hat p$이면 모비율 $p$의 신뢰도 $95\,\%$ 신뢰구간은 아래와 같다($\hat q=1-\hat p$).`,

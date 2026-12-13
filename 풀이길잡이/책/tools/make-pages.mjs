@@ -28,7 +28,7 @@ export function shellHtml(entry, chapter) {
   <link rel="stylesheet" href="../../vendor/katex/katex.min.css">
   <link rel="stylesheet" href="book.css?v=4">
   <script src="../../vendor/katex/katex.min.js" defer></script>
-  <script type="module" src="book.js?v=3"></script>
+  <script type="module" src="book.js?v=4"></script>
 </head>
 <body class="${esc(entry.part.cls)}" data-chapter="${esc(entry.id)}">
   <header class="book-bar">

@@ -130,3 +130,21 @@ test('단원 쪽 껍데기와 첫 화면 차례가 make-pages 출력과 같다(�
     assert.equal(readFileSync(file, 'utf8').replace(/\r\n/g, '\n'), html, `${name}이 차례와 어긋남`);
   }
 });
+
+test('글 처리: 굵게 표시 ** 가 화면에 그대로 남지 않는다(굵게 안에 수식이 있어도)', async () => {
+  const { md } = await import(pathToFileURL(bookPath('book.js')).href);
+  const left = [];
+  const walk = (v, where) => {
+    if (typeof v === 'string') { if (v.includes('**') && md(v).includes('**')) left.push(where); return; }
+    if (Array.isArray(v)) return v.forEach((x, i) => walk(x, `${where}[${i}]`));
+    if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) walk(x, `${where}.${k}`);
+  };
+  for (const { e, c } of chapters) walk(c, e.id);
+  assert.deepEqual(left, []);
+  assert.equal(md('**가 $x$ 나**').replace(/<span[\s\S]*<\/span>/, 'X'), '<strong>가 X 나</strong>');
+});
+
+test('표제어: 결합 문자(p̂, x̄ 같은 꺾쇠·막대)는 글꼴에서 깨지니 keyTex로 쓴다', () => {
+  for (const { e, c } of chapters) for (const p of c.properties)
+    if (/[̀-ͯ]/.test(p.key || '')) assert.ok(p.keyTex, `${e.id}/${p.id}: keyTex 필요`);
+});

@@ -12,13 +12,16 @@ function tex(src, display = false) {
   return k.renderToString(src, { displayMode: display, throwOnError: false, strict: false, output: 'html' });
 }
 
-/* $$..$$ 따로 세운 수식, $..$ 글줄 수식, **..** 굵게 */
+/* $$..$$ 따로 세운 수식, $..$ 글줄 수식, **..** 굵게.
+   굵게 안에 수식이 들어 있어도 되도록 ** 를 글 전체에서 여닫는다. */
 export function md(s) {
-  return String(s).split(/(\$\$[\s\S]+?\$\$|\$[^$]+\$)/g).map(part => {
+  let bold = false;
+  const html = String(s).split(/(\$\$[\s\S]+?\$\$|\$[^$]+\$)/g).map(part => {
     if (part.startsWith('$$')) return tex(part.slice(2, -2), true);
     if (part.startsWith('$')) return tex(part.slice(1, -1));
-    return esc(part).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    return esc(part).replace(/\*\*/g, () => ((bold = !bold) ? '<strong>' : '</strong>'));
   }).join('');
+  return bold ? html + '</strong>' : html;
 }
 
 const plain = s => String(s).replace(/\$+/g, ' ').replace(/\\[a-zA-Z]+/g, ' ').replace(/[{}^_*]/g, ' ');
