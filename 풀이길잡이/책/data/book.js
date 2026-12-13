@@ -38,16 +38,16 @@ export const book = {
     {
       no: 3, name: '확률과 통계', cls: 'subject-probability', lead: '경우의 수 · 확률 · 통계',
       chapters: [
-        { no: 1, title: '표본공간과 경우 세기', old: '../probability.html#chapter-sample-space' },
-        { no: 2, title: '배치·간격·조건', old: '../probability.html#chapter-arrangements' },
-        { no: 3, title: '중복조합·분배·이항정리', old: '../probability.html#chapter-distributions-count' },
-        { no: 4, title: '사건과 여사건', old: '../probability.html#chapter-events' },
-        { no: 5, title: '조건부확률과 원인 찾기', old: '../probability.html#chapter-conditional' },
-        { no: 6, title: '독립과 반복 시행', old: '../probability.html#chapter-independence' },
-        { no: 7, title: '확률분포·기댓값·분산', old: '../probability.html#chapter-expectations' },
+        { no: 1, title: '중복순열과 같은 것이 있는 순열', old: '../probability.html#chapter-sample-space', id: 'prob-permutation', page: '확통-순열.html' },
+        { no: 2, title: '중복조합과 분배', old: '../probability.html#chapter-arrangements' },
+        { no: 3, title: '이항정리', old: '../probability.html#chapter-distributions-count' },
+        { no: 4, title: '확률의 뜻과 덧셈정리', old: '../probability.html#chapter-events' },
+        { no: 5, title: '조건부확률', old: '../probability.html#chapter-conditional' },
+        { no: 6, title: '독립과 곱셈정리', old: '../probability.html#chapter-independence' },
+        { no: 7, title: '확률분포와 기댓값', old: '../probability.html#chapter-expectations' },
         { no: 8, title: '이항분포', old: '../probability.html#chapter-binomial' },
         { no: 9, title: '정규분포', old: '../probability.html#chapter-normal' },
-        { no: 10, title: '표본평균과 추정', old: '../probability.html#chapter-sampling' }
+        { no: 10, title: '표본평균·표본비율과 추정', old: '../probability.html#chapter-sampling' }
       ]
     }
   ]
