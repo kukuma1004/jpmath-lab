@@ -41,7 +41,7 @@ export const book = {
         { no: 1, title: '중복순열과 같은 것이 있는 순열', old: '../probability.html#chapter-sample-space', id: 'prob-permutation', page: '확통-순열.html' },
         { no: 2, title: '중복조합과 분배', old: '../probability.html#chapter-arrangements', id: 'prob-combination', page: '확통-중복조합.html' },
         { no: 3, title: '이항정리', old: '../probability.html#chapter-distributions-count', id: 'prob-binomial-theorem', page: '확통-이항정리.html' },
-        { no: 4, title: '확률의 뜻과 덧셈정리', old: '../probability.html#chapter-events' },
+        { no: 4, title: '확률의 뜻과 덧셈정리', old: '../probability.html#chapter-events', id: 'prob-probability', page: '확통-확률.html' },
         { no: 5, title: '조건부확률', old: '../probability.html#chapter-conditional' },
         { no: 6, title: '독립과 곱셈정리', old: '../probability.html#chapter-independence' },
         { no: 7, title: '확률분포와 기댓값', old: '../probability.html#chapter-expectations' },
