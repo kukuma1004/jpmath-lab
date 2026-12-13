@@ -15,7 +15,7 @@ export const book = {
         { no: 5, title: '일반각·호도법과 삼각함수', old: '../algebra.html#chapter-angles', id: 'alg-trig', page: '대수-삼각함수.html' },
         { no: 6, title: '삼각함수의 그래프와 방정식', old: '../algebra.html#chapter-trig-graphs', id: 'alg-trig-graph', page: '대수-삼각그래프.html' },
         { no: 7, title: '사인법칙과 코사인법칙', old: '../algebra.html#chapter-triangle', id: 'alg-triangle', page: '대수-삼각형.html' },
-        { no: 8, title: '등차수열과 등비수열', old: '../algebra.html#chapter-sequences' },
+        { no: 8, title: '등차수열과 등비수열', old: '../algebra.html#chapter-sequences', id: 'alg-sequence', page: '대수-등차등비.html' },
         { no: 9, title: '∑와 여러 가지 수열의 합', old: '../algebra.html#chapter-series' },
         { no: 10, title: '귀납적 정의와 수학적 귀납법', old: '../algebra.html#chapter-recurrence' }
       ]
