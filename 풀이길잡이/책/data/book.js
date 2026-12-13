@@ -43,7 +43,7 @@ export const book = {
         { no: 3, title: '이항정리', old: '../probability.html#chapter-distributions-count', id: 'prob-binomial-theorem', page: '확통-이항정리.html' },
         { no: 4, title: '확률의 뜻과 덧셈정리', old: '../probability.html#chapter-events', id: 'prob-probability', page: '확통-확률.html' },
         { no: 5, title: '조건부확률', old: '../probability.html#chapter-conditional', id: 'prob-conditional', page: '확통-조건부확률.html' },
-        { no: 6, title: '독립과 곱셈정리', old: '../probability.html#chapter-independence' },
+        { no: 6, title: '독립과 곱셈정리', old: '../probability.html#chapter-independence', id: 'prob-independence', page: '확통-독립.html' },
         { no: 7, title: '확률분포와 기댓값', old: '../probability.html#chapter-expectations' },
         { no: 8, title: '이항분포', old: '../probability.html#chapter-binomial' },
         { no: 9, title: '정규분포', old: '../probability.html#chapter-normal' },
