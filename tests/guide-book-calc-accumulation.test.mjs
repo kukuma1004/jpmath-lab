@@ -124,6 +124,28 @@ test('적분의 극한: (1/h)∫ₐ^{a+h} f → f(a), (1/h)∫_{a−h}^{a+h} f �
 
 /* ================== 연습 답 ================== */
 
+/* ================== 교과서 밖 지름길 ================== */
+
+test('지름길: 끝이 x의 식인 적분의 미분 = 적분해 전개한 다항식의 미분', () => {
+  for (let t = 0; t < TRIALS; t++) {
+    const f = randomPoly(rint(0, 3)), g = randomPoly(rint(1, 2)), h = randomPoly(rint(1, 2)), a = rq();
+    const A = anti(f);
+    /* 교과서 길: G(g(x)) − G(a) 를 전개해 미분 */
+    const F = psub(pcomp(A, g), [pval(A, a)]);
+    assert.ok(peq(pder(F), pmul(pcomp(f, g), pder(g))));
+    const H = psub(pcomp(A, g), pcomp(A, h));
+    assert.ok(peq(pder(H), psub(pmul(pcomp(f, g), pder(g)), pmul(pcomp(f, h), pder(h)))));
+  }
+});
+
+test('지름길: 폭이 k인 구간을 미는 적분의 도함수는 f(x+k) − f(x)', () => {
+  for (let t = 0; t < TRIALS; t++) {
+    const f = randomPoly(rint(0, 4)), k = rqNonzero(), A = anti(f);
+    const G = psub(pcomp(A, P(k, 1)), A);
+    assert.ok(peq(pder(G), psub(pcomp(f, P(k, 1)), f)));
+  }
+});
+
 const chapter = await loadChapter('calc-accumulation');
 
 testPractice(chapter, {
@@ -178,5 +200,19 @@ testPractice(chapter, {
     const A = anti(P(0, 3, 1));
     const two = psub(pcomp(A, P(1, 1)), pcomp(A, P(1, -1)));
     return show(two[1]);
+  },
+  /* 지름길 답은 교과서 길(적분해서 전개한 뒤 미분)로 낸다 */
+  'acc-beyond-chain': () => {
+    const A = anti(P(0, -2, 1));
+    const F = psub(pcomp(A, P(0, 0, 1)), [pval(A, Q(1))]);
+    return show(pval(pder(F), Q(2)));
+  },
+  'acc-beyond-window': () => {
+    const A = anti(P(0, 0, 1));
+    const G = psub(pcomp(A, P(2, 1)), A);
+    const { at } = signChanges(pder(G));
+    assert.equal(at.length, 1);
+    assert.ok(pval(pder(pder(G)), at[0]).n > 0n); /* 아래로 볼록한 이차식 → 최소 */
+    return show(pval(G, at[0]));
   }
 });

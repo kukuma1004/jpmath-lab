@@ -169,6 +169,19 @@ h1, h2, h3 { font-family: var(--serif); letter-spacing: -.02em; line-height: 1.3
 .prop-links a { font-weight: 600; text-decoration: none; }
 .prop-links a::after { content: ' →'; }
 
+/* ---------- 교과서 밖 지름길 ---------- */
+.group.is-beyond { padding-top: 26px; border-top: 3px double var(--line-2); }
+.group.is-beyond > h2 { color: var(--warm); }
+.prop.is-beyond { border: 1.5px dashed #dcc6a6; background: #fffaf1; }
+.beyond-tag { margin-left: 8px; padding: 1px 9px; border-radius: 999px; background: var(--warm); color: #fff; font-size: .72rem; letter-spacing: 0; }
+.prop.is-beyond .prop-key { color: var(--warm); }
+.prop.is-beyond .prop-rule { border-left-color: var(--warm); background: var(--warm-soft); }
+.prop.is-beyond .prop-formula { color: #6a3512; }
+.prop-textbook { margin: 0; padding: 11px 16px; border-radius: 10px; background: var(--accent-soft); color: var(--ink-2); font-size: .94rem; }
+.prop-textbook b { margin-right: 8px; color: var(--accent); }
+.keymap a.is-beyond { border-style: dashed; background: #fffaf1; }
+.keymap a.is-beyond span { color: var(--warm); }
+
 /* ---------- 막혔을 때 한 줄 ---------- */
 .quick { margin-top: 64px; }
 .quick > h2 { margin: 0 0 6px; font-size: 1.7rem; font-weight: 900; }
@@ -301,7 +314,8 @@ h1, h2, h3 { font-family: var(--serif); letter-spacing: -.02em; line-height: 1.3
   .prop-rule { margin-top: 4mm; padding: 3mm 5mm 2mm; }
   .prop-formula .katex-display > .katex { font-size: 1.12em; }
   .prop-body { margin-top: 4mm; gap: 3mm; }
-  .prop-why p, .prop-trap { padding: 2.5mm 4mm; font-size: 9.3pt; }
+  .prop-why p, .prop-trap, .prop-textbook { padding: 2.5mm 4mm; font-size: 9.3pt; }
+  .group.is-beyond { padding-top: 0; border-top: 0; }
   .prop-try { padding: 3mm 4mm 2mm; }
   .prop-try summary { display: none; }
   .prop-try details p { margin-top: 1.5mm; font-size: 9.3pt; }

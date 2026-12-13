@@ -23,8 +23,17 @@ for (const e of entries) {
   chapters.push({ e, c: await loadChapter(e.id), figs });
 }
 
-/* 미적분Ⅰ에 없는 용어와 기호. 이계도함수·변곡점은 미적분Ⅱ, 합성함수의 미분도 미적분Ⅰ 밖이다. */
-const BANNED = [/변곡점/, /이계도함수/, /f''|f′′|f\^\{\\prime\\prime\}/, /합성함수의 미분/, /연쇄법칙/];
+/* 부마다 교육과정 밖 용어와 기호. 본문 카드(성질)와 '막혔을 때 한 줄'에서만 막는다.
+   '교과서 밖 지름길' 카드(p.beyond)와 '이 단원과 수능'(교육과정 변화 설명)에는 쓸 수 있다.
+   1부 대수: 삼각함수 덧셈정리·배각·합성은 미적분Ⅱ, 점화식 일반항(특성방정식)은 고시가 '다루지 않는다'.
+   2부 미적분Ⅰ: 이계도함수·변곡점은 미적분Ⅱ, 합성함수의 미분도 미적분Ⅰ 밖이다.
+   3부 확률과 통계: 원순열·다항정리는 성취기준 밖, 베이즈 정리·분할·완전순열은 옛 교육과정이나 학원 용어다. */
+const BANNED = {
+  1: [/덧셈정리/, /배각/, /반각/, /삼각함수의 합성/, /헤론/, /톨레미|프톨레마이오스/, /특성방정식/, /\\(sec|csc|cot)\b/],
+  2: [/변곡점/, /이계도함수/, /f''|f′′|f\^\{\\prime\\prime\}/, /합성함수의 미분/, /연쇄법칙/, /로피탈/],
+  3: [/원순열/, /다항정리/, /베이즈/, /자연수의 분할|집합의 분할/, /완전순열|교란순열/, /카탈란/, /연속성 수정/]
+};
+const CODE = /\[12(?:미적Ⅰ-|대수|확통)\d\d-\d\d\]/g;
 
 test('차례: 새판 단원마다 원고가 있고 번호·부가 차례와 같다', () => {
   assert.ok(entries.length > 0);
@@ -40,7 +49,7 @@ test('차례: 새판 단원마다 원고가 있고 번호·부가 차례와 같�
 test('카드: 필요한 칸, 겹치지 않는 id, 묶음', () => {
   const ids = new Set();
   for (const { e, c } of chapters) {
-    assert.ok(c.properties.length >= 6, `${e.id}: 성질이 너무 적다`);
+    assert.ok(c.properties.filter(p => !p.beyond).length >= 6, `${e.id}: 성질이 너무 적다`);
     const groups = new Set(c.groups.map(g => g.id));
     for (const p of c.properties) {
       for (const k of ['id', 'group', 'title', 'aka', 'rule', 'why', 'signals', 'trap', 'practice', 'standard']) assert.ok(p[k], `${e.id}/${p.id || p.title}: ${k} 없음`);
@@ -57,14 +66,29 @@ test('성취기준: 고시 표에 있는 코드만 쓴다', () => {
   for (const { e, c } of chapters) {
     for (const p of c.properties) for (const code of [].concat(p.standard)) assert.ok(standards[code], `${e.id}/${p.id}: 표에 없는 코드 ${code}`);
     const text = JSON.stringify(c);
-    for (const code of text.match(/\[12미적Ⅰ-\d\d-\d\d\]/g) || []) assert.ok(standards[code], `${e.id}: 본문의 ${code}가 표에 없다`);
+    for (const code of text.match(CODE) || []) assert.ok(standards[code], `${e.id}: 본문의 ${code}가 표에 없다`);
   }
 });
 
-test('교육과정 밖 용어를 쓰지 않는다(변곡점·이계도함수·합성함수의 미분)', () => {
+test('교과서 밖 지름길: 따로 묶고, 출처·교과서 방법·조심을 적는다', () => {
   for (const { e, c } of chapters) {
-    const text = JSON.stringify(c);
-    for (const re of BANNED) assert.ok(!re.test(text), `${e.id}: ${re} 이 본문에 있다`);
+    const beyondGroups = new Set(c.groups.filter(g => g.beyond).map(g => g.id));
+    assert.ok(beyondGroups.size <= 1, `${e.id}: 지름길 묶음은 하나`);
+    if (beyondGroups.size) assert.ok(c.groups[c.groups.length - 1].beyond, `${e.id}: 지름길 묶음은 단원 맨 끝`);
+    for (const p of c.properties) {
+      const inBeyond = beyondGroups.has(p.group);
+      assert.equal(Boolean(p.beyond), inBeyond, `${e.id}/${p.id}: 지름길 카드와 지름길 묶음이 어긋남`);
+      if (!p.beyond) { assert.ok(!p.textbook, `${e.id}/${p.id}: 본문 카드에 textbook 칸`); continue; }
+      assert.ok(typeof p.beyond.from === 'string' && p.beyond.from.length >= 2, `${e.id}/${p.id}: beyond.from(출처) 없음`);
+      assert.ok(p.textbook && p.textbook.length >= 10, `${e.id}/${p.id}: 교과서 방법(textbook) 없음`);
+    }
+  }
+});
+
+test('교육과정 밖 용어는 본문 카드와 한 줄 요약에 쓰지 않는다(지름길 카드에는 쓸 수 있다)', () => {
+  for (const { e, c } of chapters) {
+    const text = JSON.stringify({ lead: c.lead, groups: c.groups.filter(g => !g.beyond), properties: c.properties.filter(p => !p.beyond), quick: c.quick });
+    for (const re of BANNED[e.part.no] || []) assert.ok(!re.test(text), `${e.id}: ${re} 이 본문에 있다`);
   }
 });
 

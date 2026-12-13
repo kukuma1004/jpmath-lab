@@ -27,15 +27,18 @@ function renderKey(p) {
   return p.keyTex ? tex(p.keyTex) : esc(p.key);
 }
 
-/* fig: 단원 그림 모듈의 figure(id). 그림과 공식(ruleTex)은 없어도 된다. */
+/* fig: 단원 그림 모듈의 figure(id). 그림과 공식(ruleTex)은 없어도 된다.
+   p.beyond 가 있으면 '교과서 밖 지름길' 카드다. beyond.from 은 출처(옛 교육과정·상위 과목·학원 지름길),
+   p.textbook 은 같은 문제를 교과서 안의 방법으로 푸는 길이다. */
 export function renderProperty(p, index, fig) {
   const links = (p.links || []).map(l => `<a href="${esc(l.href)}">${esc(l.label)}</a>`).join('');
   const picture = p.figure && fig ? fig(p.figure) : '';
   const stds = [].concat(p.standard).map(code => `<span class="std" title="${esc(standards[code] || '')}">${esc(code)}</span>`).join('');
+  const cls = ['prop', picture && 'has-fig', p.beyond && 'is-beyond'].filter(Boolean).join(' ');
   return `
-  <article class="prop${picture ? ' has-fig' : ''}" id="${esc(p.id)}" data-search="${esc([p.key, p.title, ...p.aka, plain(p.rule), ...p.signals.map(plain)].join(' ').toLowerCase())}">
+  <article class="${cls}" id="${esc(p.id)}" data-search="${esc([p.key, p.title, ...p.aka, plain(p.rule), ...p.signals.map(plain)].join(' ').toLowerCase())}">
     <header class="prop-head">
-      <p class="prop-no">성질 ${index + 1}</p>
+      <p class="prop-no">${p.beyond ? `지름길 ${index + 1}<span class="beyond-tag">교육과정 밖 · ${esc(p.beyond.from)}</span>` : `성질 ${index + 1}`}</p>
       <p class="prop-key">${renderKey(p)}</p>
       <h3>${md(p.title)}</h3>
       <p class="prop-aka"><span>이렇게도 불러요</span>${p.aka.map(a => `<b>${esc(a)}</b>`).join('')}</p>
@@ -55,6 +58,7 @@ export function renderProperty(p, index, fig) {
         <p>${md(p.why)}</p>
       </section>
       <p class="prop-trap"><b>조심</b>${md(p.trap)}</p>
+      ${p.textbook ? `<p class="prop-textbook"><b>교과서 방법으로는</b>${md(p.textbook)}</p>` : ''}
       <section class="prop-try">
         <h4>직접 해 보기</h4>
         <p>${md(p.practice.q)}</p>
@@ -72,18 +76,19 @@ export function renderProperty(p, index, fig) {
 }
 
 export function renderChapter(c, fig) {
-  let n = 0;
+  /* 성질과 지름길은 번호를 따로 센다 */
+  let n = 0, m = 0;
   const groups = c.groups.map(g => {
     const items = c.properties.filter(p => p.group === g.id);
     return `
-    <section class="group" id="g-${esc(g.id)}" aria-labelledby="g-${esc(g.id)}-t">
+    <section class="group${g.beyond ? ' is-beyond' : ''}" id="g-${esc(g.id)}" aria-labelledby="g-${esc(g.id)}-t">
       <h2 id="g-${esc(g.id)}-t">${md(g.title)}</h2>
       <p class="group-lead">${md(g.lead)}</p>
-      ${items.map(p => renderProperty(p, n++, fig)).join('')}
+      ${items.map(p => renderProperty(p, p.beyond ? m++ : n++, fig)).join('')}
     </section>`;
   }).join('');
 
-  const keymap = c.properties.map(p => `<a href="#${esc(p.id)}"><span>${renderKey(p)}</span><small>${md(p.title)}</small></a>`).join('');
+  const keymap = c.properties.map(p => `<a href="#${esc(p.id)}"${p.beyond ? ' class="is-beyond"' : ''}><span>${renderKey(p)}</span><small>${md(p.title)}</small></a>`).join('');
   const exam = c.exam.map(e => `
       <div class="exam-row${e.kind === 'forecast' ? ' is-forecast' : ''}">
         <dt>${esc(e.tag)}${e.kind === 'forecast' ? '<small>예측</small>' : ''}</dt>
