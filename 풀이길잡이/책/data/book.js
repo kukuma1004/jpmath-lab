@@ -17,7 +17,7 @@ export const book = {
         { no: 7, title: '사인법칙과 코사인법칙', old: '../algebra.html#chapter-triangle', id: 'alg-triangle', page: '대수-삼각형.html' },
         { no: 8, title: '등차수열과 등비수열', old: '../algebra.html#chapter-sequences', id: 'alg-sequence', page: '대수-등차등비.html' },
         { no: 9, title: '∑와 여러 가지 수열의 합', old: '../algebra.html#chapter-series', id: 'alg-series', page: '대수-수열의합.html' },
-        { no: 10, title: '귀납적 정의와 수학적 귀납법', old: '../algebra.html#chapter-recurrence' }
+        { no: 10, title: '귀납적 정의와 수학적 귀납법', old: '../algebra.html#chapter-recurrence', id: 'alg-induction', page: '대수-귀납.html' }
       ]
     },
     {
