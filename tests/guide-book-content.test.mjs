@@ -54,6 +54,8 @@ test('카드: 필요한 칸, 겹치지 않는 id, 묶음', () => {
     for (const p of c.properties) {
       for (const k of ['id', 'group', 'title', 'aka', 'rule', 'why', 'signals', 'trap', 'practice', 'standard']) assert.ok(p[k], `${e.id}/${p.id || p.title}: ${k} 없음`);
       assert.ok(p.key || p.keyTex, `${e.id}/${p.id}: 표제어 없음`);
+      /* 옆 차례는 띄어쓰기에서만 줄을 바꾼다. 붙은 덩어리가 길면 휴대폰 화면 밖으로 밀린다 */
+      for (const w of (p.key || '').split(/\s+/)) assert.ok([...w].length <= 12, `${e.id}/${p.id}: 표제어 덩어리가 길다(${w})`);
       for (const k of ['q', 'a', 'how', 'check', 'value']) assert.ok(p.practice[k], `${e.id}/${p.id}: practice.${k} 없음`);
       assert.ok(groups.has(p.group), `${e.id}/${p.id}: 없는 묶음 ${p.group}`);
       assert.ok(!ids.has(p.id), `${p.id}: 책 전체에서 id 중복`); ids.add(p.id);
