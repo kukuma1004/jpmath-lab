@@ -153,4 +153,31 @@ const checks = {
   }
 };
 
-testPractice(chapter, checks);
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+const beyondChecks = {
+  'cont-beyond-bisect': () => {
+    const f = EX.P(-1, 1, 0, 1);
+    assert.equal(EX.countRoots(f), 1);
+    let a = EX.Q(0), b = EX.Q(1);
+    for (let i = 0; i < 30; i++) {
+      const m = EX.div(EX.add(a, b), EX.Q(2)), fm = EX.pval(f, m);
+      if (EX.mul(EX.pval(f, a), fm).n < 0n) b = m; else a = m;
+    }
+    return String(Math.floor(4 * Number(a.n) / Number(a.d)));
+  },
+  'cont-beyond-gauss': () => {
+    /* f(1) = 1 + a + b = 0, f(2) = 4 + 2a + b = 0 */
+    const A = -3, B = 2, f = x => x * x + A * x + B, g = x => Math.floor(x) * f(x);
+    assert.ok(1 + A + B === 0 && 4 + 2 * A + B === 0);
+    for (const n of [1, 2]) assert.ok(Math.abs(g(n - 1e-9) - g(n)) < 1e-6 && Math.abs(g(n + 1e-9) - g(n)) < 1e-6);
+    /* f(1) 만 0 인 다른 식은 x = 2 에서 끊긴다 */
+    const h = x => Math.floor(x) * (x - 1) * (x - 3);
+    assert.ok(Math.abs(h(2 - 1e-9) - h(2)) > 0.5);
+    return String(f(4));
+  }
+};
+
+testPractice(chapter, { ...checks, ...beyondChecks });

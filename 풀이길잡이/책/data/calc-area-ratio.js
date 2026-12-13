@@ -10,7 +10,7 @@ export const chapter = {
   part: { no: 2, name: '미적분Ⅰ' },
   no: 8,
   title: '그래프의 비율과 넓이',
-  description: '수능 미적분Ⅰ: 1/6·1/12·1/30 넓이 공식, 5:1:5, 삼차함수 1:2·등간격·1:√3, 사차함수 1:√2를 그림과 이유, 연습 문제로 정리했습니다.',
+  description: '수능 미적분Ⅰ: 1/6·1/12·1/30 넓이 공식, 5:1:5, 삼차함수 1:2·등간격·1:√3, 사차함수 1:√2를 그림과 이유, 연습 문제로 정리했습니다. 교과서 밖 지름길로 심프슨 공식과 역함수의 넓이도 실었습니다.',
   searchHint: '5:1:5, 접선',
   lead: r`넓이를 묻는 문제에서 매번 적분을 끝까지 계산하면 시간이 모자란다. 다항함수의 넓이와 비율은 **두 식을 뺀 함수(차함수)를 인수분해한 모양**만 보면 미리 정해져 있다. 한 번 계산해 둔 결과를 공식으로 들고 다니자. 단, 왜 그런지 한 줄로 말할 수 있는 것만.`,
   exam: [
@@ -44,7 +44,8 @@ export const chapter = {
     { id: 'parabola', title: '포물선이 만드는 넓이', lead: r`이차식 하나에서 나오는 세 가지 결과. 모두 $\int_0^1 t(t-1)\,dt=-\frac16$에서 출발한다.` },
     { id: 'multiple', title: '중근이 만드는 넓이', lead: r`접하면 중근이 생기고, 중근이 많을수록 분모가 커진다. 근의 중복도만 세면 공식이 고정된다.` },
     { id: 'cubic', title: '삼차함수의 비율', lead: r`삼차함수 $f(x)=ax^3+bx^2+cx+e$의 그래프는 $x=m=-\frac{b}{3a}$인 점에 대해 점대칭이다. $f(m+t)-f(m)$을 전개하면 $at^3+pt$처럼 홀수 차수만 남기 때문이다. 아래 비율은 모두 이 대칭에서 나온다.` },
-    { id: 'quartic', title: '사차함수의 비율', lead: r`두 극솟값이 같은 사차함수는 가운데 직선 $x=m$에 대해 선대칭이다.` }
+    { id: 'quartic', title: '사차함수의 비율', lead: r`두 극솟값이 같은 사차함수는 가운데 직선 $x=m$에 대해 선대칭이다.` },
+    { id: 'beyond', beyond: true, title: '교과서 밖 지름길', lead: r`세 점의 높이로 삼차식까지 정확히 적분하는 심프슨 공식, 역함수의 넓이를 직사각형에서 빼는 방법. 학교 서술형에서는 '교과서 방법으로는' 칸의 풀이를 쓴다.` }
   ],
   properties: [
     {
@@ -340,6 +341,52 @@ export const chapter = {
         check: 'root-two', value: '32'
       },
       standard: '[12미적Ⅰ-02-07]'
+    },
+    {
+      id: 'ratio-beyond-simpson', group: 'beyond', key: '1 : 4 : 1',
+      beyond: { from: '수치해석 · 심프슨 공식' },
+      title: '삼차 이하의 다항함수는 양 끝과 가운데 높이를 1 : 4 : 1로 평균 내어 적분한다',
+      aka: ['심프슨 공식', '세 점으로 정적분', '가운데에 4배'],
+      rule: r`$f$가 삼차 이하의 다항함수이고 $m=\frac{a+b}2$이면 $\int_a^b f(x)\,dx=\frac{b-a}{6}\{f(a)+4f(m)+f(b)\}$이다. 어림값이 아니라 정확한 값이다.`,
+      ruleTex: r`\begin{gathered}\int_a^b f(x)\,dx\\ =\frac{b-a}{6}\{f(a)+4f(m)+f(b)\}\end{gathered}`,
+      why: r`$1$, $x$, $x^2$, $x^3$ 각각에서 양변이 같음을 확인하면 그 합인 삼차 이하의 식 모두에서 같다. 포물선 넓이의 $\frac16$도 이 식에서 $f(a)=f(b)=0$인 경우다.`,
+      signals: [
+        r`삼차 이하의 정적분인데 원시함수 계산이 길다`,
+        r`양 끝과 가운데의 함숫값이 쉬운 수`,
+        r`'평균 높이 × 폭'으로 넓이를 보고 싶다`
+      ],
+      trap: r`사차 이상에서는 맞지 않는다. $\int_0^2x^4\,dx=\frac{32}{5}$인데 이 식은 $\frac{20}{3}$을 준다.`,
+      textbook: r`원시함수로 계산한다. $\left[\frac{x^4}{4}-\frac{x^3}{3}+x\right]_0^2=4-\frac83+2=\frac{10}{3}$.`,
+      practice: {
+        q: r`$\displaystyle\int_0^2(x^3-x^2+1)\,dx$의 값은?`,
+        a: r`$\frac{10}{3}$`,
+        how: r`$\frac26\{f(0)+4f(1)+f(2)\}=\frac13(1+4+5)$.`,
+        check: 'ratio-beyond-simpson', value: '10/3'
+      },
+      standard: '[12미적Ⅰ-03-04]'
+    },
+    {
+      id: 'ratio-beyond-inverse', group: 'beyond', key: '직사각형에서 빼기',
+      beyond: { from: '미적분Ⅱ 역함수의 적분' },
+      title: '역함수 g의 적분은 직사각형에서 f의 적분을 빼서 구한다',
+      aka: ['역함수의 넓이', 'y축 쪽 넓이', 'a f(a) − ∫f'],
+      rule: r`$f$가 증가하고 $f(0)=0$이며 $g$가 $f$의 역함수이면 $\int_0^{f(a)}g(y)\,dy=af(a)-\int_0^af(x)\,dx$이다.`,
+      ruleTex: r`\begin{gathered}\int_0^{f(a)}g(y)\,dy\\ =af(a)-\int_0^af(x)\,dx\end{gathered}`,
+      why: r`$y=f(x)$의 그래프에서 $x$축 쪽 넓이가 $\int_0^af$, $y$축 쪽 넓이가 $\int_0^{f(a)}g$다. 두 넓이를 합치면 가로 $a$, 세로 $f(a)$인 직사각형이 된다.`,
+      signals: [
+        r`역함수의 정적분`,
+        r`역함수의 식을 구할 수 없는 삼차함수`,
+        r`$y=x$에 대하여 대칭인 두 그래프`
+      ],
+      trap: r`$f(0)\ne0$이면 아래쪽 직사각형을 더 빼야 한다. 그림을 그려 어느 직사각형인지 확인한다.`,
+      textbook: r`역함수의 그래프는 $y=f(x)$를 직선 $y=x$에 대하여 대칭이동한 것이라 넓이가 같다. 곡선 $y=f(x)$, $y$축, 직선 $y=10$으로 둘러싸인 넓이를 구하면 $2\times10-\int_0^2(x^3+x)\,dx=20-6$.`,
+      practice: {
+        q: r`$f(x)=x^3+x$의 역함수를 $g(x)$라 할 때, $\displaystyle\int_0^{10}g(x)\,dx$의 값은?`,
+        a: r`$14$`,
+        how: r`$f(2)=10$이니 $2\times10-\int_0^2(x^3+x)\,dx=20-6$.`,
+        check: 'ratio-beyond-inverse', value: '14'
+      },
+      standard: '[12미적Ⅰ-03-05]'
     }
   ],
   quick: [

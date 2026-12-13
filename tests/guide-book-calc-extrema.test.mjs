@@ -140,7 +140,40 @@ test('사차함수(최고차항 양수)의 최솟값은 두 극솟값 중 작은
 
 const chapter = await loadChapter('calc-extrema');
 
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+test('지름길: 삼차함수의 극점에서 f = (f 를 f′ 으로 나눈 나머지)', () => {
+  const { rint } = EX.makeRng(20261216);
+  for (let i = 0; i < 40; i++) {
+    const a = EX.Q(rint(-3, 3) || 1), r1 = EX.Q(rint(-5, 5)), r2 = EX.add(r1, EX.Q(rint(1, 4)));
+    /* f′ = 3a(x − r1)(x − r2) 를 적분해 f 를 만든다 */
+    const fp = EX.pscale(EX.pmul(EX.lin(r1), EX.lin(r2)), EX.mul(EX.Q(3), a));
+    const f = [EX.Q(rint(-9, 9)), ...fp.map((c, k) => EX.div(c, EX.Q(k + 1)))];
+    const R = EX.pdivmod(f, EX.pder(f))[1];
+    for (const r of [r1, r2]) assert.ok(EX.eq(EX.pval(R, r), EX.pval(f, r)));
+  }
+});
+const beyondChecks = {
+  'ext-beyond-second': () => {
+    const f = EX.P(5, -9, -3, 1), f2 = EX.pder(EX.pder(f));
+    const crit = EX.ratRoots(EX.pder(f), 20, 3);
+    const top = crit.filter(x => EX.pval(f2, x).n < 0n);
+    assert.equal(top.length, 1);
+    return EX.show(EX.pval(f, top[0]));
+  },
+  'ext-beyond-remainder': () => {
+    const f = EX.P(1, 9, -6, 1), R = EX.pdivmod(f, EX.pder(f))[1];
+    const [p, q] = EX.ratRoots(EX.pder(f), 20, 3);
+    const slope = EX.div(EX.sub(EX.pval(f, q), EX.pval(f, p)), EX.sub(q, p));
+    assert.ok(EX.eq(R[1], slope));
+    return EX.show(R[0]);
+  }
+};
+
 testPractice(chapter, {
+  ...beyondChecks,
   'sign-change': () => {
     const f = P(0, 0, 0, -4, 1), fp = pder(f), rs = ratRoots(fp);
     const none = rs.filter(r => kind(fp, r) === 'none').map(show);

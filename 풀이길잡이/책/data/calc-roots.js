@@ -9,7 +9,7 @@ export const chapter = {
   part: { no: 2, name: '미적분Ⅰ' },
   no: 6,
   title: '방정식과 부등식',
-  description: '수능 미적분Ⅰ 방정식과 부등식: 수평선으로 실근 세기, 정해진 구간의 실근, 절댓값 방정식, 극댓값과 극솟값의 곱, 정점을 지나는 직선과의 교점, 차함수, 모든 x에서 성립하는 부등식, 구간에서 성립하는 부등식을 그림과 이유, 연습 문제로 정리했습니다.',
+  description: '수능 미적분Ⅰ 방정식과 부등식: 수평선으로 실근 세기, 정해진 구간의 실근, 절댓값 방정식, 극댓값과 극솟값의 곱, 정점을 지나는 직선과의 교점, 차함수, 모든 x에서 성립하는 부등식, 구간에서 성립하는 부등식을 그림과 이유, 연습 문제로 정리했습니다. 교과서 밖 지름길로 삼차방정식의 근과 계수의 관계와 판별식도 실었습니다.',
   searchHint: '실근의 개수, 교점, 부등식',
   lead: r`방정식을 풀지 말고 **그래프의 만남으로 세자**. $f(x)=k$의 실근은 곡선과 수평선의 교점이고, 부등식 $f(x)\ge g(x)$는 차함수 $f-g$의 최솟값 하나로 끝난다.`,
   exam: [
@@ -43,7 +43,8 @@ export const chapter = {
   groups: [
     { id: 'level', title: '수평선으로 세기', lead: r`$f(x)=k$는 곡선 $y=f(x)$와 수평선 $y=k$의 만남이다. 수평선을 위아래로 밀며 교점 수가 바뀌는 높이를 찾는다.` },
     { id: 'mixed', title: '문자를 떼어 낼 수 없을 때', lead: r`문자가 $x$와 섞여 있으면 극값의 곱, 정점을 지나는 직선, 차함수로 센다.` },
-    { id: 'inequality', title: '부등식', lead: r`"늘 성립한다"는 "가장 나쁜 경우에도 성립한다"는 말이다. 차함수의 최솟값을 본다.` }
+    { id: 'inequality', title: '부등식', lead: r`"늘 성립한다"는 "가장 나쁜 경우에도 성립한다"는 말이다. 차함수의 최솟값을 본다.` },
+    { id: 'beyond', beyond: true, title: '교과서 밖 지름길', lead: r`옛 교육과정의 근과 계수의 관계와 삼차방정식의 판별식을 쓰면 근을 구하지 않고도 답이 나온다. 학교 서술형에서는 '교과서 방법으로는' 칸의 풀이를 쓴다.` }
   ],
   properties: [
     {
@@ -214,6 +215,52 @@ export const chapter = {
         a: r`$4$`,
         how: r`$h(x)=x^3-3x^2+k$, $h'(x)=3x(x-2)$. 후보 $h(0)=k$, $h(2)=k-4$. 최솟값 $k-4\ge0$.`,
         check: 'interval-inequality', value: '4'
+      },
+      standard: '[12미적Ⅰ-02-09]'
+    },
+    {
+      id: 'roots-beyond-vieta', group: 'beyond', key: '세 근의 합 −b/a',
+      beyond: { from: '옛 교육과정 · 삼차방정식의 근과 계수의 관계' },
+      title: '삼차방정식의 세 근은 합, 두 근끼리 곱의 합, 곱을 계수로 바로 안다',
+      aka: ['근과 계수의 관계', '세 교점의 x좌표의 합', '세 근의 대칭식'],
+      rule: r`$ax^3+bx^2+cx+d=0$의 세 근이 $\alpha$, $\beta$, $\gamma$이면 $\alpha+\beta+\gamma=-\frac ba$, $\alpha\beta+\beta\gamma+\gamma\alpha=\frac ca$, $\alpha\beta\gamma=-\frac da$이다.`,
+      ruleTex: r`\begin{gathered}\alpha+\beta+\gamma=-\frac ba,\quad\alpha\beta\gamma=-\frac da\\ \alpha\beta+\beta\gamma+\gamma\alpha=\frac ca\end{gathered}`,
+      why: r`$a(x-\alpha)(x-\beta)(x-\gamma)$를 전개해 원래 식과 계수를 비교한 것이다. 이차방정식의 근과 계수의 관계를 한 차수 늘린 것이다.`,
+      signals: [
+        r`곡선과 직선의 세 교점의 $x$좌표`,
+        r`근을 직접 구할 수 없는 삼차방정식`,
+        r`$\alpha^2+\beta^2+\gamma^2$처럼 세 근의 대칭식`
+      ],
+      trap: r`허근이 있어도 식은 성립한다. 문제가 '서로 다른 세 실근'인지, 중근을 두 번 세는지 먼저 확인한다.`,
+      textbook: r`$x^3-3x^2-x+2=(x-\alpha)(x-\beta)(x-\gamma)$를 전개해 계수를 비교하면 $\alpha+\beta+\gamma=3$, $\alpha\beta+\beta\gamma+\gamma\alpha=-1$이다. 따라서 $(\alpha+\beta+\gamma)^2-2(\alpha\beta+\beta\gamma+\gamma\alpha)=9+2$.`,
+      practice: {
+        q: r`곡선 $y=x^3-3x^2+2$와 직선 $y=x$가 만나는 세 점의 $x$좌표를 $\alpha$, $\beta$, $\gamma$라 할 때, $\alpha^2+\beta^2+\gamma^2$의 값은?`,
+        a: r`$11$`,
+        how: r`$x^3-3x^2-x+2=0$에서 합 $3$, 두 근끼리 곱의 합 $-1$. $9-2\times(-1)$.`,
+        check: 'roots-beyond-vieta', value: '11'
+      },
+      standard: '[12미적Ⅰ-02-09]'
+    },
+    {
+      id: 'roots-beyond-disc', group: 'beyond', key: '−4p³ − 27q²',
+      beyond: { from: '대학 대수 · 삼차방정식의 판별식' },
+      title: 'x³ + px + q = 0은 −4p³ − 27q² > 0이면 서로 다른 세 실근을 갖는다',
+      aka: ['삼차방정식의 판별식', '실근의 개수', '극값의 곱과 판별식'],
+      rule: r`$x^3+px+q=0$의 판별식 $D=-4p^3-27q^2$이 양수이면 서로 다른 세 실근, $0$이면 중근이 있는 실근, 음수이면 실근 하나다.`,
+      ruleTex: r`D=-4p^3-27q^2`,
+      why: r`$f(x)=x^3+px+q$ ($p<0$)의 극값의 곱은 $q^2+\frac{4p^3}{27}$이다. $D$는 이 곱에 $-27$을 곱한 것이라, 본문의 '극댓값 × 극솟값 < 0'과 같은 조건이다.`,
+      signals: [
+        r`$x^3+px+q$ 꼴(이차항이 없다)`,
+        r`"서로 다른 세 실근을 갖도록 하는 $k$"`,
+        r`극값을 구하기 번거롭다`
+      ],
+      trap: r`이차항이 없는 꼴에만 쓴다. $x^2$항이 있으면 $x=t-\frac{b}{3a}$로 옮겨 없애거나 극값의 곱으로 푼다.`,
+      textbook: r`$f(x)=x^3-3x+k$의 극값은 $f(-1)=k+2$, $f(1)=k-2$다. 세 실근이려면 $(k+2)(k-2)<0$, 곧 $-2<k<2$이니 정수 $k$는 $3$개.`,
+      practice: {
+        q: r`방정식 $x^3-3x+k=0$이 서로 다른 세 실근을 갖도록 하는 정수 $k$의 개수는?`,
+        a: r`$3$`,
+        how: r`$D=108-27k^2>0$에서 $k^2<4$.`,
+        check: 'roots-beyond-disc', value: '3'
       },
       standard: '[12미적Ⅰ-02-09]'
     }

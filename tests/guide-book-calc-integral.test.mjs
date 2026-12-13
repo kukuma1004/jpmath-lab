@@ -126,7 +126,38 @@ const solve = (A, b) => {
 
 const chapter = await loadChapter('calc-integral');
 
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+const beyondChecks = {
+  'int-beyond-mean': () => {
+    const f = EX.P(0, 0, 1), avg = EX.div(EX.pint(f, EX.Q(0), EX.Q(3)), EX.Q(3));
+    const c = Math.sqrt(Number(avg.n) / Number(avg.d));
+    assert.ok(c > 0 && c < 3);
+    return EX.show(avg);
+  },
+  'int-beyond-sub': () => {
+    const p = EX.ppow(EX.P(-5, 2), 3), v = EX.pint(p, EX.Q(2), EX.Q(4));
+    assert.ok(EX.eq(v, EX.div(EX.sub(EX.Q(81), EX.Q(1)), EX.Q(8))));
+    return EX.show(v);
+  },
+  'int-beyond-parts': () => {
+    /* f(1) = 3, ∫₀¹ f = 1 인 다항식을 여러 개 만들어 모두 2 인지 */
+    const { rq } = EX.makeRng(20261218);
+    for (let i = 0; i < 30; i++) {
+      const h = [rq(), rq(), rq(), rq()], h1 = EX.pval(h, EX.Q(1)), hi = EX.pint(h, EX.Q(0), EX.Q(1));
+      const c2 = EX.mul(EX.Q(2), EX.add(EX.sub(EX.Q(2), h1), hi)), c1 = EX.sub(EX.sub(EX.Q(3), h1), c2);
+      const f = EX.padd(h, [c1, c2]);
+      assert.ok(EX.eq(EX.pval(f, EX.Q(1)), EX.Q(3)) && EX.eq(EX.pint(f, EX.Q(0), EX.Q(1)), EX.Q(1)));
+      assert.ok(EX.eq(EX.pint(EX.pmul(EX.P(0, 1), EX.pder(f)), EX.Q(0), EX.Q(1)), EX.Q(2)));
+    }
+    return '2';
+  }
+};
+
 testPractice(chapter, {
+  ...beyondChecks,
   'antiderivative-constant': () => {
     const F0 = anti(P(1, -2, 6)), C = sub(Q(3), pval(F0, Q(1)));
     return show(pval(padd(F0, [C]), Q(2)));

@@ -72,7 +72,36 @@ test('왕복: x(0) = x(T) 이고 방향을 한 번 바꾸면 가장 먼 거리 =
 
 const chapter = await loadChapter('calc-motion');
 
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+const beyondChecks = {
+  'motion-beyond-average': () => {
+    const v = EX.P(-4, 2), qabs = x => (x.n < 0n ? EX.neg(x) : x);
+    const dist = EX.add(qabs(EX.pint(v, EX.Q(0), EX.Q(2))), qabs(EX.pint(v, EX.Q(2), EX.Q(4))));
+    assert.ok(EX.pint(v, EX.Q(0), EX.Q(4)).n === 0n);
+    return EX.show(EX.div(dist, EX.Q(4)));
+  },
+  'motion-beyond-uniform': () => {
+    const d = EX.pint(EX.P(10, -2), EX.Q(0), EX.Q(5));
+    assert.ok(EX.eq(d, EX.div(EX.Q(100), EX.Q(4))));
+    return EX.show(d);
+  },
+  'motion-beyond-plane': () => {
+    const xp = EX.pder(EX.P(0, -3, 0, 1)), yp = EX.pder(EX.P(0, 0, 3));
+    const s2 = EX.padd(EX.pmul(xp, xp), EX.pmul(yp, yp));
+    assert.ok(EX.peq(s2, EX.pscale(EX.ppow(EX.P(1, 0, 1), 2), EX.Q(9))));
+    /* 꺾은선 길이로도 확인 */
+    const pos = t => [t ** 3 - 3 * t, 3 * t * t]; let L = 0;
+    for (let i = 0; i < 20000; i++) { const [a, b] = pos(i / 20000), [c, d] = pos((i + 1) / 20000); L += Math.hypot(c - a, d - b); }
+    assert.ok(Math.abs(L - 4) < 1e-6);
+    return EX.show(EX.pint(EX.P(3, 0, 3), EX.Q(0), EX.Q(1)));
+  }
+};
+
 testPractice(chapter, {
+  ...beyondChecks,
   'direction-change': () => {
     const v = pder(P(0, 24, -9, 1));
     return show(signRoots(v).filter(r => lt(Q(0), r)).reduce(add, Q(0)));

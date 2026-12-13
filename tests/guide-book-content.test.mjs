@@ -75,8 +75,10 @@ test('성취기준: 고시 표에 있는 코드만 쓴다', () => {
 test('교과서 밖 지름길: 따로 묶고, 출처·교과서 방법·조심을 적는다', () => {
   for (const { e, c } of chapters) {
     const beyondGroups = new Set(c.groups.filter(g => g.beyond).map(g => g.id));
-    assert.ok(beyondGroups.size <= 1, `${e.id}: 지름길 묶음은 하나`);
-    if (beyondGroups.size) assert.ok(c.groups[c.groups.length - 1].beyond, `${e.id}: 지름길 묶음은 단원 맨 끝`);
+    assert.equal(beyondGroups.size, 1, `${e.id}: 단원마다 지름길 묶음이 꼭 하나`);
+    assert.ok(c.groups[c.groups.length - 1].beyond, `${e.id}: 지름길 묶음은 단원 맨 끝`);
+    const nBeyond = c.properties.filter(p => p.beyond).length;
+    assert.ok(nBeyond >= 2 && nBeyond <= 4, `${e.id}: 지름길 카드는 2~4개(지금 ${nBeyond}개)`);
     for (const p of c.properties) {
       const inBeyond = beyondGroups.has(p.group);
       assert.equal(Boolean(p.beyond), inBeyond, `${e.id}/${p.id}: 지름길 카드와 지름길 묶음이 어긋남`);

@@ -116,7 +116,38 @@ test('구간 부등식: x ≥ 0 에서 h 의 최솟값은 끝점 값과 구간 �
 
 const chapter = await loadChapter('calc-roots');
 
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+test('지름길: x³ + px + q 의 실근 개수는 판별식 −4p³ − 27q² 의 부호로 정해진다', () => {
+  for (let p = -6; p <= 3; p++) for (let q = -8; q <= 8; q++) {
+    const D = -4 * p ** 3 - 27 * q * q, n = EX.countRoots(EX.P(q, p, 0, 1));
+    assert.equal(n, D > 0 ? 3 : D === 0 ? (p === 0 && q === 0 ? 1 : 2) : 1, `p=${p}, q=${q}`);
+  }
+});
+const beyondChecks = {
+  'roots-beyond-vieta': () => {
+    const f = EX.P(2, -1, -3, 1);
+    assert.equal(EX.countRoots(f), 3);
+    /* 실근을 수치로 찾아 제곱의 합을 확인 */
+    const g = x => x ** 3 - 3 * x * x - x + 2, roots = [];
+    for (let x = -5; x < 5; x += 0.01) if (g(x) * g(x + 0.01) < 0) { let a = x, b = x + 0.01; for (let i = 0; i < 60; i++) { const m = (a + b) / 2; if (g(a) * g(m) <= 0) b = m; else a = m; } roots.push(a); }
+    assert.equal(roots.length, 3);
+    const s2 = roots.reduce((s, r) => s + r * r, 0);
+    const exact = EX.sub(EX.mul(EX.neg(f[2]), EX.neg(f[2])), EX.mul(EX.Q(2), f[1]));
+    assert.ok(Math.abs(s2 - Number(exact.n)) < 1e-9);
+    return EX.show(exact);
+  },
+  'roots-beyond-disc': () => {
+    let n = 0;
+    for (let k = -20; k <= 20; k++) if (EX.countRoots(EX.P(k, -3, 0, 1)) === 3) { n++; assert.ok(108 - 27 * k * k > 0); }
+    return String(n);
+  }
+};
+
 testPractice(chapter, {
+  ...beyondChecks,
   'horizontal-line': () => {
     let n = 0;
     for (let k = -100; k <= 100; k++) if (countRoots(P(-k, -12, -3, 2)) === 3) n++;

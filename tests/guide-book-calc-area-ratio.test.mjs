@@ -239,4 +239,37 @@ const checks = {
   }
 };
 
-testPractice(chapter, checks);
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+test('지름길: 삼차 이하에서 심프슨 공식은 정확하다', () => {
+  const { rq, rqNonzero } = EX.makeRng(20261219);
+  for (let i = 0; i < 40; i++) {
+    const f = [rq(), rq(), rq(), rq()], a = rq(), b = EX.add(a, EX.Q(1n + BigInt(i % 4))), m = EX.div(EX.add(a, b), EX.Q(2));
+    const s = EX.mul(EX.div(EX.sub(b, a), EX.Q(6)), EX.add(EX.add(EX.pval(f, a), EX.mul(EX.Q(4), EX.pval(f, m))), EX.pval(f, b)));
+    assert.ok(EX.eq(s, EX.pint(f, a, b)));
+  }
+  /* 사차는 맞지 않는다 */
+  const x4 = EX.P(0, 0, 0, 0, 1);
+  assert.ok(!EX.eq(EX.pint(x4, EX.Q(0), EX.Q(2)), EX.Q(20, 3)));
+});
+const beyondChecks = {
+  'ratio-beyond-simpson': () => {
+    const f = EX.P(1, 0, -1, 1);
+    const s = EX.mul(EX.Q(2, 6), EX.add(EX.add(EX.pval(f, EX.Q(0)), EX.mul(EX.Q(4), EX.pval(f, EX.Q(1)))), EX.pval(f, EX.Q(2))));
+    assert.ok(EX.eq(s, EX.pint(f, EX.Q(0), EX.Q(2))));
+    return EX.show(s);
+  },
+  'ratio-beyond-inverse': () => {
+    const f = x => x ** 3 + x;
+    const g = y => { let a = 0, b = 3; for (let i = 0; i < 80; i++) { const m = (a + b) / 2; if (f(m) < y) a = m; else b = m; } return a; };
+    const n = 2000, h = 10 / n; let s = g(0) + g(10);
+    for (let i = 1; i < n; i++) s += g(i * h) * (i % 2 ? 4 : 2);
+    const numeric = (s * h) / 3, exact = EX.sub(EX.Q(20), EX.pint(EX.P(0, 1, 0, 1), EX.Q(0), EX.Q(2)));
+    assert.ok(Math.abs(numeric - 14) < 1e-6);
+    return EX.show(exact);
+  }
+};
+
+testPractice(chapter, { ...checks, ...beyondChecks });

@@ -172,4 +172,29 @@ const checks = {
   }
 };
 
-testPractice(chapter, checks);
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+test('지름길: (x − t)² 으로 나눈 나머지 = x = t 에서의 접선', () => {
+  const { rq, rqNonzero } = EX.makeRng(20261215);
+  for (let i = 0; i < 40; i++) {
+    const f = [rq(), rq(), rq(), rq(), rqNonzero()], t = rq();
+    const R = EX.pdivmod(f, EX.ppow(EX.lin(t), 2))[1];
+    const tangent = EX.padd(EX.pscale(EX.lin(t), EX.pval(EX.pder(f), t)), [EX.pval(f, t)]);
+    assert.ok(EX.peq(R, tangent));
+  }
+});
+const beyondChecks = {
+  'tan-beyond-chain': () => {
+    const y = EX.ppow(EX.P(1, 0, 1), 3);
+    return EX.show(EX.pval(EX.pder(y), EX.Q(1)));
+  },
+  'tan-beyond-remainder': () => {
+    const R = EX.pdivmod(EX.P(1, -2, 0, 1), EX.ppow(EX.lin(EX.Q(1)), 2))[1];
+    assert.ok(EX.peq(R, EX.P(-1, 1)));
+    return EX.show(EX.pval(R, EX.Q(3)));
+  }
+};
+
+testPractice(chapter, { ...checks, ...beyondChecks });

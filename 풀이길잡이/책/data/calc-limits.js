@@ -9,7 +9,7 @@ export const chapter = {
   part: { no: 2, name: '미적분Ⅰ' },
   no: 1,
   title: '극한값과 극한 조건',
-  description: '수능 미적분Ⅰ 극한: 0/0이 알려 주는 인수, 분모가 제곱일 때, 극한 조건으로 다항식 정하기, 차수 비교, 끼우기, 켤레식, √(x²+ax)−x → a/2를 그림과 이유, 연습 문제로 정리했습니다.',
+  description: '수능 미적분Ⅰ 극한: 0/0이 알려 주는 인수, 분모가 제곱일 때, 극한 조건으로 다항식 정하기, 차수 비교, 끼우기, 켤레식, √(x²+ax)−x → a/2를 그림과 이유, 연습 문제로 정리했습니다. 교과서 밖 지름길로 로피탈 정리와 (x − a)에 대한 전개도 실었습니다.',
   searchHint: '0/0, 켤레, 차수',
   lead: r`극한 문제의 절반은 극한값을 **구하는** 것이 아니라 극한값이 **있다는 사실에서 정보를 꺼내는** 것이다. 분모가 0으로 가는데 극한값이 있다면 분자에도 같은 인수가 숨어 있다. 이 한 줄이 다항함수를 정하는 문제의 출발점이다.`,
   exam: [
@@ -41,7 +41,8 @@ export const chapter = {
     { id: 'meaning', title: '극한값이 있다는 것', lead: r`왼쪽과 오른쪽에서 같은 값으로 다가가야 극한값이 있다. 그 점의 함숫값은 상관없다.` },
     { id: 'zero', title: '0/0이 알려 주는 인수', lead: r`분모가 0으로 가는데 극한값이 있으면, 분자는 분모와 같은 인수를 가진다. 다항식이면 근이 겹친다는 뜻이다.` },
     { id: 'infinity', title: '무한대에서 겨루기', lead: r`$x$가 한없이 커지면 가장 높은 차수의 항이 이긴다. 나머지는 모두 0으로 사라진다.` },
-    { id: 'roots', title: '근호가 있는 극한', lead: r`근호끼리 빼서 막히면 켤레식, $x\to-\infty$이면 부호부터 본다.` }
+    { id: 'roots', title: '근호가 있는 극한', lead: r`근호끼리 빼서 막히면 켤레식, $x\to-\infty$이면 부호부터 본다.` },
+    { id: 'beyond', beyond: true, title: '교과서 밖 지름길', lead: r`분자·분모를 각각 미분하거나 $x=a$ 근처에서 $(x-a)$로 다시 전개하면 $\frac00$ 꼴이 한 줄로 끝난다. 학교 서술형에서는 '교과서 방법으로는' 칸의 풀이를 쓴다.` }
   ],
   properties: [
     {
@@ -236,6 +237,52 @@ export const chapter = {
         a: r`$-\frac{1}{4}$`,
         how: r`$x=-t$로 두면 $\sqrt{4t^2-t}-2t\to\frac{-1}{2\cdot2}=-\frac14$.`,
         check: 'minus-infinity', value: '-1/4'
+      },
+      standard: '[12미적Ⅰ-01-02]'
+    },
+    {
+      id: 'lim-beyond-lhopital', group: 'beyond', key: '분자·분모 미분',
+      beyond: { from: '대학 미적분 · 로피탈 정리' },
+      title: '0/0 꼴이면 분자와 분모를 각각 미분해 극한을 구한다',
+      aka: ['로피탈 정리', '미분계수의 비', '0/0 꼴 한 줄 풀이'],
+      rule: r`$f(a)=g(a)=0$이고 $g'(a)\ne0$이면 $\lim_{x\to a}\frac{f(x)}{g(x)}=\frac{f'(a)}{g'(a)}$이다. 미분한 뒤에도 $\frac00$이면 한 번 더 미분한다.`,
+      ruleTex: r`\lim_{x\to a}\frac{f(x)}{g(x)}=\frac{f'(a)}{g'(a)}`,
+      why: r`$f(a)=0$이니 $\frac{f(x)}{x-a}=\frac{f(x)-f(a)}{x-a}\to f'(a)$다. 분자와 분모를 모두 $x-a$로 나누면 미분계수의 비가 남는다.`,
+      signals: [
+        r`$x\to a$에서 분자와 분모가 모두 $0$`,
+        r`인수분해가 번거로운 고차식`,
+        r`객관식에서 값만 빨리 확인하고 싶다`
+      ],
+      trap: r`$\frac00$ 꼴일 때만 쓴다. 분자가 $0$이 아니면 극한값이 없다. 분자와 분모를 **각각** 미분하지, 분수 전체를 미분하지 않는다.`,
+      textbook: r`분자와 분모를 인수분해해 $x-2$를 약분한다. $\frac{x^3-8}{x^2-4}=\frac{x^2+2x+4}{x+2}$이므로 $x=2$를 넣어 $\frac{12}{4}=3$.`,
+      practice: {
+        q: r`$\displaystyle\lim_{x\to2}\frac{x^3-8}{x^2-4}$의 값은?`,
+        a: r`$3$`,
+        how: r`$\frac{3x^2}{2x}$에 $x=2$를 넣어 $\frac{12}{4}$.`,
+        check: 'lim-beyond-lhopital', value: '3'
+      },
+      standard: '[12미적Ⅰ-01-02]'
+    },
+    {
+      id: 'lim-beyond-taylor', group: 'beyond', key: '(x−a)로 전개',
+      beyond: { from: '대학 미적분 · 테일러 전개' },
+      title: 'x → a의 극한 조건은 f(x)를 (x − a)의 거듭제곱으로 다시 써서 읽는다',
+      aka: ['테일러 전개', '(x − a)에 대한 전개', '극한 조건 한 번에 읽기'],
+      rule: r`다항식 $f(x)$는 $t=x-a$로 놓아 $t$의 다항식으로 다시 쓸 수 있다. $\lim_{x\to a}\frac{f(x)}{(x-a)^2}=c$이면 상수항과 $t$의 계수가 $0$이고 $t^2$의 계수가 $c$다.`,
+      ruleTex: r`\begin{gathered}f(x)=c_0+c_1(x-a)\\ +c_2(x-a)^2+\cdots\end{gathered}`,
+      why: r`$\frac{f(x)}{t^2}=\frac{c_0}{t^2}+\frac{c_1}{t}+c_2+c_3t+\cdots$에서 $t\to0$일 때 극한값이 있으려면 $c_0=c_1=0$이고, 남는 값이 $c_2$다. 계수는 $c_0=f(a)$, $c_1=f'(a)$, $c_2=\frac{f''(a)}{2}$다.`,
+      signals: [
+        r`$\lim_{x\to a}\frac{f(x)}{(x-a)^2}$, $\lim_{x\to a}\frac{f(x)}{(x-a)^3}$`,
+        r`최고차항의 계수와 극한 조건이 함께 주어진다`,
+        r`다른 점에서의 값 $f(3)$을 묻는다`
+      ],
+      trap: r`최고차항의 계수는 $x$로 써도 $t$로 써도 같지만, 중간 계수는 달라진다. $t$로 쓴 식과 $x$로 쓴 식의 계수를 섞지 않는다.`,
+      textbook: r`$f(1)=0$이고 $\frac{f(x)}{x-1}$도 $x=1$에서 $0$이어야 하니 $f(x)=(x-1)^2(x+k)$로 놓는다. 극한값 $1+k=2$에서 $k=1$, $f(3)=4\times4=16$.`,
+      practice: {
+        q: r`최고차항의 계수가 $1$인 삼차함수 $f(x)$가 $\displaystyle\lim_{x\to1}\frac{f(x)}{(x-1)^2}=2$를 만족시킬 때, $f(3)$의 값은?`,
+        a: r`$16$`,
+        how: r`$t=x-1$이면 $f=t^3+2t^2$. $t=2$를 넣어 $8+8$.`,
+        check: 'lim-beyond-taylor', value: '16'
       },
       standard: '[12미적Ⅰ-01-02]'
     }

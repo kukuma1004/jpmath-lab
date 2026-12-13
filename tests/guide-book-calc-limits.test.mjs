@@ -154,4 +154,30 @@ const checks = {
   }
 };
 
-testPractice(chapter, checks);
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+test('지름길: 0/0 꼴 다항식 극한 = 미분계수의 비', () => {
+  const { rq, rqNonzero } = EX.makeRng(20261214);
+  for (let t = 0; t < 40; t++) {
+    const a = rq(), p = EX.pmul(EX.lin(a), [rq(), rq(), rqNonzero()]), q = EX.pmul(EX.lin(a), [rqNonzero(), rqNonzero()]);
+    const dq = EX.pval(EX.pder(q), a); if (dq.n === 0n) continue;
+    assert.ok(EX.eq(EX.limitAt(p, q, a), EX.div(EX.pval(EX.pder(p), a), dq)));
+  }
+});
+const beyondChecks = {
+  'lim-beyond-lhopital': () => {
+    const p = EX.P(-8, 0, 0, 1), q = EX.P(-4, 0, 1), l = EX.limitAt(p, q, EX.Q(2));
+    assert.ok(EX.eq(l, EX.div(EX.pval(EX.pder(p), EX.Q(2)), EX.pval(EX.pder(q), EX.Q(2)))));
+    return EX.show(l);
+  },
+  'lim-beyond-taylor': () => {
+    const f = EX.pcomp(EX.P(0, 0, 2, 1), EX.lin(EX.Q(1)));          /* t³ + 2t², t = x − 1 */
+    assert.equal(EX.show(f[3]), '1');
+    assert.ok(EX.eq(EX.limitAt(f, EX.ppow(EX.lin(EX.Q(1)), 2), EX.Q(1)), EX.Q(2)));
+    return EX.show(EX.pval(f, EX.Q(3)));
+  }
+};
+
+testPractice(chapter, { ...checks, ...beyondChecks });

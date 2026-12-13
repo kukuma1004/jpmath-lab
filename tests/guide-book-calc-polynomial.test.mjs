@@ -125,7 +125,35 @@ test('y축 대칭: f(−x) = f(x) 이면 홀수 차 계수 0, f′(0) = 0, ±k �
 
 const chapter = await loadChapter('calc-polynomial');
 
+
+/* ================== 교과서 밖 지름길 ================== */
+import * as EX from './guide-book/exact.mjs';
+
+test('지름길: 삼차함수는 변곡점 x = −b/3a 에 대하여 점대칭', () => {
+  const { rq, rqNonzero } = EX.makeRng(20261217);
+  for (let i = 0; i < 40; i++) {
+    const f = [rq(), rq(), rq(), rqNonzero()], m = EX.div(EX.neg(f[2]), EX.mul(EX.Q(3), f[3]));
+    assert.ok(EX.pval(EX.pder(EX.pder(f)), m).n === 0n);
+    for (const h of [EX.Q(1), EX.Q(5, 2), EX.Q(-3)])
+      assert.ok(EX.eq(EX.add(EX.pval(f, EX.add(m, h)), EX.pval(f, EX.sub(m, h))), EX.mul(EX.Q(2), EX.pval(f, m))));
+  }
+});
+const beyondChecks = {
+  'poly-beyond-inflection': () => {
+    const f = EX.P(-1, 5, -3, 1), f2 = EX.pder(EX.pder(f));
+    const m = EX.div(EX.neg(f2[0]), f2[1]);
+    return EX.show(EX.pval(f, m));
+  },
+  'poly-beyond-concave': () => {
+    const f = EX.P(0, 2, -6, 0, 1), f2 = EX.pder(EX.pder(f));
+    const [a, b] = EX.ratRoots(f2, 10, 2);
+    assert.ok(EX.pval(f2, EX.div(EX.add(a, b), EX.Q(2))).n < 0n);
+    return EX.show(EX.sub(b, a));
+  }
+};
+
 testPractice(chapter, {
+  ...beyondChecks,
   'root-multiplicity': () => {
     const f = pmul(pmul(ppow(lin(Q(-2)), 2), lin(Q(1))), lin(Q(4)));
     let n = 0;

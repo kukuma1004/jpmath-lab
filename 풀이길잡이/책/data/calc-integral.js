@@ -9,7 +9,7 @@ export const chapter = {
   part: { no: 2, name: '미적분Ⅰ' },
   no: 7,
   title: '정적분의 성질과 넓이',
-  description: '수능 미적분Ⅰ 정적분의 성질과 넓이: 부정적분과 적분상수, 미분과 적분의 순서, 구간 나누기, 대칭 구간의 적분, 삼차함수를 대칭 중심에서 적분하기, 절댓값의 적분, 두 곡선 사이의 넓이, 정적분과 넓이의 차이, 넓이가 같을 조건을 그림과 이유, 연습 문제로 정리했습니다.',
+  description: '수능 미적분Ⅰ 정적분의 성질과 넓이: 부정적분과 적분상수, 미분과 적분의 순서, 구간 나누기, 대칭 구간의 적분, 삼차함수를 대칭 중심에서 적분하기, 절댓값의 적분, 두 곡선 사이의 넓이, 정적분과 넓이의 차이, 넓이가 같을 조건을 그림과 이유, 연습 문제로 정리했습니다. 교과서 밖 지름길로 치환적분, 부분적분, 평균 높이도 실었습니다.',
   searchHint: '정적분, 넓이, 대칭 구간',
   lead: r`정적분은 **부호가 있는 넓이**다. $x$축 위는 더하고 아래는 뺀다. 이 한 문장에서 대칭 구간의 지움, 절댓값의 나눔, "넓이가 같다 = 정적분이 0"이 모두 나온다.`,
   exam: [
@@ -40,7 +40,8 @@ export const chapter = {
   groups: [
     { id: 'indefinite', title: '부정적분', lead: r`부정적분은 "미분해서 $f$가 되는 함수 전체"다. 하나를 고르려면 함숫값 조건이 하나 필요하다.` },
     { id: 'definite', title: '정적분의 성질', lead: r`정적분은 구간을 나누고 붙일 수 있고, 대칭이면 반이 지워진다.` },
-    { id: 'area', title: '넓이', lead: r`넓이는 늘 양수다. 정적분과 같아지려면 구간에서 위아래가 바뀌지 않아야 한다.` }
+    { id: 'area', title: '넓이', lead: r`넓이는 늘 양수다. 정적분과 같아지려면 구간에서 위아래가 바뀌지 않아야 한다.` },
+    { id: 'beyond', beyond: true, title: '교과서 밖 지름길', lead: r`미적분Ⅱ의 치환적분과 부분적분을 빌리면 전개하지 않거나 $f$의 식을 몰라도 정적분이 나온다. 정적분을 평균 높이로 읽는 눈도 함께 둔다. 학교 서술형에서는 '교과서 방법으로는' 칸의 풀이를 쓴다.` }
   ],
   properties: [
     {
@@ -237,6 +238,75 @@ export const chapter = {
         check: 'equal-areas', value: '3'
       },
       standard: '[12미적Ⅰ-03-05]'
+    },
+    {
+      id: 'int-beyond-sub', group: 'beyond', key: '(ax+b)ⁿ 통째로',
+      beyond: { from: '미적분Ⅱ 치환적분' },
+      title: '(ax + b)ⁿ은 전개하지 않고 덩어리째 적분한 뒤 a(n + 1)로 나눈다',
+      aka: ['치환적분', '일차식의 거듭제곱 적분', '전개 없이 적분'],
+      rule: r`$\int(ax+b)^n\,dx=\frac{(ax+b)^{n+1}}{a(n+1)}+C$이다. 괄호를 한 덩어리로 적분하고, 괄호 안 $x$의 계수 $a$로 한 번 더 나눈다.`,
+      ruleTex: r`\int(ax+b)^n\,dx=\frac{(ax+b)^{n+1}}{a(n+1)}+C`,
+      why: r`오른쪽을 미분하면 $\frac{(n+1)(ax+b)^n\cdot a}{a(n+1)}=(ax+b)^n$이다. 미분할 때 곱해지는 $a$를 미리 나누어 둔 것이다.`,
+      signals: [
+        r`$(2x-5)^3$, $(x-1)^4$처럼 일차식의 거듭제곱`,
+        r`적분 구간의 끝에서 괄호 안이 $\pm1$, $0$처럼 쉬운 수`,
+        r`전개하면 계산이 길다`
+      ],
+      trap: r`$a$로 나누는 것을 잊기 쉽다. 괄호 안이 이차식 이상이면 이 꼴로 바로 적분할 수 없다.`,
+      textbook: r`전개한 뒤 적분한다. $(2x-5)^3=8x^3-60x^2+150x-125$이므로 $\left[2x^4-20x^3+75x^2-125x\right]_2^4=-68-(-78)=10$.`,
+      practice: {
+        q: r`$\displaystyle\int_2^4(2x-5)^3\,dx$의 값은?`,
+        a: r`$10$`,
+        how: r`$\left[\frac{(2x-5)^4}{8}\right]_2^4=\frac{81-1}{8}$.`,
+        check: 'int-beyond-sub', value: '10'
+      },
+      standard: '[12미적Ⅰ-03-04]'
+    },
+    {
+      id: 'int-beyond-parts', group: 'beyond', key: '∫xf′ = [xf] − ∫f',
+      beyond: { from: '미적분Ⅱ 부분적분' },
+      title: 'f의 식을 몰라도 ∫x f′(x) dx는 [x f(x)] − ∫f(x) dx로 구한다',
+      aka: ['부분적분', 'x f′(x)의 적분', '곱의 미분을 거꾸로'],
+      rule: r`$\int_a^b xf'(x)\,dx=\big[xf(x)\big]_a^b-\int_a^b f(x)\,dx$이다. $f$의 식을 몰라도 끝값과 $\int f$만 알면 된다.`,
+      ruleTex: r`\begin{gathered}\int_a^b xf'(x)\,dx\\ =\big[xf(x)\big]_a^b-\int_a^b f(x)\,dx\end{gathered}`,
+      why: r`곱의 미분 $\{xf(x)\}'=f(x)+xf'(x)$의 양변을 $a$부터 $b$까지 적분하고 옮긴 것이다. 곱의 미분은 미적분Ⅰ에 있으니 교과서 안에서도 이 식을 만들 수 있다.`,
+      signals: [
+        r`$\int xf'(x)\,dx$`,
+        r`$f$의 식은 없고 $f(1)$과 $\int f$만 주어진다`,
+        r`곱의 미분이 보이는 적분`
+      ],
+      trap: r`끝값은 $xf(x)$이지 $f(x)$가 아니다. $\big[xf(x)\big]_0^1=1\cdot f(1)-0\cdot f(0)=f(1)$이다.`,
+      textbook: r`$\{xf(x)\}'=f(x)+xf'(x)$를 $0$부터 $1$까지 적분하면 $f(1)=\int_0^1 f(x)\,dx+\int_0^1 xf'(x)\,dx$이므로 $3=1+\int_0^1xf'(x)\,dx$.`,
+      practice: {
+        q: r`다항함수 $f(x)$가 $f(1)=3$, $\displaystyle\int_0^1 f(x)\,dx=1$을 만족시킬 때, $\displaystyle\int_0^1 xf'(x)\,dx$의 값은?`,
+        a: r`$2$`,
+        how: r`$\big[xf(x)\big]_0^1-\int_0^1f=3-1$.`,
+        check: 'int-beyond-parts', value: '2'
+      },
+      standard: '[12미적Ⅰ-03-04]'
+    },
+    {
+      id: 'int-beyond-mean', group: 'beyond', key: '평균 높이',
+      beyond: { from: '대학 미적분 · 적분의 평균값 정리' },
+      title: '정적분을 구간의 길이로 나누면 평균 높이이고, 그 높이를 실제로 갖는 점이 있다',
+      aka: ['적분의 평균값 정리', '함수의 평균값', '넓이가 같은 직사각형'],
+      rule: r`$\frac{1}{b-a}\int_a^b f(x)\,dx$를 $[a,b]$에서 $f$의 평균값(평균 높이)이라 한다. $f$가 연속이면 $f(c)$가 이 평균값과 같은 $c$가 $a$와 $b$ 사이에 있다.`,
+      ruleTex: r`\int_a^b f(x)\,dx=(b-a)\,f(c)`,
+      why: r`넓이를 밑변 $b-a$로 나누면 넓이가 같은 직사각형의 높이가 된다. 연속함수는 최솟값과 최댓값 사이의 모든 값을 가지니(사잇값 정리), 그 높이도 어딘가에서 갖는다.`,
+      signals: [
+        r`$\frac{1}{b-a}\int_a^b f(x)\,dx$ 꼴`,
+        r`"넓이가 같은 직사각형의 높이"`,
+        r`평균 기온, 평균 속도처럼 시간에 대한 평균`
+      ],
+      trap: r`부호가 있는 평균이라 그래프가 $x$축 아래에 있으면 음수가 된다. 넓이의 평균과 헷갈리지 않는다.`,
+      textbook: r`정적분을 직접 계산해 구간의 길이로 나눈다. $\int_0^3x^2\,dx=9$이고 구간의 길이가 $3$이니 평균 높이는 $3$, $c^2=3$이다.`,
+      practice: {
+        q: r`함수 $f(x)=x^2$에 대하여 $\displaystyle\int_0^3 f(x)\,dx=3f(c)$를 만족시키는 $c$ ($0<c<3$)에 대하여 $c^2$의 값은?`,
+        a: r`$3$`,
+        how: r`평균 높이 $\frac{9}{3}=3$이 $f(c)=c^2$이다.`,
+        check: 'int-beyond-mean', value: '3'
+      },
+      standard: '[12미적Ⅰ-03-03]'
     }
   ],
   quick: [
