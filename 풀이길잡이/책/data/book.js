@@ -46,7 +46,7 @@ export const book = {
         { no: 6, title: '독립과 곱셈정리', old: '../probability.html#chapter-independence', id: 'prob-independence', page: '확통-독립.html' },
         { no: 7, title: '확률분포와 기댓값', old: '../probability.html#chapter-expectations', id: 'prob-distribution', page: '확통-기댓값.html' },
         { no: 8, title: '이항분포', old: '../probability.html#chapter-binomial', id: 'prob-binomial', page: '확통-이항분포.html' },
-        { no: 9, title: '정규분포', old: '../probability.html#chapter-normal' },
+        { no: 9, title: '정규분포', old: '../probability.html#chapter-normal', id: 'prob-normal', page: '확통-정규분포.html' },
         { no: 10, title: '표본평균·표본비율과 추정', old: '../probability.html#chapter-sampling' }
       ]
     }
