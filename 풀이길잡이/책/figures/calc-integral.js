@@ -64,8 +64,8 @@ export const figures = {
       .tick(-1, '−1').tick(1, '1')
       .text(1.2, f(1.2), `${I('y')} = ${I('x')}³`, { cls: 'fig-note', anchor: 'end', dx: -10 })
       .text(1.5, 1.5, `${I('y')} = ${I('x')}`, { cls: 'fig-note', anchor: 'end', dy: 16 })
-      .text(-0.55, -0.35, `${I('x')}³ 이 위`, { cls: 'fig-note' })
-      .text(0.55, 0.35, `${I('x')} 가 위`, { cls: 'fig-note' })
+      .text(-0.42, -1.1, `[−1, 0]: ${I('x')}³이 위`, { cls: 'fig-note' })
+      .text(0.42, 1.1, `[0, 1]: ${I('x')}가 위`, { cls: 'fig-note' })
       .svg('y=x³과 y=x는 x=−1, 0, 1에서 만난다. [−1, 0]에서는 x³이 위, [0, 1]에서는 x가 위라서 교점 0에서 나눈다');
   },
   /* y = x² − 2x: [0, 2] 아래 넓이와 [2, 3] 위 넓이가 같다 ⇔ ∫₀³ = 0 */

@@ -41,7 +41,7 @@ export const figures = {
       .tick(2, '2').tick(3, '3').tick(4, '4')
       .text(3, 3, `${I('v')}(3) = 3에서 잇는다`, { cls: 'fig-note', anchor: 'end', dx: -10, dy: -6 })
       .text(0.3, 5.1, `${I('t')} ≥ 3: ${I('a')} = 2이므로 ${I('v')} = 2${I('t')} − 3`, { cls: 'fig-note', anchor: 'start' })
-      .text(1, -0.9, '4/3', { cls: 'fig-note' })
+      .text(1, -0.45, '4/3', { cls: 'fig-note' })
       .svg('0≤t≤3에서 v=t²−2t, t≥3에서는 가속도 2. 경계의 속도 v(3)=3에서 출발해 v=2t−3으로 잇는다. 거리는 4/3+4/3+4=20/3');
   },
   /* 위치 x(t) = t²(t − 2)²: 0 에서 출발해 1 만큼 갔다가 2 에서 돌아온다 */
