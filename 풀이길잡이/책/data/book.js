@@ -40,7 +40,7 @@ export const book = {
       chapters: [
         { no: 1, title: '중복순열과 같은 것이 있는 순열', old: '../probability.html#chapter-sample-space', id: 'prob-permutation', page: '확통-순열.html' },
         { no: 2, title: '중복조합과 분배', old: '../probability.html#chapter-arrangements', id: 'prob-combination', page: '확통-중복조합.html' },
-        { no: 3, title: '이항정리', old: '../probability.html#chapter-distributions-count' },
+        { no: 3, title: '이항정리', old: '../probability.html#chapter-distributions-count', id: 'prob-binomial-theorem', page: '확통-이항정리.html' },
         { no: 4, title: '확률의 뜻과 덧셈정리', old: '../probability.html#chapter-events' },
         { no: 5, title: '조건부확률', old: '../probability.html#chapter-conditional' },
         { no: 6, title: '독립과 곱셈정리', old: '../probability.html#chapter-independence' },
