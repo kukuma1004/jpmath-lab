@@ -13,7 +13,7 @@ export const book = {
         { no: 3, title: '지수함수와 로그함수의 그래프', old: '../algebra.html#chapter-exp-log-graphs', id: 'alg-graph', page: '대수-지수로그그래프.html' },
         { no: 4, title: '지수·로그 방정식과 부등식', old: '../algebra.html#chapter-exp-log-graphs', id: 'alg-apply', page: '대수-지수로그활용.html' },
         { no: 5, title: '일반각·호도법과 삼각함수', old: '../algebra.html#chapter-angles', id: 'alg-trig', page: '대수-삼각함수.html' },
-        { no: 6, title: '삼각함수의 그래프와 방정식', old: '../algebra.html#chapter-trig-graphs' },
+        { no: 6, title: '삼각함수의 그래프와 방정식', old: '../algebra.html#chapter-trig-graphs', id: 'alg-trig-graph', page: '대수-삼각그래프.html' },
         { no: 7, title: '사인법칙과 코사인법칙', old: '../algebra.html#chapter-triangle' },
         { no: 8, title: '등차수열과 등비수열', old: '../algebra.html#chapter-sequences' },
         { no: 9, title: '∑와 여러 가지 수열의 합', old: '../algebra.html#chapter-series' },
