@@ -26,9 +26,9 @@ export function shellHtml(entry, chapter) {
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@700;900&display=swap">
   <link rel="stylesheet" href="../../vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="book.css?v=4">
+  <link rel="stylesheet" href="book.css?v=5">
   <script src="../../vendor/katex/katex.min.js" defer></script>
-  <script type="module" src="book.js?v=5"></script>
+  <script type="module" src="book.js?v=6"></script>
 </head>
 <body class="${esc(entry.part.cls)}" data-chapter="${esc(entry.id)}">
   <header class="book-bar">
@@ -80,6 +80,7 @@ const START = '<!-- 차례:시작 (tools/make-pages.mjs가 만든다) -->';
 const END = '<!-- 차례:끝 -->';
 
 export function withToc(indexHtml) {
+  indexHtml = indexHtml.replace(/\r\n/g, '\n');
   const a = indexHtml.indexOf(START), b = indexHtml.indexOf(END);
   if (a < 0 || b < 0) throw new Error('index.html에 차례 표시가 없다');
   return indexHtml.slice(0, a + START.length) + '\n      ' + tocHtml() + '\n      ' + indexHtml.slice(b);

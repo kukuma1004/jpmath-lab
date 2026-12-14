@@ -104,9 +104,7 @@ window.addEventListener('DOMContentLoaded', function(){
   const turnSteps = (problem) => problem.turn.split('→').map((step) => step.trim()).filter(Boolean);
 
   document.getElementById('subjectMap').innerHTML = catalog.subjects.map((subject) =>
-    subject.ready
-      ? `<a class="active" href="#domain-limit"><b>${esc(subject.short)}</b><span>${problems.length}문항 · 지금 풀기</span></a>`
-      : `<span class="coming" aria-disabled="true"><b>${esc(subject.short)}</b><span>준비 중</span></span>`
+    `<a href="300/?subject=${encodeURIComponent(subject.key)}"><b>${esc(subject.label)}</b><span>100문항 · 바로 풀기</span></a>`
   ).join('');
 
   document.getElementById('featuredList').innerHTML = catalog.difficulties.map((difficulty, index) => {

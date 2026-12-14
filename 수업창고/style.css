@@ -155,13 +155,18 @@ a { color: inherit; }
 .card-action { display: flex; justify-content: space-between; margin-top: auto; padding-top: 28px; color: var(--card-accent); font-size: 13px; font-weight: 700; }
 
 .classroom-auth-pending .page-shell { visibility: hidden; }
+.classroom-gate-open { overflow: hidden; }
+.classroom-gate-open #classroomContent[inert] { display: none; }
 
 .auth-gate {
   position: fixed;
   z-index: 1000;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 22px;
   background:
     radial-gradient(circle at 15% 15%, rgba(122,78,140,.18), transparent 35%),
@@ -171,6 +176,8 @@ a { color: inherit; }
 .auth-gate[hidden] { display: none; }
 
 .auth-card {
+  flex: 0 0 auto;
+  margin-block: auto;
   width: min(100%, 470px);
   padding: 42px;
   border: 1px solid #d6d0c7;
@@ -216,4 +223,20 @@ a { color: inherit; }
   .section-heading { align-items: flex-start; flex-direction: column; gap: 6px; }
   .auth-card { padding: 32px 24px; }
   .password-row { grid-template-columns: 1fr; }
+}
+
+@media (max-height: 500px) {
+  .auth-gate { padding: 12px; }
+  .auth-card { padding: 16px 20px; border-radius: 18px; }
+  .lock-mark { height: 24px; }
+  .auth-eyebrow { margin: 8px 0 3px; }
+  .auth-card h1 { margin-bottom: 5px; font-size: 30px; }
+  .auth-card > p:not(.auth-eyebrow, .auth-feedback) { margin-bottom: 10px; line-height: 1.45; }
+  .auth-card label { margin-bottom: 4px; }
+  .password-row input, .password-row button { height: 44px; }
+  .auth-feedback { min-height: 18px; margin: 5px 0; }
+}
+
+@media (max-height: 500px) and (min-width: 440px) {
+  .password-row { grid-template-columns: minmax(0, 1fr) auto; }
 }

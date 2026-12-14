@@ -8,7 +8,8 @@
   }
   const data=lib.banks;
   const labels={endgame:'끝번호급 도전',advanced:'상위 4점 연습',practice:'난도 보강 우선',killer:'기존 킬러',extreme:'기존 극킬러'};
-  let subject='calculus', active, visible=[];
+  const requestedSubject=new URLSearchParams(location.search).get('subject');
+  let subject=Object.hasOwn(data,requestedSubject)?requestedSubject:'calculus', active, visible=[];
   const maths=/\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)/g;
   const num=q=>Number(q.code.split('-').at(-1));
   const rank=q=>q.rank||q.difficulty;

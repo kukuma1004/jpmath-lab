@@ -61,6 +61,7 @@
     var content = document.getElementById('classroomContent');
     if (gate) gate.hidden = true;
     if (content) content.removeAttribute('inert');
+    document.documentElement.classList.remove('classroom-gate-open');
     document.documentElement.classList.remove('classroom-auth-pending');
   }
 
@@ -70,8 +71,10 @@
     var input = document.getElementById('classroomPassword');
     if (gate) gate.hidden = false;
     if (content) content.setAttribute('inert', '');
+    if (gate) document.documentElement.classList.add('classroom-gate-open');
     document.documentElement.classList.remove('classroom-auth-pending');
-    if (input) input.focus();
+    // Preserve the scroll position, and don't bring up a soft keyboard on entry.
+    if (input && !window.matchMedia('(pointer: coarse)').matches) input.focus({ preventScroll: true });
   }
 
   function safeNextUrl() {

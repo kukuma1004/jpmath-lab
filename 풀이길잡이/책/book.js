@@ -141,7 +141,8 @@ async function start() {
   const name = document.body.dataset.chapter;
   if (!name) return;
   const { chapter } = await import(`./data/${name}.js`);
-  const figs = await import(`./figures/${name}.js`).catch(() => ({}));
+  const hasFigures = chapter.properties.some(prop => prop.figure);
+  const figs = hasFigures ? await import(`./figures/${name}.js`).catch(() => ({})) : {};
   const { toc, main, nav } = renderChapter(chapter, figs.figure);
   document.querySelector('#toc').innerHTML = toc;
   document.querySelector('#chapter').innerHTML = main + nav;

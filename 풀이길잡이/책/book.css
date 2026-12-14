@@ -279,8 +279,10 @@ h1, h2, h3 { font-family: var(--serif); letter-spacing: -.02em; line-height: 1.3
   .exam { padding: 20px 18px 14px; }
   .exam-row { grid-template-columns: 1fr; gap: 4px; }
   .prop { padding-top: 22px; border-radius: 14px; }
-  .prop-head { grid-template-columns: 1fr; }
-  .prop-key { grid-row: auto; padding: 0; border: 0; }
+  .prop-head { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
+  .prop-key { grid-row: auto; padding: 0; border: 0; white-space: normal; }
+  .prop-key > .katex { display: inline-block; max-width: 100%; overflow-x: auto; vertical-align: bottom; }
+  .prop-aka b { max-width: 100%; }
   .quick li { grid-template-columns: 1fr; gap: 2px; }
   .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .part ol, .how { grid-template-columns: 1fr; }
