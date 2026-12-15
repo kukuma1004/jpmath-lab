@@ -1,5 +1,31 @@
+import {FLOOR_HEIGHT, heightAt, type TargetShot} from './course';
+
 type Point = [number, number];
 type Brush = CanvasRenderingContext2D;
+
+/** Replay only the last resolved shot, clipped to its first contact. */
+export function drawPracticeTrail(g: Brush, shot: TargetShot, wind: number, aspect: number,
+  x: (distance: number) => number, y: (height: number) => number): void {
+  g.save();
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x(0), y(0));
+  for (let step = 1; step <= 72; step++) {
+    const t = step / 72;
+    const distance = t * shot.impactX;
+    g.lineTo(x(distance), y(shot.power ? heightAt(distance, shot, wind) : FLOOR_HEIGHT * t * t));
+  }
+  g.setLineDash([5, 10]);
+  g.strokeStyle = '#09172ec9'; g.lineWidth = 5; g.stroke();
+  g.strokeStyle = '#ffedbc'; g.lineWidth = 2.3; g.stroke();
+  g.setLineDash([]);
+  g.translate(x(shot.impactX), Math.max(12, y(shot.impactHeight)));
+  g.scale(aspect, 1);
+  g.beginPath(); g.arc(0, 0, 9, 0, 2 * Math.PI);
+  g.strokeStyle = '#0b182c'; g.lineWidth = 5; g.stroke();
+  g.strokeStyle = '#fff4c9'; g.lineWidth = 2; g.stroke();
+  g.restore();
+}
 
 function polygon(g:Brush, points:Point[], color:string):void {
   g.fillStyle=color; g.beginPath();

@@ -9,7 +9,7 @@ import { CollapseMenu } from './collapse/menu';
 import type { CollapseRecord } from './collapse/course';
 import { MAPS } from './data/maps';
 import { makePortrait } from './art/characters';
-import { bodyArt, makeArtPortrait, projectileIcons } from './art/artAssets';
+import { artKey, bodyArt, makeArtPortrait, projectileIcons } from './art/artAssets';
 import { loadSettings, particleScale, saveSettings, type Settings } from './settings';
 import { UI, type Mode } from './ui/ui';
 import { audio } from './audio/audio';
@@ -77,6 +77,7 @@ export class App {
       weapon: (slot) => this.battleScene()?.selectWeapon(slot),
       flip: () => this.battleScene()?.flip(),
       fire: () => this.battleScene()?.pressFire(),
+      cancelFire: () => this.battleScene()?.cancelFire(),
       camera: () => this.battleScene()?.toggleOverview(),
       recenter: () => this.battleScene()?.recenter(),
       settingsChanged: (s) => this.applySettings(s),
@@ -193,7 +194,7 @@ export class App {
     // Seed-1 previews use the battle renderer and are loaded only when a picker needs them.
     for (const map of MAPS) this.ui.mapThumbs[map.id] = `art/map_${map.id}-battle.webp`;
     this.ui.hideLoading();
-    this.ui.showTitle();
+    this.ui.showTitle(this.collapseProgress.atlas);
     audio.playBgm('title');
     const invite=new URLSearchParams(location.search).get('room')?.toUpperCase()??'';
     if(this.online?.groups&&/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{6}$/.test(invite))this.openOnline();
@@ -285,10 +286,12 @@ export class App {
     this.game.scene.stop('title');
     this.ui.only();
     const gunner = makeArtPortrait(this.game.textures, 'general', 192, { bodyOnly: true });
+    const key = artKey.wpn('general');
+    const cannon = gunner && this.game.textures.exists(key) ? this.game.textures.get(key).getSourceImage() as CanvasImageSource : undefined;
     this.target = new TargetRange(this.ui.root, gunner ?? this.ui.portraits.general?.normal ?? '', () => {
       this.toTitle();
       this.ui.root.querySelector<HTMLButtonElement>(ladder ? '.ladder-entry' : '.target-entry')?.focus();
-    }, ladder);
+    }, ladder, cannon);
     audio.playBgm('range');
   }
 
@@ -357,7 +360,7 @@ export class App {
     if (sm.isActive('battle') || sm.isPaused('battle')) sm.stop('battle');
     if (!sm.isActive('title')) sm.start('title');
     this.setBattleLayout(false);
-    this.ui.showTitle();
+    this.ui.showTitle(this.collapseProgress.atlas);
     audio.playBgm('title');
   }
 

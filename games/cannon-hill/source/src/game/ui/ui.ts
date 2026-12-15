@@ -16,6 +16,8 @@ import { audio } from '../audio/audio';
 import { matchLabel, type OnlineRoom } from '../online/protocol';
 import { rankBadge } from '../online/rank';
 import { LADDER_STAGES } from '../target/ladder';
+import { formatTenths, MAX_SCORE } from '../target/course';
+import { ladderBest, targetBest } from '../target/records';
 
 export type Mode = 'ai' | 'local';
 
@@ -44,6 +46,7 @@ export interface UIHooks {
   pause(): void;
   weapon(slot: WeaponSlot): void;
   fire(): void;
+  cancelFire(): void;
   flip(): void;
   camera(): void;
   recenter(): void;
@@ -156,9 +159,9 @@ export class UI {
             <section class="home-group" aria-labelledby="home-challenges">
               <h2 id="home-challenges">기록 도전</h2>
               <div class="home-challenges">
-                <button class="btn home-choice ladder-entry" data-act="ladder"><span><b>포격 승급전</b><small>한 발씩 ${LADDER_STAGES.length}단계</small></span><img src="${artUrl}bg_windgate.webp" alt=""></button>
-                <button class="btn home-choice target-entry" data-act="target"><span><b>표적 10발</b><small>열 발 누적 점수</small></span><img src="${artUrl}bg_quarry.webp" alt=""></button>
-                <button class="btn home-choice collapse-entry" data-act="collapse"><span><b>붕괴 도전</b><small>10개 구역 · 100단계</small></span><img src="${artUrl}bg_hanging-mine.webp" alt=""></button>
+                <button class="btn home-choice ladder-entry" data-act="ladder"><span><b>포격 승급전</b><small>한 발씩 ${LADDER_STAGES.length}단계</small></span><span class="home-preview"><img src="${artUrl}bg_windgate.webp" alt=""><span hidden></span></span></button>
+                <button class="btn home-choice target-entry" data-act="target"><span><b>표적 10발</b><small>열 발 누적 점수</small></span><span class="home-preview"><img src="${artUrl}bg_quarry.webp" alt=""><span hidden></span></span></button>
+                <button class="btn home-choice collapse-entry" data-act="collapse"><span><b>붕괴 도전</b><small>10개 구역 · ${MINE_STAGE_COUNT}단계</small></span><span class="home-preview"><img src="${artUrl}bg_hanging-mine.webp" alt=""><span hidden></span></span></button>
               </div>
             </section>
           </div>
@@ -178,7 +181,17 @@ export class UI {
     });
   }
 
-  showTitle(): void {
+  showTitle(campaign?: readonly number[]): void {
+    const badge = (mode: string, value: string, fraction: number) => {
+      const el = this.screens.get('title')!.querySelector<HTMLElement>(`.${mode}-entry .home-preview span`)!;
+      el.hidden = !value;
+      el.textContent = value;
+      el.style.setProperty('--progress', `${100 * fraction}%`);
+    };
+    const ladder = ladderBest(), target = targetBest();
+    badge('ladder', ladder ? `최고 ${ladder.cleared}단계` : '', (ladder?.cleared ?? 0) / LADDER_STAGES.length);
+    badge('target', target?.score ? `${formatTenths(target.score)}점` : '', (target?.score ?? 0) / MAX_SCORE);
+    if (campaign) badge('collapse', campaign.length ? campaign.length === MINE_STAGE_COUNT ? '모두 통과' : `${campaign.length + 1}단계 도전` : '', campaign.length / MINE_STAGE_COUNT);
     this.only('title');
   }
 
@@ -423,7 +436,13 @@ export class UI {
         </div>
         <div class="bottom">
           <div class="pad move"><div class="row"><button class="kbtn" data-hold="left" aria-label="왼쪽으로 이동">◀<small>A</small></button><button class="kbtn" data-hold="right" aria-label="오른쪽으로 이동">▶<small>D</small></button></div><div class="movebar"><i></i></div><div class="lbl">이동</div></div>
-          <div class="pad aim"><div class="row"><button class="kbtn" data-hold="aimDown" aria-label="포신 내리기">▼<small>↓</small></button><div class="angle-read"><span class="ang">45°</span><small>각도</small></div><button class="kbtn" data-hold="aimUp" aria-label="포신 올리기">▲<small>↑</small></button><button class="kbtn" data-act="flip" aria-label="방향 바꾸기">⇄<small>←→</small></button></div><div class="lbl angle-hint">각도</div></div>
+          <div class="pad aim"><div class="row">
+            <button class="kbtn charge-cancel" data-act="cancel-charge" hidden aria-label="힘 취소">취소</button>
+            <button class="kbtn" data-hold="aimDown" aria-label="포신 내리기">▼<small>↓</small></button>
+            <div class="angle-read"><span class="ang">45°</span><small>각도</small></div>
+            <button class="kbtn" data-hold="aimUp" aria-label="포신 올리기">▲<small>↑</small></button>
+            <button class="kbtn" data-act="flip" aria-label="방향 바꾸기">⇄<small>←→</small></button>
+          </div><div class="lbl angle-hint">각도</div></div>
           <div class="weapons" aria-label="포탄과 궁극기">${['1', '2', 'R'].map((key, slot) => `
             <button class="wbtn${slot === 2 ? ' ult-btn' : ''}" data-w="${slot}"><kbd aria-hidden="true">${key}</kbd><img class="weapon-icon" alt="" hidden><b class="wn${slot}"></b><small class="wu${slot}"></small></button>`).join('')}
           </div>
@@ -462,6 +481,7 @@ export class UI {
       const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
       if (act === 'pause') this.hooks.pause();
       else if (act === 'fire') { audio.unlock(); this.hooks.fire(); }
+      else if (act === 'cancel-charge') this.hooks.cancelFire();
       else if (act === 'flip') this.hooks.flip();
       else if (act === 'camera') this.hooks.camera();
       else if (act === 'recenter') this.hooks.recenter();
@@ -516,6 +536,8 @@ export class UI {
       const fire = this.screens.get('hud')!.querySelector<HTMLButtonElement>('.fire')!;
       fire.querySelector('span')!.textContent = pending === 'start' ? '충전 중…' : pending === 'release' ? '발사 중…' : charging ? '발사' : '힘 시작';
       fire.classList.toggle('held', charging || pending !== undefined);
+      const cancel = this.screens.get('hud')!.querySelector<HTMLButtonElement>('.charge-cancel')!;
+      cancel.hidden = !charging || !!pending;
       if (pending) fire.setAttribute('aria-busy', 'true');
       else fire.removeAttribute('aria-busy');
     });
@@ -940,14 +962,21 @@ export class UI {
         <h3>휴대폰·태블릿</h3>
         <ul><li>왼쪽 ◀ ▶ 이동, ▲ ▼ 각도, ⇄ 방향 바꾸기, 오른쪽 단추로 힘을 시작하고 한 번 더 눌러 발사.</li>
           <li>전장을 끌어서 둘러보고, 두 손가락으로 벌려 확대할 수 있습니다. 「전체 보기」와 「따라가기」로 전환하고, <kbd>Tab</kbd>으로 상대도 볼 수 있습니다.</li></ul>
-        <h3>규칙</h3>
+        <h3>기록 도전</h3>
+        <ul>
+          <li><b>포격 승급전</b>은 단계마다 한 발로 금색 원 안에 맞혀야 합니다. 실패하면 정식 도전이 끝나요. 그 단계만 다시 연습해도 순위와 기록은 그대로예요.</li>
+          <li><b>표적 10발</b>은 매번 새 코스에서 열 발의 점수를 더합니다. 마지막 표적은 위아래로 움직여요. 포탄이 도착할 때의 위치를 노리세요.</li>
+          <li><b>붕괴 도전</b>은 앞 단계를 통과하면 다음 단계가 열립니다. 통과 단계가 같으면 각 단계의 최소 사용 탄을 합쳐 적게 쓴 사람이 앞섭니다.</li>
+          <li>이 기기에 남은 최고 기록은 각 모드의 <b>누적 순위</b>에서 별명을 입력해 등록할 수 있어요.</li>
+        </ul>
+        <h3>대전 규칙</h3>
         <ul>
           <li>한 턴에 한 번만 쏩니다. 착탄과 추락 판정이 정리되면 빠르게 다음 차례로 넘어갑니다.</li>
           <li>장수마다 자기 ${ULTIMATE_TURN}번째 차례에 궁극기가 열리고, 발사 후 자기 차례가 ${ULTIMATE_RECHARGE_TURNS}번 돌아오면 다시 쓸 수 있어요. 궁극기를 고른 다음 평소처럼 힘을 모아 발사하세요.</li>
           <li>시작 위치는 고지·저지·다리·발판 중 무작위로 고르며, 양 팀은 같은 높이·발판의 좌우 대칭 위치에서 시작합니다. 2:2도 서로 대응하는 두 자리를 대칭으로 놓습니다. 높은 곳에서 떨어지면 큰 피해를 받고, 벼랑 외나무다리의 추락선을 넘으면 체력과 무관하게 탈락합니다.</li>
           <li>바람은 턴마다 바뀝니다. 화면 위 화살표가 방향과 세기(0~10)입니다. 모든 탄의 기본 발사속도·중력·바람 영향은 같습니다.</li>
           <li><b>무당의 추적 부적탄</b>은 진행 방향 가까이에 있는 적을 향해 휩니다. 포착한 적에게 금빛 조준 표시가 뜨며, 장애물에 막힙니다. 원래 궤적으로 직격하면 치명타가 납니다.</li>
-          <li>힘 게이지에는 현재 힘과 지난 발사 힘이 표시됩니다.</li>
+          <li>힘 게이지에는 현재 힘과 지난 발사 힘이 표시됩니다. 모으는 중에 <b>취소</b>를 누르면 탄을 쓰지 않고 다시 조준할 수 있어요. 대전의 남은 시간은 계속 줄어듭니다.</li>
           <li><b>굴착대장</b>의 1번 탄은 벽을 뚫고, 채석장의 얇은 발판은 아래까지 끊을 수 있습니다. 2번 탄은 철편 세 발을 펼쳐 명중을 노립니다.</li>
           <li>지지점을 잃은 땅은 덩어리째 무너지고, 바위는 낙석이 되어 굴러갑니다. 깔리거나 높은 곳에서 떨어지면 다칩니다.</li>
           <li><b>1번과 2번 탄은 매 차례 자유롭게 선택</b>합니다. 횟수 제한과 기세 조건이 없고, 발사 뒤에도 고른 탄을 기억합니다. 누르고 모으는 힘은 포탄의 날아갈 거리입니다.</li>

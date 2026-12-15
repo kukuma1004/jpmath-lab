@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { LADDER_STAGES, LEGACY_LADDER_STAGES } from '../src/game/target/ladder';
 import { BASE_RANGE, COURSE_LENGTH, MAX_COURSE_SEED, MAX_POWER, SLOPE_SCALE, TARGET_RANK_BRANCH, WIND_RANGE, courseFromSeed, formatTenths, movingTargetOffset, scoreShot, type Target, type TargetAim } from '../src/game/target/course';
 
 const powerToCenter = (target: Target, slope: number) => {
@@ -43,8 +44,8 @@ test('전투처럼 방향키를 누른 동안 포신을 돌리고 힘을 모으�
   await page.clock.runFor(300);
   await page.keyboard.up('s');
   const settled = await angle.textContent();
-  expect(Number.parseInt(settled!)).toBeGreaterThanOrEqual(31);
-  expect(Number.parseInt(settled!)).toBeLessThanOrEqual(34);
+  expect(Number.parseInt(settled!)).toBeGreaterThanOrEqual(37);
+  expect(Number.parseInt(settled!)).toBeLessThanOrEqual(39);
   await page.keyboard.press('Space');
   await expect(page.getByRole('button', { name: '포신 올리기' })).toBeDisabled();
   await page.keyboard.down('ArrowDown');
@@ -127,7 +128,7 @@ test('승급전에서 실패한 단계와 통과에 부족한 점수를 보여�
   await page.keyboard.press('Space');
   await expect(page.locator('.target-mode')).toHaveAttribute('data-flight', '');
   await page.clock.runFor(2700);
-  await expect(page.locator('[data-total]')).toHaveText('0 / 12단계 통과');
+  await expect(page.locator('[data-total]')).toHaveText(`0 / ${LADDER_STAGES.length}단계 통과`);
   await expect(page.locator('[data-course-result]')).toHaveText('1단계 · 기초 사격');
   await expect(page.locator('[data-stage-gap]')).toHaveText('22.0점 부족');
   await expect(page.locator('[data-stage-points]')).toHaveText('이번 발 0.0점 · 통과선 22.0점');
@@ -135,6 +136,76 @@ test('승급전에서 실패한 단계와 통과에 부족한 점수를 보여�
   await expect(page.locator('[data-shots] [aria-current]')).toHaveCount(0);
   await page.getByRole('button', { name: '다시 도전' }).click();
   await expect(page.locator('[data-stage-result]')).toBeHidden();
+});
+
+test('승급전에서 짧은 탭은 한 칸만 움직이고, 취소하면 같은 단계에서 각도를 다시 잡는다', async ({page}) => {
+  await page.goto('./');
+  await page.clock.install();
+  await page.locator('.ladder-entry').click();
+  await page.clock.pauseAt(new Date(Date.now() + 250));
+  const slope = page.locator('[data-slope]');
+  await page.keyboard.down('ArrowUp');
+  const initial = await slope.innerText();
+  await page.clock.runFor(100);
+  await page.keyboard.up('ArrowUp');
+  await expect(slope).toHaveText(initial);
+  for (const method of ['key','button']) {
+    await page.keyboard.press('Space');
+    await page.clock.runFor(600);
+    if (method === 'key') await page.keyboard.press('Escape');
+    else await page.getByRole('button', {name:'힘 취소'}).click();
+    await expect(page.locator('[data-power]')).toHaveText('0.0');
+    await expect(page.locator('.target-fire')).toContainText('힘 시작');
+    await expect(page.locator('[data-shots] [data-hit]')).toHaveCount(0);
+    await expect(slope).toHaveText(initial);
+  }
+});
+
+test('실패 단계의 연습 통과가 정식 결과와 저장 기록을 바꾸지 않는다', async ({page}) => {
+  await page.route('**/board.json?*', route => route.fulfill({json:{}}));
+  await page.goto('./');
+  await page.clock.install();
+  await page.locator('.ladder-entry').click();
+  await page.clock.pauseAt(new Date(Date.now() + 250));
+  const shoot = async (power: number) => {
+    await page.keyboard.press('Space');
+    await page.clock.fastForward(Math.round(power * 2.4));
+    await page.keyboard.press('Space');
+    await page.clock.fastForward(2800);
+    await page.clock.runFor(20);
+  };
+  await shoot(powerToCenter(LADDER_STAGES[0]!, 100));
+  await shoot(0);
+  const total = page.locator('[data-total]');
+  const best = () => page.evaluate(() => localStorage.getItem('jpml.warureu.ladder.best.v2'));
+  const original = await best();
+  expect(original).toBeTruthy();
+  await expect(total).toHaveText(`1 / ${LADDER_STAGES.length}단계 통과`);
+  await page.getByRole('button',{name:'이 단계 연습'}).click();
+  await expect(page.locator('[data-feedback]')).toContainText('직전 궤적');
+  await shoot(powerToCenter(LADDER_STAGES[1]!, 100));
+  await expect(page.locator('[data-practice-count]')).toHaveText('1회 중 1회 통과');
+  await expect(page.locator('[data-round]')).toHaveText(`2 / ${LADDER_STAGES.length}`);
+  await page.locator('.target-board').click();
+  await expect(page.locator('.target-submit')).toBeHidden();
+  await page.locator('[data-action=dismiss]').click();
+  await page.clock.runFor(35);
+  await shoot(0);
+  await expect(page.locator('[data-practice-count]')).toHaveText('2회 중 1회 통과');
+  await page.locator('.target-back').click();
+  await expect(total).toHaveText(`1 / ${LADDER_STAGES.length}단계 통과`);
+  expect(await best()).toBe(original);
+  await page.locator('.target-back').click();
+  await expect(page.locator('.ladder-entry')).toContainText('최고 1단계');
+  await page.clock.resume();
+  await page.reload();
+  await page.locator('.ladder-entry').click();
+  await page.locator('.target-board').click();
+  await expect(page.locator('[data-register-score]')).toContainText('이 기기 최고 · 1단계');
+  await page.getByRole('button',{name:`이전 ${LEGACY_LADDER_STAGES.length}단계`}).click();
+  await expect(page.locator('.target-submit')).toBeHidden();
+  await page.locator('[data-action=current-board]').click();
+  await expect(page.locator('.target-submit')).toBeVisible();
 });
 
 test('낮은 직격은 돌벽에 충돌하고 돌벽을 넘겨 떨어진 탄은 득점한다', async ({ page }) => {

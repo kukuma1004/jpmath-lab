@@ -125,6 +125,11 @@ test('스페이스바를 다시 눌렀을 때만 한 발이 나가고 창을 벗
   await waitAim(page, who);
   expect((await state(page)).shots[who]).toBe(0);
   await page.keyboard.press('Space');
+  await hud.getByRole('button', {name:'힘 취소'}).click();
+  await waitAim(page, who);
+  await expect(hud.locator('.power')).toHaveText('발사 힘');
+  expect((await state(page)).shots[who]).toBe(0);
+  await page.keyboard.press('Space');
   await page.waitForFunction(() => (window as any).__wr.battle.cur.power >= 55);
   expect((await state(page)).shots[who]).toBe(0);
   await page.keyboard.press('Space');

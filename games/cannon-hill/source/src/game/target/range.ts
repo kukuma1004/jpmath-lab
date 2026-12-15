@@ -2,10 +2,11 @@ import {audio} from '../audio/audio';
 import {ANGLE_SPEED, DT, PLAYER_CHARGE_TIME} from '../config/constants';
 import {AIM_KEYS} from '../input/input';
 import {WindStreaks, traceWind} from '../render/windStreaks';
-import {BANDS, CENTER_SCORE, FAR_DISTANCE, FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SHOT_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, movingTargetOffset, scoreShot, shotFlightMs, slopeForDegrees, summarize, validCourseSeed, type TargetAim, type TargetResult, type TargetShot} from './course';
+import {BANDS, CENTER_SCORE, FAR_DISTANCE, FINAL_TARGET_AMPLITUDE, FINAL_TARGET_PERIOD_MS, FLOOR_HEIGHT, MAX_COURSE_SEED, MAX_POWER, MAX_SCORE, MAX_SHOT_SCORE, MAX_SLOPE, MIN_SLOPE, NEAR_DISTANCE, SLOPE_SCALE, WALL_SPAN, angleDegrees, courseFromSeed, formatTenths, heightAt, isCenter, movingTargetOffset, scoreShot, shotFlightMs, slopeForDegrees, summarize, type TargetAim, type TargetResult, type TargetShot} from './course';
+import {BEST_KEY, LADDER_BEST_KEY, ladderBest, targetBest, readLocal, writeLocal} from './records';
 import {deleteScore, loadBoard, publishLadder, publishScore, type RecordRow} from './ranking';
 import {LADDER_SECTION_SIZE, LADDER_STAGES, LEGACY_LADDER_STAGES, PRECISE_LADDER_CHARGE_MS, summarizeLadder, type LadderResult} from './ladder';
-import {drawCliff, drawBarricade, drawGateFace, drawPromotionTarget} from './rangeArt';
+import {drawCliff, drawBarricade, drawGateFace, drawPromotionTarget, drawPracticeTrail} from './rangeArt';
 import './range.css';
 
 const WIDTH = 1152;
@@ -18,32 +19,21 @@ const SCALE_Y = 0.32;
 const CHARGE_MS = PLAYER_CHARGE_TIME * 1000;
 const WALL_HINT = '가운데 돌벽을 넘겨 표적을 맞히세요';
 const FINAL_HINT = '마지막 발 · 탄이 닿을 때의 표적 위치를 노리세요';
-const BEST_KEY = 'jpml.warureu.target.best.v8';
+const TAP_MS = 120;
 const NICKNAME_KEY = 'jpml.warureu.target.nickname.v1';
 const OWNER_KEY = 'jpml.warureu.target.owner.v8';
-const LADDER_BEST_KEY = 'jpml.warureu.ladder.best.v2';
 const LADDER_OWNER_KEY = 'jpml.warureu.ladder.owner.v2';
-const LEGACY_LADDER_BEST_KEY = 'jpml.warureu.ladder.best.v1';
 const LEGACY_LADDER_OWNER_KEY = 'jpml.warureu.ladder.owner.v1';
 const TRIALS = [
   ['기초 조준','#78e6ce'], ['성벽 돌파','#8ae6ff'], ['장거리 협곡','#ffad83'],
   ['상하 통로','#b8e0a5'], ['정밀 관문','#d0b6ff'],
 ] as const;
 
-function readLocal(key: string): string {
-  try { return localStorage.getItem(key) ?? ''; } catch { return ''; }
-}
-
-function writeLocal(key: string, value: string): void {
-  try { localStorage.setItem(key, value); } catch { /* Play still works in a blocked-storage browser. */ }
-}
-
-function personalBest(): TargetResult | null {
-  try {
-    const stored = JSON.parse(readLocal(BEST_KEY));
-    if (stored && validCourseSeed(stored.seed) && Array.isArray(stored.aims)) return summarize(stored.aims, stored.seed);
-  } catch { /* A damaged local record is ignored. */ }
-  return null;
+function missReason(shot: TargetShot): string {
+  if (shot.stop === 'ceiling') return '천장에 막혔어요.';
+  if (shot.stop === 'wall') return '돌벽에 막혔어요.';
+  if (shot.stop === 'floor') return '표적에 닿기 전에 떨어졌어요.';
+  return `중심보다 ${formatTenths(shot.distanceTenths)} ${shot.offset < 0 ? '아래' : '위'}로 지나갔어요.`;
 }
 
 function shotFeedback(shot: TargetShot): string {
@@ -112,14 +102,17 @@ export class TargetRange {
   private targets = courseFromSeed(1);
   private aim: TargetAim = {power:0, slope:100};
   private aimDegrees = 45;
-  private aimInputs = new Map<string, -1 | 1>();
+  private aimInputs = new Map<string, {dir: -1 | 1; repeatAt: number}>();
   private aimButtons: HTMLButtonElement[];
   private hold: {start: number; previousPower: number} | null = null;
   private trajectory: RenderShot | null = null;
   private result: TargetResult | LadderResult | null = null;
+  private registration: TargetResult | LadderResult | null = null;
+  private practice: {index: number; last: TargetShot; attempts: number; passes: number; originalAngle: number} | null = null;
   private onlineOwner: string;
 
-  constructor(container: HTMLElement, portrait: string, close: () => void, private readonly ladder = false) {
+  constructor(container: HTMLElement, portrait: string, close: () => void, private readonly ladder = false,
+    private readonly cannon?: CanvasImageSource) {
     this.onlineOwner = readLocal(this.ownerKey);
     const title = ladder ? '포격 승급전' : '표적 10발';
     this.root.className = 'target-mode';
@@ -149,14 +142,17 @@ export class TargetRange {
               <div class="target-result-actions">
                 <button class="btn primary" type="button" data-action="submit">순위에 등록</button>
                 <button class="btn" type="button" data-action="retry">다시 도전</button>
+                ${ladder ? '<button class="btn" type="button" data-action="practice" hidden>이 단계 연습</button>' : ''}
               </div>
             </div>
           </section>
         </div>
         <div class="target-control">
           <ol class="target-shots" aria-label="${ladder ? '단계별 통과 결과' : '10발 득점'}" data-shots></ol>
+          ${ladder ? '<div class="practice-stats" hidden><strong>연습 · 순위 제외</strong><span data-practice-count></span><span data-practice-score></span></div>' : ''}
           <div class="target-aim-controls">
             <div class="target-adjust target-angle">
+              <button type="button" class="kbtn charge-cancel" data-action="cancel-charge" aria-label="힘 취소" hidden>취소</button>
               <button class="kbtn" type="button" data-angle="-1" aria-label="포신 내리기">▼<small>↓</small></button>
               <div class="angle-read"><output data-slope aria-label="발사 각도" aria-live="off"></output><small>각도</small></div>
               <button class="kbtn" type="button" data-angle="1" aria-label="포신 올리기">▲<small>↑</small></button>
@@ -174,6 +170,7 @@ export class TargetRange {
         <header><h2 id="target-rank-title">${ladder ? '승급전 누적 순위' : '누적 순위'}</h2><button class="btn ghost" type="button" data-action="dismiss">닫기</button></header>
         ${ladder ? `<div class="target-course-options" aria-label="승급전 코스"><button class="btn ghost" type="button" data-action="current-board" aria-pressed="true">${LADDER_STAGES.length}단계</button><button class="btn ghost" type="button" data-action="legacy-board" aria-pressed="false">이전 ${LEGACY_LADDER_STAGES.length}단계</button></div><p class="target-online-status" data-legacy-best hidden></p>` : ''}
         <form class="target-submit" hidden>
+          <strong data-register-score></strong>
           <label for="target-nickname">공개 별명</label>
           <input id="target-nickname" name="nickname" maxlength="12" required autocomplete="off" spellcheck="false" placeholder="별명 1~12자">
           <button class="btn primary" type="submit">기록 등록</button>
@@ -230,7 +227,10 @@ export class TargetRange {
     this.canvasSize.observe(windCanvas);
     this.board = this.select('dialog');
     const { signal } = this.controls;
-    this.board.addEventListener('close', () => this.syncAimButtons(), {signal});
+    this.board.addEventListener('close', () => {
+      this.syncAimButtons();
+      if (this.phase === 'ready') this.focusFire();
+    }, {signal});
     this.portrait.addEventListener('load', () => { this.needsPaint = true; }, { signal });
     this.rockTexture.addEventListener('load', () => {
       this.sceneryKey = -1;
@@ -262,7 +262,10 @@ export class TargetRange {
       if (this.board.open) return;
       const focusedButton = event.target instanceof Element ? event.target.closest('button') : null;
       const chargeKey = event.code === 'Space';
-      if (chargeKey) {
+      if (event.code === 'Escape' && this.hold) {
+        event.preventDefault();
+        this.cancelCharge();
+      } else if (chargeKey) {
         if (focusedButton && focusedButton !== fire) return;
         event.preventDefault();
         if (!event.repeat) this.pressFire();
@@ -283,8 +286,17 @@ export class TargetRange {
       const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
       const action = button?.dataset.action;
       if (button === fire) this.pressFire();
-      if (action === 'close') close();
+      if (action === 'cancel-charge') this.cancelCharge();
+      if (action === 'close') {
+        if (this.practice) this.leavePractice();
+        else {
+          suspendInput();
+          if (this.phase === 'result' || !this.aims.length || window.confirm('지금 나가면 이번 도전은 끝나요. 처음 화면으로 돌아갈까요?')) close();
+          else if (this.phase === 'ready') this.focusFire();
+        }
+      }
       if (action === 'retry') this.reset();
+      if (action === 'practice') this.startPractice();
       if (action === 'board' || action === 'submit') this.openBoard(action === 'submit');
       if ((action === 'legacy-board' || action === 'current-board') && !this.busy) this.showCourseBoard(action === 'legacy-board');
       if (action === 'dismiss') this.board.close();
@@ -313,6 +325,7 @@ export class TargetRange {
   private get boardMode() { return this.legacyBoard ? 'legacy-ladder' as const : this.ladder; }
 
   private get roundIndex(): number {
+    if (this.practice) return this.practice.index;
     return Math.min(this.targets.length - 1, this.phase === 'result' ? this.recent.length - 1 : this.recent.length);
   }
 
@@ -321,6 +334,12 @@ export class TargetRange {
   private readyNote(): string {
     if (!this.ladder) return this.target.moving ? FINAL_HINT : WALL_HINT;
     const stage = LADDER_STAGES[this.roundIndex]!;
+    if (this.practice) {
+      const {last, attempts} = this.practice;
+      if (!attempts) return '점선은 직전 궤적이에요 · 이 단계만 반복 연습';
+      if (last.points >= stage.passPoints) return `연습 통과! · ${formatTenths(last.points)}점`;
+      return `${missReason(last)} · ${formatTenths(stage.passPoints - last.points)}점 부족`;
+    }
     if (stage.ceiling) return `${stage.name} · ${stage.wall ? '위아래 엄폐물 사이를 통과하세요' : '천장 아래로 쏘세요'}`;
     return `${stage.name} · 금색 원 안에 맞히면 다음 단계`;
   }
@@ -355,7 +374,57 @@ export class TargetRange {
     delete this.select('[data-feedback]').dataset.impact;
     this.select('[data-feedback]').textContent = this.readyNote();
     this.refreshHud();
+    this.focusFire();
+  }
+
+  private focusFire(): void {
     this.select<HTMLButtonElement>('.target-fire').focus({preventScroll:true});
+  }
+
+  // Keep the completed attempt intact. Practice never appends to aims or recent.
+  private startPractice(): void {
+    if (this.phase !== 'result' || !this.result || !('cleared' in this.result) || this.result.cleared >= this.targets.length) return;
+    const index = this.result.cleared;
+    this.practice = {index, last:this.result.shots[index]!, attempts:0, passes:0, originalAngle:this.aimDegrees};
+    this.root.setAttribute('data-practice', '');
+    this.select('.target-finish').hidden = true;
+    this.select('.target-back').textContent = '← 결과로';
+    this.select('[data-shots]').hidden = true;
+    this.select('.practice-stats').hidden = false;
+    this.practiceReady();
+  }
+
+  private practiceReady(): void {
+    const {attempts, passes, last} = this.practice!;
+    this.phase = 'ready';
+    this.select('[data-practice-count]').textContent = `${attempts}회 중 ${passes}회 통과`;
+    this.select('[data-practice-score]').textContent = `직전 ${formatTenths(last.points)}점`;
+    const note = this.select('[data-feedback]');
+    delete note.dataset.impact;
+    note.textContent = this.readyNote();
+    this.refreshHud();
+    this.needsPaint = true;
+    if (!this.board.open) this.focusFire();
+  }
+
+  private leavePractice(): void {
+    this.endCharge(false);
+    this.clearAim();
+    this.aimDegrees = this.practice!.originalAngle;
+    const {slope, power} = this.aims.at(-1)!;
+    this.aim = {slope, power};
+    this.practice = null;
+    this.trajectory = null;
+    this.phase = 'result';
+    this.root.removeAttribute('data-flight');
+    this.root.removeAttribute('data-practice');
+    this.select('.target-back').textContent = '← 돌아가기';
+    this.select('[data-shots]').hidden = false;
+    this.select('.practice-stats').hidden = true;
+    this.select('.target-finish').hidden = false;
+    this.refreshHud();
+    this.needsPaint = true;
+    this.select<HTMLButtonElement>('[data-action=retry]').focus({preventScroll:true});
   }
 
   private refreshHud(): void {
@@ -374,6 +443,7 @@ export class TargetRange {
     this.select<HTMLButtonElement>('.target-fire').disabled = this.phase !== 'ready';
     this.paintAngle();
     this.paintPower();
+    if (this.practice) return;
     const start = trial * LADDER_SECTION_SIZE;
     const slots = this.ladder ? Math.min(LADDER_SECTION_SIZE,this.targets.length-start) : this.targets.length;
     this.select('[data-shots]').replaceChildren(...Array.from({length:slots}, (_, slot) => {
@@ -408,7 +478,7 @@ export class TargetRange {
 
   private startAim(id: string, dir: -1 | 1): void {
     if (!this.canAim() || this.aimInputs.has(id)) return;
-    this.aimInputs.set(id, dir);
+    this.aimInputs.set(id, {dir, repeatAt:performance.now() + TAP_MS});
     this.adjustAngle(ANGLE_SPEED * DT * dir);
   }
 
@@ -453,6 +523,8 @@ export class TargetRange {
     this.aim.power = 0;
     this.paintPower();
     this.root.classList.add('target-charging');
+    this.select('[data-action=cancel-charge]').hidden = false;
+    delete this.select('[data-feedback]').dataset.impact;
     this.select('.target-fire span').textContent = '발사';
     this.select('[data-feedback]').textContent = this.target.moving ? '표적과 힘을 보고 다시 눌러 발사' : '원하는 힘에서 다시 눌러 발사';
     audio.charge(0);
@@ -464,6 +536,12 @@ export class TargetRange {
     return Math.round((1 - Math.abs(1 - cycle)) * MAX_POWER);
   }
 
+  private cancelCharge(): void {
+    if (!this.hold) return;
+    this.endCharge(false);
+    this.focusFire();
+  }
+
   private endCharge(release: boolean): void {
     const hold = this.hold;
     if (!hold) return;
@@ -472,6 +550,7 @@ export class TargetRange {
     this.aim.power = release ? this.chargePower(now, hold.start) : hold.previousPower;
     this.paintPower();
     this.root.classList.remove('target-charging');
+    this.select('[data-action=cancel-charge]').hidden = true;
     audio.charge(null);
     this.select('.target-fire span').textContent = '힘 시작';
     if (release) this.fire(now);
@@ -485,7 +564,7 @@ export class TargetRange {
     if (this.phase !== 'ready' || this.board.open) return;
     const aim = this.target.moving ? {...this.aim, phase:this.finalPhase(now)} : {...this.aim};
     const shot = scoreShot(this.target, aim);
-    this.aims.push(aim);
+    if (!this.practice) this.aims.push(aim);
     const flightMs = shotFlightMs(aim.power, shot.impactX / this.target.distance);
     this.trajectory = {shot, start:now, wind:this.target.wind, flightMs};
     this.phase = 'flight';
@@ -503,7 +582,7 @@ export class TargetRange {
       return;
     }
     this.result = summarize(this.aims, this.seed)!;
-    const saved = personalBest();
+    const saved = targetBest();
     const record = !saved || this.result.rank > saved.rank;
     if (record) {
       writeLocal(BEST_KEY, JSON.stringify({seed: this.seed, aims: this.aims}));
@@ -524,11 +603,7 @@ export class TargetRange {
   private finishLadder(): void {
     const result = summarizeLadder(this.aims)!;
     this.result = result;
-    let saved: LadderResult | null = null;
-    try {
-      const aims: unknown = JSON.parse(readLocal(LADDER_BEST_KEY));
-      if (Array.isArray(aims)) saved = summarizeLadder(aims);
-    } catch { /* Ignore a damaged local record. */ }
+    const saved = ladderBest();
     const improved = result.rank > (saved?.rank ?? 0);
     if (improved) writeLocal(LADDER_BEST_KEY, JSON.stringify(this.aims));
     const best = improved ? result : saved ?? result;
@@ -537,6 +612,7 @@ export class TargetRange {
     const stage = LADDER_STAGES[result.cleared];
     const stageResult = this.select('[data-stage-result]');
     stageResult.hidden = !stage;
+    this.select('[data-action=practice]').hidden = !stage;
     this.select('[data-course-result]').textContent = stage ? `${result.cleared + 1}단계 · ${stage.name}` : `${LADDER_STAGES.length}단계 정복`;
     this.select('[data-total]').textContent = `${result.cleared} / ${LADDER_STAGES.length}단계 통과`;
     this.select('[data-best]').textContent = `누적 정확도 ${formatTenths(result.score)}점 · 내 최고 ${best.cleared}단계 통과`;
@@ -545,8 +621,8 @@ export class TargetRange {
       this.select('[data-stage-gap]').textContent = `${formatTenths(stage.passPoints - shot.points)}점 부족`;
       this.select('[data-stage-points]').textContent = `이번 발 ${formatTenths(shot.points)}점 · 통과선 ${formatTenths(stage.passPoints)}점`;
       const reason = this.select('[data-stage-reason]');
-      reason.hidden = shot.stop === 'target';
-      reason.textContent = shot.stop === 'ceiling' ? '천장에 막혔어요.' : shot.stop === 'wall' ? '돌벽에 막혔어요.' : '표적에 닿기 전에 떨어졌어요.';
+      reason.hidden = false;
+      reason.textContent = missReason(shot);
     }
     this.select<HTMLButtonElement>('[data-action=submit]').disabled = result.rank === 0;
     this.refreshHud();
@@ -561,9 +637,11 @@ export class TargetRange {
     const dt = this.lastFrame ? Math.min(.1, (now - this.lastFrame) / 1000) : 0;
     this.lastFrame = now;
     if (this.aimInputs.size && this.canAim()) {
-      let direction = 0;
-      for (const held of this.aimInputs.values()) direction += held;
-      if (direction) this.adjustAngle(Math.sign(direction) * ANGLE_SPEED * dt);
+      let heldSeconds = 0;
+      for (const {dir, repeatAt} of this.aimInputs.values()) {
+        heldSeconds += dir * Math.max(0, Math.min(dt, (now - repeatAt) / 1000));
+      }
+      if (heldSeconds) this.adjustAngle(Math.max(-dt, Math.min(dt, heldSeconds)) * ANGLE_SPEED);
     }
     if (this.hold) {
       this.aim.power = this.chargePower(now, this.hold.start);
@@ -574,15 +652,24 @@ export class TargetRange {
     if (throwInfo && this.phase === 'flight' && now >= throwInfo.start + throwInfo.flightMs) {
       this.phase = 'feedback';
       this.root.removeAttribute('data-flight');
-      this.recent.push(throwInfo.shot);
       const {points} = throwInfo.shot;
-      if (!this.ladder) this.select('[data-score]').textContent = `${formatTenths(this.score)}점`;
-      const token = this.select(`[data-shot-index="${this.recent.length - 1}"]`);
-      this.paintShot(token, throwInfo.shot, this.recent.length - 1);
-      token.classList.add('resolved');
       const note = this.select('[data-feedback]');
-      note.textContent = token.title;
-      const outcome = throwInfo.shot.stop === 'ceiling' ? 'wall' : throwInfo.shot.stop !== 'target' ? throwInfo.shot.stop : isCenter(throwInfo.shot) ? 'center' : points ? 'hit' : 'miss';
+      const index = this.roundIndex;
+      const failed = this.ladder && points < LADDER_STAGES[index]!.passPoints;
+      if (this.practice) {
+        this.practice.attempts++;
+        this.practice.last = throwInfo.shot;
+        if (!failed) this.practice.passes++;
+        note.textContent = this.readyNote();
+      } else {
+        this.recent.push(throwInfo.shot);
+        if (!this.ladder) this.select('[data-score]').textContent = `${formatTenths(this.score)}점`;
+        const token = this.select(`[data-shot-index="${index}"]`);
+        this.paintShot(token, throwInfo.shot, index);
+        token.classList.add('resolved');
+        note.textContent = token.title;
+      }
+      const outcome = throwInfo.shot.stop === 'ceiling' ? 'wall' : throwInfo.shot.stop !== 'target' ? throwInfo.shot.stop : failed ? 'miss' : isCenter(throwInfo.shot) ? 'center' : points ? 'hit' : 'miss';
       note.dataset.impact = outcome;
       audio.targetContact(outcome);
     }
@@ -590,7 +677,8 @@ export class TargetRange {
       this.trajectory = null;
       this.needsPaint = true;
       const failed = this.ladder && throwInfo.shot.points < LADDER_STAGES[this.recent.length - 1]!.passPoints;
-      if (failed || this.recent.length === this.targets.length) {
+      if (this.practice) this.practiceReady();
+      else if (failed || this.recent.length === this.targets.length) {
         if (!this.ladder) this.paintedLift = movingTargetOffset(throwInfo.shot.phase! + throwInfo.flightMs);
         this.finish();
       } else {
@@ -624,7 +712,7 @@ export class TargetRange {
 
   private draw(now: number): void {
     const g = this.ctx;
-    const activeRound = this.trajectory ? this.aims.length - 1 : this.roundIndex;
+    const activeRound = this.trajectory && !this.practice ? this.aims.length - 1 : this.roundIndex;
     const target = this.targets[activeRound]!;
     const muzzle = MUZZLE_X + (this.objectAspect - 1) * 64;
     const distanceRatio = (target.distance - NEAR_DISTANCE) / (FAR_DISTANCE - NEAR_DISTANCE);
@@ -646,7 +734,7 @@ export class TargetRange {
       stone.setTransform(scenery.width / WIDTH, 0, 0, scenery.height / HEIGHT, 0, 0);
       stone.clearRect(0, 0, WIDTH, HEIGHT);
       const floor = targetY(FLOOR_HEIGHT);
-      const launch = LINE_Y + 16;
+      const launch = LINE_Y + 25;
       drawCliff(stone, [[0,launch],[muzzle+50,launch],[muzzle+68,floor+30],[muzzle+116,floor+36],[muzzle+150,floor+92],[muzzle+224,floor+105],[muzzle+270,HEIGHT]], this.rockTexture);
       drawCliff(stone, [[x-310,HEIGHT],[x-255,floor+129],[x-209,floor+120],[x-168,floor+70],[x-119,floor+58],[x-90,floor],[WIDTH,floor]], this.rockTexture);
       const accent = TRIALS[Math.floor(activeRound/LADDER_SECTION_SIZE)]![1];
@@ -698,12 +786,19 @@ export class TargetRange {
       }
       g.restore();
     }
-    if (this.portrait.complete && this.portrait.naturalWidth) g.drawImage(this.portrait, muzzle-78*this.objectAspect, LINE_Y-77, 96 * this.objectAspect, 96);
+    if (this.practice && this.phase === 'ready') {
+      drawPracticeTrail(g, this.practice.last, target.wind, this.objectAspect, targetX, targetY);
+    }
+    if (this.portrait.complete && this.portrait.naturalWidth) g.drawImage(this.portrait, muzzle-75*this.objectAspect, LINE_Y-68, 96 * this.objectAspect, 96);
     const tangent = this.aim.slope / SLOPE_SCALE;
-    const direction = Math.atan2(-tangent * SCALE_Y, scaleX);
+    // Rotate about the hand in the same aspect-corrected coordinates as the body.
+    const direction = Math.atan2(-tangent * SCALE_Y * this.objectAspect, scaleX);
+    const barrel = this.cannon ? 36 : 24;
     g.save();
     g.translate(targetX(0), LINE_Y);
+    g.scale(this.objectAspect, 1);
     g.rotate(direction);
+    g.translate(barrel, 0);
     if (!this.reducedMotion && elapsed < 220 && this.aim.power > 0) {
       const recoil = elapsed < 32 ? elapsed / 32 : (1 - (elapsed - 32) / 188) ** 2;
       g.translate(-10 * recoil, 0);
@@ -720,19 +815,24 @@ export class TargetRange {
         g.restore();
       }
     }
-    const iron = g.createLinearGradient(0,-8,0,8);
-    iron.addColorStop(0,'#273143'); iron.addColorStop(.28,'#838b92'); iron.addColorStop(.5,'#364756'); iron.addColorStop(1,'#172133');
-    g.fillStyle = iron; g.strokeStyle = '#332622'; g.lineWidth = 2;
-    g.beginPath(); g.moveTo(-31,-5); g.lineTo(-3,-8); g.lineTo(1,-8); g.lineTo(1,8); g.lineTo(-31,6); g.closePath(); g.fill(); g.stroke();
-    for (const band of [-25,-6]) { g.fillStyle='#a06f3e'; g.fillRect(band,-8,5,16); g.fillStyle='#ffe4a0'; g.fillRect(band,-7,2,13); }
+    if (this.cannon) {
+      g.drawImage(this.cannon, -56,-15,60,31.5);
+    } else {
+      const iron = g.createLinearGradient(0,-8,0,8);
+      iron.addColorStop(0,'#273143'); iron.addColorStop(.28,'#838b92'); iron.addColorStop(.5,'#364756'); iron.addColorStop(1,'#172133');
+      g.fillStyle = iron; g.strokeStyle = '#332622'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(-31,-5); g.lineTo(-3,-8); g.lineTo(1,-8); g.lineTo(1,8); g.lineTo(-31,6); g.closePath(); g.fill(); g.stroke();
+      for (const band of [-25,-6]) { g.fillStyle='#a06f3e'; g.fillRect(band,-8,5,16); g.fillStyle='#ffe4a0'; g.fillRect(band,-7,2,13); }
+    }
     g.restore();
 
     if (!this.trajectory) return;
     const {shot, wind, start, flightMs} = this.trajectory;
     const progress = Math.min(1, (now-start)/flightMs);
+    const emergence = Math.min(.15, barrel / (shot.impactX * Math.hypot(scaleX / this.objectAspect, tangent * SCALE_Y)));
     const position = (t: number) => {
       if (shot.power === 0) return {x:muzzle, y:targetY(FLOOR_HEIGHT * Math.max(0,t) ** 2)};
-      const x = Math.max(0, t) * shot.impactX;
+      const x = (emergence + Math.max(0,t) * (1-emergence)) * shot.impactX;
       return {x:targetX(x), y:targetY(x ? heightAt(x, shot, wind) : 0)};
     };
     if (this.phase === 'flight') {
@@ -801,7 +901,7 @@ export class TargetRange {
       const landingX = targetX(shot.impactX);
       const landingY = Math.max(12, targetY(shot.impactHeight));
       const fade = Math.max(0, 1 - (now - start - flightMs) / 680);
-      const center = isCenter(shot);
+      const center = isCenter(shot) && (!this.ladder || shot.points >= LADDER_STAGES[activeRound]!.passPoints);
       const spread = this.reducedMotion ? 14 : 14 + (1-fade)*(center ? 42 : 30);
       g.save();
       g.translate(landingX, landingY);
@@ -870,30 +970,36 @@ export class TargetRange {
   private openBoard(submit: boolean): void {
     this.clearAim();
     this.endCharge(false);
-    this.select('.target-submit').hidden = !submit || !this.result;
+    if (this.busy) {
+      if (!this.board.open) this.board.showModal();
+      return;
+    }
+    this.registration = this.practice ? null : submit ? this.result : this.ladder ? ladderBest() : targetBest();
+    const record = this.registration;
+    const score = this.select('[data-register-score]');
+    score.textContent = record ? `${submit ? '이번 기록' : '이 기기 최고'} · ${'cleared' in record ? record.cleared + '단계 · ' : ''}${formatTenths(record.score)}점` : '';
+    this.select('.target-submit').hidden = !record?.rank;
     this.select<HTMLInputElement>('#target-nickname').value = readLocal(NICKNAME_KEY);
     if (!this.board.open) this.board.showModal();
-    if (this.ladder) this.showCourseBoard(false,submit);
+    this.board.scrollTop = 0;
+    if (this.ladder) this.showCourseBoard(false);
     else void this.refreshBoard();
   }
 
-  private showCourseBoard(legacy: boolean, submit = false): void {
+  private showCourseBoard(legacy: boolean): void {
     this.legacyBoard = legacy;
     this.onlineOwner = readLocal(this.ownerKey);
-    this.select('.target-submit').hidden = legacy || !submit || !this.result;
+    this.select('.target-submit').hidden = legacy || !this.registration?.rank;
     this.select('[data-action=legacy-board]').setAttribute('aria-pressed',String(legacy));
     this.select('[data-action=current-board]').setAttribute('aria-pressed',String(!legacy));
     const note = this.select('[data-legacy-best]');
     note.hidden = true;
     if (legacy) {
-      try {
-        const saved: unknown = JSON.parse(readLocal(LEGACY_LADDER_BEST_KEY));
-        const best = Array.isArray(saved) && summarizeLadder(saved,true);
-        if (best) {
-          note.textContent = `이 기기의 이전 최고 기록 · ${best.cleared}단계 통과`;
-          note.hidden = false;
-        }
-      } catch { /* An invalid local record does not affect the public board. */ }
+      const best = ladderBest(true);
+      if (best) {
+        note.textContent = `이 기기의 이전 최고 기록 · ${best.cleared}단계 통과`;
+        note.hidden = false;
+      }
     }
     void this.refreshBoard();
   }
@@ -933,14 +1039,16 @@ export class TargetRange {
   }
 
   private async submitOnline(): Promise<void> {
-    if (this.busy || !this.result || this.legacyBoard) return;
+    if (this.busy || !this.registration?.rank || this.legacyBoard || this.practice) return;
     this.setBusy(true);
-    const result = this.result;
+    const result = this.registration;
+    const ownerKey = this.ownerKey;
+    ++this.boardRequest;
     const nickname = this.select<HTMLInputElement>('#target-nickname').value.trim();
     this.select('[data-online]').textContent = '별명과 기록을 등록하는 중…';
     try {
       const response = await ('cleared' in result ? publishLadder(result,nickname) : publishScore(result,nickname));
-      writeLocal(this.ownerKey, response.uid);
+      writeLocal(ownerKey, response.uid);
       writeLocal(NICKNAME_KEY,nickname);
       if (this.destroyed) return;
       this.onlineOwner = response.uid;
@@ -952,12 +1060,14 @@ export class TargetRange {
   }
 
   private async removeOnline(): Promise<void> {
-    if (this.busy) return;
+    if (this.busy || !window.confirm('순위에 등록한 기록을 삭제할까요? 이 기기의 개인 기록은 남아요.')) return;
     this.setBusy(true);
+    const ownerKey = this.ownerKey;
+    ++this.boardRequest;
     try {
       await deleteScore(this.boardMode);
+      writeLocal(ownerKey, '');
       if (this.destroyed) return;
-      writeLocal(this.ownerKey, '');
       this.onlineOwner = '';
       await this.refreshBoard('등록한 기록을 삭제했어요.');
     } catch (err) { if (!this.destroyed) this.onlineError(err); }
@@ -967,7 +1077,7 @@ export class TargetRange {
   private setBusy(busy: boolean): void {
     this.busy = busy;
     this.board.setAttribute('aria-busy', String(busy));
-    for (const selector of ['button[type=submit]','[data-action=remove]','[data-action=reload]']) this.select<HTMLButtonElement>(selector).disabled = busy;
+    for (const button of this.board.querySelectorAll<HTMLButtonElement>('button[type=submit],[data-action=remove],[data-action=reload],.target-course-options button')) button.disabled = busy;
   }
 
   private onlineError(err: unknown): void {

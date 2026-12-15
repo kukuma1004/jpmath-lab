@@ -1,5 +1,5 @@
 import { campaignShots, stageUnlocked } from './progress';
-import { CHAPTER_SIZE, MINE_STAGE_COUNT, mineChapters, mineStage } from './stages';
+import { CHAPTER_SIZE, MINE_STAGE_COUNT, mineChapters, mineStage, type Box, type MineStage } from './stages';
 import { COURSE_VERSION, type CollapseEdition } from './rank';
 import { deleteScore, loadBoard, publishCollapse } from '../target/ranking';
 import './campaign.css';
@@ -14,6 +14,22 @@ const saved = (key: string) => {
 const save = (key: string, value: string) => {
   try { localStorage.setItem(key, value); } catch { /* Registration can still finish. */ }
 };
+
+// Use the same rectangles and seats as the fixed course. No simulator or image downloads.
+function stagePreview(stage: MineStage): string {
+  const blocks = (boxes: readonly Box[]) => boxes.map(([x, y, end, bottom]) =>
+    `M${x} ${y}H${end}V${bottom}H${x}Z`).join('');
+  const [start, ...seats] = stage.spawns;
+  const {edge,foot} = stage.launchPad!;
+  return `<svg class="campaign-preview" viewBox="200 0 1820 1080" aria-hidden="true" focusable="false">
+    <path fill="#597087" d="M200 ${start!.y}H${edge}V${foot}H200Z${blocks(stage.core)}"/>
+    <path fill="#91a8ba" d="${blocks(stage.rock)}"/>
+    <path fill="#f5c478" stroke="#f5c478" stroke-width="11" d="${blocks(stage.wood)}"/>
+    <path stroke="#d28c88" stroke-width="13" stroke-dasharray="44 30" d="M200 ${stage.ringOutY}h1820"/>
+    <circle fill="#8adfff" cx="${start!.x}" cy="${start!.y-66}" r="60"/>
+    ${seats.map(({x,y})=>`<path fill="#ff8774" stroke="#381f2b" stroke-width="12" d="M${x} ${y-10}l-72 -76 72 -76 72 76Z"/>`).join('')}
+  </svg>`;
+}
 
 export class CollapseMenu {
   private root = document.createElement('section');
@@ -31,6 +47,7 @@ export class CollapseMenu {
     this.owner = saved(this.ownerKey);
     this.chapter = Math.floor((stage - 1) / CHAPTER_SIZE);
     this.root.className = 'campaign';
+    this.root.dataset.edition = edition;
     this.root.setAttribute('aria-label', '붕괴 도전');
     this.root.innerHTML = `
       <div class="campaign-wrap">
@@ -62,7 +79,7 @@ export class CollapseMenu {
         </form>
         <p data-board-status role="status"></p>
         <ol class="target-ranking" aria-label="붕괴 도전 상위 50명"></ol>
-        <div class="target-board-actions"><button class="btn ghost" data-action="remove" hidden>내 등록 삭제</button></div>
+        <div class="target-board-actions"><button class="btn ghost" data-action="reload">새로고침</button><button class="btn ghost" data-action="remove" hidden>내 등록 삭제</button></div>
       </dialog>`;
     this.board = this.root.querySelector('dialog')!;
     this.root.addEventListener('click', this.click);
@@ -87,12 +104,15 @@ export class CollapseMenu {
     const course = mineChapters(this.edition);
     chapters.innerHTML = course.map(([name], index) => {
       const locked = index * CHAPTER_SIZE > this.progress.length;
-      return `<button class="campaign-tab" data-chapter="${index}" aria-label="${index + 1}구역 ${name}${locked ? ' 잠김' : ''}" aria-pressed="${index === this.chapter}">${String(index + 1).padStart(2,'0')}</button>`;
+      const done = (index+1)*CHAPTER_SIZE <= this.progress.length;
+      const state = locked ? 'locked' : done ? 'done' : 'next';
+      return `<button class="campaign-tab" data-chapter="${index}" data-state="${state}" aria-label="${index + 1}구역 ${name} ${locked ? '잠김' : done ? '완료' : '진행 중'}" aria-pressed="${index === this.chapter}">${String(index + 1).padStart(2,'0')}</button>`;
     }).join('');
     const [name, description, background, color] = course[this.chapter]!;
     const namedStages = this.edition === 'atlas' || this.edition === 'expedition';
     const base = this.chapter * CHAPTER_SIZE;
     const next = this.progress.length+1;
+    const currentChapter = Math.floor((next-1)/CHAPTER_SIZE);
     const section = this.root.querySelector<HTMLElement>('.campaign-chapter')!;
     section.style.setProperty('--chapter-color', color);
     section.innerHTML = `
@@ -100,33 +120,38 @@ export class CollapseMenu {
         <img alt="" src="${import.meta.env.BASE_URL}art/bg_${background}.webp">
         <div><p>${base + 1}–${base + CHAPTER_SIZE}단계</p><h2>${name}</h2><p>${description}</p></div>
       </div>
-      ${this.chapter === Math.floor(Math.min(this.progress.length,MINE_STAGE_COUNT-1)/CHAPTER_SIZE) && this.progress.length < MINE_STAGE_COUNT ?
+      ${next > MINE_STAGE_COUNT ? '' : this.chapter === currentChapter ?
         `<button class="btn primary campaign-continue" data-stage="${next}">${next}단계 · ${namedStages
-          ? mineStage(next,this.edition).name : this.edition === 'classic' ? '시작' : '무작위 전장'} →</button>` : ''}
+          ? mineStage(next,this.edition).name : this.edition === 'classic' ? '시작' : '무작위 전장'} →</button>` :
+        `<div class="campaign-jump"><span>${this.chapter > currentChapter ? `${base}단계 통과 후 열림` : '구역 완료'}</span>
+          <button class="btn" data-return-chapter="${currentChapter}">${next}단계로 돌아가기</button></div>`}
       <ol class="campaign-stages">${Array.from({length:CHAPTER_SIZE}, (_, index) => {
         const number = base + index + 1, stage = mineStage(number,this.edition);
         const shots = this.progress[number - 1], locked = !stageUnlocked(this.progress,number);
         const name = namedStages ? `<span class="campaign-map-name" title="${stage.name}">${stage.name}</span>` : '';
-        return `<li><button type="button" data-stage="${number}" ${locked ? 'disabled' : ''} class="campaign-stage" data-state="${shots ? 'done' : locked ? 'locked' : 'next'}"><strong>${number}단계</strong>${name}<small>${shots ? `통과 · ${shots}발` : locked ? '잠김' : `최대 ${stage.shots}발`}</small></button></li>`;
+        const preview = this.edition === 'atlas' ? stagePreview(stage) : '';
+        return `<li><button type="button" data-stage="${number}" ${locked ? 'disabled' : ''} class="campaign-stage" data-state="${shots ? 'done' : locked ? 'locked' : 'next'}">${preview}<strong>${number}단계</strong>${name}<small>${shots ? `통과 · ${shots}발` : locked ? '잠김' : `최대 ${stage.shots}발`}</small></button></li>`;
       }).join('')}</ol>`;
   }
 
   private click = (event: MouseEvent) => {
     const button = (event.target as Element).closest<HTMLButtonElement>('button');
     if (!button || button.disabled) return;
-    if (button.dataset.chapter !== undefined) {
-      this.chapter = Number(button.dataset.chapter);
+    const chapter = button.dataset.chapter ?? button.dataset.returnChapter;
+    if (chapter !== undefined) {
+      this.chapter = Number(chapter);
       this.render();
-      this.root.querySelector<HTMLButtonElement>(`[data-chapter="${this.chapter}"]`)?.focus({preventScroll:true});
+      this.root.querySelector<HTMLButtonElement>(button.dataset.returnChapter ? '.campaign-continue' : `[data-chapter="${this.chapter}"]`)?.focus({preventScroll:true});
     } else if (button.dataset.stage) {
       this.start(Number(button.dataset.stage));
     } else if (button.dataset.action === 'back') this.back();
     else if (button.dataset.action === 'dismiss') this.board.close();
     else if (button.dataset.action === 'remove') void this.remove();
+    else if (button.dataset.action === 'reload' && !this.busy) void this.refresh();
     else if (button.dataset.action === 'board') {
       this.board.querySelector<HTMLInputElement>('input')!.value = saved(aliasKey);
       this.board.showModal();
-      void this.refresh();
+      if (!this.busy) void this.refresh();
     }
   };
 
@@ -136,6 +161,8 @@ export class CollapseMenu {
 
   private async refresh(message = ''): Promise<void> {
     const request = ++this.request;
+    this.board.querySelector('ol')!.replaceChildren();
+    this.board.querySelector<HTMLElement>('[data-action=remove]')!.hidden = true;
     this.status(message || '순위를 불러오는 중…');
     try {
       const rows = await loadBoard(this.edition);
@@ -165,7 +192,7 @@ export class CollapseMenu {
   private async publish(): Promise<void> {
     if (this.busy || !this.progress.length) return;
     const name = this.board.querySelector<HTMLInputElement>('input')!.value.trim();
-    this.busy = true;
+    this.setBusy(true);
     this.status('기록을 등록하는 중…');
     try {
       const response = await publishCollapse(this.progress,name,this.edition);
@@ -175,12 +202,12 @@ export class CollapseMenu {
       if (this.root.isConnected) await this.refresh(response.kept ? '등록한 최고 기록을 유지했어요.' : '누적 순위에 등록됐어요.');
     } catch(error) {
       this.status((error as Error).message);
-    } finally { this.busy = false; }
+    } finally { this.setBusy(false); }
   }
 
   private async remove(): Promise<void> {
-    if (this.busy) return;
-    this.busy = true;
+    if (this.busy || !window.confirm('순위에 등록한 기록을 삭제할까요? 이 기기의 진행 기록은 남아요.')) return;
+    this.setBusy(true);
     try {
       await deleteScore(this.edition);
       this.owner = '';
@@ -188,6 +215,15 @@ export class CollapseMenu {
       if (this.root.isConnected) await this.refresh('등록을 삭제했어요.');
     } catch(error) {
       this.status((error as Error).message);
-    } finally { this.busy = false; }
+    } finally { this.setBusy(false); }
+  }
+
+  private setBusy(busy: boolean): void {
+    this.busy = busy;
+    if (busy) ++this.request;
+    this.board.setAttribute('aria-busy', String(busy));
+    for (const button of this.board.querySelectorAll<HTMLButtonElement>('form button,.target-board-actions button')) {
+      button.disabled = busy;
+    }
   }
 }
