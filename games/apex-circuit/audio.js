@@ -74,12 +74,15 @@ export function createAudio(enabled, musicEnabled = false) {
     }
   }
 
-  function drive(speed = 0, { boosting = false, drifting = false, airborne = false, running = false } = {}) {
+  function drive(speed = 0, {
+    boosting = false, drifting = false, airborne = false, running = false,
+    braking = false, slip = 0, driftPower = 0
+  } = {}) {
     if (!engine) return;
     const now = context.currentTime;
     const active = enabled && running;
     music.setDuck(active && boosting ? .55 : active && drifting ? .70 : 1);
-    const state = `${active}/${boosting}/${drifting}/${airborne}`;
+    const state = `${active}/${boosting}/${drifting}/${airborne}/${braking}`;
     if (state === previousState && (!active || now < nextMix)) return;
     previousState = state;
     nextMix = now + 1 / 30;
@@ -89,7 +92,9 @@ export function createAudio(enabled, musicEnabled = false) {
     const rev = engaged ? 1 - Math.exp(-(now - boostStarted) / .14) : 0;
     // The lower exhaust pulses and higher firing harmonics rise together under load.
     const firingRate = 73 + speed * 1.34 + rev * 45;
-    const regularMix = engaged ? .58 : 1;
+    const regularMix = engaged ? .58 : braking && !drifting ? .62 : 1;
+    const tireLoad = Math.min(1, Math.abs(slip) / .48);
+    const scrub = drifting ? .20 + .21 * tireLoad + .06 * driftPower : .065 * tireLoad ** 2;
     engine.gain.setTargetAtTime(active ? (.09 + pace * .045) * (1 - electric * .58) * regularMix : 0, now, .045);
     engine.pitch.setTargetAtTime(38 + speed * 1.46 + (boosting ? 12 : 0), now, .065);
     engine.filter.frequency.setTargetAtTime(153 + speed * 12 + (boosting ? 123 : 0), now, .075);
@@ -97,8 +102,8 @@ export function createAudio(enabled, musicEnabled = false) {
     motor.pitch.setTargetAtTime(78 + speed * (2.8 + electric * 1.8) + (boosting ? 35 : 0), now, .08);
     road.gain.setTargetAtTime(active ? pace ** 1.6 * (airborne ? .075 : .19) * regularMix : 0, now, .075);
     road.filter.frequency.setTargetAtTime(260 + speed * 16, now, .10);
-    tires.gain.setTargetAtTime(active && drifting ? .37 + pace * .11 : 0, now, .046);
-    tires.filter.frequency.setTargetAtTime(1160 + pace * 900, now, .075);
+    tires.gain.setTargetAtTime(active && !airborne ? scrub * Math.min(1, pace * 2) : 0, now, .046);
+    tires.filter.frequency.setTargetAtTime(840 + pace * 720 + tireLoad * 510 + driftPower * 210, now, .055);
     boostEngine.gain.setTargetAtTime(engaged ? .30 + rev * .10 : 0, now, engaged ? .024 : .051);
     boostExhaust.gain.setTargetAtTime(engaged ? .22 + rev * .06 : 0, now, engaged ? .033 : .063);
     boostEngine.pitch.setTargetAtTime(firingRate, now, .040);
@@ -162,8 +167,8 @@ export function createAudio(enabled, musicEnabled = false) {
         shot(690, 170, .16, .24, 'noise');
         break;
       case 'drift':
-        shot(177, 590, .25, .16, 'triangle');
-        shot(960, 2400, .33, .25, 'noise', .035);
+        shot(86, 158, .23, .23, 'triangle');
+        shot(181, 442, .30, .105, 'triangle', .028);
         break;
       case 'overtake': shot(510, 980, .14, .09, 'triangle'); break;
       case 'launch': shot(280, 1180, .32, .27, 'noise'); break;

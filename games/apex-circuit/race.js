@@ -267,10 +267,26 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     // Faster corners push outward. Braking restores grip and slows the drift.
     // Leave most line correction to the driver; a clean slide retains its grip.
     const centering = Math.abs(steer) < .05 ? -player.lane * centeringStrength : 0;
-    const lateralTarget = player.airborne ? steer * 6 : steer * (race.drifting ? 11.5 : 13.8) + drift + centering;
-    player.lateralSpeed = approach(player.lateralSpeed, lateralTarget, dt * (player.airborne ? 16 : brake ? 82 : 66) * vehicle.grip);
+    // Tie launch steering to rolling speed so the car leaves the grid nose first.
+    const steerSpeed = race.drifting ? 11.5 : Math.min(13.8, player.speed * .6);
+    const lateralTarget = player.airborne ? steer * 6 : steer * steerSpeed + drift + centering;
+    // A deliberate reversal scrubs sideways momentum faster than releasing the wheel.
+    // Split the step at zero so countersteering never accelerates the new turn for free.
+    const turnRate = (player.airborne ? 16 : brake ? 82 : 66) * vehicle.grip;
+    let remaining = dt;
+    if (!player.airborne && player.lateralSpeed * (lateralTarget - player.lateralSpeed) < 0) {
+      const reversing = steer * player.lateralSpeed < 0;
+      const recovery = reversing ? 1.75 : Math.abs(steer) < .05 ? 1.35 : 1;
+      const neutral = player.lateralSpeed * lateralTarget < 0 ? 0 : lateralTarget;
+      const brakingTime = Math.min(dt, Math.abs(neutral - player.lateralSpeed) / (turnRate * recovery));
+      player.lateralSpeed = approach(player.lateralSpeed, neutral, brakingTime * turnRate * recovery);
+      remaining -= brakingTime;
+    }
+    player.lateralSpeed = approach(player.lateralSpeed, lateralTarget, remaining * turnRate);
     player.lane += player.lateralSpeed * dt;
-    player.slip = Math.atan2(player.lateralSpeed, Math.max(18, player.speed)) * (race.drifting ? 1.75 : .7);
+    const yaw = Math.atan2(player.lateralSpeed, Math.max(18, player.speed)) * (race.drifting ? 1.75 : .7);
+    const settling = Math.abs(yaw) < Math.abs(player.slip) && yaw * player.slip >= 0;
+    player.slip += (yaw - player.slip) * (1 - Math.exp(-(settling ? 14 : 24) * dt));
 
     if (Math.abs(player.lane) > limit) {
       player.lane = Math.sign(player.lane) * limit;

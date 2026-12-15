@@ -535,30 +535,74 @@ function stationSigns(scene,course){
   instances(scene,cube,glow(0x9cd3e0),rim);
 }
 export function coastalBridge(scene){
-  const piers=[],girders=[],stays=[],lamps=[];
+  const piers=[],girders=[],stays=[],lamps=[],insets=[],deckLights=[],cyanLights=[],beaconHalos=[];
   // Coastal viaduct across the bay, seen through successive parallax layers.
   const p=(x,y,z)=>new T.Vector3(x,y,z);
   girders.push(matrix(164,6,-16,8,1.05,230));
   for(let z=-128;z<=99;z+=14){
     piers.push(matrix(164,-1.27,z,2.1,13.5,1.85));
     girders.push(matrix(164,5.15,z,7.7,.8,2.15));
+    deckLights.push(matrix(159.96,6.25,z, .22,.17,1.16));
+    cyanLights.push(matrix(160.02,5.18,z+4,.21,.15,.95));
   }
   for(const z of [-49,31]){
     for(const s of [-1,1]){
       const foot=p(164+s*4.8,-8,z),head=p(164+s*.75,32,z);
       piers.push(beam(foot,head,1.45,2.1));
+      const ledge=foot.clone().lerp(head,.36), cap=foot.clone().lerp(head,.95);
+      for(const face of [-1,1]){
+        insets.push(beam(ledge.clone().add(p(0,0,face*1.061)),cap.clone().add(p(0,0,face*1.061)),.20,.031));
+      }
       for(let i=1;i<=7;i++) for(const side of [-1,1]){
         const anchor=p(164+s*3.85,6.6,z+side*(4.5+i*4.4));
         stays.push(beam(anchor,p(164+s*1.0,21+i*1.45,z),.115));
       }
     }
     girders.push(matrix(164,29,z,3.9,.9,2.1));
-    lamps.push(matrix(164,32.15,z,1.7,.25,1.7));
+    girders.push(matrix(164,31.86,z,2.80,.34,1.89));
+    lamps.push(matrix(164,32.32,z,.55,.30,.55));
+    beaconHalos.push(matrix(164,32.33,z,3.36,3.36,1));
   }
-  instances(scene,cube,mat(0xc0ada0),piers);
+  const concrete=mat(0xb0a3a1,.68);
+  concrete.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 bridgeWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',
+      '#include <project_vertex>\nbridgeWorld=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;');
+    shader.fragmentShader='varying vec3 bridgeWorld;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float flood = exp(-max(0.,bridgeWorld.y-7.)*.21) * smoothstep(4.,7.3,bridgeWorld.y);
+      float rib = .49 + .51*smoothstep(.20,.80,abs(sin(bridgeWorld.z*2.8)));
+      float upperBeacon = exp(-abs(bridgeWorld.y-32.1)*1.20);
+      outgoingLight += vec3(1.32,.51,.12)*flood*rib + vec3(.49,.08,.033)*upperBeacon;
+      #include <opaque_fragment>
+    `);
+  };
+  instances(scene,cube,concrete,piers);
   instances(scene,cube,mat(0x56606e),girders);
-  instances(scene,cube,mat(0xf7dfc3),stays);
-  instances(scene,cube,glow(0xff7655),lamps);
+  instances(scene,cube,mat(0x9b8791,.44),stays);
+  instances(scene,cube,mat(0x665d66,.59),insets);
+  instances(scene,cube,glow(new T.Color(0xff6f4e).multiplyScalar(6)),lamps);
+  instances(scene,cube,glow(new T.Color(0xffb86a).multiplyScalar(2.4)),deckLights);
+  instances(scene,cube,glow(new T.Color(0x78d6dd).multiplyScalar(1.9)),cyanLights);
+  const beaconGlow = new T.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    vertexShader:`
+      varying vec2 beaconUv;
+      void main() {
+        beaconUv=uv*2.-1.;
+        vec4 center=modelViewMatrix*instanceMatrix[3];
+        center.xy+=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+        gl_Position=projectionMatrix*center;
+      }`,
+    fragmentShader:`
+      varying vec2 beaconUv;
+      void main() {
+        float radius=length(beaconUv);
+        float glow=(.74*exp(-radius*7.2)+.26*exp(-radius*2.8))*(1.-smoothstep(.57,1.,radius));
+        vec3 color=mix(vec3(1.,.14,.07),vec3(1.,.75,.56),exp(-radius*16.));
+        gl_FragColor=vec4(color,glow);
+        #include <colorspace_fragment>
+      }`
+  });
+  instances(scene,new T.PlaneGeometry(),beaconGlow,beaconHalos);
 }
 export function roadFurniture(scene,course,theme){
   const poles=[],lenses=[],pads=[],brackets=[],stripes=[], hazard=[];

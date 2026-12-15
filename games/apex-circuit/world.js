@@ -1,11 +1,11 @@
 import { courseScenery } from './course-scenery.js?v=28';
 import { portTerminal } from './port-terminal.js?v=24';
-import { frontier } from './world-frontiers.js?v=34';
+import { frontier } from './world-frontiers.js?v=44';
 import { buildJunctions } from './junctions.js?v=18';
 import * as T from './vendor/three.module.min.js';
-import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=34';
-import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=34';
-import { expansion } from './world-expansion.js?v=34';
+import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=44';
+import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=44';
+import { expansion } from './world-expansion.js?v=44';
 import { courseFrame, coursePoint, track } from './track.js?v=28';
 
 const box = new T.BoxGeometry();
@@ -118,14 +118,108 @@ function strip(track, parent, material, left, right, low, high, step = 1.7, omit
   return mesh;
 }
 
+function sunsetPavement(scene, asphalt, width, railPeriod) {
+  const roadLights = scene.userData.sunsetRoadLights = {
+    positions: { value: Array.from({length: 5}, () => new T.Vector4(0,0,0,0)) },
+    headings: { value: Array.from({length: 5}, () => new T.Vector4()) },
+    boostTint: { value: new T.Color(0x72eaff) },
+    sun: { value: pierSunDirection }
+  };
+  asphalt.metalness = .32;
+  asphalt.envMapIntensity = 1.06;
+  asphalt.customProgramCacheKey = () => 'sunset-pier-sea-film-v3';
+  asphalt.onBeforeCompile = shader => {
+    shader.uniforms.pierLightPositions = roadLights.positions;
+    shader.uniforms.pierLightHeadings = roadLights.headings;
+    shader.uniforms.pierBoostTint = roadLights.boostTint;
+    shader.uniforms.pierSun = roadLights.sun;
+    shader.vertexShader = 'varying vec3 pierWorld;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\npierWorld = (modelMatrix * vec4(transformed, 1.)).xyz;'
+    );
+    shader.fragmentShader = `
+      varying vec3 pierWorld;
+      uniform vec4 pierLightPositions[5], pierLightHeadings[5];
+      uniform vec3 pierBoostTint, pierSun;
+    ` + shader.fragmentShader.replace('#include <map_fragment>', `
+      #include <map_fragment>
+      float along = vMapUv.y * 7.;
+      float crossRoad = vMapUv.x * 7. - ${width.toFixed(5)};
+      vec2 draggedUv = vMapUv * vec2(16.8, .32);
+      float grain = texture2D(map, draggedUv + vec2(.31,.67), .84).g;
+      float pooling = texture2D(map, vMapUv * vec2(.67,.28) + vec2(.5,.21)).r;
+      float longitudinal = texture2D(map, vMapUv * vec2(24.3,.22) + .174, .62).r;
+      float seam = abs(fract((crossRoad + .15*sin(along*.10))/3.8)-.5);
+      float tirePolish = 1.-smoothstep(.045,.16,abs(seam-.23));
+      float film = smoothstep(.055,.31,pooling + .084*tirePolish);
+      float edge = smoothstep(${(width-.85).toFixed(5)},${width.toFixed(5)},abs(crossRoad));
+      float foundation = texture2D(map,vMapUv*vec2(1.2,.93),1.9).g;
+      diffuseColor.rgb = vec3(.020,.024,.031) + foundation * vec3(.088,.088,.094)
+        * (.69 + .16*grain - .29*tirePolish + .24*edge);
+    `).replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      roughnessFactor = mix(.51,.22,clamp(film + .08 * longitudinal + .15*tirePolish,0.,1.));
+    `).replace('#include <opaque_fragment>', `
+      vec3 eye = normalize(cameraPosition - pierWorld);
+      vec3 roadNormal = inverseTransformDirection(normal,viewMatrix);
+      vec3 reflectedRay = reflect(-eye,roadNormal);
+      float glancing = pow(1.-clamp(dot(roadNormal,eye),0.,1.),2.);
+      float ripple = texture2D(map,draggedUv*.64 + vec2(.26,.17)).r;
+      float gloss = (.31 + .69*film) * (.56 + .44*smoothstep(.04,.38,ripple));
+      vec2 reflectionBearing = normalize(reflectedRay.xz + vec2(.00001));
+      float sunAzimuth = max(0.,dot(reflectionBearing,normalize(pierSun.xz)));
+      float sunPath = pow(sunAzimuth, 118.) * exp(-abs(reflectedRay.y - pierSun.y)*5.);
+      float glint = smoothstep(.024,.24,.42*grain + .58*longitudinal);
+      float lightTexture = .43 + 1.19*glint*glint;
+      float horizon = exp(-abs(reflectedRay.y-.15)*7.6);
+      float cloudRibs = texture2D(map,vec2(atan(reflectionBearing.x,reflectionBearing.y)*1.9,
+        reflectedRay.y*3.2)+.42).r;
+      outgoingLight += gloss * glancing * (vec3(.039,.056,.096)
+        + vec3(.41,.145,.069)*horizon*cloudRibs
+        + vec3(1.65,.58,.15)*sunPath*lightTexture);
+      float fromRailLight = mod(along + ${(railPeriod/2).toFixed(5)},${railPeriod.toFixed(5)}) - ${(railPeriod/2).toFixed(5)};
+      float insideRail = ${width.toFixed(5)} - abs(crossRoad);
+      float railStretch = .44 + .69*glancing;
+      float redBounce = exp(-insideRail * .86 - abs(fromRailLight + .61*insideRail)*railStretch);
+      float blueBounce = exp(-insideRail * 1.14 - abs(fromRailLight+.63+.38*insideRail)*1.3);
+      outgoingLight += gloss * lightTexture * (vec3(2.05,.19,.076)*redBounce
+        + vec3(.06,.47,.55)*blueBounce);
+      for (int i=0; i<5; i++) {
+        vec4 lamp = pierLightPositions[i];
+        vec4 lens = pierLightHeadings[i];
+        vec2 offset = pierWorld.xz - lamp.xz;
+        float behind = -dot(offset,lens.xy);
+        float across = dot(offset,vec2(lens.y,-lens.x));
+        float beamDistance = max(0., behind);
+        float underLens = 1.-smoothstep(.20,1.50,abs(pierWorld.y-lamp.y));
+        float tailWidth = .16 + .045*beamDistance;
+        float paired = (abs(across)-.70) / tailWidth;
+        float tail = exp(-paired*paired - beamDistance*.24) *
+          smoothstep(-.48,.28,behind) * lamp.w;
+        float jetWidth = .16 + .060*beamDistance;
+        float jetAcross = (abs(across)-.69) / jetWidth;
+        float thrust = exp(-jetAcross*jetAcross - beamDistance*.23) *
+          smoothstep(-.18,.42,behind) * lens.z;
+        outgoingLight += underLens*gloss*lightTexture*
+          (vec3(2.25,.18,.075)*tail + pierBoostTint*thrust*2.34);
+      }
+      #include <opaque_fragment>
+    `);
+  };
+}
+
 function road(scene, track, theme) {
   const frame = track.frame || courseFrame;
   const point = track.point || coursePoint;
   const at = (distance, lane, height, ...scale) => ({ ...frame(distance, lane, height), scale });
   const style = roadStyles[theme];
   const width = track.halfWidth;
-  const asphalt = surface(theme === 'frost' ? 0x9fbdc8 : theme === 'redrock' ? 0xc8af9d : theme === 'metro' ? 0x889aa9 : 0xbdbac1, theme === 'metro' ? .27 : .84);
-  asphalt.map = grain(theme === 'metro' ? 'wet-asphalt' : 'asphalt-grain');
+  const asphalt = surface(theme === 'frost' ? 0x9fbdc8 : theme === 'redrock' ? 0xc8af9d : theme === 'metro' ? 0x889aa9 : 0xbdbac1,
+    theme === 'metro' ? .27 : theme === 'sunset' ? .82 : .84);
+  const pier = track.id === 'sunset';
+  const segments = Math.ceil(track.length / 1.55);
+  if (pier) sunsetPavement(scene, asphalt, width, 3 * track.length / segments);
+  asphalt.map = grain(theme === 'metro' || pier ? 'wet-asphalt' : 'asphalt-grain');
   if(theme === 'metro'){
     asphalt.metalness = .14;
     const mirror = scene.userData.wetMirror = {
@@ -180,8 +274,8 @@ function road(scene, track, theme) {
       `);
     };
   }
-  if(theme !== 'metro'){
-    asphalt.customProgramCacheKey = () => 'road-wear-' + (track.id === 'sunset' ? 'sunset-pier' : theme);
+  if(theme !== 'metro' && !pier){
+    asphalt.customProgramCacheKey = () => 'road-wear-' + theme;
     const dustColor = style.dust.map(value => value.toFixed(2)).join(',');
     asphalt.onBeforeCompile = shader => {
       shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>', `
@@ -201,13 +295,6 @@ function road(scene, track, theme) {
         float aggregate = dot(diffuseColor.rgb,vec3(.24,.59,.17));
         diffuseColor.rgb = vec3(.025,.028,.032) + mix(diffuseColor.rgb,vec3(aggregate),.84)*vec3(.64,.65,.66);
         diffuseColor.rgb *= 1.-.14*wear;
-        ` : ''}
-        ${track.id === 'sunset' ? `
-        float treadOffset = .23*sin(longitudinal*.41)+.12*sin(longitudinal*.96);
-        float tread = abs(fract((lane+treadOffset)/3.8)-.5);
-        float wornPair = 1.-smoothstep(.025,.105,abs(tread-.23));
-        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.24,.58,.18))),.28);
-        diffuseColor.rgb *= vec3(.78,.88,1.03)*(.99-.24*wornPair);
         ` : ''}
       `);
     };
@@ -235,8 +322,7 @@ function road(scene, track, theme) {
     strip(track, scene, curbWhite, side * (width-.64) - .066, side * (width-.64) + .066, 0.018, 0.018);
   }
   const curbs = [[], []], posts = [], seams = [], piers = [], crossbeams = [];
-  const reflectors = [];
-  const segments = Math.ceil(track.length / 1.55);
+  const reflectors = [], pearlescent = [], sockets = [], fasciaLights = [];
   for (let i = 0; i < segments; i++) {
     const distance = i * track.length / segments;
     if (absent(distance, .8)) continue;
@@ -247,8 +333,12 @@ function road(scene, track, theme) {
         curbs[Math.floor(i / 2) % 2].push(at(distance, side * (width-.23), .07, .44, .12, 1.48));
       if (theme === 'summit' && i % 6 === 0)
         reflectors.push(at(distance, side * (width+.5), .86, .13, .21, .17));
-      if (track.id === 'sunset' && i % 3 === 0)
-        reflectors.push(at(distance, side * (width+.33), .72, .085, .17, .24));
+      if (pier && i % 3 === 0) {
+        sockets.push(at(distance,side*(width+.34),.685,.105,.17,.48));
+        reflectors.push(at(distance,side*(width+.275),.715,.045,.085,.39));
+        pearlescent.push(at(distance,side*(width+.247),.723,.024,.022,.29));
+        fasciaLights.push(at(distance,side*(width+.402),-.19,.055,.12,.34));
+      }
       if (i % 3 === 0) posts.push(at(distance, side * (width+.5), .37, .24, .78, .24));
     }
     if (i % 4 === 0) {
@@ -269,8 +359,20 @@ function road(scene, track, theme) {
   batch(scene, curb, curbs[0]);
   batch(scene, curbWhite, curbs[1]);
   batch(scene, concrete, posts);
-  if (reflectors.length) batch(scene, new T.MeshBasicMaterial({color:theme === 'summit' ? new T.Color(0xffca88).multiplyScalar(2.3) : 0xff6045}), reflectors);
-  batch(scene, surface(0x9cabb1), seams);
+  if (reflectors.length) batch(scene,new T.MeshBasicMaterial({
+    color: new T.Color(theme === 'summit' ? 0xffca88 : 0xff4127).multiplyScalar(theme === 'summit' ? 2.3 : 2.7)
+  }),reflectors);
+  if (pier) {
+    batch(scene,surface(0x292632,.37),sockets);
+    batch(scene,new T.MeshBasicMaterial({color:new T.Color(0xff8d63).multiplyScalar(3.7)}),pearlescent);
+    batch(scene,new T.MeshBasicMaterial({color:new T.Color(0x4de8ed).multiplyScalar(2.6)}),fasciaLights);
+  }
+  const lanePaint = surface(pier ? 0xc5d9e0 : 0x9cabb1, pier ? .39 : .68);
+  if (pier) {
+    lanePaint.emissive.setHex(0x97c7d7);
+    lanePaint.emissiveIntensity = .20;
+  }
+  batch(scene, lanePaint, seams);
   batch(scene, surface(0x8f9291), piers);
   batch(scene, steel, crossbeams);
 
@@ -651,6 +753,12 @@ function water(scene, official = false, offshore = false, sunsetPier = false) {
         col = mix(col, uGold * .75 + uInk * .15, reflectionFalloff * ${official ? ".18" : ".29"});
         float crest = smoothstep(.46, .94, chop) * smoothstep(.16, .8, sin(run * .1 + crossSwell * .4));
         col += uGold * beam * .69 + vec3(.46, .64, .72) * crest * (.17+.83*distanceFade);
+        ${sunsetPier ? `
+        float glitter = pow(gloss,125.) * (.14 + 3.1*pow(chop,2.));
+        float surfaceColor = smoothstep(.22,.83,chop);
+        col = mix(col,vec3(.085,.14,.22) + vec3(.045,.085,.095)*surfaceColor,.61);
+        col += vec3(1.34,.49,.128) * (beam*.50 + glitter);
+        ` : ''}
         ${offshore ? `
         float breaker = smoothstep(.69, .96, facets) * smoothstep(.42, .74,
           sin(mainSwell * .63 + cos(crossSwell * .78) * 1.2) * .5 + .5);
@@ -739,7 +847,7 @@ function sky(scene, night, mountain, theme, sunsetPier) {
         ${sunsetPier ? `
         // A cool upper sky grades into a narrow apricot band above the open water.
         float altitude = smoothstep(-.035, .32, ray.y);
-        vec3 twilight = mix(vec3(.96,.49,.37), vec3(.105,.18,.40), altitude);
+        vec3 twilight = mix(vec3(.99,.46,.34), vec3(.055,.101,.229), altitude);
         float cloudDetail = dot(photograph,vec3(.25,.55,.20))-.37;
         twilight += vec3(.39,.23,.17)*cloudDetail*edgeFade*uPanoramaReady*(1.-smoothstep(.075,.22,ray.y));
         // Two wind-stretched cloud layers catch the last warm light at their edges.
@@ -748,13 +856,15 @@ function sky(scene, night, mountain, theme, sunsetPier) {
         wisps += vec2(pierNoise(wisps*.74),pierNoise(wisps*.61+17.))*1.48;
         mat2 curl = mat2(.86,-.51,.51,.86);
         vec2 detail = curl*wisps*2.14;
-        float cloudMass = .48*pierNoise(wisps) + .29*pierNoise(detail)
-          + .15*pierNoise(curl*detail*2.19) + .08*pierNoise(detail*5.11);
-        float cloudCover = smoothstep(.51,.69,cloudMass) * smoothstep(-.014,.045,ray.y)
+        float cloudMass = .35*pierNoise(wisps) + .30*pierNoise(detail)
+          + .18*pierNoise(curl*detail*2.19) + .11*pierNoise(detail*5.11) + .06*pierNoise(detail*12.9);
+        float cloudCover = smoothstep(.46,.70,cloudMass) * smoothstep(-.014,.045,ray.y)
           * (1.-smoothstep(.24,.49,ray.y));
-        float fringe = 1.-smoothstep(.54,.66,cloudMass);
-        vec3 cloudTint = mix(vec3(1.14,.50,.31),vec3(.39,.30,.40),smoothstep(.02,.32,ray.y));
-        twilight = mix(twilight,cloudTint+fringe*vec3(.36,.13,.05),cloudCover*.63);
+        float shadowedMass = pierNoise(wisps + vec2(-.055,.091))*.42
+          + pierNoise(detail + vec2(-.21,.31))*.36 + pierNoise(detail*5.11-.66)*.22;
+        float fringe = smoothstep(.04,.15,cloudMass-shadowedMass);
+        vec3 cloudTint = mix(vec3(.79,.34,.27),vec3(.15,.15,.27),smoothstep(.02,.28,ray.y));
+        twilight = mix(twilight,cloudTint+fringe*vec3(1.05,.37,.17),cloudCover*.81);
         float separation = length(ray-uSun);
         twilight += vec3(.67,.29,.065)*exp(-separation*5.);
         twilight += vec3(1.8,.82,.23)*exp(-separation*51.);
@@ -799,11 +909,11 @@ export function buildWorld(scene, course = track) {
   sky(scene, night, mountain, horizon, sunsetPier);
   const waves = extra || night || mountain || theme === 'foundry' ? {value: 0} : water(scene, course.official, theme === 'windway', sunsetPier);
   scene.userData.worldTime = waves;
-  scene.add(new T.HemisphereLight(night ? 0x97c2ff : mountain ? 0xa9c8ff : extra ? 0xd4e8ff : 0xffe8ca, night ? 0x71628b : mountain ? 0x727e9b : 0x639aaf, course.official ? 1.16 : 1.05));
-  const sun = new T.DirectionalLight(night ? 0xb3dcff : theme === 'frost' ? 0xf9f2df : theme === 'redrock' ? 0xffdfb8 : mountain ? 0xffc4a0 : course.official ? 0xffdabe : 0xffcb8d, night ? 1.7 : mountain ? 1.52 : course.official ? 2.55 : 3.4);
+  scene.add(new T.HemisphereLight(sunsetPier ? 0xaabfe7 : night ? 0x97c2ff : mountain ? 0xa9c8ff : extra ? 0xd4e8ff : 0xffe8ca, night ? 0x71628b : mountain ? 0x727e9b : 0x639aaf, course.official ? 1.16 : 1.05));
+  const sun = new T.DirectionalLight(sunsetPier ? 0xffb878 : night ? 0xb3dcff : theme === 'frost' ? 0xf9f2df : theme === 'redrock' ? 0xffdfb8 : mountain ? 0xffc4a0 : course.official ? 0xffdabe : 0xffcb8d, sunsetPier ? 2.9 : night ? 1.7 : mountain ? 1.52 : course.official ? 2.55 : 3.4);
   sun.target.position.set(-21, 0, -18);
   sun.position.copy(sun.target.position).addScaledVector(sunDirection, 115);
-  sun.position.y = mountain ? 48 : 99;
+  sun.position.y = sunsetPier ? 47 : mountain ? 48 : 99;
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   Object.assign(sun.shadow.camera, { left: -123, right: 123, top: 97, bottom: -97, near: 15, far: 290 });

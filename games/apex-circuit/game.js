@@ -2,12 +2,13 @@ import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { tracks, courseRecordId, dryRecordId, rankedTrack } from './track.js?v=28';
 import { createWeather } from './weather.js?v=1';
-import { createRace, rivalLevels, vehicleSpecs } from './race.js?v=41';
-import { buildWorld } from './world.js?v=35';
-import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=41';
+import { createRace, rivalLevels, vehicleSpecs } from './race.js?v=44';
+import { buildWorld } from './world.js?v=44';
+import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=44';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=37';
-import { createAudio } from './audio.js?v=23';
-import { createEffects, createBoostStreaks } from './effects.js?v=34';
+import { createAudio } from './audio.js?v=44';
+import { createEffects, createBoostStreaks } from './effects.js?v=44';
+import { createDrivePresentation } from './drive-presentation.js?v=44';
 import { bindGarage } from './garage.js?v=22';
 import { bindRanking, formatTime } from './ranking.js?v=28';
 import { getOfficialRound, officialEvent } from './official-event.js?v=39';
@@ -124,6 +125,7 @@ function createCamera() {
   const desired = new T.Vector3();
   const aim = new T.Vector3();
   const subject = new T.Vector3(), screenSubject = new T.Vector3(), cameraDelta = new T.Vector3();
+  const rearCorner = new T.Vector3(), chassis = new T.Euler(0, 0, 0, 'YXZ');
   const p = {}, preview = {}, trailing = {};
   const shortGarage = window.matchMedia('(max-height: 620px) and (orientation: landscape)');
   const compactGarage = window.matchMedia('(max-height: 620px) and (orientation: portrait)');
@@ -187,10 +189,14 @@ function createCamera() {
         }
       }
       const summitPortrait = track.id === 'summit' && portrait;
+      const pierLandscape = track.id === 'sunset' && !portrait;
       const compactChase = portrait && compactGarage.matches;
-      const follow = compactChase ? 11.6 : portrait ? 9.6 : track.id === 'summit' ? 8.75 : 7.7;
-      const shoulder = portrait ? .15 : .32;
-      const height = portrait ? 4.25 : 2.95;
+      const pace = reduced ? 0 : T.MathUtils.smoothstep(player.speed, 22, 57);
+      const chaseDistance = compactChase ? 11.6 : portrait ? 9.6 : track.id === 'summit' ? 8.75 : pierLandscape ? 6.88 : 7.7;
+      const follow = chaseDistance + pace * (portrait ? .20 : .46);
+      const lean = reduced ? 0 : T.MathUtils.clamp(player.slip, -.5, .5);
+      const shoulder = portrait ? .15 + lean * .23 : (pierLandscape ? .67 : .32) + lean * .78;
+      const height = (portrait ? 4.25 : pierLandscape ? 2.69 : 2.95) - pace * (portrait ? .10 : .23) * (1 - dropView);
       const laneFollow = player.lane * (portrait ? 1 : .8);
       const carY = p.y + p.bank * laneFollow + player.air;
       sampleDriver(track, player, player.distance - follow*(player.shortcut?.ratio || 1), trailing);
@@ -198,7 +204,8 @@ function createCamera() {
       desired.set(trailing.x - trailing.dz * (laneFollow - shoulder), Math.max(carY + height, trailing.y + 2.65),
         trailing.z + trailing.dx * (laneFollow - shoulder));
       const upcoming = T.MathUtils.clamp(preview.y + .95, carY - 5.6, carY + 9);
-      const thrustFraming = !reduced && state === 'racing' && race.boosting ? (portrait ? .58 : .80) : 0;
+      // Speed and coasting carry the framing smoothly through short boost taps.
+      const thrustFraming = pace * (portrait ? .42 : .66);
       const summitTablet = summitPortrait && tabletChase.matches;
       const sightLine = compactChase || summitTablet ? -.26 : summitPortrait ? -.96 : portrait ? .32 : .55;
       const aimY = T.MathUtils.lerp(upcoming + sightLine - thrustFraming,
@@ -207,7 +214,7 @@ function createCamera() {
       const lookahead = portrait ? .45 : 1;
       aim.set(T.MathUtils.lerp(p.x, preview.x, lookahead) - p.dz * laneFollow, aimY,
         T.MathUtils.lerp(p.z, preview.z, lookahead) + p.dx * laneFollow);
-      fov = summitPortrait ? (summitTablet ? 59 : 60) : compactChase ? 58 : portrait ? 54 : 49;
+      fov = summitPortrait ? (summitTablet ? 59 : 60) : compactChase ? 58 : portrait ? 54 : pierLandscape ? 46 + pace * 2.1 : 49;
       if (track.id === 'summit' && state === 'racing' && !reduced) {
         // Gradual lens breathing keeps more of the verge in view at downhill speed.
         fov += T.MathUtils.smoothstep(player.speed,25,57) * (portrait ? .9 : 2.3);
@@ -221,27 +228,41 @@ function createCamera() {
     } else camera.position.lerp(desired, blend);
     target.lerp(aim, blend);
     camera.lookAt(target);
-    if (!isMenu) {
-      // Keep the close chase view safe through tight bends and branch merges.
-      // Correct the aim before applying the chase camera's lens movement.
-      subject.set(p.x - p.dz * player.lane, p.y + p.bank * player.lane + player.air + .55,
-        p.z + p.dx * player.lane);
-      for (let guard = 0; guard < 4; guard++) {
-        camera.updateMatrixWorld();
-        screenSubject.copy(subject).project(camera);
-        if (Math.abs(screenSubject.x) < (portrait ? .62 : .78) &&
-            screenSubject.y > -.60 && screenSubject.y < .72) break;
-        target.lerp(subject, .5);
-        camera.lookAt(target);
-      }
-    }
-    if (!isMenu && !reduced) {
-      camera.rotateZ(-player.slip * .025);
-    }
     const next = T.MathUtils.lerp(camera.fov, fov, blend);
     if (Math.abs(next - camera.fov) > .01) {
       camera.fov = next;
       camera.updateProjectionMatrix();
+    }
+    if (!isMenu) {
+      // Constrain only the excess angle. Pulling the aim halfway to the car
+      // at a threshold made the horizon jump on crests and shortcut merges.
+      subject.set(p.x - p.dz * player.lane, p.y + p.bank * player.lane + player.air + .55,
+        p.z + p.dx * player.lane);
+      camera.worldToLocal(screenSubject.copy(subject));
+      const halfHeight = Math.tan(T.MathUtils.degToRad(camera.fov * .5));
+      const edgeAngle = Math.atan((portrait ? .52 : .70) * halfHeight * camera.aspect);
+      const bearing = Math.atan2(screenSubject.x, -screenSubject.z);
+      const correction = bearing - T.MathUtils.clamp(bearing, -edgeAngle, edgeAngle);
+      camera.rotateY(-correction);
+      const depth = -screenSubject.z * Math.cos(correction) + screenSubject.x * Math.sin(correction);
+      const elevation = Math.atan2(screenSubject.y, depth);
+      const safeElevation = T.MathUtils.clamp(elevation, -Math.atan(.46 * halfHeight), Math.atan(.65 * halfHeight));
+      camera.rotateX(elevation - safeElevation);
+      // The inside rear corner can still dip below the frame on banked turns
+      // even with the center in bounds. Reserve a small strip below the bumper.
+      chassis.set(-Math.atan(p.slope), Math.atan2(p.dx, p.dz) - player.slip, -Math.atan(p.bank));
+      const bottom = -Math.atan(.90 * halfHeight);
+      let tilt = 0;
+      camera.updateMatrixWorld();
+      for (let side = -1; side <= 1; side += 2) {
+        rearCorner.set(side * 1.06, -.39, vehicle.cosmetic ? -2.36 : -2.12)
+          .applyEuler(chassis).add(subject).applyMatrix4(camera.matrixWorldInverse);
+        tilt = Math.min(tilt, Math.atan2(rearCorner.y, -rearCorner.z) - bottom);
+      }
+      camera.rotateX(tilt);
+    }
+    if (!isMenu && !reduced) {
+      camera.rotateZ(-player.slip * .025);
     }
     ready = true;
   }
@@ -259,6 +280,9 @@ function setup() {
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
   renderer.info.autoReset = false;
+  const drawDrive = createDrivePresentation(renderer);
+  const postAhead = new T.Vector3();
+  const aheadSample = {};
   const worldCache = new Map();
   const worldCacheLimit = innerWidth < 850 || matchMedia('(pointer: coarse)').matches ? 1 : 2;
   // Keep course switching quick without retaining all seven worlds on tablets.
@@ -399,7 +423,7 @@ function setup() {
       probe.update(renderer, scene);
       const filtered = reflectionFilter.fromCubemap(cube.texture);
       scene.environment = filtered.texture;
-      scene.environmentIntensity = course.id === 'metro' ? 1.18 : course.id === 'summit' ? .94 : .58;
+      scene.environmentIntensity = course.id === 'metro' ? 1.18 : course.id === 'summit' ? .94 : course.id === 'sunset' ? .86 : .58;
       return filtered;
     } finally {
       practicals.removeFromParent();
@@ -465,8 +489,8 @@ function setup() {
   const measured = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) && new URLSearchParams(location.search).has('qa');
   const controls = [...document.querySelectorAll('[data-control]')];
   const keyControls = drivingKeys;
-  const keys = new Set();
-  const pointers = new Map();
+  // Numeric pointer IDs and keyboard code strings share press order.
+  const heldControls = new Map();
   const input = { steer: 0, brake: false, boost: false };
   const fixed = 1 / 60;
   const poseFields = ['distance', 'lane', 'air', 'pitch', 'slip', 'speed'];
@@ -665,16 +689,21 @@ function setup() {
     resolutionPending = true;
   }
   function updateControls() {
-    const active = new Set(pointers.values());
-    for (const key of keys) active.add(keyControls.get(key));
-    input.steer = Number(active.has('right')) - Number(active.has('left'));
-    input.brake = active.has('brake');
-    input.boost = active.has('boost');
-    for (const button of controls) button.classList.toggle('is-held', active.has(button.dataset.control));
+    input.steer = 0;
+    input.brake = input.boost = false;
+    for (const control of heldControls.values()) {
+      if (control === 'left') input.steer = -1;
+      else if (control === 'right') input.steer = 1;
+      else input[control] = true;
+    }
+    for (const button of controls) {
+      const control = button.dataset.control;
+      const active = control === 'left' ? input.steer < 0 : control === 'right' ? input.steer > 0 : input[control];
+      button.classList.toggle('is-held', active);
+    }
   }
   function clearControls() {
-    keys.clear();
-    pointers.clear();
+    heldControls.clear();
     updateControls();
   }
   function focusDriving() {
@@ -1008,13 +1037,30 @@ function setup() {
     if (state !== 'racing') fraction = 1;
     const player = screenPose(race.cars[0], 0, fraction);
     const effectsDelta = state === 'racing' && !visualOnly ? dt : 0;
+    const pierLights = scene.userData.sunsetRoadLights;
+    if (pierLights) pierLights.boostTint.value.setHex(vehicle.boostColor);
     vehicles.forEach((visual, index) => {
       const car = race.cars[index];
       const visible = !!car && (state !== 'menu' || index === 0);
       visual.model.visible = visual.shadow.visible = visible;
-      if (visible) driveCar(visual, index === 0 ? player : screenPose(car, index, fraction),
+      if (!visible) {
+        if (pierLights) pierLights.positions.value[index].w = 0;
+        if (pierLights) pierLights.headings.value[index].z = 0;
+        return;
+      }
+      const pose = index === 0 ? player : screenPose(car, index, fraction);
+      driveCar(visual, pose,
         index === 0 ? boosting : state === 'racing' && car.boosting, motion.matches ? 0 : worldTime, track,
         motion.matches ? 0 : effectsDelta);
+      if (pierLights) {
+        const { x, y, z } = visual.model.position;
+        const yaw = visual.model.rotation.y;
+        const dx = Math.sin(yaw), dz = Math.cos(yaw);
+        const contact = 1 - T.MathUtils.smoothstep(pose.air, .10, .70);
+        const tail = index === 0 && input.brake ? 1.0 : .66;
+        pierLights.positions.value[index].set(x - dx*1.84, y, z - dz*1.84, tail*contact);
+        pierLights.headings.value[index].set(dx, dz, visual.thrust*contact, 0);
+      }
     });
     const ghostTime = (practiceRun?.clock ?? 0) - (1 - fraction) * fixed;
     ghost.visible = !!(practiceRun?.best && showGhost && ghostTime > 0 &&
@@ -1032,16 +1078,27 @@ function setup() {
     snap = false;
     audio.drive(player.speed, {
       boosting, drifting: state === 'racing' && race.drifting, airborne: player.air > .18,
+      braking: input.brake, slip: player.slip, driftPower: race.driftPower,
       running: state === 'racing' || state === 'countdown'
     });
     hud();
     const mirrorCalls = renderer.info.render.calls;
     const mirrorTriangles = renderer.info.render.triangles;
-    renderer.render(scene, view.camera);
+    const drivePresentation = state === 'racing' && !motion.matches && view.camera.aspect >= .95 &&
+      world.clientWidth >= 850 && renderScale >= .84;
+    if (drivePresentation || measured) {
+      view.camera.updateMatrixWorld();
+      projected.copy(vehicles[0].model.position).project(view.camera);
+    }
+    if (drivePresentation) {
+      const ahead = sampleDriver(track, player, player.distance + 34, aheadSample);
+      postAhead.set(ahead.x, ahead.y + .65, ahead.z).project(view.camera);
+    }
+    drawDrive(scene, view.camera, projected, postAhead, player.speed, boosting, race.drifting,
+      drivePresentation, track.id === 'sunset', visualOnly ? 0 : dt);
     frame++;
     lastStateRendered = state;
     if (measured) {
-      projected.copy(vehicles[0].model.position).project(view.camera);
       window.__THREE_GAME_DIAGNOSTICS__ = {
         frame, score: race.progress, complete: race.finished, state, time: race.time, place: race.place,
         course: track.id, vehicle: vehicle.id, model: vehicles[0].roadId || vehicles[0].id,
@@ -1123,12 +1180,21 @@ function setup() {
       event.preventDefault();
       focusDriving();
       button.setPointerCapture(event.pointerId);
-      pointers.set(event.pointerId, button.dataset.control);
+      heldControls.set(event.pointerId, button.dataset.control);
+      updateControls();
+    });
+    button.addEventListener('pointermove', event => {
+      if (!heldControls.has(event.pointerId)) return;
+      // Capture keeps release reliable. Hit-test the two buttons under this thumb
+      // so it can change direction or roll from drift to boost without lifting.
+      const next = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-control]');
+      if (next?.parentElement !== button.parentElement || next.dataset.control === heldControls.get(event.pointerId)) return;
+      heldControls.delete(event.pointerId);
+      heldControls.set(event.pointerId, next.dataset.control);
       updateControls();
     });
     function end(event) {
-      pointers.delete(event.pointerId);
-      updateControls();
+      if (heldControls.delete(event.pointerId)) updateControls();
     }
     for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, end);
   }
@@ -1162,13 +1228,14 @@ function setup() {
     }
     if (!['racing', 'countdown'].includes(state) || !keyControls.has(code)) return;
     event.preventDefault();
-    keys.add(code);
+    if (event.repeat || heldControls.has(code)) return;
+    heldControls.set(code, keyControls.get(code));
     updateControls();
   });
   window.addEventListener('keyup', event => {
     const code = resolveDrivingKey(event);
-    let changed = keys.delete(code);
-    if (code === 'ShiftLeft' && !keyControls.has(event.code)) changed = keys.delete('ShiftRight') || changed;
+    let changed = heldControls.delete(code);
+    if (code === 'ShiftLeft' && !keyControls.has(event.code)) changed = heldControls.delete('ShiftRight') || changed;
     if (changed) {
       if (code === 'Space' && ['paused', 'results'].includes(state)) event.preventDefault();
       updateControls();

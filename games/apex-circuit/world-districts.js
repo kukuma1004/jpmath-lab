@@ -1,6 +1,6 @@
-import {marinaArchitecture} from './marina-architecture.js?v=34';
+import {marinaArchitecture} from './marina-architecture.js?v=44';
 import * as T from './vendor/three.module.min.js';
-import {grain, instances, matrix, nearest, pathSamples, random} from './world-landmarks.js?v=34';
+import {grain, instances, matrix, nearest, pathSamples, random} from './world-landmarks.js?v=44';
 
 const box=new T.BoxGeometry();
 const finish=(color,options={})=>new T.MeshStandardMaterial({color,roughness:.78,...options});
@@ -10,6 +10,7 @@ const textured=(color)=>finish(color,{map:grain('concrete-grain')});
 export function harborVillage(scene,course) {
   const road=pathSamples(course),rng=random(1938);
   const walls=[], roofs=[], lights=[],girders=[],awnings=[], glass=[], masts=[],hulls=[];
+  const officeBlue=[],officeAmber=[],roofSignals=[];
   // A working quay on piles: arcades, upstairs windows and stepped roof parapets.
   for(const [cx,cz] of [[-43,13],[-40,-40],[105,63],[108,86],[-12,108]]){
     for(let i=-2;i<=2;i++) {
@@ -60,9 +61,16 @@ export function harborVillage(scene,course) {
     girders.push(matrix(x,-6.3,z,16,4,5.1));
     walls.push(matrix(x,-4.4+h/2,z,6.2,h,4.53));
     roofs.push(matrix(x,-4.4+h,z,6.6,.39,4.8));
+    if(j%7===0) roofSignals.push(matrix(x-1.85,-4.0+h,z,.21,.19,.21));
     for(let level=-1.8;level<h-5;level+=2.05){
       glass.push(matrix(x-3.13,level,z,.09,.76,3.6));
       awnings.push(matrix(x-3.39,level-.52,z,.62,.15,4.23));
+      for(let bay=-2;bay<=2;bay++){
+        const occupied=Math.sin(j*17.31+level*18.7+bay*7.83);
+        if(occupied<-.38) continue;
+        const windows=occupied>.68 ? officeAmber : officeBlue;
+        windows.push(matrix(x-3.19,level,z+bay*.66,.04,.46,.44));
+      }
     }
   }
   // Container feeders sit beyond the bridge, giving the open-water sightline scale.
@@ -89,6 +97,9 @@ export function harborVillage(scene,course) {
   instances(scene,box,finish(0x62605c),girders);
   instances(scene,box,finish(0xad593f),awnings);
   instances(scene,box,lit(0xffce85),lights);
+  instances(scene,box,lit(new T.Color(0x69bbcb).multiplyScalar(1.13)),officeBlue);
+  instances(scene,box,lit(new T.Color(0xffbc72).multiplyScalar(1.57)),officeAmber);
+  instances(scene,box,lit(new T.Color(0xff5841).multiplyScalar(3)),roofSignals);
   instances(scene,box,finish(0x396064,{roughness:.27}),glass);
   instances(scene,box,finish(0xc3b9a5),masts);
   instances(scene,new T.SphereGeometry(1,12,6),finish(0xe3dcd0),hulls);

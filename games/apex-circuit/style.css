@@ -375,8 +375,8 @@ body[data-mode="practice"] #practice-hud { display: flex; }
   }
   .touch-pair button[data-control="brake"] small { font-size: 10px; font-weight: 650; }
   .touch-pair button[data-control="boost"] { color: var(--ink); background: var(--lemon); border-color: var(--lemon); }
-  .touch-pair button:is(:active,.is-held,[data-held="true"]) { background: var(--cyan); color: var(--ink); border-color: var(--cyan); }
-  .touch-pair button[data-control="boost"]:is(:active,.is-held) {
+  .touch-pair button:is(.is-held,[data-held="true"]) { background: var(--cyan); color: var(--ink); border-color: var(--cyan); }
+  .touch-pair button[data-control="boost"].is-held {
     background: #ded96e;
     border-color: var(--lemon);
     box-shadow: inset 0 1px 5px #101a2555;
@@ -1195,7 +1195,7 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
     clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
   }
   .touch-pair button span { color: var(--cyan); }
-  .touch-pair button:is(:active, .is-held, [data-held="true"]) span { color: var(--ink); }
+  .touch-pair button:is(.is-held, [data-held="true"]) span { color: var(--ink); }
   /* The boost button fills up as the reserve charges. */
   .touch-pair button[data-control="boost"] {
     display: grid;
@@ -1209,7 +1209,7 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
   .touch-pair button[data-control="boost"] svg { width: 22px; height: 22px; }
 }
 @media (max-width: 460px) and (orientation: portrait) {
-  /* Under the map, the speed reads as one instrument stack with it and stays off the car. */
+  /* Taller phones have room for one instrument stack under the map. */
   .telemetry {
     top: calc(var(--top) + 126px + 74px);
     width: 113px;
@@ -1219,4 +1219,35 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
     clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
   }
   .rev-meter { height: 14px; margin-bottom: 3px; }
+}
+
+@media (orientation: portrait) and (max-height: 735px) and (max-width: 460px) {
+  .race-stats > div { padding-block: 4px 6px; }
+  .race-stats #rank { font-size: 32px; }
+  .map-frame, .telemetry { top: calc(var(--top) + 115px); }
+  .map-frame { width: 96px; }
+  .telemetry {
+    left: var(--side-left);
+    right: auto;
+    width: min(213px, calc(100% - var(--side-left) - var(--side-right) - 104px));
+    display: grid;
+    grid-template-columns: 72px 1fr;
+    align-items: center;
+    gap: 3px 6px;
+    padding: 6px 8px 8px;
+    background: linear-gradient(180deg, #182a3be6, #0d1621dc);
+  }
+  .telemetry .speed-stat { grid-row: 1 / 3; font-size: 35px; gap: 3px; }
+  .telemetry .speed-stat small { font-size: 10px; }
+  .telemetry .rev-meter { height: 12px; margin: 0; }
+  .telemetry .boost-caption { margin: 1px 0 3px; gap: 3px; line-height: 1.1; }
+  .telemetry .boost-caption span:first-child { word-break: keep-all; }
+  .telemetry .boost-track { height: 7px; }
+  #feedback {
+    top: auto;
+    bottom: calc(var(--bottom) + 110px);
+    max-width: calc(100% - var(--side-left) - var(--side-right) - 90px);
+    padding: 5px 14px 7px;
+    font-size: 13px;
+  }
 }

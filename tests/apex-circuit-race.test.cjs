@@ -99,6 +99,45 @@ test('official handling disables lane centering and automatic corner slowdown',(
   official.step(1/60,{brake:true});
   assert.ok(official.cars[0].speed<spec.cruiseSpeed,'the driver can still brake');
 });
+test('holding steering on the grid builds lateral speed with forward motion',()=>{
+  const straight={length:10000,halfWidth:8,pads:[],gaps:[],
+    sample(d,out={}){return Object.assign(out,{curve:0,y:0,slope:0});}};
+  const race=createRace(straight,vehicleSpecs[0],{official:true}),car=race.cars[0];
+  const start=car.distance;
+  for(let i=0;i<36;i++)race.step(1/60,{steer:1});
+  assert.ok(car.lane>0 && car.lane<car.distance-start);
+  assert.ok(car.lateralSpeed<car.speed);
+});
+test('countersteering catches a slide sooner than release and drift exit unwinds gradually',()=>{
+  const track={length:10000,halfWidth:10,pads:[],gaps:[],
+    sample(d,out={}){return Object.assign(out,{curve:0,y:0,slope:0});}};
+  const spec=vehicleSpecs.find(v=>v.id==='model-s');
+  function coastDistance(steer,grip){
+    const race=createRace(track,spec,{practice:true,grip}),car=race.cars[0];
+    car.speed=spec.cruiseSpeed;
+    for(let i=0;i<18;i++)race.step(1/60,{steer:1});
+    const before=car.lane;
+    for(let i=0;i<30 && car.lateralSpeed>0;i++)race.step(1/60,{steer});
+    assert.ok(car.lateralSpeed<=0);
+    return car.lane-before;
+  }
+  const release=coastDistance(0,1),reversal=coastDistance(-1,1);
+  assert.ok(reversal>0 && reversal<release*.85 && release<1.2);
+  assert.ok(coastDistance(-1,.76)>reversal,'snow still takes longer to correct');
+
+  const corner={...track,sample(d,out={}){return Object.assign(out,{curve:.016,y:0,slope:0});}};
+  const race=createRace(corner,spec,{official:true}),car=race.cars[0];
+  car.speed=spec.cruiseSpeed;
+  for(let i=0;i<19;i++)race.step(1/60,{steer:-1,brake:true});
+  assert.ok(race.drifting);
+  const before=car.slip;
+  race.step(1/60);
+  assert.ok(race.events.includes('drift'));
+  assert.ok(Math.abs(car.slip-before)<.10,'no single-frame snap when the boost kick lands');
+  race.reset();
+  assert.equal(car.slip,0);
+  assert.equal(car.lateralSpeed,0);
+});
 test('weekly official mode rotates the arcade layouts at midnight in Korea',()=>{
   const rules=require('../games/apex-circuit/server/official-ranking.rules.fragment.json');
   const [board]=officialEvent.board.split('/');

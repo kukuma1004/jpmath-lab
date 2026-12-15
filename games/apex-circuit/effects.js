@@ -2,7 +2,7 @@ import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 
 const sparkEvents = new Set(['wall', 'bump', 'land', 'drift']);
-const sparkCount = 72;
+const sparkCount = 128;
 const smokeCount = 64;
 
 // Fixed pools keep drift and impact effects bounded on phones.
@@ -14,6 +14,8 @@ export function createEffects(scene) {
     transparent: true, blending: T.AdditiveBlending, depthWrite: false
   });
   const impactColor = new T.Color(0xffd56d);
+  const sprayColor = new T.Color(0x9aabb8);
+  const sunlitSpray = new T.Color(0xe9ba92);
   const jetColor = new T.Color();
   const sparks = new T.InstancedMesh(new T.SphereGeometry(1, 4, 3), sparkMat, sparkCount);
   sparks.renderOrder = 4;
@@ -97,7 +99,7 @@ export function createEffects(scene) {
         vx: Math.sin(angle) * 7 - p.dx * 8,
         vy: 2 + (i % 5),
         vz: Math.cos(angle) * 7 - p.dz * 8,
-        heading: null
+        heading: null, spray: false
       });
       sparks.setColorAt(index, impactColor);
     }
@@ -121,9 +123,28 @@ export function createEffects(scene) {
         vx: outletDirection.x * carry + Math.sin(phase) * .72,
         vy: outletDirection.y * carry + .34 + Math.cos(phase) * .55,
         vz: outletDirection.z * carry + Math.cos(phase) * .72,
-        heading: Math.atan2(outletDirection.x, outletDirection.z)
+        heading: Math.atan2(outletDirection.x, outletDirection.z), spray: false
       });
       sparks.setColorAt(index, jetColor);
+    }
+    sparks.instanceColor.needsUpdate = true;
+  }
+  function emitSpray(x, surface, z, driver, side, power, count) {
+    const heading = Math.atan2(p.dx, p.dz);
+    for (let i = 0; i < count; i++) {
+      const index = sparkIndex++ % sparkCount;
+      const phase = sparkIndex * 2.399963;
+      const carry = driver.speed * (.31 + .12 * Math.cos(phase));
+      const fan = side * (1.3 + power * 2.1) + Math.sin(phase) * 1.8;
+      const vx = p.dx * carry + p.dz * fan;
+      const vz = p.dz * carry - p.dx * fan;
+      const grade = p.slope * (p.dx * vx + p.dz * vz) + p.bank * (-p.dz * vx + p.dx * vz);
+      Object.assign(particles[index], {
+        life: .15 + .10 * ((sparkIndex * .618) % 1), x, y: surface + .14, z,
+        vx, vy: grade + .9 + power * 1.1 + Math.sin(phase) * .55,
+        vz, heading, spray: true
+      });
+      sparks.setColorAt(index, side < 0 ? sunlitSpray : sprayColor);
     }
     sparks.instanceColor.needsUpdate = true;
   }
@@ -152,7 +173,7 @@ export function createEffects(scene) {
         for (let wheel = 0; wheel < 2; wheel++) {
           const side = wheel * 2 - 1;
           const key = index * 2 + wheel;
-          if (!slide || driver.air >= .25 || driver.speed < 18) {
+          if (driver.air >= .25 || driver.speed < 18) {
             lastTread[key] = null;
             continue;
           }
@@ -162,6 +183,15 @@ export function createEffects(scene) {
           const z = p.z + p.dx * driver.lane + offsetZ;
           const surface = p.y + p.slope * (p.dx * offsetX + p.dz * offsetZ)
             + p.bank * (driver.lane - p.dz * offsetX + p.dx * offsetZ);
+          if (track.id === 'sunset' && driver.speed > 29 &&
+              (driver === car || (index + trailStep) % 3 === 0)) {
+            const sprayPower = Math.min(1, (driver.speed-29)*.046 + (slide ? .37 : 0));
+            emitSpray(x, surface, z, driver, side, sprayPower, driver === car ? 3 : 1);
+          }
+          if (!slide) {
+            lastTread[key] = null;
+            continue;
+          }
           const previous = lastTread[key];
           const span = previous ? Math.hypot(x - previous.x, z - previous.z) : 0;
           lastTread[key] = { x, z, surface };
@@ -200,11 +230,11 @@ export function createEffects(scene) {
       particle.x += particle.vx * dt;
       particle.y += particle.vy * dt;
       particle.z += particle.vz * dt;
-      particle.vy -= (particle.heading === null ? 14 : 3.2) * dt;
+      particle.vy -= (particle.spray ? 8.8 : particle.heading === null ? 14 : 3.2) * dt;
       dummy.position.set(particle.x, particle.y, particle.z);
       dummy.rotation.set(0, particle.heading ?? time * 3 + i, 0);
-      const size = particle.life * (particle.heading === null ? .12 : .10);
-      dummy.scale.set(size, size, particle.life * (particle.heading === null ? .65 : 1.12));
+      const size = particle.life * (particle.spray ? .069 : particle.heading === null ? .12 : .10);
+      dummy.scale.set(size, size, particle.life * (particle.spray ? .38 : particle.heading === null ? .65 : 1.12));
       dummy.updateMatrix();
       sparks.setMatrixAt(i, dummy.matrix);
     });
@@ -251,11 +281,12 @@ export function createEffects(scene) {
 export function createBoostStreaks(canvas) {
   const ctx = canvas.getContext('2d');
   // Repeatable streaks follow the periphery, leaving the center and next turn clear.
-  const rays = Array.from({ length: 23 }, (_, i) => {
+  const rays = Array.from({ length: 52 }, (_, i) => {
     const angle = i * 2.399963;
     return {
       x: Math.cos(angle), y: Math.sin(angle), start: (i * .618) % 1,
-      speed: 1.36 + (i % 5) * .17, length: .09 + (i % 4) * .025
+      speed: 1.28 + (i % 7) * .15, length: .065 + (i % 5) * .022,
+      width: i % 3 === 0 ? 1.65 : .64
     };
   });
   let time = 0, impact = 0, visible = false;
@@ -278,22 +309,41 @@ export function createBoostStreaks(canvas) {
       visible = true;
       time += dt;
       impact *= Math.exp(-dt * 10);
-      const cx = width * .5, cy = height * .43;
+      const cx = width * .50, cy = height * .39;
       ctx.clearRect(0, 0, width, height);
+      // Restrained peripheral wash sells acceleration without washing out the
+      // car, HUD, or the next turn. Keep the center transparent for steering.
+      ctx.globalCompositeOperation = 'screen';
+      const wash = ctx.createRadialGradient(cx, cy, Math.min(width, height) * .16,
+        cx, cy, Math.max(width, height) * .76);
+      wash.addColorStop(0, 'rgba(170,232,244,0)');
+      wash.addColorStop(.52, 'rgba(170,232,244,0)');
+      wash.addColorStop(.82, 'rgba(152,215,232,.035)');
+      wash.addColorStop(1, 'rgba(182,232,251,.11)');
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, width, height);
       ctx.lineCap = 'round';
       for (const ray of rays) {
         const progress = (ray.start + time * ray.speed) % 1;
-        const distance = .53 + progress * .58;
-        const length = ray.length * (.72 + progress * .9 + impact * .50);
+        const distance = .62 + progress * .45;
+        const length = ray.length * (.74 + progress * 1.4 + impact * .55);
         const dx = ray.x * width * .64, dy = ray.y * height * .65;
-        ctx.strokeStyle = '#e8f8ff';
-        ctx.globalAlpha = Math.sin(progress * Math.PI) * (.50 + impact * .29);
-        ctx.lineWidth = .75 + progress * 1.1 + impact * .42;
+        const x = cx + dx * distance, y = cy + dy * distance;
+        const endX = x + dx * length, endY = y + dy * length;
+        const tint = ray.x > .1 ? '169,224,245' : '245,197,153';
+        const blur = ctx.createLinearGradient(x, y, endX, endY);
+        blur.addColorStop(0, `rgba(${tint},0)`);
+        blur.addColorStop(.42, `rgba(${tint},.55)`);
+        blur.addColorStop(1, `rgba(${tint},0)`);
+        ctx.strokeStyle = blur;
+        ctx.globalAlpha = Math.sin(progress * Math.PI) * (.38 + impact * .30);
+        ctx.lineWidth = (1 + progress * 3.1 + impact * .65) * ray.width;
         ctx.beginPath();
-        ctx.moveTo(cx + dx * distance, cy + dy * distance);
-        ctx.lineTo(cx + dx * (distance + length), cy + dy * (distance + length));
+        ctx.moveTo(x, y);
+        ctx.lineTo(endX, endY);
         ctx.stroke();
       }
+      ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
     }
   };

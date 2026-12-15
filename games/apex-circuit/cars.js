@@ -1,7 +1,7 @@
 import { sampleDriver } from './bypass.js?v=14';
 import * as T from './vendor/three.module.min.js';
 import { track } from './track.js?v=28';
-import { buildRoadCar } from './road-cars.js?v=40';
+import { buildRoadCar } from './road-cars.js?v=44';
 
 const box = new T.BoxGeometry();
 const tire = new T.CylinderGeometry(.37, .37, .22, 28);
@@ -487,11 +487,12 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
   const wheels = visual.roadBody?.userData.wheelMotion;
   if (wheels) {
     wheels.alpine.value = Number((course.theme || course.id) === 'summit');
+    wheels.marina.value = Number(course.id === 'sunset');
     const steering = dt && car.air < .24 ? T.MathUtils.clamp(car.slip * 1.05, -.28, .28) : 0;
     wheels.steering.value = dt ? T.MathUtils.damp(wheels.steering.value, steering, 17, dt) : 0;
     if (dt) wheels.spin.value = (wheels.spin.value + car.speed * dt / wheels.radius) % (2 * Math.PI);
   }
-  const weightTransfer = wheels && dt ? wheels.steering.value * .11 : 0;
+  const weightTransfer = wheels && dt ? wheels.steering.value * .16 : 0;
   visual.model.rotation.set(pitch, heading, roll + weightTransfer, 'YXZ');
   const marker = (car.distance % course.length + course.length) % course.length;
   visual.shadow.visible = !course.gaps.some(gap => gap.start <= marker && marker < gap.end);
@@ -508,6 +509,21 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
   visual.thrust = boosting ? (dt ? Math.min(1, Math.max(.62, visual.thrust + dt * 14)) : 1)
     : dt ? Math.max(0, visual.thrust - dt * 15) : 0;
   const { thrust } = visual;
+  // Keep the shell planted under acceleration while allowing a small, reversible
+  // steering lean. This is local to the visual shell and does not alter race
+  // physics or the input handlers.
+  const shell = visual.roadBody || visual.body;
+  if (shell) {
+    // The tires and outlets share this transform. Keep the wheels on the
+    // asphalt and leave all height changes in flight to drivingPose.
+    const squat = dt && car.air <= 0 ? thrust * .018 : 0;
+    const steerLean = dt ? T.MathUtils.clamp(car.slip * .030, -.042, .042) : 0;
+    shell.position.y = -squat;
+    shell.rotation.x = -squat * .22;
+    shell.rotation.z = -steerLean;
+    visual.jets.position.copy(shell.position);
+    visual.jets.quaternion.copy(shell.quaternion);
+  }
   visual.jets.visible = thrust > 0;
   if (visual.reflectionPool) {
     const pool = visual.reflectionPool;
@@ -516,7 +532,8 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
       pool.position.set(x, y + .083, z);
       pool.rotation.set(-Math.atan(p.slope), heading, Math.atan(-p.bank), 'YXZ');
       pool.material.uniforms.phase.value = Math.floor(elapsed * 18);
-      pool.material.uniforms.power.value = thrust * (course.theme === 'metro' ? .84 : .46);
+      const theme = course.theme || course.id;
+      pool.material.uniforms.power.value = thrust * (theme === 'metro' ? .84 : theme === 'sunset' ? .62 : .46);
     }
   }
   if (!visual.jets.visible) return;
@@ -526,7 +543,7 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
     const phase = elapsed * rhythm + i * .8;
     const pulse = 1 + Math.sin(phase) * (style === 'pulse' ? .105 : .05);
     const side = i === 0 ? -1 : 1;
-    jet.scale.set(side * width * pulse, width * .64 * pulse, length * (.36 + .64 * thrust) * pulse);
+    jet.scale.set(side * width * 1.08 * pulse, width * .70 * pulse, length * (.42 + .68 * thrust) * pulse);
     jet.rotation.y = car.slip * .27 + Math.sin(phase * .65) * sway - side * .075;
     jet.material.uniforms.time.value = elapsed + i * .051;
     jet.material.uniforms.power.value = thrust;

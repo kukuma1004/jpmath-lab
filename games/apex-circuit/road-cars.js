@@ -46,7 +46,7 @@ export function buildRoadCar(id) {
   const group = new T.Group();
   group.name = id;
   const motion = {
-    steering: { value: 0 }, spin: { value: 0 }, alpine: { value: 0 },
+    steering: { value: 0 }, spin: { value: 0 }, alpine: { value: 0 }, marina: { value: 0 },
     rearAxle: -p.ax, trackHalf: w * .895, radius: p.r
   };
   group.userData.wheelMotion = motion;
@@ -137,6 +137,26 @@ export function buildRoadCar(id) {
   glass.envMapIntensity = 1.55;
   glass.clearcoatRoughness = .075;
   if (!truck) paint.envMapIntensity = 1.8;
+  if (modelS) {
+    paint.clearcoatRoughness = .065;
+    paint.onBeforeCompile = shader => {
+      shader.uniforms.marinaClearcoat = motion.marina;
+      shader.fragmentShader = 'uniform float marinaClearcoat;\n' + shader.fragmentShader.replace(
+        '#include <opaque_fragment>', `
+        vec3 viewer = normalize(vViewPosition);
+        vec3 coatRay = inverseTransformDirection(reflect(-viewer,normal),viewMatrix);
+        float grazing = pow(1.-abs(dot(viewer,normal)),2.);
+        float horizonGold = exp(-abs(coatRay.y-.075)*16.);
+        float sunset = pow(max(0.,dot(normalize(coatRay.xz+vec2(.0001)),vec2(.821,-.571))),12.);
+        float hotRim = exp(-abs(coatRay.y-.113)*37.) * (.22+.78*sunset);
+        outgoingLight += marinaClearcoat*(.26+.74*grazing) *
+          (vec3(.065,.095,.15)*smoothstep(-.1,.5,coatRay.y)
+          + vec3(.56,.22,.079)*horizonGold*(.22+.78*sunset)
+          + vec3(.78,.39,.14)*hotRim);
+        #include <opaque_fragment>`);
+    };
+    paint.customProgramCacheKey = () => 'model-s-marina-clearcoat';
+  }
   surfaceFinish(glass, `
     float skyBand = smoothstep(.9, 1.8, vPanel.y);
     diffuseColor.rgb *= mix(vec3(.49,.61,.75), vec3(.94,1.12,1.32), skyBand);
@@ -146,7 +166,8 @@ export function buildRoadCar(id) {
   glass.onBeforeCompile = shader => {
     applyGlassFinish(shader);
     shader.uniforms.alpineGlazing = motion.alpine;
-    shader.fragmentShader = 'uniform float alpineGlazing;\n' + shader.fragmentShader;
+    shader.uniforms.marinaGlazing = motion.marina;
+    shader.fragmentShader = 'uniform float alpineGlazing, marinaGlazing;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       #ifdef USE_ENVMAP
       vec3 direction = inverseTransformDirection(reflect(-normalize(vViewPosition), normal), viewMatrix);
@@ -168,11 +189,20 @@ export function buildRoadCar(id) {
       float ridge=.105+.055*sin(bearing*7.)+.028*sin(bearing*15.+.9);
       float sky=smoothstep(ridge-.018,ridge+.018,direction.y);
       outgoingLight=mix(outgoingLight,outgoingLight*(.69+.31*sky)+dusk*(.09+.52*grazing)*sky,alpineGlazing);
+      float cloudArc = direction.y + .054*sin(bearing*11.) + .024*cos(bearing*27.);
+      float layers = .42*sin(cloudArc*48. + .6*sin(bearing*12.)) + .35*sin(cloudArc*79. - bearing*9.)
+        + .23*sin(cloudArc*123.+sin(bearing*41.)*.72);
+      float heightBand = exp(-abs(cloudArc-.25)*5.6) * smoothstep(.045,.14,direction.y);
+      float breaks = smoothstep(-.32,.70,sin(bearing*16. + direction.y*11.)*.61
+        + sin(bearing*31. + direction.y*22.)*.39);
+      float cloud = smoothstep(-.01,.58,layers) * heightBand * breaks;
+      outgoingLight += marinaGlazing * (.28+.62*grazing) *
+        (vec3(.46,.19,.085)*cloud + vec3(.021,.037,.070)*smoothstep(0.,.45,direction.y));
       #endif
       #include <opaque_fragment>
     `);
   };
-  glass.customProgramCacheKey = () => 'laminated-window-bays-v2';
+  glass.customProgramCacheKey = () => 'laminated-window-bays-v3';
   function collect(mat, geom) {
     const g = geom.index ? geom.toNonIndexed() : geom;
     const batch = batches.get(mat);
@@ -847,6 +877,10 @@ export function buildRoadCar(id) {
       rear.band(alloy,[[-.64,.758,.772],[-.42,.739,.752],[0,.731,.743],[.42,.739,.752],[.64,.758,.772]],.023);
       pair(rear,red,[[.475,.725,.742],[.63,.751,.767],[.83,.778,.798],[.95,.818,.840]],.030);
       pair(rear,red,[[.846,.728,.746],[.95,.774,.831]],.031);
+      const guide = material(0xffc5b3,.07,.26,0xff644d);
+      guide.emissiveIntensity = 3.45;
+      guide.toneMapped = false;
+      pair(rear,guide,[[.482,.687,.703],[.62,.710,.728],[.82,.742,.761],[.947,.790,.811]],.035);
     } else {
       rear.stripe(alloy,-.62,.62,.725,.75,.026);
       pair(rear,red,[[.523,.674,.719],[.736,.656,.727],[.947,.728,.784]],.027);
