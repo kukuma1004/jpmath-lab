@@ -35,6 +35,7 @@ export class Effects {
   private texts: Phaser.GameObjects.Text[] = [];
   private flashes: Phaser.GameObjects.Image[] = [];
   private smokePatches: Phaser.GameObjects.Image[] = [];
+  private shockwaves: Phaser.GameObjects.Ellipse[] = [];
   private reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   private matColor: (m: number) => number;
 
@@ -125,12 +126,44 @@ export class Effects {
     }
   }
 
+  /** A low, elliptical pressure ring anchors an impact to the terrain plane. */
+  private groundWave(x: number, y: number, radius: number, tint: number, big: boolean): void {
+    let wave = this.shockwaves.find((candidate) => !candidate.active);
+    if (!wave) {
+      wave = this.scene.add.ellipse(0, 0, 1, 1).setDepth(35);
+      this.layer.add(wave);
+      this.shockwaves.push(wave);
+    }
+    const width = Math.max(24, radius * (big ? 1.55 : 1.18));
+    const height = Math.max(8, radius * .34);
+    wave.setActive(true).setVisible(true).setPosition(x, y + Math.max(5, radius * .12))
+      .setSize(width, height).setScale(.28, .28).setAlpha(this.reducedMotion ? .36 : .78)
+      .setFillStyle(0x000000, 0).setStrokeStyle(Math.max(1.5, radius / 34), tint, .86);
+    this.scene.tweens.add({ targets: wave, scaleX: 1.9, scaleY: 1.55,
+      alpha: { value: 0, ease: 'Quad.easeIn' }, duration: this.reducedMotion ? 180 : big ? 520 : 360,
+      ease: 'Cubic.easeOut', onComplete: () => wave!.setActive(false).setVisible(false) });
+  }
+
+  private impactAccent(look: string): number {
+    switch (look) {
+      case 'arrow': return 0x9fe5ff;
+      case 'fan': return 0xb9f4d5;
+      case 'poison': return 0xd4f29a;
+      case 'rocket': return 0xffd08a;
+      case 'fox': return 0xa9c7ff;
+      case 'goblinfire': return 0x8dffd0;
+      default: return 0x67dfe1;
+    }
+  }
+
   explosion(x: number, y: number, r: number, look: string, big: boolean, mat: number): void {
     const tints = WEAPON_TINTS[look] ?? WEAPON_TINTS.default!;
     const fine = look === 'arrow' || look === 'fan' || look === 'paper';
     const chemical = look === 'poison';
     const base = r / 50;
     this.familyMark(x, y, base * (this.reducedMotion ? .74 : 1), look, look === 'paper' ? 35 : -18);
+    this.groundWave(x, y, r, tints[1]!, big);
+    if (!this.reducedMotion && !chemical) this.groundWave(x, y, r * 1.08, this.impactAccent(look), big);
     if (fine || chemical) {
       this.flash(x, y, base * 1.17, tints[1]!, 300, 'ring', .65, 36);
     } else {

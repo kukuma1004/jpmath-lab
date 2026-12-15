@@ -11,7 +11,9 @@ interface PView {
   wake: Phaser.GameObjects.Image;
   /** 밝은 하늘(구름 궁궐 등)에서도 포탄이 보이도록 깔아 두는 어두운 그늘 */
   shade?: Phaser.GameObjects.Image;
-  trail: Phaser.GameObjects.Particles.ParticleEmitter;
+  trail?: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** A short, velocity-driven history keeps fast shots readable between frames. */
+  history: Array<{ x: number; y: number }>;
   seen: boolean;
 }
 
@@ -23,12 +25,69 @@ export class BodiesView {
   private chunks = new Map<number, { img: Phaser.GameObjects.Image; key: string; seen: boolean }>();
   private boulders = new Map<number, { img: Phaser.GameObjects.Image; seen: boolean }>();
   private cloudFx: Phaser.GameObjects.Graphics;
+  private trailFx: Phaser.GameObjects.Graphics;
   private cloudLabels = new Map<number, Phaser.GameObjects.Text>();
+  private readonly reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly trailEnabled: boolean;
   onProjectileGone: (id: number) => void = () => {};
 
   constructor(private scene: Phaser.Scene, private layer: Phaser.GameObjects.Layer, private painter: TerrainPainter, private quality: number) {
+    this.trailEnabled = !this.reducedMotion && quality >= .62;
     this.cloudFx = scene.add.graphics().setDepth(24);
-    layer.add(this.cloudFx);
+    this.trailFx = scene.add.graphics().setDepth(28).setVisible(this.trailEnabled);
+    layer.add([this.cloudFx, this.trailFx]);
+  }
+
+  /** Weapon families use form and motion as well as colour, so trails remain
+   * distinct against both bright daytime plates and violet night ranges. */
+  private trailPalette(look: WeaponDef['look']): [number, number, number] {
+    switch (look) {
+      case 'arrow': return [0x2b6fa8, 0x7ed9ff, 0xf4ffff];
+      case 'drill': return [0x805638, 0xffb861, 0xfff2c7];
+      case 'fan': return [0x438a78, 0x9cf2ca, 0xffefbd];
+      case 'poison': return [0x3b7044, 0x9fe064, 0xeaffba];
+      case 'rocket': return [0x9f392f, 0xff914e, 0xffe4a1];
+      case 'fox': return [0x4778ce, 0x8cd9ff, 0xffb4f0];
+      case 'goblinfire': return [0x257860, 0x67f2a5, 0xeaffdc];
+      case 'paper': return [0x95612e, 0xffc766, 0xfff1bb];
+      case 'ball': return [0x8b3d29, 0xff9b4b, 0xffe4a8];
+      case 'iron': return [0x4a657f, 0xb8d9ed, 0xffffff];
+      case 'megabomb': return [0x9e3d38, 0xffa45d, 0xffe9b2];
+      case 'bomb': return [0x437844, 0xb9ec72, 0xf3ffc5];
+      default: return [0x4bd5d8, 0xffa34d, 0xfff1bf];
+    }
+  }
+
+  private drawProjectileTrail(points: PView['history'], look: WeaponDef['look'], child: boolean): void {
+    if (points.length < 2) return;
+    const g = this.trailFx;
+    const [outer, mid, core] = this.trailPalette(look);
+    const scale = child ? .62 : 1;
+    const stroke = (colour: number, width: number, alpha: number) => {
+      for (let i = 1; i < points.length; i++) {
+        // Taper the oldest end instead of leaving a flat rectangular cap at
+        // the muzzle; the newest point stays crisp around the projectile.
+        const u = i / (points.length - 1);
+        g.lineStyle(width * scale * (.16 + .84 * u), colour, alpha * (.18 + .82 * u));
+        g.beginPath();
+        g.moveTo(points[i - 1]!.x, points[i - 1]!.y);
+        g.lineTo(points[i]!.x, points[i]!.y);
+        g.strokePath();
+      }
+    };
+    stroke(outer, 20, .36);
+    stroke(mid, 8, .42);
+    stroke(core, 2.6, .9);
+    // A few detached motes sell speed without turning the projectile into a
+    // solid neon line. Their positions are deterministic from the path index.
+    if (this.quality >= .9 && points.length > 3) {
+      g.fillStyle(core, .62);
+      for (let i = 2; i < points.length; i += 3) {
+        const p = points[i]!;
+        const r = (i % 2 ? 1.5 : 1) * scale;
+        g.fillCircle(p.x, p.y, r);
+      }
+    }
   }
 
   private trailFor(look: WeaponDef['look'], follow: Phaser.GameObjects.Image): Phaser.GameObjects.Particles.ParticleEmitter {
@@ -105,6 +164,7 @@ export class BodiesView {
   sync(b: Battle, t: number): void {
     // The same graphics buffer also draws drill shavings and homing indicators.
     this.cloudFx.clear();
+    if (this.trailEnabled) this.trailFx.clear();
     this.syncClouds(b, t);
     // 포탄
     for (const v of this.proj.values()) v.seen = false;
@@ -136,13 +196,26 @@ export class BodiesView {
         const cannon = look === 'ball' || look === 'megabomb';
         const wakeKey = arrow ? 'arrow_wake' : cannon ? 'cannon_wake' : 'ember_wake';
         const wake = this.scene.add.image(p.x, p.y, wakeKey).setOrigin(1, 0.5)
-          .setTint(arrow || cannon ? 0xffffff : w.glow).setDepth(30)
+          .setTint(arrow ? 0xffffff : cannon ? 0xffb357 : w.glow).setDepth(30)
           .setBlendMode(arrow ? Phaser.BlendModes.NORMAL : Phaser.BlendModes.ADD);
         this.layer.add([glow, wake, img]);
-        v = { img, glow, shade, wake, trail: this.trailFor(look, arrow ? wake : img), seen: true };
+        const trail = this.trailEnabled ? this.trailFor(look, arrow ? wake : img) : undefined;
+        v = { img, glow, shade, wake, trail, history: [], seen: true };
         this.proj.set(p.id, v);
       }
       v.seen = true;
+      if (this.trailEnabled && !p.stuck) {
+        const points = v.history;
+        const previous = points[points.length - 1];
+        if (!previous || Math.hypot(previous.x - p.x, previous.y - p.y) > 1.5) {
+          const limit = this.quality >= .9 ? 14 : 8;
+          const next = points.length === limit ? points.shift()! : { x: 0, y: 0 };
+          next.x = p.x;
+          next.y = p.y;
+          points.push(next);
+        }
+        this.drawProjectileTrail(points, look, !!p.child);
+      }
       v.img.setPosition(p.x, p.y);
       v.shade?.setPosition(p.x + 2.5, p.y + 3);
       const heading = Math.atan2(p.vy, p.vx);
@@ -208,8 +281,11 @@ export class BodiesView {
       v.img.destroy();
       v.glow.destroy();
       v.shade?.destroy(); v.wake.destroy();
-      v.trail.stop();
-      this.scene.time.delayedCall(1200, () => v.trail.destroy());
+      const trail = v.trail;
+      if (trail) {
+        trail.stop();
+        this.scene.time.delayedCall(1200, () => trail.destroy());
+      }
       this.proj.delete(id);
       this.onProjectileGone(id);
     }
@@ -264,9 +340,10 @@ export class BodiesView {
   /** 지금 가장 눈여겨볼 포탄 */
   destroy(): void {
     this.cloudFx.destroy();
+    this.trailFx.destroy();
     for (const label of this.cloudLabels.values()) label.destroy();
     this.cloudLabels.clear();
-    for (const v of this.proj.values()) { v.img.destroy(); v.glow.destroy(); v.shade?.destroy(); v.wake.destroy(); v.trail.destroy(); }
+    for (const v of this.proj.values()) { v.img.destroy(); v.glow.destroy(); v.shade?.destroy(); v.wake.destroy(); v.trail?.destroy(); }
     for (const v of this.chunks.values()) { v.img.destroy(); this.scene.textures.remove(v.key); }
     for (const v of this.boulders.values()) v.img.destroy();
     this.proj.clear();

@@ -6,7 +6,7 @@ import {BANDS, CENTER_SCORE, FAR_DISTANCE, FINAL_TARGET_AMPLITUDE, FINAL_TARGET_
 import {BEST_KEY, LADDER_BEST_KEY, ladderBest, targetBest, readLocal, writeLocal} from './records';
 import {deleteScore, loadBoard, publishLadder, publishScore, type RecordRow} from './ranking';
 import {LADDER_SECTION_SIZE, LADDER_STAGES, LEGACY_LADDER_STAGES, PRECISE_LADDER_CHARGE_MS, summarizeLadder, type LadderResult} from './ladder';
-import {drawCliff, drawBarricade, drawGateFace, drawPromotionTarget, drawPracticeTrail} from './rangeArt';
+import {drawCliff, drawBarricade, drawGateFace, drawPromotionTarget, drawPracticeTrail, drawLayeredTrail, drawRangeImpact} from './rangeArt';
 import './range.css';
 
 const WIDTH = 1152;
@@ -851,18 +851,12 @@ export class TargetRange {
         }
         g.restore();
         const count = 16;
-        let prev = position(progress - .10);
-        g.save();
-        g.lineCap = 'round';
-        for (let i = 1; i <= count; i++) {
-          const t = i/count;
-          const point = position(progress - .10 * (1 - t));
-          g.strokeStyle = t>.65 ? '#ffcc69' : 'rgba(91,76,73,'+(t*.75)+')';
-          g.lineWidth = (1-t)*7+2;
-          g.beginPath(); g.moveTo(prev.x, prev.y); g.lineTo(point.x, point.y); g.stroke();
-          prev = point;
+        const trail: [number, number][] = [];
+        for (let i = 0; i <= count; i++) {
+          const point = position(progress - .10 * (1 - i / count));
+          trail.push([point.x, point.y]);
         }
-        g.restore();
+        drawLayeredTrail(g, trail);
       }
       const ball = position(progress);
       const behind = position(progress - .008);
@@ -917,30 +911,7 @@ export class TargetRange {
           g.fill();
         }
       } else if (shot.stop !== 'target' || shot.points > 0) {
-        g.globalAlpha = fade;
-        g.lineWidth = 3;
-        g.strokeStyle = center ? '#ffe89a' : shot.stop === 'wall' ? '#bcd4ea' : '#f1d1a6';
-        g.beginPath(); g.ellipse(0, 0, spread, spread*.32, 0, 0, Math.PI*2); g.stroke();
-        if (!this.reducedMotion) {
-          const flash=g.createRadialGradient(0,0,1,0,0,spread);
-          flash.addColorStop(0,shot.stop === 'wall' ? '#c5d8e3' : '#fff4cc');
-          flash.addColorStop(.2,shot.stop === 'wall' ? 'rgba(112,136,160,.65)' : 'rgba(255,188,77,.87)');
-          flash.addColorStop(1,'rgba(255,164,67,0)');
-          g.fillStyle=flash;
-          g.fillRect(-spread,-spread,spread*2,spread*2);
-          for (let i=0; i<7; i++) {
-            const angle = Math.PI*(1.06+i*.145);
-            const reach = spread*(i%2 ? .98 : 1.32);
-            g.beginPath();
-            g.moveTo(Math.cos(angle)*reach*.62, Math.sin(angle)*reach*.62);
-            g.lineTo(Math.cos(angle)*reach, Math.sin(angle)*reach);
-            g.stroke();
-            const chipX=Math.cos(angle)*reach*1.2, chipY=Math.sin(angle)*reach*1.2+(1-fade)**2*19;
-            g.fillStyle=shot.stop === 'wall' ? (i%2?'#abc4da':'#576d89') : (i%2?'#d9a866':'#6a5247');
-            g.beginPath(); g.moveTo(chipX-3,chipY); g.lineTo(chipX+1,chipY-3);
-            g.lineTo(chipX+4,chipY+1); g.lineTo(chipX,chipY+2); g.fill();
-          }
-        }
+        drawRangeImpact(g, spread, fade, shot.stop === 'wall' || shot.stop === 'ceiling', this.reducedMotion, center);
       }
       if (center) {
         g.globalAlpha = fade;

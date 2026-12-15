@@ -3,6 +3,62 @@ import {FLOOR_HEIGHT, heightAt, type TargetShot} from './course';
 type Point = [number, number];
 type Brush = CanvasRenderingContext2D;
 
+/** Shared target-range projectile language: a cool outer wake, warm body and
+ * bright core, tapered at the old end so the trail never becomes a flat bar. */
+export function drawLayeredTrail(g: Brush, points: Point[]): void {
+  if (points.length < 2) return;
+  g.save();
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const stroke = (colour: string, width: number, alpha: number) => {
+    for (let i = 1; i < points.length; i++) {
+      const u = i / (points.length - 1);
+      g.globalAlpha = alpha * (.18 + .82 * u);
+      g.lineWidth = width * (.16 + .84 * u);
+      g.strokeStyle = colour;
+      g.beginPath();
+      g.moveTo(points[i - 1]![0], points[i - 1]![1]);
+      g.lineTo(points[i]![0], points[i]![1]);
+      g.stroke();
+    }
+  };
+  stroke('#63dfe0', 11, .42);
+  stroke('#ffae54', 6, .62);
+  stroke('#fff4c9', 2.1, .96);
+  g.restore();
+}
+
+/** Compact, reusable impact rings for both 10-shot practice and promotion. */
+export function drawRangeImpact(g: Brush, spread: number, fade: number, wall: boolean, reduced: boolean, center: boolean): void {
+  g.save();
+  g.globalAlpha = fade;
+  g.lineCap = 'round';
+  g.lineWidth = 2.5;
+  g.strokeStyle = wall ? '#bcd4ea' : center ? '#ffe89a' : '#69dfe0';
+  g.beginPath(); g.ellipse(0, 0, spread * 1.06, spread * .33, 0, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = wall ? '#e0ecf8' : center ? '#fff5bf' : '#ffbf69';
+  g.beginPath(); g.ellipse(0, 0, spread * .78, spread * .24, 0, 0, Math.PI * 2); g.stroke();
+  if (!reduced) {
+    const flash = g.createRadialGradient(0, 0, 1, 0, 0, spread);
+    flash.addColorStop(0, wall ? '#d8e8ef' : '#fff4cc');
+    flash.addColorStop(.22, wall ? 'rgba(112,136,160,.6)' : center ? 'rgba(255,218,112,.82)' : 'rgba(255,188,77,.78)');
+    flash.addColorStop(1, 'rgba(255,164,67,0)');
+    g.fillStyle = flash;
+    g.fillRect(-spread, -spread, spread * 2, spread * 2);
+    for (let i = 0; i < 8; i++) {
+      const angle = Math.PI * (1.03 + i * .15);
+      const reach = spread * (i % 2 ? 1.02 : 1.34);
+      g.strokeStyle = wall ? (i % 2 ? '#d8e8ef' : '#7fa8c7') : center ? (i % 2 ? '#fff0a8' : '#ffbd69') : (i % 2 ? '#ffd38e' : '#7fe5e4');
+      g.lineWidth = i % 3 ? 1.5 : 2.2;
+      g.beginPath();
+      g.moveTo(Math.cos(angle) * reach * .58, Math.sin(angle) * reach * .58);
+      g.lineTo(Math.cos(angle) * reach, Math.sin(angle) * reach);
+      g.stroke();
+    }
+  }
+  g.restore();
+}
+
 /** Replay only the last resolved shot, clipped to its first contact. */
 export function drawPracticeTrail(g: Brush, shot: TargetShot, wind: number, aspect: number,
   x: (distance: number) => number, y: (height: number) => number): void {
