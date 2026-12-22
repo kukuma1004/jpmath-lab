@@ -611,7 +611,7 @@ export function roadFurniture(scene,course,theme){
   for(let d=5;d<course.length;d+= night ? 18 : 29){
     if(course.gaps?.some(g=>d>g.start-1 && d<g.end+1))continue;
     for(const side of [-1,1]){
-      if(course.shortcuts?.some(r=>side===Math.sign(r.entryLane) && (Math.abs(d-r.start-8)<16 || Math.abs(d-r.end+10)<21)))continue;
+      if(course.shortcuts?.some(r=>r.opens(d,side)))continue;
       const p=course.point(d,side*(w+.84),0),h=night?6.9:1.05;
       const top=p.clone().addScaledVector(UP,h);
       poles.push(beam(p,top,night?.16:.13));
@@ -672,11 +672,15 @@ export function roadFurniture(scene,course,theme){
 function bendSigns(scene, course, night) {
   const bodies = [], brackets = [], faces = [[], []];
   const width = course.halfWidth;
+  const decks = (course.shortcuts || []).flatMap(route => Array.from({ length: Math.ceil(route.length) },
+    (_, i) => ({ ...route.sample(i), reach: (route.halfWidth + 1.3) ** 2 })));
   for (let d = 11; d < course.length; d += 8.5) {
     const { curve } = course.sample(d + 2);
     if (Math.abs(curve) < .036 || course.gaps.some(g => d > g.start - 15 && d < g.end + 9)) continue;
     const side = Math.sign(curve);
     const base = course.point(d, side * (width + .73), .24);
+    // A turn-off crosses the verge here, so the post would stand on its deck.
+    if (decks.some(p => Math.abs(p.y - base.y) < 2.5 && (p.x-base.x)**2 + (p.z-base.z)**2 < p.reach)) continue;
     const face = course.point(d, side * (width + .73), 1.45);
     const { dx, dz } = course.sample(d);
     const yaw = Math.atan2(dx, dz) + Math.PI + side * .27;

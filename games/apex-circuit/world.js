@@ -313,7 +313,7 @@ function road(scene, track, theme) {
     const edge = (side * (width-.04));
     strip(track, scene, shoulder, edge - .26, edge + .26, 0.08, 0.08);
     const guard = side * (width+.49);
-    const opening = d => track.shortcuts?.some(r => side === Math.sign(r.entryLane) && (Math.abs(d-r.start-8)<16 || Math.abs(d-r.end+10)<21));
+    const opening = d => track.shortcuts?.some(r => r.opens(d, side));
     // Folded galvanized W-beam, with a bright upper lip and dark recessed waist.
     for (const [a,b,ya,yb] of [[.03,.14,.76,.70],[.14,.04,.70,.56],[.04,.13,.56,.47],[.13,.03,.47,.36]]) {
       strip(track, scene, steel, guard - side*a, guard - side*b, ya, yb, 1.1, opening);
@@ -327,7 +327,7 @@ function road(scene, track, theme) {
     const distance = i * track.length / segments;
     if (absent(distance, .8)) continue;
     for (const side of [-1, 1]) {
-      if (track.shortcuts?.some(r => side === Math.sign(r.entryLane) && (Math.abs(distance-r.start-8)<16 || Math.abs(distance-r.end+10)<21))) continue;
+      if (track.shortcuts?.some(r => r.opens(distance, side))) continue;
       const p = track.sample(distance);
       if (Math.abs(p.curve) > .017 || distance < 65)
         curbs[Math.floor(i / 2) % 2].push(at(distance, side * (width-.23), .07, .44, .12, 1.48));

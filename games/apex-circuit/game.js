@@ -533,8 +533,19 @@ function setup() {
   let lastHUD = '', lastMapUpdate = -1, lastStateRendered;
   const projected = new T.Vector3();
   const boostLabel = byId('boost-label');
-  const telemetry = document.querySelector('.telemetry');
   const boostButton = document.querySelector('[data-control="boost"]');
+  const boostLevel = boostButton.querySelector('.boost-level');
+  const boostCount = boostButton.querySelector('.boost-count');
+  const boostSlots = [...document.querySelectorAll('.boost-slot')];
+  // Separate bars only repaint when they switch on or off. A masked gradient
+  // had to be redrawn for every change of speed.
+  const revBars = Array.from({ length: 22 }, (_, i) => {
+    const bar = document.createElement('i');
+    bar.style.setProperty('--at', (i / 21).toFixed(3));
+    return bar;
+  });
+  document.querySelector('.rev-meter').append(...revBars);
+  let litBars = 0, shownItems = 0, boostTapped = false, hintedLap = 0;
 
   function showroomReflection(enabled) {
     vehicles[0].model.traverse(object => {
@@ -700,6 +711,9 @@ function setup() {
     setText(nodes.countdown, 'GO!');
     setText(nodes.feedback, '드리프트 충전 + 터보!');
     classList.add('is-rehearsing');
+    showRevs(revBars.length);
+    for (const slot of boostSlots) slot.classList.add('is-full');
+    nodes['boost-fill'].style.transform = boostLevel.style.transform = 'scaleX(.5)';
     await nextFrame();
     classList.add('is-boosting', 'is-drifting');
     await nextFrame();
@@ -709,6 +723,9 @@ function setup() {
     await nextFrame();
     await nextFrame();
     classList.remove('is-drafting', 'is-rehearsing');
+    showRevs(0);
+    for (const slot of boostSlots) slot.classList.remove('is-full');
+    shownItems = 0;
     setText(nodes.countdown, '');
     setText(nodes.feedback, '');
   }
@@ -860,6 +877,7 @@ function setup() {
     resolutionPending = true;
   }
   function updateControls() {
+    const boostWasHeld = input.boost;
     input.steer = 0;
     input.brake = input.boost = false;
     for (const control of heldControls.values()) {
@@ -867,6 +885,8 @@ function setup() {
       else if (control === 'right') input.steer = 1;
       else input[control] = true;
     }
+    // A tap can start and end between two physics steps.
+    if (input.boost && !boostWasHeld) boostTapped = true;
     for (const button of controls) {
       const control = button.dataset.control;
       const active = control === 'left' ? input.steer < 0 : control === 'right' ? input.steer > 0 : input[control];
@@ -876,6 +896,7 @@ function setup() {
   function clearControls() {
     heldControls.clear();
     updateControls();
+    boostTapped = false;
   }
   function focusDriving() {
     world.focus({ preventScroll: true });
@@ -929,7 +950,7 @@ function setup() {
     clearControls();
     clearMessage();
     accumulator = 0;
-    previousBeat = 0;
+    previousBeat = hintedLap = 0;
     countdown = 3;
     startFlash = 0;
     signalTime = 0;
@@ -1099,7 +1120,7 @@ function setup() {
     audio.signal(event);
     effects.event(event, race.cars[0], motion.matches, track);
     switch (event) {
-      case 'shortcut': note(race.cars[0].shortcut?.name || '지름길 진입', 1.2, 0, 'lap'); break;
+      case 'shortcut': note(`지름길 · ${race.cars[0].shortcut?.name || '진입'}`, 1.2, 1, 'lap'); break;
       case 'drift': note('드리프트 충전 + 터보!', .9, 0, 'drift'); break;
       case 'overtake': note(`추월! ${race.place}위`, .8, 0, 'overtake'); break;
       case 'launch': {
@@ -1109,7 +1130,9 @@ function setup() {
         break;
       }
       case 'land': note('착지!', .58, 1, 'air'); break;
-      case 'charge': note('부스터 충전', .94, 0, 'boost'); break;
+      case 'charge': note('게이지 충전', .94, 0, 'boost'); break;
+      case 'item': note('부스터 아이템 획득!', 1, 1, 'boost'); break;
+      case 'dash': note('질주 발판!', .7, 0, 'drift'); break;
       case 'wall': note('가드레일 접촉', .68, 0, 'warn'); break;
       case 'bump': note('차량 접촉', .64, 0, 'warn'); break;
       case 'lap': {
@@ -1120,11 +1143,22 @@ function setup() {
       case 'finish': finish(); break;
     }
   }
+  // Say which side to take early enough to move across the road.
+  function hintShortcut() {
+    const car = race.cars[0], route = track.shortcuts[0];
+    if (!route || car.shortcut || hintedLap === race.lap || car.distance < 0) return;
+    const left = route.start - car.distance % track.length;
+    if (left < 25 || left > 25 + car.speed * 1.9) return;
+    hintedLap = race.lap;
+    note(route.entryLane > 0 ? '오른쪽으로 붙으면 지름길 ›' : '‹ 왼쪽으로 붙으면 지름길', 1.7, 1, 'lap');
+  }
   function tick(dt) {
     if (state === 'countdown') {
       countdown -= dt;
       if (countdown <= 0) {
         change('racing');
+        // Holding the key through GO fires the first item; a stray tap does not.
+        boostTapped = false;
         setText(nodes.countdown, 'GO!');
         startFlash = .65;
         signalTime = .85;
@@ -1139,7 +1173,9 @@ function setup() {
       if (!feedbackTime) clearMessage();
       signalTime = Math.max(0, signalTime - dt);
       rememberPoses();
-      race.step(dt, input);
+      race.step(dt, { steer: input.steer, brake: input.brake, boost: input.boost || boostTapped });
+      boostTapped = false;
+      hintShortcut();
       if (practiceRun) {
         const first = practiceRun.splits[0], second = practiceRun.splits[1];
         recordPracticeFrame();
@@ -1149,10 +1185,27 @@ function setup() {
       for (const event of race.events) playEvent(event);
     }
   }
+  function showRevs(lit) {
+    for (let i = Math.min(lit, litBars); i < Math.max(lit, litBars); i++) revBars[i].classList.toggle('is-lit', i < lit);
+    litBars = lit;
+  }
+  function showItems() {
+    const gained = race.items > shownItems;
+    shownItems = race.items;
+    boostSlots.forEach((slot, i) => slot.classList.toggle('is-full', i < shownItems));
+    boostButton.classList.toggle('has-item', shownItems > 0);
+    boostCount.textContent = shownItems > 1 ? '×' + shownItems : '';
+    if (!gained || motion.matches) return;
+    for (const target of [boostSlots[shownItems - 1], boostButton]) {
+      target.animate([{ scale: '1' }, { scale: '1.22', offset: .35 }, { scale: '1' }],
+        { duration: 340, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    }
+  }
   function hud() {
     if (!['racing', 'countdown', 'paused'].includes(state)) return;
     const speed = Math.round(race.cars[0].speed * 3.6);
-    const percent = Math.round(race.boost * 100);
+    const running = race.boostLeft > 0;
+    const percent = Math.round((running ? Math.min(1, race.boostLeft) : race.boost) * 100);
     const display = [race.place, race.lap, formatTime(practiceRun?.clock ?? race.time), speed, percent];
     if (practiceRun) {
       const delta = practiceRun.delta;
@@ -1162,23 +1215,19 @@ function setup() {
       setText(deltaLabel, practiceRun.best ? '내 기록 대비' : '첫 도전');
       setText(deltaValue, delta === null ? '—' : signedTime(tenths, 1));
     }
-    let boostStatus = race.boostReady ? '부스터 준비' : '부스터 충전 중';
-    if (state === 'racing') {
-      if (race.boosting) boostStatus = '부스터 작동';
-      else if (race.drifting) boostStatus = percent < 100 ? '드리프트 충전' : '충전 완료';
-      else if (input.boost && input.brake) boostStatus = '감속 중';
-      else if (race.boostNeedsRelease) boostStatus = '떼고 다시 누르기';
-    }
+    const boostStatus = race.boosting ? '부스터 작동' : running ? '부스터 대기'
+      : race.items === race.itemLimit && race.boost === 1 ? '아이템 가득'
+        : race.drifting ? '드리프트 충전' : '게이지';
+    if (shownItems !== race.items) showItems();
     setText(boostLabel, boostStatus);
     const next = display.join(',');
     if (lastHUD !== next) {
       lastHUD = next;
       ['rank', 'lap', 'race-time', 'speed', 'boost-value'].forEach((id, i) => setText(nodes[id], display[i]));
-      nodes['boost-fill'].style.setProperty('--charge', percent / 100);
-      boostButton.style.setProperty('--charge', percent / 100);
+      nodes['boost-fill'].style.transform = boostLevel.style.transform = `scaleX(${percent / 100})`;
       // The rev wedge reads the speed against this car's own top speed.
       const top = vehicleSpecs.find(spec => spec.id === race.cars[0].vehicleId)?.topSpeed || 56;
-      telemetry.style.setProperty('--rev', Math.min(1, race.cars[0].speed / (top * 1.08)).toFixed(3));
+      showRevs(Math.round(Math.min(1, race.cars[0].speed / (top * 1.08)) * revBars.length));
     }
     if (lastMapUpdate < 0 || Math.abs(lastMapUpdate - race.time) >= .032) {
       map(race.cars);
@@ -1208,7 +1257,7 @@ function setup() {
     const { waves, lights, scene } = activeWorld;
     waves.value = worldTime;
     scene.userData.moveCabins?.forEach(move => move());
-    const boosting = state === 'racing' && race.boosting;
+    const boosting = state === 'racing' && (race.boosting || race.dashing);
     document.body.classList.toggle('is-boosting', boosting);
     document.body.classList.toggle('is-drifting', state === 'racing' && race.drifting);
     document.body.classList.toggle('is-drafting', state === 'racing' && race.drafting);
@@ -1302,7 +1351,7 @@ function setup() {
         frame, score: race.progress, complete: race.finished, state, time: race.time, place: race.place,
         course: track.id, vehicle: vehicle.id, model: vehicles[0].roadId || vehicles[0].id,
         grid: vehicles.map(visual => visual.roadId || visual.id),
-        player: { ...race.cars[0] }, boost: race.boost, boosting, lap: race.lap, input: { ...input },
+        player: { ...race.cars[0] }, boost: race.boost, items: race.items, boostLeft: race.boostLeft, boosting, lap: race.lap, input: { ...input },
         playerExhaust: { visible: vehicles[0].jets.visible, style: vehicles[0].boostProfile.style, meshes: vehicles[0].jets.children.length },
         boostStreaks: boostStreaks.active,
         projected: { x: (1 + projected.x) * .5, y: (1 - projected.y) * .5 },

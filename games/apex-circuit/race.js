@@ -4,7 +4,7 @@ import { officialEvent } from './official-event.js?v=39';
 const roadTuning = { cosmetic: true };
 const roadVehicles = [
   { id: 'model-s', brand: 'tesla', name: 'Model S', bodyClass: '패스트백',
-    type: '고속 투어러', description: '긴 직선의 고속 질주. 강력한 부스터는 짧게 나눠 쓰세요.', accent: '#e0e5df',
+    type: '고속 투어러', description: '긴 직선의 고속 질주. 짧고 강력한 부스터는 직선 앞에서 쓰세요.', accent: '#e0e5df',
     topSpeed: 60.5, cruiseSpeed: 35, grip: .96, acceleration: 19.2, boostDrain: .46, boostStyle: 'needle', boostColor: 0x62e7ff },
   { id: 'model-3', brand: 'tesla', name: 'Model 3', bodyClass: '세단',
     type: '민첩한 스프린터', description: '빠른 재가속과 가벼운 방향 전환. 코너 탈출로 앞서가세요.', accent: '#e04a49',
@@ -34,10 +34,20 @@ export const vehicleSpecs = [
     accent: '#77aaff', topSpeed: 52, cruiseSpeed: 33.4, grip: 1.25, acceleration: 22, boostDrain: .35, boostStyle: 'pulse', boostColor: 0x719fff },
   ...roadVehicles.map(vehicle => ({ ...roadTuning, ...vehicle }))
 ];
-const BOOST_START = 0.15;
 const BOOST_DRAIN = 0.40;
-const CHARGE_RATE = 0.105;
+// Filling the gauge once earns one booster item, which lasts as long as a full
+// tank did. The gauge fills a little faster than that tank because an item cannot
+// be spent in small taps, so lap times stay close to the earlier rules.
+export const ITEM_LIMIT = 2;
+export const itemSeconds = spec => 1 / (spec.boostDrain || BOOST_DRAIN);
+const GAUGE_GAIN = 1.25;
+const PRESS_MEMORY = .3;
+const DASH_TIME = 1.3;
+const DASH_KICK = 9;
+const DASH_STACK = 1.16;
+const CHARGE_RATE = 0.105 * GAUGE_GAIN;
 const DRIFT_CURVE_MIN = .003;
+const FUNNEL = 22;
 const CAR_LENGTH = 4.2;
 const CAR_WIDTH = 2.35;
 const COAST_CENTERING = .10;
@@ -157,7 +167,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
   const rivalPadLaps = rivals.map(() => new Array(track.pads.length));
   const course = {};
   const preview = {};
-  let boostSpent = false;
+  let boostHeld = false, pressMemory = 0, boostTime = 0, dashTime = 0;
   let wallContact = false;
   let bumpCooldown = 0;
   let lapStart = null;
@@ -180,10 +190,14 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     place: 5,
     lapTime: 0,
     bestLap: null,
-    boost: 0.66,
+    // The gauge, 0 to 1. A full gauge turns into an item while a slot is free.
+    boost: 0,
+    items: 1,
+    itemLimit: ITEM_LIMIT,
     boosting: false,
-    get boostReady() { return !boostSpent && race.boost > BOOST_START; },
-    get boostNeedsRelease() { return boostSpent; },
+    dashing: false,
+    // Remaining share of the running item. Chained items can hold more than one.
+    get boostLeft() { return boostTime / itemSeconds(vehicle); },
     finished: false,
     drifting: false, drafting: false, driftPower: 0, impact: 0,
     step,
@@ -205,7 +219,8 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     events.length = 0;
     padLaps.fill(null);
     rivalPadLaps.forEach(ledger => ledger.fill(null));
-    boostSpent = false;
+    boostHeld = false;
+    pressMemory = boostTime = dashTime = 0;
     wallContact = false;
     bumpCooldown = 0;
     lapStart = null;
@@ -220,43 +235,66 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     race.lapTimes.length = 0;
     race.lapTime = 0;
     race.bestLap = null;
-    race.boost = 0.66;
-    race.boosting = false;
+    race.boost = 0;
+    race.items = 1;
+    race.boosting = race.dashing = false;
     race.finished = false;
     updateOrder();
   }
 
-  function advancePlayer(dt, steer, brake, boost) {
-    if (!boost) boostSpent = false;
-    const boostThreshold = race.boosting ? 0 : BOOST_START;
-    const boosting = boost && !brake && !boostSpent && race.boost > boostThreshold;
-    if (boosting && !race.boosting) events.push("boost");
-    race.boosting = boosting;
-    if (boosting) {
-      race.boost = Math.max(0, race.boost - dt * (vehicle.boostDrain || BOOST_DRAIN));
-      boostSpent = race.boost === 0;
+  function charge(amount) {
+    race.boost = Math.min(1, race.boost + amount);
+    storeItem();
+  }
+  function storeItem() {
+    if (race.boost < 1 || race.items >= ITEM_LIMIT) return;
+    race.boost = 0;
+    race.items++;
+    events.push('item');
+  }
+
+  // One press fires one item, which then runs by itself. A press just before the
+  // gauge fills still counts, and a press during a boost extends it.
+  function useItems(dt, brake, boost) {
+    pressMemory = boost && !boostHeld ? PRESS_MEMORY : Math.max(0, pressMemory - dt);
+    boostHeld = boost;
+    if (pressMemory > 0 && race.items > 0) {
+      pressMemory = 0;
+      race.items--;
+      boostTime += itemSeconds(vehicle);
+      events.push('boost');
+      storeItem();
     }
+    // Braking and drifting hold the rest of the item back for the exit.
+    race.boosting = boostTime > 0 && !brake;
+    if (race.boosting) boostTime = Math.max(0, boostTime - dt);
+    dashTime = Math.max(0, dashTime - dt);
+    race.dashing = dashTime > 0 && !brake;
+  }
+
+  function advancePlayer(dt, steer, brake, boost) {
+    useItems(dt, brake, boost);
+    const boosting = race.boosting || race.dashing;
 
     sampleDriver(track, player, player.distance, course);
-    const limit = player.shortcut ? player.shortcut.halfWidth - CAR_WIDTH*.47 : laneLimit;
+    const limit = player.shortcut ? shortcutLimit(player) : laneLimit;
     const curve = course.curve;
     const drift = clamp(curve * player.speed ** 2 * (brake ? .065 : .185) / vehicle.grip, -11, 11);
     const edge = Math.abs(player.lane) >= limit - 0.2;
     const pressingRail = edge && Math.sign(player.lane) * (steer * (brake ? 11.5 : 13.8) + drift) > .15;
     const cornerLift = unassisted ? 0 : Math.min(.22, Math.abs(curve) * 3.1 / vehicle.grip);
-    let targetSpeed = boosting ? vehicle.topSpeed : vehicle.cruiseSpeed * (1 - cornerLift);
+    let targetSpeed = boosting ? vehicle.topSpeed * (race.boosting && race.dashing ? DASH_STACK : 1) : vehicle.cruiseSpeed * (1 - cornerLift);
     race.drifting = brake && Math.abs(curve) > DRIFT_CURVE_MIN && !pressingRail &&
       Math.abs(steer) > .2 && player.speed > 23 && !player.airborne;
-    if (!boosting) {
-      const recharge = race.drifting ? CHARGE_RATE * 1.52 + (vehicle.driftRecharge || .28) : CHARGE_RATE;
-      race.boost = Math.min(1, race.boost + dt * recharge);
+    if (!race.boosting) {
+      charge(dt * (race.drifting ? CHARGE_RATE * 1.52 + (vehicle.driftRecharge || .28) * GAUGE_GAIN : CHARGE_RATE));
     }
     if (brake) targetSpeed = race.drifting ? vehicle.cruiseSpeed * .98 : 19;
     race.drafting = !player.shortcut && !brake && cars.slice(1).some(car => {
       const gap = lapDifference(car.distance - player.distance, track.length);
       return gap > 4.4 && gap < 19 && Math.abs(car.lane - player.lane) < 1.5;
     });
-    if (race.drafting && !boosting) { targetSpeed += 4; race.boost = Math.min(1, race.boost + dt * .10); }
+    if (race.drafting && !boosting) { targetSpeed += 4; charge(dt * .10 * GAUGE_GAIN); }
     const earnedDrift = !race.drifting && !pressingRail && driftCharge >= .32 && driftCooldown <= 0
       ? driftCharge : 0;
     driftCharge = race.drifting ? Math.min(1.3, driftCharge + dt * (Math.abs(curve) > .006 ? 1.45 : .60)) : 0;
@@ -293,7 +331,10 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
       player.lateralSpeed = 0;
       driftCharge = 0;
       race.drifting = false;
-      if (!wallContact && !player.airborne) {
+      // The mouth of a shortcut narrows like a funnel; being guided in is not a crash.
+      const guided = player.shortcut && player.distance - player.shortcutBase - player.shortcut.start < FUNNEL * player.shortcut.ratio;
+      if (guided) player.lateralSpeed = 0;
+      else if (!wallContact && !player.airborne) {
         player.speed *= vehicle.impactRetention || .79;
         events.push("wall");
       }
@@ -301,7 +342,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     } else {
       if (Math.abs(player.lane) < limit - 0.5) wallContact = false;
       if (earnedDrift > 0) {
-        race.boost = Math.min(1, race.boost + earnedDrift * .22);
+        charge(earnedDrift * .22 * GAUGE_GAIN);
         player.speed = Math.min(vehicle.topSpeed, player.speed + (vehicle.driftKick || 8));
         driftCooldown = .7;
         events.push('drift');
@@ -314,6 +355,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     const route = player.shortcut;
     if (route) {
       player.distance = previous + (player.distance - previous) * route.ratio;
+      crossPlates(route, previous);
       if (player.distance >= player.shortcutBase + route.end) {
         const finish = player.shortcutBase + route.end;
         player.distance = finish + (player.distance - finish) / route.ratio;
@@ -324,7 +366,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
       for (const branch of track.shortcuts || []) {
         const base = Math.floor((player.distance - branch.start)/track.length)*track.length;
         const gate = base + branch.start;
-        if (!player.airborne && previous < gate && player.distance >= gate && Math.abs(player.lane - branch.entryLane) < 1.05) {
+        if (!player.airborne && previous < gate && player.distance >= gate && Math.abs(player.lane - branch.entryLane) < branch.mouth) {
           player.shortcut = branch;
           player.shortcutBase = base;
           player.lane -= branch.entryLane;
@@ -337,6 +379,27 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
     const grounded = !player.shortcut && updateAir(player, previous);
     if (grounded) chargeAtPads();
     updateLap(previous, dt);
+  }
+
+  function shortcutLimit(car) {
+    const route = car.shortcut;
+    const inside = (car.distance - car.shortcutBase - route.start) / route.ratio;
+    const narrow = route.halfWidth - CAR_WIDTH * .47;
+    return narrow + Math.max(0, route.mouth - narrow) * clamp(1 - inside / FUNNEL, 0, 1);
+  }
+
+  // Dash plates fire a short free burst; charge plates feed the item gauge.
+  function crossPlates(route, previous) {
+    for (const plate of route.plates) {
+      const mark = player.shortcutBase + route.start + plate.distance * route.ratio;
+      if (previous >= mark || player.distance < mark || Math.abs(player.lane - plate.lane) > plate.reach) continue;
+      if (plate.kind === 'dash') {
+        dashTime = DASH_TIME;
+        player.speed = Math.max(player.speed, Math.min(vehicle.topSpeed, player.speed + DASH_KICK));
+        events.push('dash');
+      }
+      else { charge(.48 * GAUGE_GAIN); events.push('charge'); }
+    }
   }
 
   function advanceRival(car, rival, dt) {
@@ -478,7 +541,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
       if (nearPad && ledger[i] !== pass && Math.abs(car.lane - pad.lane) < 1.65) {
         ledger[i] = pass;
         if (car === player) {
-          race.boost = Math.min(1, race.boost + 0.48);
+          charge(.48 * GAUGE_GAIN);
           events.push("charge");
         } else {
           car.boostReserve = Math.min(1, car.boostReserve + .48);
@@ -514,7 +577,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
         player.distance = finishDistance;
         race.lapTime = completedLap;
         race.finished = true;
-        race.boosting = false;
+        race.boosting = race.dashing = false;
         events.push("finish");
       }
     }
@@ -526,7 +589,7 @@ export function createRace(track, vehicle = vehicleSpecs[0], { official = track.
 
   function settleContact() {
     const playerFrame = player.shortcut ? sampleDriver(track, player, player.distance, {}) : null;
-    const contactLimit = player.shortcut ? player.shortcut.halfWidth - CAR_WIDTH * .47 : laneLimit;
+    const contactLimit = player.shortcut ? shortcutLimit(player) : laneLimit;
     for (let i = 1; i < cars.length; i++) {
       const rival = cars[i];
       let forward = lapDifference(rival.distance - player.distance, track.length);

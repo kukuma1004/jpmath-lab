@@ -164,6 +164,15 @@ export function createAudio(enabled, musicEnabled = false) {
         shot(104, 46, .18, .34, 'triangle');
         shot(193, 284, .14, .055, 'sawtooth', .018);
         break;
+      case 'item':
+        shot(784, 784, .10, .11, 'triangle');
+        shot(1175, 1175, .11, .11, 'triangle', .06);
+        shot(1568, 1568, .22, .10, 'triangle', .12);
+        break;
+      case 'dash':
+        shot(420, 1460, .24, .20, 'noise');
+        shot(247, 494, .20, .11, 'triangle');
+        break;
       case 'charge':
         shot(664, 744, .17, .125, 'triangle');
         shot(990, 1175, .22, .105, 'triangle', .08);

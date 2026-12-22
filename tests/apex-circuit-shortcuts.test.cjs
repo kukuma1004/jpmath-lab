@@ -28,14 +28,14 @@ test('normal steering traverses shortcuts continuously and saves time instead of
   for(const t of tracks)for(const route of t.shortcuts||[]){
     const times=[];
     for(const take of [false,true]){
-      const r=createRace(t,spec),p=r.cars[0];p.distance=route.start-8;p.lane=take?route.entryLane:0;p.speed=38;r.boost=.8;
+      const r=createRace(t,spec),p=r.cars[0];p.distance=route.start-8;p.lane=take?route.entryLane:0;p.speed=38;r.items=0;
       r.cars.slice(1).forEach((c,i)=>c.distance=route.start-800-i*30);
       let entered=false,left=false,previous=world(t,p);
       for(let f=0;f<18000&&p.distance<route.end+14;f++){
         const s=sampleDriver(t,p,p.distance),aim=p.shortcut?0:take&&p.distance<route.start?route.entryLane:0;
         const outward=clamp(s.curve*p.speed**2*.185/spec.grip,-11,11);
         const steer=clamp((clamp((aim-p.lane)*4-p.lateralSpeed*.45,-11,11)-outward)/13.8,-1,1);
-        const before=p.distance;r.step(1/60,{steer,boost:true});const now=world(t,p);
+        const before=p.distance;r.step(1/60,{steer});const now=world(t,p);
         assert.ok(p.distance>=before&&Number.isFinite(p.distance),'logical race progress is continuous forward');
         assert.ok(Math.hypot(now.x-previous.x,now.y-previous.y,now.z-previous.z)<3,'no world-space entry/exit teleport');
         if(p.shortcut)entered=true;if(entered&&!p.shortcut)left=true;previous=now;
@@ -43,7 +43,7 @@ test('normal steering traverses shortcuts continuously and saves time instead of
       assert.ok(p.distance>=route.end+14,'no branch soft lock');
       assert.equal(entered,take);if(take)assert.ok(left,'branch reconnects');times.push(r.time);
     }
-    assert.ok(times[1]<times[0]-.25,'shorter physical road produces a measurable time gain');
+    assert.ok(times[1]<times[0]-1.5,`${t.id} rewards the turn-off (${(times[0]-times[1]).toFixed(2)}s)`);
   }
 });
 
@@ -58,8 +58,8 @@ test('missed or airborne entries give no shortcut credit and retry clears branch
     assert.ok(p.shortcut);r.reset();assert.ok(!p.shortcut&&!p.airborne&&p.distance===-16,'retry discards route state');
   }
 });
-test('city bypass attaches at road height or clears the main driving volume',()=>{
-  const t=tracks.find(t=>t.id==='metro'),s=t.shortcuts[0];
+test('every bypass attaches at road height or clears the main driving volume',()=>{for(const id of ['metro','windway']){
+  const t=tracks.find(t=>t.id===id),s=t.shortcuts[0];
   const main=Array.from({length:Math.ceil(t.length/.5)},(_,i)=>({...t.sample(i*.5),distance:i*.5}));
   for(let d=0;d<s.length;d+=.5){
     const p=s.sample(d);let nearest,dist=Infinity;
@@ -67,9 +67,9 @@ test('city bypass attaches at road height or clears the main driving volume',()=
     const lane=(p.x-nearest.x)*-nearest.dz+(p.z-nearest.z)*nearest.dx;
     if(Math.abs(lane)>t.halfWidth+s.halfWidth-.1)continue;
     const height=p.y-nearest.y-nearest.bank*lane;
-    assert.ok(Math.abs(height)<.35||height>4.5,'no low branch deck intersects main-road vehicles at '+d.toFixed(1));
+    assert.ok(Math.abs(height)<.35||height>4.5,'no low branch deck intersects main-road vehicles at '+id+' '+d.toFixed(1));
   }
-});
+}});
 test('branch cars collide at a shared merge but never with distant main-road traffic',()=>{
   const t=tracks.find(t=>t.id==='metro'),s=t.shortcuts[0],spec=vehicleSpecs[0];
   const shared=createRace(t,spec),p=shared.cars[0];p.distance=s.start+.05*s.ratio;p.shortcut=s;p.shortcutBase=0;p.speed=30;p.lane=0;
@@ -80,4 +80,35 @@ test('branch cars collide at a shared merge but never with distant main-road tra
   const separate=createRace(t,spec),q=separate.cars[0];q.distance=s.start+s.length/2*s.ratio;q.shortcut=s;q.shortcutBase=0;q.speed=30;q.lane=0;
   separate.cars.slice(1).forEach((c,i)=>{c.distance=q.distance-500-i*20;});separate.cars[1].distance=q.distance;separate.cars[1].lane=0;separate.cars[1].speed=30;
   separate.step(1/60,{});assert.ok(!separate.events.includes('bump'),'equal logical progress on physically separated roads is not a collision');
+});
+test('the turn-off forgives an imprecise line and narrows without a crash',()=>{
+  const spec=vehicleSpecs.find(s=>s.id==='model-3');
+  for(const t of tracks)for(const route of t.shortcuts||[])for(const miss of [-2.4,2.4]){
+    const r=createRace(t,spec,{practice:true}),p=r.cars[0];
+    const limit=t.halfWidth-2.35*.52;
+    p.distance=route.start-.1;p.speed=38;p.lane=clamp(route.entryLane+miss,-limit,limit);
+    r.step(1/60,{});
+    assert.ok(p.shortcut,t.id+' takes in a car that is '+miss+'m off');
+    let last=p.lane;
+    for(let f=0;f<60;f++){
+      r.step(1/60,{});
+      assert.ok(!r.events.includes('wall'),t.id+' guides the car in');
+      assert.ok(Math.abs(p.lane-last)<.35,t.id+' has no sideways snap');
+      last=p.lane;
+    }
+    assert.ok(Math.abs(p.lane)<=route.halfWidth-2.35*.47+.01);
+  }
+});
+test('bridge plates give a free burst and gauge without spending an item',()=>{
+  const t=tracks.find(t=>t.id==='metro'),route=t.shortcuts[0],spec=vehicleSpecs[0];
+  const r=createRace(t,spec,{practice:true}),p=r.cars[0];
+  p.distance=route.start-.1;p.speed=34;p.lane=route.entryLane;r.items=0;
+  let dashes=0,charges=0,peak=0;
+  for(let f=0;f<1200&&p.distance<route.end;f++){
+    r.step(1/60,{});
+    dashes+=Number(r.events.includes('dash'));charges+=Number(r.events.includes('charge'));peak=Math.max(peak,p.speed);
+  }
+  assert.equal(dashes,route.plates.filter(x=>x.kind==='dash').length);
+  assert.equal(charges,1);
+  assert.ok(peak>spec.topSpeed-1&&!r.events.includes('boost'));
 });

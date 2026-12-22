@@ -116,6 +116,11 @@
         <canvas id="minimap" width="176" height="112" aria-label="코스와 차량 위치 지도"></canvas>
       </div>
       <div class="telemetry">
+        <div class="boost-items" aria-hidden="true">
+          <kbd>Space</kbd>
+          <div class="boost-slot"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2 5 13.4h5.6L9.4 22 19 9.9h-5.8z"/></svg></div>
+          <div class="boost-slot"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2 5 13.4h5.6L9.4 22 19 9.9h-5.8z"/></svg></div>
+        </div>
         <div class="rev-meter" aria-hidden="true"></div>
         <div class="speed-stat"><strong id="speed">0</strong><small>KM/H</small></div>
         <div class="boost-gauge" aria-label="부스터">
@@ -134,7 +139,7 @@
       </div>
       <div class="touch-pair action-controls">
         <button type="button" data-control="brake" aria-label="길게 누르면 감속, 조향과 함께 누르면 드리프트">감속<small aria-hidden="true">+ 조향 드리프트</small></button>
-        <button type="button" data-control="boost"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2 5 13.4h5.6L9.4 22 19 9.9h-5.8z"/></svg>부스터</button>
+        <button type="button" data-control="boost"><i class="boost-level" aria-hidden="true"></i><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M13.5 2 5 13.4h5.6L9.4 22 19 9.9h-5.8z"/></svg><span class="boost-word">부스터</span><b class="boost-count" aria-hidden="true"></b></button>
       </div>
     </div>
 
@@ -147,7 +152,7 @@
           <button type="button" id="retry" class="secondary-button" title="처음부터 다시 (R)" aria-keyshortcuts="R">처음부터 다시</button>
           <button type="button" id="ghost-toggle" class="secondary-button" aria-pressed="false" hidden>고스트 표시 <span aria-hidden="true"></span></button>
         </div>
-        <p class="keyboard-help">← → 또는 A D 조향 · ↓ 또는 S 감속 · Space 부스터<br>감속과 조향을 함께 누르면 드리프트 · <span>R 처음부터 다시</span></p>
+        <p class="keyboard-help">← → 또는 A D 조향 · ↓ 또는 S 감속 · Space 부스터 아이템<br>감속과 조향을 함께 누르면 드리프트 · <span>R 처음부터 다시</span></p>
       </section>
     </div>
 
@@ -184,10 +189,10 @@
       <dl class="drive-keys">
         <div><dt>조향</dt><dd><kbd>←</kbd> <kbd>→</kbd> 또는 <kbd>A</kbd> <kbd>D</kbd></dd></div>
         <div><dt>감속·드리프트</dt><dd><kbd>↓</kbd> 또는 <kbd>S</kbd> <span>+ 조향하면 드리프트</span></dd></div>
-        <div><dt>부스터</dt><dd><kbd>Space</kbd> 또는 <kbd>W</kbd></dd></div>
+        <div><dt>부스터 아이템</dt><dd><kbd>Space</kbd> 또는 <kbd>W</kbd> <span>한 번 누르면 끝까지</span></dd></div>
         <div><dt>처음부터 다시</dt><dd><kbd>R</kbd></dd></div>
       </dl>
-      <p class="drive-tip">코너에서 감속과 방향을 함께 누르면 드리프트로 부스터를 충전해요. 차가 출구를 향할 때 감속을 떼면 순간 가속이 붙어요.</p>
+      <p class="drive-tip">게이지가 가득 차면 부스터 아이템이 되고, 두 개까지 모을 수 있어요. 드리프트하면 게이지가 훨씬 빨리 차고, 감속을 떼는 순간 가속도 붙어요. 황색 진입선이 보이면 그쪽으로 붙어 지름길을 타세요.</p>
     </dialog>
 
     <dialog id="ranking" class="ranking-panel" aria-labelledby="ranking-title" aria-describedby="ranking-scope">

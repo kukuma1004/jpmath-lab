@@ -104,7 +104,7 @@ export function bindGarage({ vehicleSpecs, tracks, onVehicle, onCourse }) {
     ['최고 속도', spec => spec.topSpeed, value => Math.round(value * 3.6) + ' km/h'],
     ['출발 가속', spec => spec.acceleration, value => (value / 18).toFixed(2) + '×'],
     ['코너 그립', spec => spec.grip, value => value.toFixed(2) + '×'],
-    ['부스터 지속', boostDuration, value => value.toFixed(1) + '초']
+    ['아이템 지속', boostDuration, value => value.toFixed(1) + '초']
   ].map(([label, read, format]) => ({
     label, read, format, max: Math.max(...vehicleSpecs.map(read))
   }));

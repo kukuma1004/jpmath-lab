@@ -116,9 +116,9 @@ function makeCourse(meta, points, setup) {
   }
   const course = { ...meta, length, sample, point, frame, ramps: [], gaps: [], shortcuts: [], ...setup(length, distanceAt) };
   if (meta.id === 'metro') course.shortcuts.push(makeBypass(course, distanceAt(2), distanceAt(11),
-    [[0,2.3,56],[29,6.6,58],[59,10,54],[88,9.1,46],[110,4.3,68],[130,2.4,63]], '마리나 연결교', 4.85));
+    [[0,2.3,56],[29,6.6,58],[59,10,54],[88,9.1,46],[110,4.3,68],[130,2.4,63]], '마리나 연결교', 4.4, [[.07, 'dash'], [.30, 'dash'], [.42, 'charge'], [.54, 'dash'], [.78, 'dash']]));
   if (meta.id === 'windway') course.shortcuts.push(makeBypass(course, distanceAt(11), distanceAt(22),
-    [[140,20,-14],[136,22,-33],[147,24,-54],[149,21,-70],[145,18,-80]], '해상 정비교', -5.8));
+    [[140,20,-14],[136,22,-33],[147,24,-54],[149,21,-70],[145,18,-80]], '해상 정비교', -5.3, [[.5, 'charge']]));
   return course;
 }
 

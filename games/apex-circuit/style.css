@@ -233,10 +233,8 @@ body[data-mode="practice"] #practice-hud { display: flex; }
 .boost-caption { display: flex; justify-content: space-between; margin: 7px 0 5px; }
 .boost-caption span:first-child { font: 800 11px/1 system-ui, sans-serif; letter-spacing: .03em; }
 .boost-track { height: 8px; border: 1px solid #f9f4d659; background: #101a25b8; transform: skewX(-17deg); }
-#boost-fill { width: 100%; height: 100%; background: var(--cyan); transform: scaleX(var(--charge, 0)); transform-origin: left; }
-.is-boosting #boost-fill {
-  background: repeating-linear-gradient(112deg, #fff7da 0 10px, var(--thrust, #ffcf57) 11px 16px);
-}
+#boost-fill { width: 100%; height: 100%; background: var(--cyan); transform: scaleX(0); transform-origin: left; will-change: transform; }
+.is-boosting #boost-fill { background: var(--thrust, #ffcf57); }
 .is-boosting .speed-stat, .is-boosting .boost-caption { color: var(--lemon); }
 #countdown {
   position: absolute;
@@ -439,7 +437,8 @@ body::after {
   transition: opacity .18s ease;
 }
 body.is-drafting:not(.is-boosting)::after { opacity: .24; }
-body.is-drifting .boost-track { box-shadow: 0 0 13px #ffb846; }
+body.is-drifting .boost-track { border-color: #ffc65b; }
+body.is-drifting:not(.is-boosting) #boost-fill { background: #ffc65b; }
 body.is-drifting .boost-caption { color: #ffc65b; }
 @media (prefers-reduced-motion: reduce) { body::after { display:none; } }
 
@@ -1146,30 +1145,45 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
   clip-path: polygon(11px 0, 100% 0, 100% 100%, 0 100%, 0 11px);
 }
 .telemetry { padding: 8px 12px 11px; border-bottom: 0; background: linear-gradient(90deg, #101a2500, #101a25c8 36%); }
-.rev-meter {
-  --lit: calc(var(--rev, 0) * 100%);
-  height: 22px;
-  margin-bottom: 5px;
-  background:
-    linear-gradient(90deg, transparent var(--lit), #3a4a58 var(--lit)),
-    linear-gradient(90deg, var(--cyan), var(--lemon) 68%, var(--salmon));
-  clip-path: polygon(0 72%, 100% 0, 100% 100%, 0 100%);
-  -webkit-mask: repeating-linear-gradient(105deg, #000 0 5px, transparent 5px 8px);
-  mask: repeating-linear-gradient(105deg, #000 0 5px, transparent 5px 8px);
+.rev-meter { display: flex; align-items: flex-end; gap: 3px; height: 22px; margin-bottom: 5px; transform: skewX(-15deg); }
+.rev-meter i {
+  flex: 1;
+  height: calc(28% + var(--at) * 72%);
+  background: #3a4a58;
 }
-.is-boosting .rev-meter {
-  background:
-    linear-gradient(90deg, transparent var(--lit), #3a4a58 var(--lit)),
-    linear-gradient(90deg, #fff4c4, var(--thrust, #ffcf57));
+.rev-meter i.is-lit { background: color-mix(in oklab, var(--cyan), var(--lemon) calc(var(--at) * 130%)); }
+.rev-meter i.is-lit:nth-child(n + 18) { background: var(--salmon); }
+.is-boosting .rev-meter i.is-lit { background: color-mix(in oklab, #fff4c4, var(--thrust, #ffcf57) calc(var(--at) * 100%)); }
+
+/* Two booster items wait above the gauge that earns them. */
+.boost-items { position: absolute; right: 12px; bottom: 100%; display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 7px; padding-bottom: 9px; }
+.boost-items kbd {
+  order: 3;
+  align-self: center;
+  padding: 3px 7px;
+  border: 1px solid #f9f4d673;
+  border-radius: 3px;
+  background: #101a25c9;
+  color: var(--cream);
+  font: 750 11px/1.2 system-ui, sans-serif;
 }
+.boost-slot {
+  display: grid;
+  place-content: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid #8fa3ad8c;
+  border-radius: 9px;
+  background: #0d1621c7;
+  color: #7b8d9a80;
+}
+.boost-slot:first-of-type { width: 64px; height: 64px; border-radius: 12px; }
+.boost-slot svg { display: block; width: 27px; height: 27px; }
+.boost-slot:first-of-type svg { width: 38px; height: 38px; }
+.boost-slot.is-full { border-color: #fff6cf; background: var(--thrust, #ffcf57); color: #0f1a25; }
+.boost-items:not(:has(.is-full)) kbd { opacity: .45; }
 .is-boosting .speed-stat strong { text-shadow: 0 0 18px #ffcf5788, 0 1px 8px #101a25; }
-.boost-track {
-  height: 9px;
-  border: 0;
-  background: #0b131cd9;
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px);
-  mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px);
-}
+.boost-track { height: 11px; border: 1px solid #f9f4d63d; background: #0b131cd9; overflow: hidden; }
 #feedback {
   --accent: var(--cyan);
   padding: 7px 26px 8px;
@@ -1199,16 +1213,23 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
   }
   .touch-pair button span { color: var(--cyan); }
   .touch-pair button:is(.is-held, [data-held="true"]) span { color: var(--ink); }
-  /* The boost button fills up as the reserve charges. */
+  /* The button is the item slot: dim while the bar fills, bright once an item waits. */
   .touch-pair button[data-control="boost"] {
     display: grid;
     place-content: center;
     justify-items: center;
     gap: 1px;
-    background: linear-gradient(0deg, var(--lemon) calc(var(--charge, 0) * 100%), #8f8c55 calc(var(--charge, 0) * 100%));
-    border-color: var(--lemon);
+    position: relative;
+    border-color: #b9b777;
+    background: #55564b;
+    color: #e9e6c9;
     font-size: 13px;
   }
+  .touch-pair button[data-control="boost"].has-item { border-color: #fff6cf; background: var(--lemon); color: var(--ink); }
+  .touch-pair button[data-control="boost"] .boost-word { display: inline; margin: 0; color: inherit; font: inherit; }
+  .boost-level { position: absolute; inset: auto 0 0; height: 7px; background: var(--cyan); transform: scaleX(0); transform-origin: left; will-change: transform; }
+  .boost-count { position: absolute; top: 5px; right: 9px; font: italic 900 19px/1 var(--display); }
+  .boost-items { display: none; }
   .touch-pair button[data-control="boost"] svg { width: 22px; height: 22px; }
 }
 @media (max-width: 460px) and (orientation: portrait) {
@@ -1221,7 +1242,7 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
     box-shadow: inset 3px 0 0 var(--cyan);
     clip-path: polygon(0 0, 100% 0, 100% 100%, 11px 100%, 0 calc(100% - 11px));
   }
-  .rev-meter { height: 14px; margin-bottom: 3px; }
+  .rev-meter { height: 14px; margin-bottom: 3px; gap: 2px; }
 }
 
 @media (orientation: portrait) and (max-height: 735px) and (max-width: 460px) {

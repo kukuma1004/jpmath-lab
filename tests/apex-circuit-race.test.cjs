@@ -19,7 +19,7 @@ function drive(track,trained=false,id='model-3'){
       let aim=-clamp(track.sample(p.distance+7).curve*145,-4.4,4.4);
       const traffic=race.cars.slice(1).find(c=>c.distance-p.distance>0&&c.distance-p.distance<15&&Math.abs(c.lane-aim)<2.5);
       if(traffic)aim=traffic.lane>0?-4.4:4.4;
-      if(race.boost<.86){
+      if(race.items<2){
         let nextPad;
         for(const pad of track.pads){
           const gap=((pad.distance-p.distance)%track.length+track.length)%track.length;
@@ -28,12 +28,12 @@ function drive(track,trained=false,id='model-3'){
         if(nextPad&&nextPad.gap<32)aim=nextPad.lane;
       }
       const bend=track.sample(p.distance+7).curve;
-      brake=Math.abs(bend)>.007&&Math.abs(bend)<.075&&p.speed>27&&(race.boost<.72||Math.abs(bend)>.045)&&frame%53<32;
+      brake=Math.abs(bend)>.007&&Math.abs(bend)<.075&&p.speed>27&&(!race.boosting||Math.abs(bend)>.045)&&frame%53<32;
       const outward=clamp(track.sample(p.distance).curve*p.speed**2*(brake?.065:.155)/spec.grip,-11,11);
       steer=clamp((clamp((aim-p.lane)*4-p.lateralSpeed*.45,-11,11)-outward)/(brake?11.5:13.8),-1,1);
       if(brake&&Math.abs(steer)<.22)steer=steer<0?-.23:.23;
     }
-    const boost=trained?!brake&&race.boost>.16&&(Math.abs(track.sample(p.distance+7).curve)<.045||race.boost>.8):frame%240<160;
+    const boost=trained?!brake&&!race.boosting&&race.items>0&&frame%2===0&&Math.abs(track.sample(p.distance+7).curve)<.045:frame%240<160;
     race.step(1/60,{steer,brake,boost});
     if(race.events.includes('drift'))drifts++;
     let active=false;
@@ -189,12 +189,12 @@ test('ten arcade profiles differ in measured acceleration, steering and boost en
   const stats=Object.fromEntries(vehicleSpecs.map(spec=>{
     const r=createRace(straight,spec);r.cars.slice(1).forEach(c=>c.distance=-1000);
     for(let f=0;f<60;f++)r.step(1/60,{});
-    const speed=r.cars[0].speed;r.boost=1;
+    const speed=r.cars[0].speed;
     for(let f=0;f<60;f++)r.step(1/60,{boost:true});
-    return [spec.id,{speed,charge:r.boost}];
+    return [spec.id,{speed,left:r.boostLeft}];
   }));
   assert.ok(stats['ioniq-5-n'].speed>stats.cybertruck.speed+5,'corner hatch reaccelerates faster than heavy truck');
-  assert.ok(stats.cybertruck.charge>stats.raptor.charge+.2,'truck boost lasts materially longer than the power prototype');
+  assert.ok(stats.cybertruck.left>stats.raptor.left+.2,'truck boost lasts materially longer than the power prototype');
   assert.ok(vehicleSpecs.find(s=>s.id==='raptor').topSpeed>vehicleSpecs.find(s=>s.id==='nova').topSpeed+8,'speed and grip classes trade top speed');
 });
 test('road opponents use the actual models visible on their grid',()=>{
@@ -223,7 +223,7 @@ test('hands-off steering keeps the chosen line and corner drifting preserves mor
 test('holding boost against a curved outer rail cannot act as automatic cornering',()=>{
   const corner={length:10000,halfWidth:8,pads:[],gaps:[],sample(d,out={}){return Object.assign(out,{curve:.04,slope:0,y:0});}};
   const spec=vehicleSpecs.find(s=>s.id==='cybertruck'),r=createRace(corner,spec),p=r.cars[0];
-  p.lane=corner.halfWidth-2.35*.52;p.speed=spec.topSpeed;r.boost=1;
+  p.lane=corner.halfWidth-2.35*.52;p.speed=spec.topSpeed;
   r.cars.slice(1).forEach(c=>c.distance=-1000);let hits=0;
   for(let f=0;f<120;f++){r.step(1/60,{boost:true});if(r.events.includes('wall'))hits++;}
   assert.ok(p.speed<spec.cruiseSpeed*.9,'sustained rail friction beats full turbo');
@@ -274,7 +274,7 @@ test('short boost taps and Shift cannot make a straight drift or recharge extra'
     const weaving=createRace(flat,spec,{official});
     for(const race of [coasting,braking,weaving]){
       race.cars[0].speed=spec.cruiseSpeed;
-      race.boost=.2;
+      race.boost=.2;race.items=0;
       race.cars.slice(1).forEach(car=>{car.distance=-3000;});
     }
     for(let frame=0;frame<600;frame++){
@@ -284,8 +284,9 @@ test('short boost taps and Shift cannot make a straight drift or recharge extra'
       weaving.step(1/60,{boost,brake:!boost,steer:boost?0:frame%92<46?1:-1});
       assert.ok(!weaving.drifting&&!weaving.events.includes('drift'),'flat steering plus brake gives no exit kick');
     }
-    assert.equal(braking.boost,coasting.boost,'applying only Shift cannot improve recharge');
-    assert.equal(weaving.boost,coasting.boost,'adding straight steering cannot improve recharge');
+    const earned=race=>race.boost+race.items+race.boostLeft;
+    assert.ok(earned(braking)<=earned(coasting)+1,'applying only Shift cannot improve recharge');
+    assert.ok(earned(weaving)<=earned(coasting)+1,'adding straight steering cannot improve recharge');
     assert.ok(weaving.cars[0].distance+60<coasting.cars[0].distance,'straight brake input slows the car');
   }
 });
@@ -356,4 +357,48 @@ test('wet and snowy roads push a car wider in the same corner, but official roun
   assert.ok(snow.lateral>dry.lateral*1.1,`snow slides wider (${snow.lateral.toFixed(2)} vs ${dry.lateral.toFixed(2)})`);
   assert.equal(spec.grip,original,'garage stats are not changed by weather');
   assert.equal(createRace(frost,spec,{official:true,grip:.5}).grip,1,'weekly official rounds ignore weather');
+});
+test('a full gauge becomes one stored item, and one press spends exactly one',()=>{
+  const flat={length:100000,halfWidth:8,pads:[],gaps:[],sample(d,out={}){return Object.assign(out,{curve:0,slope:0,y:0});}};
+  const spec=vehicleSpecs.find(s=>s.id==='model-3');
+  const r=createRace(flat,spec,{practice:true});
+  assert.equal(r.items,1,'the first item is ready on the grid');
+  let earned=0;
+  for(let f=0;f<60*40;f++){r.step(1/60,{});if(r.events.includes('item'))earned++;}
+  assert.equal(earned,1);
+  assert.equal(r.items,r.itemLimit,'slots stay bounded');
+  assert.equal(r.boost,1,'a spare gauge waits for a free slot instead of being lost');
+
+  r.step(1/60,{boost:true});
+  assert.ok(r.boosting&&r.events.includes('boost'));
+  assert.ok(r.events.includes('item')&&r.items===2&&r.boost===0,'the waiting gauge fills the freed slot');
+  let active=1;
+  // Holding the key, or letting go, neither stops the item nor spends another.
+  for(let f=0;f<60*8&&r.boosting;f++){r.step(1/60,{boost:f<30});active++;}
+  assert.ok(Math.abs(active/60-1/spec.boostDrain)<.05,'the item runs for the advertised time');
+  assert.equal(r.items,2);
+  assert.ok(r.cars[0].speed>spec.cruiseSpeed+10);
+});
+test('braking saves the rest of an item, chaining extends it, and an early press is remembered',()=>{
+  const flat={length:100000,halfWidth:8,pads:[],gaps:[],sample(d,out={}){return Object.assign(out,{curve:0,slope:0,y:0});}};
+  const r=createRace(flat,vehicleSpecs[0],{practice:true});
+  r.items=2;
+  r.step(1/60,{boost:true});
+  const left=r.boostLeft;
+  for(let f=0;f<30;f++){r.step(1/60,{brake:true});assert.ok(!r.boosting);}
+  assert.equal(r.boostLeft,left);
+  r.step(1/60,{});
+  assert.ok(r.boosting,'the item resumes by itself');
+  r.step(1/60,{boost:true});
+  assert.ok(r.items===0&&r.boostLeft>1.8,'a second item is added to the first');
+  while(r.boosting)r.step(1/60,{});
+  r.items=0;r.boost=.99;
+  r.step(1/60,{boost:true});
+  assert.ok(!r.boosting);
+  for(let f=0;f<15;f++)r.step(1/60,{});
+  assert.ok(r.boosting,'a press just before the gauge fills still fires');
+  r.reset();
+  assert.ok(!r.boosting&&r.items===1&&r.boost===0&&r.boostLeft===0);
+  for(let f=0;f<60;f++)r.step(1/60,{});
+  assert.ok(!r.boosting,'a restart forgets earlier presses');
 });

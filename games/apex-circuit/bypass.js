@@ -2,7 +2,7 @@ import * as T from './vendor/three.module.min.js';
 
 // Race distance is measured along the main road. Both ends of the bypass
 // correspond to the same checkpoints on either road.
-export function makeBypass(course, start, end, waypoints, name, entryLane) {
+export function makeBypass(course, start, end, waypoints, name, entryLane, plates = []) {
   const anchor = (d) => course.point(d, entryLane, .025);
   const curve = new T.CatmullRomCurve3([anchor(start), anchor(start + 4),
     ...waypoints.map(p => new T.Vector3(...p)), anchor(end - 4), anchor(end)], false, 'centripetal');
@@ -13,25 +13,23 @@ export function makeBypass(course, start, end, waypoints, name, entryLane) {
   // In the overlap at a merge the two roads must be one banked surface,
   // rather than an independent low bridge through the main driving volume.
   const attachment = new Array(points.length).fill(null);
-  if (course.id === 'metro') {
-    const main = Array.from({length: Math.ceil(course.length / 1.5)}, (_, i) =>
-      ({...course.sample(i * 1.5), distance: i * 1.5}));
-    for (let i = 0; i < points.length; i++) {
-      const d = i * length / count;
-      if (d > 40 && d < length - 40) continue;
-      const p = points[i]; let nearest, squared = Infinity;
-      for (const row of main) {
-        const ds = (row.x-p.x)**2 + (row.z-p.z)**2;
-        if (ds < squared) { nearest = row; squared = ds; }
-      }
-      if (Math.abs(nearest.distance - (d < 40 ? start : end)) > 65) continue;
-      const weight = 1 - T.MathUtils.smoothstep(Math.sqrt(squared), course.halfWidth + 2.85, course.halfWidth + 6.5);
-      if (!weight) continue;
-      const lane = (p.x-nearest.x)*-nearest.dz + (p.z-nearest.z)*nearest.dx;
-      const forward = (p.x-nearest.x)*nearest.dx + (p.z-nearest.z)*nearest.dz;
-      p.y = T.MathUtils.lerp(p.y, nearest.y + nearest.bank*lane + nearest.slope*forward + .025, weight);
-      attachment[i] = {row: nearest, weight};
+  const main = Array.from({length: Math.ceil(course.length / 1.5)}, (_, i) =>
+    ({...course.sample(i * 1.5), distance: i * 1.5}));
+  for (let i = 0; i < points.length; i++) {
+    const d = i * length / count;
+    if (d > 40 && d < length - 40) continue;
+    const p = points[i]; let nearest, squared = Infinity;
+    for (const row of main) {
+      const ds = (row.x-p.x)**2 + (row.z-p.z)**2;
+      if (ds < squared) { nearest = row; squared = ds; }
     }
+    if (Math.abs(nearest.distance - (d < 40 ? start : end)) > 65) continue;
+    const weight = 1 - T.MathUtils.smoothstep(Math.sqrt(squared), course.halfWidth + 2.85, course.halfWidth + 6.5);
+    if (!weight) continue;
+    const lane = (p.x-nearest.x)*-nearest.dz + (p.z-nearest.z)*nearest.dx;
+    const forward = (p.x-nearest.x)*nearest.dx + (p.z-nearest.z)*nearest.dz;
+    p.y = T.MathUtils.lerp(p.y, nearest.y + nearest.bank*lane + nearest.slope*forward + .025, weight);
+    attachment[i] = {row: nearest, weight};
   }
   const rows = points.map((p, i) => {
     const a = points[Math.max(0, i - 1)], b = points[Math.min(count, i + 1)];
@@ -58,7 +56,46 @@ export function makeBypass(course, start, end, waypoints, name, entryLane) {
     const p = sample(distance);
     return new T.Vector3(p.x-p.dz*lane,p.y+p.bank*lane+height,p.z+p.dx*lane);
   }
-  return {name,start,end,entryLane,length,halfWidth:2.55,sample,point,ratio:(end-start)/length};
+  // Any car on this side of the road is taken in, so a small steering error no
+  // longer costs the turn-off. Plates are placed by their share of the bridge.
+  const halfWidth = 3.2;
+  // Where the two roads share a surface, neither may put a rail across the other.
+  const reach = 95, side = Math.sign(entryLane), level = 1.6;
+  const guards = [start, end].map((joint, last) => {
+    let from = Infinity, to = -Infinity;
+    for (let d = last ? joint - reach : joint - 6; d <= (last ? joint + 6 : joint + reach); d++) {
+      const g = course.point(d, side * (course.halfWidth + .49));
+      const near = rows.reduce((best, row) => (row.x-g.x)**2+(row.z-g.z)**2 < (best.x-g.x)**2+(best.z-g.z)**2 ? row : best);
+      const lane = (g.x-near.x)*-near.dz + (g.z-near.z)*near.dx, along = (g.x-near.x)*near.dx + (g.z-near.z)*near.dz;
+      if (Math.abs(lane) > halfWidth + .5 || Math.abs(along) > 1.5 || Math.abs(g.y-near.y) > level) continue;
+      from = Math.min(from, d); to = Math.max(to, d);
+    }
+    return [from - 1.5, to + 1.5];
+  });
+  const rails = {};
+  for (const edge of [-1, 1]) {
+    let from = 0, to = length;
+    for (let d = 0; d < reach && d < length / 2; d++) {
+      for (const [at, joint] of [[d, start], [length - d, end]]) {
+        const g = point(at, edge * halfWidth);
+        let best = Infinity, lane = 0, y = 0;
+        for (let m = joint - reach; m <= joint + reach; m += 2) {
+          const row = course.sample(m), squared = (row.x-g.x)**2+(row.z-g.z)**2;
+          if (squared < best) {
+            best = squared;
+            lane = (g.x-row.x)*-row.dz + (g.z-row.z)*row.dx;
+            y = row.y + row.bank*lane;
+          }
+        }
+        if (Math.abs(lane) > course.halfWidth + .45 || Math.abs(g.y-y) > level) continue;
+        if (joint === start) from = Math.max(from, d + 1); else to = Math.min(to, length - d - 1);
+      }
+    }
+    rails[edge] = [from, to];
+  }
+  const opens = (distance, edge) => edge === side && guards.some(([from, to]) => distance > from && distance < to);
+  return {name,start,end,entryLane,length,halfWidth,mouth:2.7,rails,opens,sample,point,ratio:(end-start)/length,
+    plates: plates.map(([share, kind, lane = 0]) => ({distance: length * share, kind, lane, reach: halfWidth}))};
 }
 export function sampleDriver(track, car, distance, out={}) {
   if (!car.shortcut) return track.sample(distance,out);
