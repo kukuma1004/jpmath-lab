@@ -28,7 +28,9 @@ export function createAudio(enabled, musicEnabled = false) {
     return { ...channel, pitch: oscillator.frequency };
   }
 
-  function unlock() {
+  // Opening the sound device can block the page for half a second. The loading
+  // screen does it, and the start button only has to resume it.
+  function prepare() {
     if (!enabled && !music.enabled) return;
     try {
       if (!context) {
@@ -68,6 +70,14 @@ export function createAudio(enabled, musicEnabled = false) {
         noise.connect(tires.filter);
         noise.start();
       }
+    } catch {
+      // The race can continue on a device with audio blocked.
+    }
+  }
+  function unlock() {
+    prepare();
+    if (!context || (!enabled && !music.enabled)) return;
+    try {
       if (context.state === 'suspended' || context.state === 'interrupted') context.resume().catch(() => {});
     } catch {
       // The race can continue on a device with audio blocked.
@@ -188,7 +198,7 @@ export function createAudio(enabled, musicEnabled = false) {
   }
 
   return {
-    unlock, drive, signal, music,
+    prepare, unlock, drive, signal, music,
     select(vehicle) { electric = vehicle.brand === 'tesla' || vehicle.brand === 'hyundai' || vehicle.brand === 'audi' ? 1 : 0; },
     get enabled() { return enabled; },
     setEnabled(value) {

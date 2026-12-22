@@ -164,6 +164,9 @@ kbd {
 
 .race-hud { position: absolute; inset: 0; }
 [data-state="racing"] .race-hud, [data-state="countdown"] .race-hud, [data-state="paused"] .race-hud { display: block; }
+/* Painted once, unseen, while the course loads so the first race frame is not held up. */
+.is-rehearsing .race-hud { display: block; opacity: .004; }
+.is-preparing:not([data-state="loading"]) .garage-launch { cursor: progress; }
 .race-stats {
   display: flex;
   align-items: stretch;

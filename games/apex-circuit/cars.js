@@ -211,17 +211,21 @@ function carReflection() {
 
 function shadowStamp() {
   const canvas = document.createElement('canvas');
-  canvas.width = 96;
-  canvas.height = 160;
+  canvas.width = 128;
+  canvas.height = 208;
   const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#130e21';
-  ctx.shadowColor = '#130e21';
-  ctx.shadowBlur = 10;
-  // One continuous contact silhouette with the wheel lobes left visible.
-  ctx.fillRect(18, 22, 60, 114);
-  ctx.fillRect(10, 29, 76, 21);
-  ctx.fillRect(8, 104, 80, 25);
-  ctx.fillRect(10, 125, 76, 10);
+  // Draw outside the canvas and keep only the blurred shadow, so the contact
+  // patch has no hard rectangle inside it.
+  ctx.shadowColor = '#0b0a14';
+  ctx.shadowOffsetX = 400;
+  for (const [blur, x, y, width, height] of [
+    [26, 27, 26, 74, 156], [12, 30, 34, 68, 140], [9, 22, 42, 20, 30], [9, 86, 42, 20, 30],
+    [9, 22, 136, 20, 30], [9, 86, 136, 20, 30]
+  ]) {
+    ctx.shadowBlur = blur;
+    ctx.globalAlpha = .62;
+    ctx.fillRect(x - 400, y, width, height);
+  }
   const texture = new T.CanvasTexture(canvas);
   texture.colorSpace = T.SRGBColorSpace;
   return new T.MeshBasicMaterial({map: texture, transparent: true, opacity: .40, depthWrite: false});
@@ -478,6 +482,18 @@ export function buildPracticeGhost(scene) {
   return ghost;
 }
 
+// Real shadows need every body panel in the shadow map; the stamp under the car
+// then only darkens the contact area.
+export function castCarShadow(visual, live) {
+  const body = visual.roadBody || visual.body;
+  if (visual.casting === live && visual.caster === body) return;
+  visual.casting = live;
+  visual.caster = body;
+  body.traverse(piece => {
+    if (piece.isMesh && piece.material.isMeshStandardMaterial) piece.castShadow = piece.receiveShadow = live;
+  });
+}
+
 const visualPose = {};
 export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0) {
   const { x, y: rideHeight, z, yaw: heading, pitch, roll } = drivingPose(course, car, visualPose);
@@ -496,7 +512,8 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
   visual.model.rotation.set(pitch, heading, roll + weightTransfer, 'YXZ');
   const marker = (car.distance % course.length + course.length) % course.length;
   visual.shadow.visible = !course.gaps.some(gap => gap.start <= marker && marker < gap.end);
-  const cast = .12 + car.air * .72;
+  // The sun map already draws the slanted shadow when it is live.
+  const cast = visual.casting ? 0 : .12 + car.air * .72;
   const offsetX = -.78 * cast;
   const offsetZ = .63 * cast;
   const groundHeight = p.slope * (p.dx * offsetX + p.dz * offsetZ)
@@ -505,7 +522,7 @@ export function driveCar(visual, car, boosting, elapsed, course = track, dt = 0)
   visual.shadow.rotation.set(-Math.atan(p.slope), heading, Math.atan(-p.bank), 'YXZ');
   const spread = 1 + car.air * .15;
   visual.shadow.scale.set(spread, 1, spread * 1.05);
-  visual.shadow.material.opacity = .62 / (1 + car.air * .24);
+  visual.shadow.material.opacity = (visual.casting ? .78 : .84) / (1 + car.air * (visual.casting ? 1.9 : .24));
   visual.thrust = boosting ? (dt ? Math.min(1, Math.max(.62, visual.thrust + dt * 14)) : 1)
     : dt ? Math.max(0, visual.thrust - dt * 15) : 0;
   const { thrust } = visual;

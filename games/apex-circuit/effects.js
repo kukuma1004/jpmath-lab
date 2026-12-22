@@ -19,6 +19,8 @@ export function createEffects(scene) {
   const jetColor = new T.Color();
   const sparks = new T.InstancedMesh(new T.SphereGeometry(1, 4, 3), sparkMat, sparkCount);
   sparks.renderOrder = 4;
+  // Colours present from the start: adding them mid-race would recompile the material.
+  for (let i = 0; i < sparkCount; i++) sparks.setColorAt(i, impactColor);
   const flat = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const rubber = new T.MeshBasicMaterial({ color: 0x101117, transparent: true, opacity: .46, depthWrite: false });
   rubber.onBeforeCompile = shader => {

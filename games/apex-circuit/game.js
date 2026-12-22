@@ -4,11 +4,12 @@ import { tracks, courseRecordId, dryRecordId, rankedTrack } from './track.js?v=2
 import { createWeather } from './weather.js?v=1';
 import { createRace, rivalLevels, vehicleSpecs } from './race.js?v=44';
 import { buildWorld } from './world.js?v=44';
-import { buildCars, buildPracticeGhost, driveCar, drivingPose, selectVehicle } from './cars.js?v=44';
+import { buildCars, buildPracticeGhost, castCarShadow, driveCar, drivingPose, selectVehicle } from './cars.js?v=44';
 import { drivingKeys, resolveDrivingKey } from './input.js?v=37';
 import { createAudio } from './audio.js?v=44';
 import { createEffects, createBoostStreaks } from './effects.js?v=44';
 import { createDrivePresentation } from './drive-presentation.js?v=44';
+import { followSun } from './sunlight.js?v=44';
 import { bindGarage } from './garage.js?v=22';
 import { bindRanking, formatTime } from './ranking.js?v=28';
 import { getOfficialRound, officialEvent } from './official-event.js?v=39';
@@ -60,7 +61,8 @@ function signedTime(units, precision) {
 }
 
 function drawMap(canvas, track) {
-  const ctx = canvas.getContext('2d');
+  // A small canvas is quicker on the CPU, and skips a pipeline build at the start.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
   const samples = Array.from({ length: 161 }, (_, i) => track.sample(i * track.length / 160));
   const minX = Math.min(...samples.map(p => p.x));
   const maxX = Math.max(...samples.map(p => p.x));
@@ -271,20 +273,22 @@ function createCamera() {
 
 function setup() {
   const world = byId('world');
-  const renderer = new T.WebGLRenderer({ canvas: world, antialias: true, powerPreference: 'high-performance' });
+  // Tablets and phones draw straight to the canvas. Larger screens keep one HDR
+  // path from the garage to the results; see drive-presentation.js.
+  const compact = innerWidth < 850 || matchMedia('(pointer: coarse)').matches;
+  const renderer = new T.WebGLRenderer({ canvas: world, antialias: compact, powerPreference: 'high-performance' });
   renderer.outputColorSpace = T.SRGBColorSpace;
   renderer.toneMapping = T.NeutralToneMapping;
   renderer.toneMappingExposure = 1.08;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
   renderer.info.autoReset = false;
-  const drawDrive = createDrivePresentation(renderer);
+  const presentation = createDrivePresentation(renderer, !compact);
   const postAhead = new T.Vector3();
   const aheadSample = {};
   const worldCache = new Map();
-  const worldCacheLimit = innerWidth < 850 || matchMedia('(pointer: coarse)').matches ? 1 : 2;
+  const worldCacheLimit = compact ? 1 : 2;
   // Keep course switching quick without retaining all seven worlds on tablets.
   function resources(scene) {
     const geometries = new Set(), materials = new Set(), textures = new Set();
@@ -303,6 +307,7 @@ function setup() {
     while (worldCache.size > worldCacheLimit) {
       const [id, retired] = worldCache.entries().next().value;
       worldCache.delete(id);
+      for (const key of prepared) if (key.startsWith(id + ':')) prepared.delete(key);
       const keep = {geometries: new Set(), materials: new Set(), textures: new Set()};
       for (const cached of worldCache.values()) {
         const used = resources(cached.scene);
@@ -312,7 +317,7 @@ function setup() {
       for (const kind of Object.keys(keep)) for (const item of unused[kind]) {
         if (!keep[kind].has(item) && !item.isRenderTargetTexture) item.dispose();
       }
-      retired.reflections.dispose();
+      retired.reflections?.dispose();
       retired.sun.shadow.map?.dispose();
       retired.sun.shadow.mapPass?.dispose();
       renderer.renderLists.dispose();
@@ -378,6 +383,18 @@ function setup() {
     mirror.wetStrength.value = state === 'menu' ? 1 : .72;
   }
   const reflectionFilter = new T.PMREMGenerator(renderer);
+  // Materials are compiled against an environment of the same size as the final
+  // probe, so filling in the real one later does not compile them again.
+  const blankProbes = new Map();
+  function blankEnvironment(course) {
+    const size = course.id === 'metro' ? 256 : 128;
+    if (!blankProbes.has(size)) {
+      const room = new T.Scene();
+      room.background = new T.Color(0x20242c);
+      blankProbes.set(size, reflectionFilter.fromScene(room, 0, .1, 10, { size }));
+    }
+    return blankProbes.get(size).texture;
+  }
   function captureCourseLighting(scene, course) {
     // Cache a probe at driver height. Reflections cost no extra scene pass during play.
     const cube = new T.WebGLCubeRenderTarget(course.id === 'metro' ? 256 : 128, { type: T.HalfFloatType });
@@ -434,17 +451,23 @@ function setup() {
   }
   function refreshReflections(world, course) {
     const previous = world.reflections;
-    const visible = carLayer.visible;
+    const visible = carLayer.visible, stageLight = garageKey.intensity;
     carLayer.visible = false;
-    world.scene.environment = null;
+    garageKey.intensity = 0;
+    const rain = weather.hide();
+    world.scene.environment = blankEnvironment(course);
+    world.scene.environmentIntensity = 0;
     try {
       world.reflections = captureCourseLighting(world.scene, course);
-      previous.dispose();
+      previous?.dispose();
     } catch (error) {
-      world.scene.environment = previous.texture;
+      if (previous) world.scene.environment = previous.texture;
+      world.scene.environmentIntensity = .6;
       console.warn('Apex Circuit reflection refresh failed', error);
     } finally {
       carLayer.visible = visible;
+      garageKey.intensity = stageLight;
+      weather.show(rain);
       if (activeWorld === world) snap = true;
     }
   }
@@ -454,9 +477,10 @@ function setup() {
   const recordedPose = {}, ghostPose = {};
   const effects = createEffects(carLayer);
   const boostStreaks = createBoostStreaks(byId('boost-streaks'));
+  // One lamp serves as the showroom key and, on track, as a faint light from the
+  // camera that keeps the tail of the car readable. It never leaves the scene:
+  // a change in the number of lights would recompile every material.
   const garageKey = new T.DirectionalLight(0xffe2c2, 2.1);
-  garageKey.position.set(45, 54, 40);
-  carLayer.add(garageKey);
   const view = createCamera();
   const soundEnabled = read(soundKey) !== 'off';
   const savedMusic = read(musicKey);
@@ -464,6 +488,8 @@ function setup() {
   let track = tracks.find(course => course.id === read(courseKey)) || tracks[0];
   let vehicle = vehicleSpecs.find(spec => spec.id === read(vehicleKey)) || vehicleSpecs[0];
   let race, map, activeWorld, weatherShown = false;
+  const prepared = new Set();
+  let preparing = null, loadToken = 0, startQueued = false;
   const weather = createWeather();
   let garageSelection, officialRound, officialName, runNumber = 0;
   let practice = false, practiceRun = null, showGhost = read(ghostKey) !== 'off';
@@ -496,6 +522,7 @@ function setup() {
   const poseFields = ['distance', 'lane', 'air', 'pitch', 'slip', 'speed'];
   const previousPoses = vehicles.map(() => ({}));
   const screenPoses = vehicles.map(() => ({}));
+  let liveShadows = null, scaleCeiling = 1, raised = false;
   let renderScale = 1, slowTime = 0, steadyTime = 0, resolutionPending = false;
   let state = 'loading', pausedState = 'racing';
   let best = null;
@@ -591,36 +618,175 @@ function setup() {
   function resetMode() {
     const sky = runWeather();
     race = createRace(track, vehicle, { official: !!officialRound, practice, level: rivalLevel, grip: sky?.grip ?? 1 });
-    if (activeWorld) weather.set(activeWorld.scene, sky, {
-      compact: innerWidth < 850, reduced: motion.matches, pixelRatio: Math.min(2, devicePixelRatio || 1)
-    });
+    if (activeWorld) weather.set(activeWorld.scene, sky, weatherOptions());
     document.body.dataset.mode = officialRound ? 'official' : practice ? 'practice' : 'arcade';
     setText(byId('lap-count'), `/ ${race.laps}`);
     syncRivalLevel();
   }
-  function loadSelection() {
-    let nextWorld = worldCache.get(track.id);
+  const nextFrame = () => new Promise(resolve => {
+    // Hidden tabs hold animation frames; the timer keeps loading moving.
+    const timer = setTimeout(resolve, 120);
+    requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
+  });
+  function gpuSettled() {
+    const gl = renderer.getContext();
+    const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    gl.flush();
+    const began = performance.now();
+    return new Promise(resolve => {
+      (function poll() {
+        const waiting = fence && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED;
+        if (waiting && performance.now() - began < 4000) return void setTimeout(poll, 6);
+        gl.deleteSync(fence);
+        resolve();
+      })();
+    });
+  }
+  // Compile, upload and draw everything a race can show before the menu opens:
+  // rivals, exhausts, smoke, sparks, the ghost and the weather included.
+  async function warmStage(scene, course, current) {
+    const target = presentation.target;
+    const compile = () => {
+      renderer.setRenderTarget(target);
+      const waiting = renderer.compileAsync(scene, view.camera);
+      renderer.setRenderTarget(null);
+      return waiting;
+    };
+    await compile();
+    if (!current()) return false;
+    let slice = performance.now();
+    for (const texture of resources(scene).textures) {
+      if (texture.isRenderTargetTexture || !texture.image) continue;
+      renderer.initTexture(texture);
+      if (performance.now() - slice < 14) continue;
+      await nextFrame();
+      if (!current()) return false;
+      slice = performance.now();
+    }
+    return true;
+  }
+  function rehearse(world, course) {
+    const { scene } = world;
+    const hidden = [], culled = [];
+    scene.traverse(object => {
+      if (object.isLight) return;
+      if (!object.visible) { hidden.push(object); object.visible = true; }
+      if (object.frustumCulled && (object.isMesh || object.isPoints || object.isLine)) {
+        culled.push(object);
+        object.frustumCulled = false;
+      }
+    });
+    try {
+      const { x, y, z } = course.point(0);
+      for (const visual of vehicles) castCarShadow(visual, !compact);
+      world.shade.update(renderer, x, y, z, 0, true);
+      view.camera.position.copy(course.point(-9, 0, 3));
+      view.camera.lookAt(x, y, z);
+      view.camera.updateMatrixWorld();
+      reflectRoad(scene, view.camera, { distance: 0, lane: 0 }, true);
+      presentation.rehearse(scene, view.camera);
+    } finally {
+      for (const object of hidden) object.visible = false;
+      for (const object of culled) object.frustumCulled = true;
+    }
+  }
+  // Browsers also build drawing pipelines for clipped and masked page elements.
+  let hudRehearsed = false;
+  async function rehearseHUD(course) {
+    if (hudRehearsed) return;
+    hudRehearsed = true;
+    const { classList } = document.body;
+    drawMap(byId('minimap'), course)([]);
+    setText(nodes.countdown, 'GO!');
+    setText(nodes.feedback, '드리프트 충전 + 터보!');
+    classList.add('is-rehearsing');
+    await nextFrame();
+    classList.add('is-boosting', 'is-drifting');
+    await nextFrame();
+    await nextFrame();
+    classList.remove('is-boosting', 'is-drifting');
+    classList.add('is-drafting');
+    await nextFrame();
+    await nextFrame();
+    classList.remove('is-drafting', 'is-rehearsing');
+    setText(nodes.countdown, '');
+    setText(nodes.feedback, '');
+  }
+  async function prepare(token) {
+    const course = track, spec = vehicle;
+    const current = () => token === loadToken;
+    // Let the notice paint before the long build.
+    await nextFrame();
+    await nextFrame();
+    if (!current()) return false;
+    audio.prepare();
+    let nextWorld = worldCache.get(course.id);
     if (!nextWorld) {
       const scene = new T.Scene();
-      const environment = buildWorld(scene, track);
-      if (innerWidth < 850) environment.sun.shadow.mapSize.set(1024, 1024);
-      nextWorld = { scene, ...environment, reflections: captureCourseLighting(scene, track) };
-      worldCache.set(track.id, nextWorld);
-      const course=track;
-      scene.userData.assetsReady?.then(loaded => {
-        if (loaded && worldCache.get(course.id) === nextWorld) refreshReflections(nextWorld, course);
-      });
+      const environment = buildWorld(scene, course);
+      nextWorld = { scene, ...environment, reflections: null,
+        shade: followSun(environment.sun, compact ? { size: 1024, radius: 74 } : { size: 2048, radius: 78 }) };
+      scene.environment = blankEnvironment(course);
+      worldCache.set(course.id, nextWorld);
     }
+    const { scene } = nextWorld;
+    selectVehicle(vehicles, spec, roadRoster);
+    scene.add(carLayer, garageKey, garageKey.target);
+    weather.set(scene, course.weather || null, weatherOptions());
+    if (!await warmStage(scene, course, current)) return false;
+    if (!nextWorld.reflections) {
+      // Photographs of the sky and facades belong in the reflections.
+      const loaded = await Promise.race([scene.userData.assetsReady || Promise.resolve(true),
+        new Promise(resolve => setTimeout(resolve, 5000, null))]);
+      if (!current()) return false;
+      if (loaded === null) scene.userData.assetsReady.then(late => {
+        if (late && worldCache.get(course.id) === nextWorld) refreshReflections(nextWorld, course);
+      });
+      refreshReflections(nextWorld, course);
+      if (!await warmStage(scene, course, current)) return false;
+    }
+    rehearse(nextWorld, course);
+    if (presentation.active) {
+      await Promise.all([gpuSettled(), rehearseHUD(course)]);
+    }
+    if (!current()) return false;
+    prepared.add(course.id + ':' + spec.id);
+    return true;
+  }
+  function weatherOptions() {
+    return { compact: innerWidth < 850, reduced: motion.matches, pixelRatio: Math.min(2, devicePixelRatio || 1) };
+  }
+  function loadSelection() {
+    const token = ++loadToken;
+    startQueued = false;
+    if (worldCache.get(track.id)?.reflections && prepared.has(track.id + ':' + vehicle.id)) {
+      preparing = null;
+      document.body.classList.remove('is-preparing');
+      showSelection();
+      return;
+    }
+    document.body.classList.add('is-preparing');
+    preparing = prepare(token).then(done => {
+      if (!done || token !== loadToken) return;
+      preparing = null;
+      document.body.classList.remove('is-preparing');
+      showSelection();
+      if (startQueued) start();
+    }).catch(error => {
+      if (token === loadToken) showFailure(error);
+    });
+  }
+  function showSelection() {
+    const nextWorld = worldCache.get(track.id);
     // Touch an existing entry so eviction follows the user's recent selections.
     worldCache.delete(track.id);
     worldCache.set(track.id, nextWorld);
     if (activeWorld !== nextWorld) {
       activeWorld = nextWorld;
-      activeWorld.scene.add(carLayer);
-      activeWorld.sun.shadow.needsUpdate = true;
-      renderer.shadowMap.needsUpdate = true;
       map = drawMap(byId('minimap'), track);
     }
+    activeWorld.scene.add(carLayer, garageKey, garageKey.target);
+    presentation.setLook(track.theme || track.id);
     trimWorldCache();
     selectVehicle(vehicles, vehicle, roadRoster);
     audio.select(vehicle);
@@ -681,10 +847,15 @@ function setup() {
     slowTime = dt > .022 ? slowTime + dt : Math.max(0, slowTime - dt * .6);
     steadyTime = dt < .0185 ? steadyTime + dt : 0;
     if (slowTime > .65 && renderScale > .72) {
+      // A step that has already proved too heavy is not tried again this visit.
+      if (raised) scaleCeiling = Math.max(.72, renderScale - .14);
       renderScale = Math.max(.72, renderScale - .14);
-    } else if (steadyTime > 7 && renderScale < 1) {
-      renderScale = Math.min(1, renderScale + .14);
+      raised = false;
+    } else if (steadyTime > 7 && renderScale < scaleCeiling - .01) {
+      renderScale = Math.min(scaleCeiling, renderScale + .14);
+      raised = true;
     } else return;
+    presentation.setDetail(renderScale);
     slowTime = steadyTime = 0;
     resolutionPending = true;
   }
@@ -741,6 +912,11 @@ function setup() {
       const currentRound = getOfficialRound();
       if (officialRound.week !== currentRound.week) selectOfficialCourse(currentRound);
     }
+    if (preparing) {
+      startQueued = true;
+      return;
+    }
+    startQueued = false;
     runNumber++;
     audio.unlock();
     race.reset();
@@ -1009,6 +1185,22 @@ function setup() {
       lastMapUpdate = race.time;
     }
   }
+  const shadePoint = {};
+  // Cars throw real shadows on larger screens, so the map is drawn every frame.
+  // When the frame rate sinks, or on phones, cars fall back to the soft stamp and
+  // the map only follows the player in steps.
+  function lightShadows(player, force) {
+    const live = !compact && renderScale > .8;
+    if (liveShadows !== live) {
+      liveShadows = live;
+      force = true;
+    }
+    for (const visual of vehicles) castCarShadow(visual, live);
+    const reach = state === 'menu' ? 0 : 34;
+    const ahead = sampleDriver(track, player, player.distance + reach, shadePoint);
+    const resting = state === 'paused' || state === 'results';
+    activeWorld.shade.update(renderer, ahead.x, ahead.y, ahead.z, live && !resting ? 0 : 16, force);
+  }
   function render(dt, fraction = 1) {
     renderer.info.reset();
     if (resizePending || resolutionPending) resize();
@@ -1020,13 +1212,13 @@ function setup() {
     document.body.classList.toggle('is-boosting', boosting);
     document.body.classList.toggle('is-drifting', state === 'racing' && race.drifting);
     document.body.classList.toggle('is-drafting', state === 'racing' && race.drafting);
-    boostStreaks.update(boosting, visualOnly ? 0 : dt, motion.matches);
+    // The HDR path draws its own speed lines.
+    if (!presentation.active) boostStreaks.update(boosting, visualOnly ? 0 : dt, motion.matches);
     for (const [i, material] of lights.entries()) {
       const lit = state === 'countdown' && i < previousBeat * 2;
       material.color.set(signalTime > 0 ? 0x30fcc0 : lit ? 0xff622d : 0x4f2f34);
     }
-    garageKey.visible = state === 'menu';
-    if (garageKey.visible) {
+    if (state === 'menu') {
       const alpine = (track.theme || track.id) === 'summit';
       garageKey.color.setHex(alpine ? 0xffd2a1 : 0xffe2c2);
       garageKey.intensity = alpine ? 2.85 : 2.1;
@@ -1074,6 +1266,14 @@ function setup() {
     weather.update(worldTime);
     effects.update(race, effectsDelta, worldTime, motion.matches, state === 'racing', track, vehicle.boostColor, vehicles[0].jets, vehicles);
     if (state !== 'paused' || snap) view.update(track, race, vehicle, state === 'paused' ? pausedState : state, worldTime, dt, motion.matches, snap, player);
+    if (state !== 'menu') {
+      garageKey.color.setHex(0xf4f1ff);
+      garageKey.intensity = track.id === 'metro' ? .42 : .62;
+      garageKey.position.copy(view.camera.position);
+      garageKey.target.position.copy(vehicles[0].model.position);
+      garageKey.target.updateMatrixWorld();
+    }
+    lightShadows(player, snap || state !== lastStateRendered);
     reflectRoad(scene, view.camera, player, snap || state !== lastStateRendered);
     snap = false;
     audio.drive(player.speed, {
@@ -1084,18 +1284,17 @@ function setup() {
     hud();
     const mirrorCalls = renderer.info.render.calls;
     const mirrorTriangles = renderer.info.render.triangles;
-    const drivePresentation = state === 'racing' && !motion.matches && view.camera.aspect >= .95 &&
-      world.clientWidth >= 850 && renderScale >= .84;
-    if (drivePresentation || measured) {
+    const moving = presentation.active && ['racing', 'paused'].includes(state) && !motion.matches && view.camera.aspect >= .95;
+    if (moving || measured) {
       view.camera.updateMatrixWorld();
       projected.copy(vehicles[0].model.position).project(view.camera);
     }
-    if (drivePresentation) {
+    if (moving) {
       const ahead = sampleDriver(track, player, player.distance + 34, aheadSample);
       postAhead.set(ahead.x, ahead.y + .65, ahead.z).project(view.camera);
     }
-    drawDrive(scene, view.camera, projected, postAhead, player.speed, boosting, race.drifting,
-      drivePresentation, track.id === 'sunset', visualOnly ? 0 : dt);
+    presentation.draw(scene, view.camera, { source: projected, ahead: postAhead, tint: vehicle.boostColor, speed: player.speed,
+      boosting, drifting: race.drifting, moving, dt: visualOnly ? 0 : dt });
     frame++;
     lastStateRendered = state;
     if (measured) {
@@ -1120,7 +1319,8 @@ function setup() {
   function animate(now) {
     const dt = Math.max(0, Math.min(.12, (now - lastFrame) / 1000));
     lastFrame = now;
-    if (!manual) {
+    // The last picture stays on screen while another course or car is prepared.
+    if (!manual && !preparing && activeWorld) {
       adjustResolution(dt);
       accumulator = Math.min(.12, accumulator + dt);
       while (accumulator >= fixed) {
@@ -1265,20 +1465,20 @@ function setup() {
     pause();
   });
   world.addEventListener('webglcontextrestored', () => {
+    blankProbes.clear();
     for (const course of [...tracks, rankedTrack]) {
       const cached = worldCache.get(course.id);
       if (cached) refreshReflections(cached, course);
     }
     resizePending = true;
-    renderer.shadowMap.needsUpdate = true;
-    activeWorld.sun.shadow.needsUpdate = true;
+    snap = true;
   });
 
   if (measured) {
     window.__apexQA = {
       get track() { return track; },
       get race() { return race; },
-      ready() { return activeWorld.scene.userData.assetsReady || Promise.resolve(); },
+      ready() { return preparing || Promise.resolve(); },
       freeze(value = true) { manual = value; },
       step(frames = 1, snapCamera = false) {
         for (let i = 0; i < frames; i++) tick(fixed);
@@ -1315,10 +1515,14 @@ function setup() {
   requestAnimationFrame(animate);
 }
 
-try {
-  setup();
-} catch (error) {
+function showFailure(error) {
   console.error('Apex Circuit initialization failed', error);
   document.body.dataset.state = 'error';
   setText(byId('loading-message'), '3D 화면을 열 수 없어요. WebGL 2를 지원하는 브라우저에서 다시 열어 주세요.');
+}
+
+try {
+  setup();
+} catch (error) {
+  showFailure(error);
 }
