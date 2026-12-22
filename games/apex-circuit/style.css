@@ -44,7 +44,7 @@ body[data-state="racing"], body[data-state="countdown"] { touch-action: none; ov
 .keyboard-help span { white-space: nowrap; }
 .shade {
   pointer-events: none;
-  background: linear-gradient(180deg,#101a258f,transparent 22%,transparent 63%,#101a259e);
+  background: linear-gradient(180deg,#101a2566,transparent 17%);
 }
 [data-state="menu"] .shade {
   background:

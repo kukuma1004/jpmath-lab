@@ -59,8 +59,8 @@ function snowMaterial(color, pixelRatio) {
         vec4 view = viewMatrix * vec4(place(), 1.);
         gl_Position = projectionMatrix * view;
         float depth = max(.5, -view.z);
-        gl_PointSize = min(uSize * (.55 + fract(seed.y * 53.3) * .7) / depth, 48.);
-        vFade = smoothstep(.8, 3.5, depth) * (1. - smoothstep(16., 22., depth));
+        gl_PointSize = min(uSize * (.32 + fract(seed.y * 53.3) * .42) / depth, uSize * .16);
+        vFade = smoothstep(2., 6., depth) * .82 * (1. - smoothstep(16., 22., depth));
       }`,
     fragmentShader: `
       uniform vec3 uColor;
@@ -127,6 +127,7 @@ export function createWeather() {
   return {
     // weather is null for dry runs (weekly official rounds and their practice).
     set(scene, weather, options) {
+      if (scene.userData.roadFilm) scene.userData.roadFilm.value = weather ? weather.amount ?? 1 : 0;
       const nextKey = weather ? `${weather.kind}:${weather.amount}:${options.compact}:${options.reduced}` : '';
       if (object && (object.parent !== scene || nextKey !== key)) {
         object.removeFromParent();

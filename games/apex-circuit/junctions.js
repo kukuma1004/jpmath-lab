@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.min.js';
+import { chevronPlate } from './asphalt.js?v=44';
 
 export function buildJunctions(scene, course, kit) {
   if (!course.shortcuts.length) return;
@@ -12,6 +13,7 @@ export function buildJunctions(scene, course, kit) {
   const warmLens = new T.MeshBasicMaterial({color:0xffdb9e});
   const asphalt = surface(course.id==='metro'?0x847e82:0xa7a19a,.55);
   asphalt.map = grain(course.id==='metro'?'wet-asphalt':'asphalt-grain');
+  if(course.id!=='metro')kit.pave(asphalt,course.shortcuts[0].halfWidth);
   // The deck lies on the main road at both ends and has to cover its lane marks.
   asphalt.polygonOffset = true;
   asphalt.polygonOffsetFactor = -3;
@@ -30,43 +32,6 @@ export function buildJunctions(scene, course, kit) {
     obj.position.copy(path.point(d,lateral,h));
     obj.rotation.y=Math.atan2(p.dx,p.dz)+Math.PI;
     scene.add(obj);
-  }
-  // Scrolling chevrons laid flush with the deck: warm plates push, cool ones charge.
-  function plateMesh(route,plate) {
-    const positions=[],uv=[],indices=[],half=route.halfWidth-.5,rows=8,length=7;
-    for(let i=0;i<=rows;i++){
-      const d=plate.distance-length*.35+length*i/rows;
-      for(const e of [-1,1]){positions.push(...route.point(d,e*half,.03).toArray());uv.push(e,i/rows);}
-      if(i<rows){const j=i*2;indices.push(j,j+1,j+2,j+1,j+3,j+2);}
-    }
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    geometry.setIndex(indices);
-    const dash=plate.kind==='dash';
-    const material=new T.ShaderMaterial({side:T.DoubleSide,fog:true,polygonOffset:true,polygonOffsetFactor:-5,polygonOffsetUnits:-14,
-      uniforms:T.UniformsUtils.merge([T.UniformsLib.fog,{base:{value:new T.Color(dash?0x3a1405:0x06302e)},glow:{value:new T.Color(dash?0xff8a1f:0x37f5cf)}}]),
-      vertexShader:`varying vec2 plateUv;
-        #include <fog_pars_vertex>
-        void main(){plateUv=uv;vec4 mvPosition=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*mvPosition;
-        #include <fog_vertex>
-        }`,
-      fragmentShader:`uniform float plateTime;uniform vec3 base,glow;varying vec2 plateUv;
-        #include <fog_pars_fragment>
-        void main(){
-          float across=abs(plateUv.x),phase=plateUv.y*3.+across*.95-plateTime*2.2;
-          float soft=max(fwidth(phase),.02),wave=fract(phase);
-          float chevron=smoothstep(0.,soft,wave)*(1.-smoothstep(.46,.46+soft,wave));
-          float rim=smoothstep(.90,.94,across);
-          float ends=smoothstep(0.,.06,plateUv.y)*(1.-smoothstep(.94,1.,plateUv.y));
-          vec3 color=mix(base,glow*(1.15+.55*plateUv.y),max(chevron*step(across,.86),rim)*ends);
-          gl_FragColor=vec4(color,1.);
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-          #include <fog_fragment>
-        }`});
-    material.uniforms.plateTime=scene.userData.worldTime;
-    return new T.Mesh(geometry,material);
   }
   function marinaGuide(distance, lane, exit) {
     const canvas=document.createElement('canvas');
@@ -164,7 +129,7 @@ export function buildJunctions(scene, course, kit) {
       const d=route.start-61+n*5.6;
       for(const e of [-1,1])member(amber,course.point(d,route.entryLane+e*.95,.05),course.point(d+1.7,route.entryLane,.05),.24,.05);
     }
-    for(const plate of route.plates)scene.add(plateMesh(route,plate));
+    for(const plate of route.plates)scene.add(chevronPlate(route,plate,route.halfWidth-.5,scene.userData.worldTime));
   }
   if(course.id==='metro') {
     let resolveFacade;

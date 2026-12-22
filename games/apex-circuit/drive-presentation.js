@@ -3,7 +3,7 @@ import * as T from './vendor/three.module.min.js';
 // Colour finish per course theme. Values act after tone mapping, in linear light.
 const looks = {
   sunset: { gain: [1.035, .995, .965], lift: [.000, .001, .006], saturation: 1.12, contrast: 1.07, bloom: .20 },
-  summit: { gain: [1.02, 1.0, 1.0], lift: [.001, .002, .006], saturation: 1.12, contrast: 1.06, bloom: .16 },
+  summit: { gain: [1.14, 1.07, 1.02], lift: [.003, .003, .005], saturation: 1.08, contrast: 1.05, bloom: .16 },
   metro: { gain: [1.0, .995, 1.03], lift: [.000, .001, .006], saturation: 1.12, contrast: 1.05, bloom: .24 },
   frost: { gain: [.99, 1.0, 1.025], lift: [.000, .001, .004], saturation: 1.10, contrast: 1.08, bloom: .12 },
   redrock: { gain: [1.035, 1.0, .96], lift: [.001, .000, .004], saturation: 1.10, contrast: 1.07, bloom: .13 },

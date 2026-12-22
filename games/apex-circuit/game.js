@@ -399,7 +399,9 @@ function setup() {
     // Cache a probe at driver height. Reflections cost no extra scene pass during play.
     const cube = new T.WebGLCubeRenderTarget(course.id === 'metro' ? 256 : 128, { type: T.HalfFloatType });
     const probe = new T.CubeCamera(.3, course.id === 'summit' ? 1200 : 780, cube);
-    probe.position.copy(course.point(0, 0, 1.45));
+    // Clear of the start gantry, whose banner would sit in every rear window.
+    const spot = course.id === 'metro' ? 0 : 27;
+    probe.position.copy(course.point(spot, 0, 1.45));
     // Photograph long, luminous facade strips into the metro environment probe.
     // Their high dynamic range produces narrow moving highlights on curved panels.
     const practicals = new T.Group();
@@ -1318,7 +1320,12 @@ function setup() {
     if (state !== 'menu') {
       garageKey.color.setHex(0xf4f1ff);
       garageKey.intensity = track.id === 'metro' ? .42 : .62;
+      // Off to one side, so flat panels facing the camera do not mirror it.
+      const { x, z } = view.camera.position, { x: carX, z: carZ } = vehicles[0].model.position;
       garageKey.position.copy(view.camera.position);
+      garageKey.position.x += (carZ - z) * .9;
+      garageKey.position.z -= (carX - x) * .9;
+      garageKey.position.y += 3;
       garageKey.target.position.copy(vehicles[0].model.position);
       garageKey.target.updateMatrixWorld();
     }
