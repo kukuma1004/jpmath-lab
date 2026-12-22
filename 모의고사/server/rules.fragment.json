@@ -1,0 +1,26 @@
+{
+  "mockExamV1": {
+    ".read": false,
+    ".write": false,
+    "$exam": {
+      "$uid": {
+        "$id": {
+          ".read": false,
+          ".write": "auth != null && auth.uid == $uid && $exam == '1' && (!newData.exists() || !data.exists() || now - data.child('at').val() >= 2000)",
+          ".validate": "$id.matches(/^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$/) && newData.hasChildren(['v', 'id', 'ok', 'at', 's'])",
+          "v": { ".validate": "newData.val() === 1" },
+          "id": { ".validate": "newData.isString() && newData.val() == $id" },
+          "ok": { ".validate": "newData.isString() && newData.val() == '20261223'" },
+          "at": { ".validate": "newData.val() == now" },
+          "s": {
+            "$sub": { ".validate": "($sub == '국어' || $sub == '수학' || $sub == '영어' || $sub == '통합사회' || $sub == '통합과학') && newData.isString() && newData.val().length >= 2 && newData.val().length <= 40000" }
+          },
+          "p": {
+            "$sub": { ".validate": "($sub == '국어' || $sub == '수학' || $sub == '영어' || $sub == '통합사회' || $sub == '통합과학') && newData.isString() && newData.val().length >= 2 && newData.val().length <= 120000" }
+          },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}
