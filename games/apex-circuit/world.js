@@ -218,17 +218,15 @@ function pavingFor(scene, track, theme) {
   };
 }
 
-function road(scene, track, theme) {
-  const frame = track.frame || courseFrame;
-  const point = track.point || coursePoint;
-  const at = (distance, lane, height, ...scale) => ({ ...frame(distance, lane, height), scale });
-  const style = roadStyles[theme];
+const roadSegments = track => Math.ceil(track.length / 1.55);
+
+// Made before the shortcuts, whose decks carry on the same surface.
+function roadSurface(scene, track, theme) {
   const width = track.halfWidth;
   const asphalt = surface(theme === 'frost' ? 0x9fbdc8 : theme === 'redrock' ? 0xc8af9d : theme === 'metro' ? 0x889aa9 : 0xbdbac1,
     theme === 'metro' ? .27 : theme === 'sunset' ? .82 : .84);
   const pier = track.id === 'sunset';
-  const segments = Math.ceil(track.length / 1.55);
-  if (pier) sunsetPavement(scene, asphalt, width, 3 * track.length / segments);
+  if (pier) sunsetPavement(scene, asphalt, width, 3 * track.length / roadSegments(track));
   asphalt.map = grain(theme === 'metro' || pier ? 'wet-asphalt' : 'asphalt-grain');
   if(theme === 'metro'){
     asphalt.metalness = .14;
@@ -285,6 +283,18 @@ function road(scene, track, theme) {
     };
   }
   if (theme !== 'metro' && !pier) pave(asphalt, pavingFor(scene, track, theme));
+  return asphalt;
+}
+
+function road(scene, track, theme) {
+  const frame = track.frame || courseFrame;
+  const point = track.point || coursePoint;
+  const at = (distance, lane, height, ...scale) => ({ ...frame(distance, lane, height), scale });
+  const style = roadStyles[theme];
+  const width = track.halfWidth;
+  const pier = track.id === 'sunset';
+  const segments = roadSegments(track);
+  const asphalt = scene.userData.pavement;
   const absent = (d, radius = 0) => track.gaps?.some(g => d + radius > g.start && d - radius < g.end);
   const curb = surface(style.curb, .72);
   const curbWhite = surface(style.pale);
@@ -295,17 +305,18 @@ function road(scene, track, theme) {
   pavement.receiveShadow = true;
   strip(track, scene, steel, -width-.4, width+.4, -0.68, -0.68);
   for (const side of [-1, 1]) {
-    strip(track, scene, steel, side * (width+.39), side * (width+.39), -0.68, 0.08);
-    const edge = (side * (width-.04));
-    strip(track, scene, shoulder, edge - .26, edge + .26, 0.08, 0.08);
-    const guard = side * (width+.49);
+    // Kerb, edge line and guard rail all stop where a shortcut leaves or rejoins.
     const opening = d => track.shortcuts?.some(r => r.opens(d, side));
+    strip(track, scene, steel, side * (width+.39), side * (width+.39), -0.68, 0.08, 1.1, opening);
+    const edge = (side * (width-.04));
+    strip(track, scene, shoulder, edge - .26, edge + .26, 0.08, 0.08, 1.1, opening);
+    const guard = side * (width+.49);
     // Folded galvanized W-beam, with a bright upper lip and dark recessed waist.
     for (const [a,b,ya,yb] of [[.03,.14,.76,.70],[.14,.04,.70,.56],[.04,.13,.56,.47],[.13,.03,.47,.36]]) {
       strip(track, scene, steel, guard - side*a, guard - side*b, ya, yb, 1.1, opening);
     }
     strip(track, scene, steel, guard - .10, guard + .10, 0.41, 0.41, 1.1, opening);
-    strip(track, scene, curbWhite, side * (width-.64) - .066, side * (width-.64) + .066, 0.018, 0.018);
+    strip(track, scene, curbWhite, side * (width-.64) - .066, side * (width-.64) + .066, 0.018, 0.018, 1.1, opening);
   }
   const curbs = [[], []], posts = [], seams = [], piers = [], crossbeams = [];
   const reflectors = [], pearlescent = [], sockets = [], fasciaLights = [];
@@ -717,7 +728,7 @@ function water(scene, official = false, offshore = false, sunsetPier = false) {
         float k = a - b - c + d;
         return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * vec2(b - a + k * u.y, c - a + k * u.x));
       }
-      vec3 skyAt(vec3 ray) {
+      vec3 skyAt(vec3 ray, float detail) {
         ${sunsetPier ? `
         float altitude = smoothstep(-.035, .32, ray.y);
         vec3 col = mix(vec3(.99, .46, .34), vec3(.055, .101, .229), altitude);
@@ -730,7 +741,7 @@ function water(scene, official = false, offshore = false, sunsetPier = false) {
         float overlap = .07, wrapped = bearing * (1. - overlap), row = clamp(latitude, .002, .998);
         vec3 photograph = pow(mix(texture2D(uPanorama, vec2(wrapped + 1. - overlap, row)).rgb,
           texture2D(uPanorama, vec2(wrapped, row)).rgb, smoothstep(0., overlap, wrapped)), vec3(2.2));
-        col = mix(col, photograph, uPanoramaReady * (1. - smoothstep(.78, .99, latitude)));
+        col = mix(col, photograph, detail * uPanoramaReady * (1. - smoothstep(.78, .99, latitude)));
         return col + vec3(.48, .24, .09) * pow(sun, 60.);
         `}
       }
@@ -744,6 +755,11 @@ function water(scene, official = false, offshore = false, sunsetPier = false) {
         vec3 b = swell(mat2(.80, -.60, .60, .80) * p * .23 + uTime * vec2(-.13, .19));
         vec3 c = swell(mat2(.36, .93, -.93, .36) * p * vec2(.62, .84) + uTime * vec2(.42, -.23));
         vec3 d = swell(mat2(.70, .71, -.71, .70) * p * 2.1 - uTime * vec2(.55, .8));
+        // Each wave train fades out before it shrinks below a pixel, or the
+        // reflection of a bright sky breaks into coloured grain far away.
+        float texel = max(length(dFdx(p)), length(dFdy(p)));
+        vec4 visible = 1. - smoothstep(vec4(.10), vec4(.55), texel * vec4(.085, .23, .84, 2.1));
+        a.yz *= visible.x; b.yz *= visible.y; c.yz *= visible.z; d.yz *= visible.w;
         vec2 slope = a.yz * .10 + b.yz * mat2(.80, .60, -.60, .80) * .13 * (.25 + .75 * near)
           + c.yz * .13 * near * near + d.yz * .085 * close;
         slope *= ${offshore ? '1.25' : sunsetPier ? '.86' : '.95'};
@@ -756,14 +772,16 @@ function water(scene, official = false, offshore = false, sunsetPier = false) {
         bounce = normalize(bounce);
         float height = a.x * .5 + b.x * .32 + c.x * .18;
         vec3 body = uDeep + uBody * (.10 + .62 * smoothstep(.36, .82, height)) * .62;
-        vec3 col = mix(body, skyAt(bounce), fresnel);
+        // Steep, close water mirrors only the broad sky; single clouds would show as rings.
+        float detail = 1. - smoothstep(.10, .34, -view.y);
+        vec3 col = mix(body, skyAt(bounce, detail), fresnel);
         float glint = max(0., dot(bounce, uSun));
         col += vec3(1.5, .78, .34) * (pow(glint, 240.) * 2.6 + pow(glint, 34.) * .16);
         // Whitecaps break on the steep side of the higher crests.
         float crest = smoothstep(${offshore ? '.62, .80' : '.70, .86'}, height + .10 * (d.x - .5)) * smoothstep(.40, .72, c.x);
         col = mix(col, vec3(.62, .66, .70), crest * ${offshore ? '.62' : '.34'} * (.25 + .75 * near));
         // Far water dissolves into the sky just above the horizon line.
-        vec3 distant = skyAt(normalize(vec3(view.x, .006, view.z)));
+        vec3 distant = skyAt(normalize(vec3(view.x, .006, view.z)), 1.);
         col = mix(distant, col, smoothstep(0., .030, -view.y));
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -952,6 +970,7 @@ export function buildWorld(scene, course = track) {
   if (theme==='sunset') harborVillage(scene,course);
   if (night) streetShops(scene,course,placard);
   if (theme==='redrock') quarryArch(scene);
+  scene.userData.pavement = roadSurface(scene, course, theme);
   buildJunctions(scene, course, {strip,block,surface,placard,grain,batch,
     pave: (material, width) => pave(material, { ...pavingFor(scene, course, theme), width, bridge: true })});
   scene.userData.assetsReady = Promise.all([scene.userData.horizonReady,

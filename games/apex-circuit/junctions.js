@@ -11,9 +11,12 @@ export function buildJunctions(scene, course, kit) {
   const chalk = surface(0xe0d9bd,.7);
   const foliage = surface(0x263c32,.92);
   const warmLens = new T.MeshBasicMaterial({color:0xffdb9e});
-  const asphalt = surface(course.id==='metro'?0x847e82:0xa7a19a,.55);
-  asphalt.map = grain(course.id==='metro'?'wet-asphalt':'asphalt-grain');
-  if(course.id!=='metro')kit.pave(asphalt,course.shortcuts[0].halfWidth);
+  // The bridge continues the main road, wet film and all.
+  const main = scene.userData.pavement, asphalt = main.clone();
+  if(course.id==='metro') {
+    asphalt.onBeforeCompile = main.onBeforeCompile;
+    asphalt.customProgramCacheKey = main.customProgramCacheKey;
+  } else kit.pave(asphalt,course.shortcuts[0].halfWidth);
   // The deck lies on the main road at both ends and has to cover its lane marks.
   asphalt.polygonOffset = true;
   asphalt.polygonOffsetFactor = -3;
@@ -101,9 +104,9 @@ export function buildJunctions(scene, course, kit) {
       member(beam,route.point(d,-w+.13,-.56),route.point(d,w-.13,-.56),.46,.46);
     }
     const portal=23;
-    for(const e of [-1,1])member(beam,route.point(portal,e*(w+.14),0),route.point(portal,e*(w+.14),4.9),.22);
-    member(steel,route.point(portal,-w-.4,4.7),route.point(portal,w+.4,4.7),.24);
-    sign(route,portal-.2,0,4.46,'지름길  ❯❯',4.85,.92,'#271c15','#ffc658');
+    for(const e of [-1,1])member(beam,route.point(portal,e*(w+.14),0),route.point(portal,e*(w+.14),6.9),.22);
+    member(steel,route.point(portal,-w-.4,6.7),route.point(portal,w+.4,6.7),.24);
+    sign(route,portal-.2,0,6.46,'지름길  ❯❯',4.85,.92,'#271c15','#ffc658');
     // Highway signs are repeated in advance of the gate, high enough to read over rivals.
     const metro=course.id==='metro';
     const d=route.start-(metro?3:35), span=course.halfWidth+1.2;

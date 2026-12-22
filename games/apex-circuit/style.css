@@ -1026,7 +1026,7 @@ body:not([data-mode="practice"]) #ghost-toggle { display: none; }
   #official-leader-time { padding-left: 4px; }
 }
 
-@media (min-width: 901px) and (min-height: 621px) and (max-height: 750px) and (orientation: landscape) {
+@media (min-width: 901px) and (min-height: 621px) and (max-height: 820px) and (orientation: landscape) {
   .start-screen { --column: min(40vw, 490px); gap: 7px; }
   .start-screen h1 { font-size: clamp(44px, 5.6vw, 68px); }
   .start-content { --garage-width: var(--column); }

@@ -10,7 +10,7 @@ export function pave(material, { width, dust, snow = false, tone = .062, tint = 
   material.color.setHex(0xffffff);
   material.roughness = 1;
   material.metalness = 0;
-  material.customProgramCacheKey = () => ['pave-v4', width, dust, snow, tone, tint, bridge].join('/');
+  material.customProgramCacheKey = () => ['pave-v5', width, dust, snow, tone, tint, bridge].join('/');
   material.onBeforeCompile = shader => {
     shader.uniforms.roadFilm = film;
     shader.fragmentShader = `
@@ -54,7 +54,7 @@ export function pave(material, { width, dust, snow = false, tone = .062, tint = 
       value *= 1. - .62 * sealed;
       vec3 pavement = value * ${rgb(tint)};
 
-      float shoulder = smoothstep(${f(width - 2.1)}, ${f(width - .15)}, abs(metres.x) + (mid - 1.) * .55 + (broad - 1.) * .5);
+      float shoulder = smoothstep(${f(width - (bridge ? .7 : 2.1))}, ${f(width - .15)}, abs(metres.x) + (mid - 1.) * .55 + (broad - 1.) * .5);
       pavement = mix(pavement, ${rgb(dust)} * (.55 + .45 * fine), shoulder * ${snow ? '.55' : '.5 * (1. - .6 * roadFilm)'});
 
       ${snow ? `
