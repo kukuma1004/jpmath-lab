@@ -27,6 +27,25 @@ test('higher enhancement odds start at +101 and match the actual roll and saved 
   assert.equal(failed.protections[101], undefined);
 });
 
+test('climbing above +100 stays linear: a drop never multiplies the attempts of the next stage', () => {
+  let seedValue = 20261223;
+  const random = () => { seedValue = (Math.imul(seedValue, 1664525) + 1013904223) >>> 0; return seedValue / 4294967296; };
+  const climbs = 200;
+  let attempts = 0;
+  for (let run = 0; run < climbs; run++) {
+    let now = Date.UTC(2026, 11, 23, 1);
+    const state = Forge.restore({ version: 2, level: 100, bestLevel: 100, shards: (10n ** 30n).toString(), enchantments: ['lunar'] }, now);
+    while (state.level < 120n) {
+      now += 1000;
+      if (Forge.protectionOffer(state, now).owned || !Forge.buyProtection(state, now)) assert(Forge.act(state, now += 1000, random));
+      assert(!state.broken && state.level >= 95n);
+    }
+    attempts += Number(state.attempts);
+  }
+  const perStage = attempts / climbs / 20;
+  assert(perStage > 3 && perStage < 9, '한 단계 평균 ' + perStage + '회');
+});
+
 test('a rare bound magic can awaken only on a successful +100-or-higher normal enhancement', () => {
   const now=Date.UTC(2026,10,24,0),funds=(10n**80n).toString();
   const below=Forge.restore({level:98,shards:funds},now);let draws=0;
@@ -130,7 +149,8 @@ test('protected failures at current +100 and above drop exactly one, consume onc
     assert.deepEqual(s.enchantments,['lunar','lunar','lunar']);assert.equal(s.protectionUses,1n);
     assert.equal(s.shards,wallet-quote.cost);assert.equal(s.protections[(level+1n).toString()],undefined);
     assert.equal(s.rankingBest.level,level.toString());assert.equal(s.pity[(level+1n).toString()],800);
-    if(level>=100n)assert.equal(s.pity[level.toString()],undefined);
+    assert.equal(s.pity[level.toString()],level>=100n?9000:undefined);
+    if(level>=100n){assert.equal(Forge.preview(s,now).target,level);assert.equal(Forge.preview(s,now).success,9500);}
     const saved=Forge.serialize(s);assert.equal(Forge.act(s,now+1,()=>0,quote.token),null);assert.equal(Forge.serialize(s),saved);
     assert.equal(Forge.restore(JSON.parse(saved),now+2000).history[0].to,result.to);
     const success=Forge.restore({level:level.toString(),shards:(10n**90n).toString(),protections:{[level+1n]:true}},now);

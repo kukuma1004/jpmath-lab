@@ -1,7 +1,7 @@
 'use strict';
 
 const Forge = (() => {
-  const clientRevision = 2026112603;
+  const clientRevision = 2026122301;
   const rankingProtocol = 'forge-current-1';
   const legacySaveKey = 'jp-math-lab:mongle-forge:v1';
   const backupKey = legacySaveKey + ':before-infinite';
@@ -29,6 +29,7 @@ const Forge = (() => {
   const cooldown = 680;
   const offlineLimit = 8 * 60 * 60 * 1000;
   const recoveryBonus = 800;
+  const pityLimit = 9000;
   const enchantmentLimit = 3;
   const costs = [
     16, 32, 56, 88, 135, 190, 275, 390, 530, 710, 940, 1230,
@@ -736,12 +737,15 @@ const Forge = (() => {
         delete state.pity[offer.target.toString()];
       } else {
         kind = state.protections[offer.target.toString()] ? 'protected' : roll < offer.success + offer.reset ? 'reset' : 'shatter';
-        state.pity[offer.target.toString()] = Math.min(9000, (state.pity[offer.target.toString()] ?? 0) + recoveryBonus);
+        state.pity[offer.target.toString()] = Math.min(pityLimit, (state.pity[offer.target.toString()] ?? 0) + recoveryBonus);
         if (kind === 'protected') {
           delete state.protections[offer.target.toString()];
           delete state.guardianProtections[offer.target.toString()];
           state.protectionUses += 1n;
           state.level -= offer.protectionDrop;
+          // A dropped stage was already earned: without this, every drop restarts it from the base
+          // chance and the expected attempts multiply about 2.7 times per stage above +100.
+          if (offer.protectionDrop) state.pity[from.toString()] = pityLimit;
         }
         else state.level = 0n;
         state.broken = kind === 'shatter';

@@ -235,7 +235,7 @@
     $('exchange-protection').disabled = !!busy || updatePending || cooling || !protection.exchange;
     $('exchange-protection').textContent = protection.exchange ? level(protection.target) + ' 수호권 받기' : '수호 보호권 교환';
     $('protection-note').textContent = protection.guardian ? '수호 보호권: 실패 시 단계·효과 유지 · 파괴 방지 · 실패할 때만 1장 사용' :
-      state.level >= 100n ? '별철 보호권: 실패 시 1강 하락 · 효과 유지·파괴 방지 · 실패할 때만 1장 사용' : '실패 시 단계·효과 유지 · 현재 +100부터 별철 보호권은 1강 하락 · 성공하면 보관';
+      state.level >= 100n ? '별철 보호권: 실패 시 1강 하락 · 떨어진 단계는 95%로 되찾기 · 효과 유지·파괴 방지 · 실패할 때만 1장 사용' : '실패 시 단계·효과 유지 · 현재 +100부터 별철 보호권은 1강 하락(95%로 되찾기) · 성공하면 보관';
     const tickets = Object.keys(state.protections).sort((a, b) => BigInt(a) < BigInt(b) ? -1 : 1);
     $('protection-stock').hidden = tickets.length === 0;
     $('protection-stock').textContent = '보관 중: ' + tickets.slice(0, 6).map(target => '+' + fmt(BigInt(target)) + (state.guardianProtections[target] ? ' 수호권' : ' 도전권')).join(' · ') + (tickets.length > 6 ? ' 외 ' + (tickets.length - 6) + '종' : '');
@@ -273,7 +273,7 @@
     $('chance-reset').textContent = percent(protection.owned ? offer.reset + offer.shatter : offer.reset);
     $('chance-shatter').textContent = percent(protection.owned ? 0 : offer.shatter);
     $('chance-bar').style.gridTemplateColumns = [offer.success, protection.owned ? offer.reset + offer.shatter : offer.reset, protection.owned ? 0 : offer.shatter].map(weight => weight + 'fr').join(' ');
-    $('risk-copy').textContent = protection.owned ? offer.protectionDrop ? '보호권 적용 중 · 실패하면 ' + level(state.level - 1n) + ' · 효과 유지 · 파괴 방지' : '보호권 적용 중 · 실패해도 현재 단계와 효과를 지켜요.' : offer.success === 10000 ? '이번 단계는 확정 성공이에요.' : '초기화는 +0에서 바로 재강화 · 파괴는 제작비를 내고 새 검 제작';
+    $('risk-copy').textContent = protection.owned ? offer.protectionDrop ? '보호권 적용 중 · 실패하면 ' + level(state.level - 1n) + ' · 다시 올릴 땐 95% · 효과 유지 · 파괴 방지' : '보호권 적용 중 · 실패해도 현재 단계와 효과를 지켜요.' : offer.success === 10000 ? '이번 단계는 확정 성공이에요.' : '초기화는 +0에서 바로 재강화 · 파괴는 제작비를 내고 새 검 제작';
     $('forge-bonus').hidden = offer.bonus === 0 || state.broken;
     $('forge-bonus').textContent = '이 단계의 실패 보정 +' + percent(offer.bonus).replace('%', '%p');
     if (!affordable) {
@@ -371,7 +371,7 @@
     } else if (event.kind === 'protected') {
       const dropped = event.to !== undefined && BigInt(event.to) < BigInt(event.from);
       title = dropped ? '파괴 방어! ' + level(BigInt(event.from)) + ' → ' + level(BigInt(event.to)) : (event.guardianUsed ? '수호 보호권 발동! ' : '보호권 발동! ') + level(BigInt(event.from)) + ' 유지';
-      copy = (dropped ? '현재 +100 이상에서는 보호권을 써도 1강 하락해요. 효과는 그대로예요.' : '보호권 1장으로 초기화와 파괴를 막았어요. 효과도 그대로예요.') + ' 재도전 보정 +' + percent(Forge.recoveryBonus).replace('%', '%p');
+      copy = (dropped ? level(BigInt(event.from)) + '은 95%로 되찾을 수 있어요. 효과는 그대로예요. ' + level(target) : '보호권 1장으로 초기화와 파괴를 막았어요. 효과도 그대로예요.') + ' 재도전 보정 +' + percent(Forge.recoveryBonus).replace('%', '%p');
     } else if (event.kind === 'protection') {
       title = level(target) + (event.tokenUsed ? ' 수호 보호권 교환 완료' : ' 도전 보호권 구매 완료');
       copy = (event.tokenUsed ? '파수꾼의 증표 1개 사용' : fmt(BigInt(event.amount)) + ' 별철 사용') + ' · 실패할 때만 자동으로 한 장을 사용해요.';
