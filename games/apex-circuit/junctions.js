@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { chevronPlate } from './asphalt.js?v=44';
+import { chevronPlate } from './asphalt.js?v=45';
 
 export function buildJunctions(scene, course, kit) {
   if (!course.shortcuts.length) return;

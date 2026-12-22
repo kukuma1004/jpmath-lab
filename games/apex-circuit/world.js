@@ -1,13 +1,13 @@
-import { courseScenery } from './course-scenery.js?v=28';
-import { portTerminal } from './port-terminal.js?v=24';
-import { frontier } from './world-frontiers.js?v=44';
-import { chevronPlate, pave } from './asphalt.js?v=44';
-import { buildJunctions } from './junctions.js?v=18';
+import { courseScenery } from './course-scenery.js?v=45';
+import { portTerminal } from './port-terminal.js?v=45';
+import { frontier } from './world-frontiers.js?v=45';
+import { chevronPlate, pave } from './asphalt.js?v=45';
+import { buildJunctions } from './junctions.js?v=45';
 import * as T from './vendor/three.module.min.js';
-import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=44';
-import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=44';
-import { expansion } from './world-expansion.js?v=44';
-import { courseFrame, coursePoint, track } from './track.js?v=28';
+import { grain, alpine, metropolis, coastalBridge, roadFurniture } from './world-landmarks.js?v=45';
+import { harborVillage, quarryArch, streetShops } from './world-districts.js?v=45';
+import { expansion } from './world-expansion.js?v=45';
+import { courseFrame, coursePoint, track } from './track.js?v=45';
 
 const box = new T.BoxGeometry();
 const dummy = new T.Object3D();

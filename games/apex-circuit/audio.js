@@ -1,4 +1,4 @@
-import { createMusic } from './music.js?v=23';
+import { createMusic } from './music.js?v=45';
 
 export function createAudio(enabled, musicEnabled = false) {
   const music = createMusic(musicEnabled);

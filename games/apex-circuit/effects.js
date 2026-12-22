@@ -1,4 +1,4 @@
-import { sampleDriver } from './bypass.js?v=14';
+import { sampleDriver } from './bypass.js?v=45';
 import * as T from './vendor/three.module.min.js';
 
 const sparkEvents = new Set(['wall', 'bump', 'land', 'drift']);
