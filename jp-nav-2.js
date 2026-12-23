@@ -49,7 +49,7 @@
             <p class="menu-group-label"><span>02</span> 도전하기</p>
             <div class="menu-group-links">
               <a href="${siteHref('미적분1/오늘의_미적분.html')}"><strong>오늘의 도전</strong><small>미적분Ⅰ · 오늘의 함수 하나</small></a>
-              <a href="${siteHref('모의고사/1회/')}"><strong>온라인 모의고사</strong><small>수능처럼 다섯 과목 풀어 보기</small></a>
+              <a href="${siteHref('모의고사/')}"><strong>온라인 모의고사</strong><small>수능처럼 다섯 과목 풀어 보기</small></a>
               <a href="${siteHref('경제수학/live/room.html')}"><strong>친구방 LIVE</strong><small>경제수학 · 각자 휴대폰으로</small></a>
               <a href="${siteHref('보스전/')}"><strong>보스전</strong><small>수학 실력을 데미지로 바꾸기</small></a>
             </div>

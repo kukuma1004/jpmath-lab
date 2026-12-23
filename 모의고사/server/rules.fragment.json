@@ -6,7 +6,7 @@
       "$uid": {
         "$id": {
           ".read": false,
-          ".write": "auth != null && auth.uid == $uid && $exam == '1' && (!newData.exists() || !data.exists() || now - data.child('at').val() >= 2000)",
+          ".write": "auth != null && auth.uid == $uid && $exam.matches(/^[1-9][0-9]?$/) && (!newData.exists() || !data.exists() || now - data.child('at').val() >= 2000)",
           ".validate": "$id.matches(/^[A-HJ-KM-NP-Z2-9]{4}-[A-HJ-KM-NP-Z2-9]{4}$/) && newData.hasChildren(['v', 'id', 'ok', 'at', 's'])",
           "v": { ".validate": "newData.val() === 1" },
           "id": { ".validate": "newData.isString() && newData.val() == $id" },
