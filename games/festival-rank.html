@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>축제 순위 · JP Math Lab</title>
+  <style>
+    * { box-sizing:border-box; }
+    body { margin:0; padding:24px 16px 40px; background:#10161f; color:#f6f1e6; font-family:"Malgun Gothic","Apple SD Gothic Neo",sans-serif; }
+    header, main { max-width:1100px; margin:0 auto; }
+    h1 { margin:0 0 6px; font-size:32px; }
+    header p { margin:0 0 20px; color:#b9c4cd; line-height:1.5; }
+    main { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr)); gap:20px; align-items:start; }
+    section { padding:18px; border:1px solid #3b4652; border-radius:12px; background:#17202b; }
+    h2 { margin:0 0 12px; font-size:22px; color:#ffda67; }
+    table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+    th { padding:6px 4px; color:#b9c4cd; font-size:14px; text-align:left; }
+    td { padding:9px 4px; border-top:1px solid #2c3641; font-size:16px; overflow-wrap:anywhere; }
+    td:first-child { font-weight:800; white-space:nowrap; }
+    td:nth-child(3) { font-size:19px; font-weight:800; white-space:nowrap; }
+    tr[data-place="1"] td { color:#ffda67; }
+    tr[data-place="2"] td { color:#d9e2ea; }
+    tr[data-place="3"] td { color:#eeb287; }
+    button { min-height:36px; padding:4px 10px; border:1px solid #59636e; border-radius:7px; background:none; color:#ccd5dc; font:inherit; font-size:14px; white-space:nowrap; cursor:pointer; }
+    button.main { border-color:#f4b640; background:#f4b640; color:#201a0e; font-weight:800; }
+    dialog { width:min(340px,calc(100% - 32px)); border:1px solid #59636e; border-radius:12px; background:#17202b; color:#f6f1e6; }
+    dialog::backdrop { background:#060a10cc; }
+    dialog input { width:100%; height:46px; margin:6px 0; padding:0 12px; border:1px solid #7a8590; border-radius:8px; background:#0c1219; color:#fff; font-size:20px; -webkit-text-security:disc; }
+    dialog [role=alert] { min-height:1.5em; margin:4px 0; color:#ffb4a4; }
+    dialog div { display:flex; justify-content:flex-end; gap:8px; }
+    .empty { margin:0; color:#b9c4cd; }
+  </style>
+  <script src="./festival-gate.js?v=1" data-game="board"></script>
+</head>
+<body>
+  <header><h1>축제 순위</h1><p>이 기기에서 도전한 기록이에요. 두 번 가운데 좋은 기록으로 순위를 매기고, 새 기록은 저절로 나타나요.</p></header>
+  <main>
+    <section><h2>에이펙스 공식전</h2><div data-board="apex"></div></section>
+    <section><h2>와르르 표적 10발</h2><div data-board="warureu"></div></section>
+  </main>
+  <dialog aria-labelledby="remove-title"><form>
+    <h2 id="remove-title"></h2>
+    <label>진행 요원 비밀번호<input type="text" inputmode="numeric" maxlength="12" autocomplete="off"></label>
+    <p role="alert"></p>
+    <div><button type="button">닫기</button><button type="submit" class="main">지우기</button></div>
+  </form></dialog>
+  <script>
+    const { TRIES, ranked, readBoard, writeBoard, check } = window.jpFestival;
+    const dialog = document.querySelector('dialog');
+    const code = dialog.querySelector('input');
+    const alertLine = dialog.querySelector('[role=alert]');
+    let removing;
+
+    function draw() {
+      for (const box of document.querySelectorAll('[data-board]')) {
+        const game = box.dataset.board;
+        const rows = ranked(game);
+        if (!rows.length) {
+          const empty = document.createElement('p');
+          empty.className = 'empty';
+          empty.textContent = '아직 기록이 없어요.';
+          box.replaceChildren(empty);
+          continue;
+        }
+        const table = document.createElement('table');
+        table.createTHead().innerHTML = '<tr><th>순위</th><th>별명</th><th>최고</th><th>1차</th><th>2차</th><th></th></tr>';
+        const body = table.createTBody();
+        for (const row of rows) {
+          const line = body.insertRow();
+          if (row.place) line.dataset.place = row.place;
+          const tries = Array.from({ length: TRIES }, (_, i) => row.tries[i]?.text ?? (i < row.tries.length ? '중단' : '—'));
+          for (const text of [row.place ? row.place + '위' : '—', row.name, row.best?.text ?? '—', ...tries]) {
+            line.insertCell().textContent = text;
+          }
+          const button = document.createElement('button');
+          button.textContent = '지우기';
+          button.setAttribute('aria-label', row.name + ' 기록 지우기');
+          button.onclick = () => {
+            removing = { game, id: row.id };
+            dialog.querySelector('h2').textContent = `${row.name} 기록을 지울까요?`;
+            code.value = '';
+            alertLine.textContent = '';
+            dialog.showModal();
+            code.focus();
+          };
+          line.insertCell().append(button);
+        }
+        box.replaceChildren(table);
+      }
+    }
+
+    dialog.querySelector('button[type=button]').onclick = () => dialog.close();
+    dialog.querySelector('form').onsubmit = async event => {
+      event.preventDefault();
+      if (!await check(code.value)) {
+        code.value = '';
+        alertLine.textContent = '비밀번호가 맞지 않아요.';
+        return;
+      }
+      writeBoard(removing.game, readBoard(removing.game).filter(row => row.id !== removing.id));
+      dialog.close();
+      draw();
+    };
+    window.addEventListener('storage', draw);
+    document.addEventListener('visibilitychange', draw);
+    draw();
+  </script>
+</body>
+</html>
