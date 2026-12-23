@@ -1,0 +1,20 @@
+{
+  "jpAccountV1": {
+    ".read": false,
+    ".write": false,
+    "$uid": {
+      "mock": {
+        ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password' && auth.token.email.matches(/^[a-z0-9_]{3,20}@id\\.warureu\\.example$/) && auth.uid == $uid",
+        "$exam": {
+          ".write": "auth != null && auth.token.firebase.sign_in_provider == 'password' && auth.token.email.matches(/^[a-z0-9_]{3,20}@id\\.warureu\\.example$/) && auth.uid == $uid && $exam.matches(/^[1-9][0-9]?$/) && newData.exists() && (!data.exists() || now - data.child('at').val() >= 1500)",
+          ".validate": "newData.hasChildren(['v', 'rev', 'at', 'd'])",
+          "v": { ".validate": "newData.val() === 1" },
+          "rev": { ".validate": "newData.isNumber() && ((!data.exists() && newData.val() === 1) || (data.exists() && newData.val() === data.val() + 1))" },
+          "at": { ".validate": "newData.val() == now" },
+          "d": { ".validate": "newData.isString() && newData.val().length >= 2 && newData.val().length <= 300000" },
+          "$other": { ".validate": false }
+        }
+      }
+    }
+  }
+}
