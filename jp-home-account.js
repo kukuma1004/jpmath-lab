@@ -42,7 +42,57 @@ const C={"key":"AIzaSyD9mHiQ8Cyh4zJKbyhW_oYZkcu3WPMYw3k","auth":"https://identit
  const MSG={EMAIL_EXISTS:'이미 쓰고 있는 아이디예요. 내 아이디라면 로그인해 주세요.',INVALID_LOGIN_CREDENTIALS:'아이디나 비밀번호를 다시 확인해 주세요.',INVALID_PASSWORD:'아이디나 비밀번호를 다시 확인해 주세요.',EMAIL_NOT_FOUND:'아이디나 비밀번호를 다시 확인해 주세요.',USER_DISABLED:'쓸 수 없는 아이디예요. 선생님께 알려 주세요.',TOO_MANY_ATTEMPTS_TRY_LATER:'여러 번 시도했어요. 잠시 뒤에 다시 해 주세요.'};
  const toast=document.createElement('div');toast.id='jp-user-note';toast.setAttribute('role','status');document.body.append(toast);
  let dismiss;
+ // 관리자 인증은 이 창에서만 쓴다. 일반 계정 저장, 시험 기록 동기화와 연결하지 않는다.
+ function modes(d,admin){
+  const nav=document.createElement('div');
+  nav.className='jp-auth-modes';
+  nav.innerHTML='<button type="button" data-normal>일반 로그인</button><button type="button" data-admin>관리자 로그인</button>';
+  const normal=nav.querySelector('[data-normal]'),manager=nav.querySelector('[data-admin]');
+  (admin?manager:normal).setAttribute('aria-pressed','true');
+  (admin?normal:manager).onclick=()=>{d.close();admin?profile():adminForm()};
+  d.querySelector('h2').after(nav);
+ }
+ function adminForm(){
+  const d=dlg('<h2>관리자 로그인</h2>'+
+   '<p>로그인하면 모의고사 이용 현황판이 열립니다. 이 창을 닫으면 관리자 로그인이 종료됩니다.</p>'+
+   '<form><label>관리자 아이디<input name="id" autocomplete="section-jpadmin username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" required></label>'+
+   '<label>비밀번호<input name="pw" type="password" autocomplete="section-jpadmin current-password" minlength="8" maxlength="80" required></label>'+
+   '<p class="er" role="alert"></p><div class="r"><button type="button" class="btn" data-c>닫기</button><button class="btn pri">로그인</button></div></form>');
+  modes(d,true);
+  const f=d.querySelector('form'),err=d.querySelector('.er'),submit=f.querySelector('.pri');
+  d.querySelector('[data-c]').onclick=()=>d.close();
+  f.elements.id.focus();
+  f.onsubmit=async e=>{
+   e.preventDefault();
+   if(submit.disabled)return;
+   const id=f.elements.id.value.trim().toLowerCase();
+   if(!/^[a-z0-9_]{3,20}$/.test(id)){err.textContent='아이디를 확인해 주세요.';return}
+   submit.disabled=true;
+   submit.textContent='확인 중…';
+   err.textContent='';
+   try{
+    const [session,board]=await Promise.all([
+     post(au('signInWithPassword'),{email:id+'@admin.jpmathlab.example',password:f.elements.pw.value,returnSecureToken:true}),
+     import('./jp-dashboard.js?v=20261227-2')
+    ]);
+    if(!d.open)return;
+    f.reset();d.close();
+    board.showDashboard({token:session.idToken,db,done:message=>{
+     trigger.focus({preventScroll:true});
+     if(message)announce(message);
+    }});
+   }catch(error){
+    if(!d.open)return;
+    err.textContent=MSG[String(error.message).split(' ')[0]]||(error instanceof TypeError?'인터넷 연결을 확인한 뒤 다시 시도해 주세요.':'관리자 로그인을 완료하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    f.elements.pw.value='';
+    f.elements.pw.focus();
+   }finally{submit.disabled=false;submit.textContent='로그인'}
+  };
+ }
+
+
  function form(reg){ const a=me(),d=dlg(`<h2>${reg?'제이피매쓰랩 아이디 만들기':'제이피매쓰랩 로그인'}</h2><p>${reg?'만든 아이디는 와르르 온라인 대전에서도 그대로 써요.':'모의고사와 와르르에서 쓰던 아이디로 로그인하세요.'}</p><form><label>아이디<input name="id" autocomplete="username" autocapitalize="none" spellcheck="false" minlength="3" maxlength="20" required value="${es(a?.id||'')}"></label><label>비밀번호<input name="pw" type="password" autocomplete="${reg?'new':'current'}-password" minlength="8" maxlength="80" required></label>${reg?'<label>닉네임<input name="nick" autocomplete="off" minlength="2" maxlength="12" required></label><ul><li>아이디는 영문·숫자·밑줄 3~20자, 비밀번호는 8자 이상이에요.</li><li>실명, 학번, 전화번호는 아이디나 닉네임에 쓰지 마세요.</li><li>모의고사에서 고른 답, 문항별 시간, 푼 순서와 채점 기록을 아이디에 저장해요. 메모와 형광펜은 이 기기에만 남아요.</li><li>아이디를 운영하는 동안 보관해요. 기록을 지우고 싶거나 비밀번호를 잊었다면 선생님께 말해 주세요.</li><li>만 14세 미만이면 보호자와 함께 만들어 주세요.</li></ul>':''}<p class="er" role="alert"></p><div class="r"><button type="button" class="lk" data-t>${reg?'이미 아이디가 있어요':'아이디 만들기'}</button><button type="button" class="btn" data-c>닫기</button><button class="btn pri">${reg?'만들기':'로그인'}</button></div></form>`),f=d.querySelector('form'),er=d.querySelector('.er'),b=f.querySelector('.pri');
+  if(!reg&&!a)modes(d,false);
   d.querySelector('[data-c]').onclick=()=>d.close(); const t=d.querySelector('[data-t]');if(a)t.remove();else t.onclick=()=>form(!reg);
   f.onsubmit=async ev=>{ev.preventDefault();const id=f.elements.id.value.trim().toLowerCase(),pw=f.elements.pw.value,nick=(f.elements.nick?.value||'').trim().normalize(); if(!/^[a-z0-9_]{3,20}$/.test(id))return er.textContent='아이디는 영문·숫자·밑줄 3~20자로 써 주세요.'; if(reg&&!/^[가-힣ㄱ-ㅎㅏ-ㅣA-Za-z0-9 _.-]{2,12}$/.test(nick))return er.textContent='닉네임은 한글·영문·숫자 2~12자로 써 주세요.'; if(b.disabled)return;b.disabled=true;er.textContent='';
    try{ const r=await post(au(reg?'signUp':'signInWithPassword'),{email:id+'@'+DOM,password:pw,returnSecureToken:true}),n={uid:r.localId,id,tok:r.idToken,rt:r.refreshToken,exp:Date.now()+r.expiresIn*1000}; if(a&&a.uid!==n.uid)throw Error('OTHER'); const pf=db('warureuFriendV1/profiles/'+n.uid,n.tok);
@@ -98,6 +148,10 @@ const C={"key":"AIzaSyD9mHiQ8Cyh4zJKbyhW_oYZkcu3WPMYw3k","auth":"https://identit
     '<p class="jp-tip">공용 기기에서는 이용을 마친 뒤 로그아웃해 주세요.</p>'+
     '<div class="r"><button class="lk" data-logout>로그아웃</button><button class="btn" data-close>닫기</button>'+
     (a.rt?'<a class="btn pri" href="모의고사/">모의고사로 이동</a>':'<button class="btn pri" data-again>다시 로그인</button>')+'</div>');
+  const admin=document.createElement('button');
+  admin.type='button';admin.className='lk jp-admin-link';admin.textContent='관리자 로그인';
+  admin.onclick=()=>{d.close();adminForm()};
+  d.querySelector('.r').before(admin);
   d.querySelector('[data-close]').onclick=()=>d.close();
   d.querySelector('[data-logout]').onclick=()=>{d.close();logout().catch(()=>notice('저장 공간과 연결 상태를 확인해 주세요.'))};
   const again=d.querySelector('[data-again]');
@@ -120,6 +174,11 @@ const C={"key":"AIzaSyD9mHiQ8Cyh4zJKbyhW_oYZkcu3WPMYw3k","auth":"https://identit
    }
  });
  addEventListener('pageshow',paint);
+ function adminLink(){
+  if(location.hash==='#admin'&&!document.querySelector('.jp-board[open]'))adminForm();
+ }
+ addEventListener('hashchange',adminLink);
+ adminLink();
  matchMedia('(max-width:480px)').addEventListener?.('change',paint);
  paint();
 

@@ -1,6 +1,6 @@
 {
   "mockUsageV1": {
-    ".read": false,
+    ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password' && auth.token.mockDashboard == true && root.child('mockDashboardV1/owner').val() == auth.uid",
     ".write": false,
     "$uid": {
       ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous'",

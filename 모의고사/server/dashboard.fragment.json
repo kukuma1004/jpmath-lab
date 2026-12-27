@@ -1,0 +1,9 @@
+{
+  "mockDashboardV1": {
+    ".read": false,
+    ".write": false,
+    "legacy": {
+      ".read": "auth != null && auth.token.firebase.sign_in_provider == 'password' && auth.token.mockDashboard == true && root.child('mockDashboardV1/owner').val() == auth.uid"
+    }
+  }
+}

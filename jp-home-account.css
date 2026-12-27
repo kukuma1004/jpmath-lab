@@ -21,3 +21,26 @@
 
 
 body.jp-home .header-right a.header-qr{min-width:44px;justify-content:center}
+
+.jp-auth-modes{display:flex;gap:4px;background:#eeeae1;padding:4px;border-radius:11px;margin:16px 0}
+.jp-auth-modes button{flex:1;border:0;border-radius:8px;padding:10px 2px;background:none;min-height:44px;font:600 14px/1.4 var(--jp-sans,sans-serif);color:#4e544e;cursor:pointer}
+.jp-auth-modes [aria-pressed=true]{background:white;color:#184236;box-shadow:0 1px 4px #58473426}
+.jp-user-dlg .jp-admin-link{min-height:44px;font-size:14px}
+body:has(dialog.jp-board[open]){overflow:hidden}
+dialog.jp-board{position:fixed;padding:0;border:0;width:min(100%,1010px);max-width:none;max-height:94vh;max-height:94dvh;margin:auto;background:#f5f2e9;border-radius:16px;color:#1d3430;box-shadow:0 14px 64px #181e1f40;overflow-y:auto;overscroll-behavior:contain;font:15px/1.55 var(--jp-sans,"Malgun Gothic",sans-serif);text-align:left}
+dialog.jp-board::backdrop{background:#142520b5}
+.jp-controls{display:flex;align-items:center;gap:8px;position:sticky;top:0;padding:13px 28px;color:white;background:#173f38;z-index:1}
+.jp-controls strong{font-size:17px;margin-right:auto}
+.jp-controls button{border-radius:8px;border:1px solid #91aca4;color:white;min-height:44px;background:transparent;cursor:pointer;font:600 14px/1.35 var(--jp-sans,sans-serif);padding:8px 15px}
+.jp-controls [data-reload]{background:#fffdf8;color:#184236}
+.jp-controls button:hover{box-shadow:0 0 0 2px #ffcf94}
+.jp-controls button:focus-visible{outline:3px solid #ffcf94;outline-offset:2px}
+.jp-controls button:disabled{opacity:.6;cursor:wait}
+.jp-board .jp-status{margin:0;padding:32px 24px}
+.jp-board .jp-status:empty{display:none}
+@media(max-width:720px){
+ dialog.jp-board{border-radius:0;height:100dvh;max-height:100dvh}
+ .jp-controls{padding:9px 12px;gap:6px}
+ .jp-controls strong{font-size:14px}
+ .jp-controls button{padding:7px 10px;font-size:13px}
+}
