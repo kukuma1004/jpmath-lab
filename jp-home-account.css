@@ -1,0 +1,23 @@
+.jp-user-dlg{border:0;border-radius:14px;padding:26px;max-width:470px;width:calc(100% - 36px);max-height:90dvh;overflow:auto;margin:auto;color:#22302a;background:#fff}.jp-user-dlg::backdrop{background:#1b120c99}.jp-user-dlg h2{font-family:var(--serif);letter-spacing:-.045em;font-size:21px;margin:0 0 10px}.jp-user-dlg p{margin:0 0 12px}.jp-user-dlg label{display:block;font-weight:600;margin-top:12px}.jp-user-dlg input{display:block;width:100%;box-sizing:border-box;margin-top:5px;border:1px solid #cbb398;border-radius:8px;padding:10px 12px;min-height:46px;font:inherit;font-weight:400;background:#fffdf8}.jp-user-dlg ul{padding-left:20px;margin:14px 0;font-size:14.5px;line-height:1.6;color:#4a4038}.jp-user-dlg .er{min-height:1.5em;margin:12px 0 0;color:#9a3a1d;font-weight:600}.jp-user-dlg .r{display:flex;flex-wrap:wrap;gap:9px;justify-content:flex-end;align-items:center;margin-top:14px}.jp-user-dlg .lk{border:0;background:none;padding:8px 0;color:var(--navy2,#8f4a2b);text-decoration:underline;font:inherit;cursor:pointer}.jp-user-dlg [data-t]{margin-right:auto}
+@media(max-width:480px){.jp-user-dlg{padding:22px 18px}.jp-user-dlg .r .btn{flex:1 1 auto}}
+
+#jp-user{cursor:pointer;background:none;font-family:inherit;opacity:1;max-width:170px}
+#jp-user span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#jp-user svg{fill:none;width:16px;height:16px}
+#jp-user.signed{background:#1a4239;color:#fff;border-color:#1a4239}
+#jp-user:hover,#jp-user:focus-visible{background:#285747;color:white;border-color:#285747}
+#jp-user-note:not(:empty){position:fixed;z-index:110;left:50%;top:86px;transform:translateX(-50%);width:max-content;max-width:90vw;font:600 14px/1.6 var(--jp-sans,sans-serif);border-radius:10px;background:#183c34;color:#fff;padding:13px 19px;box-shadow:0 8px 20px #1e27242b}
+.jp-user-dlg{box-sizing:border-box;font:15px/1.6 var(--jp-sans,"Malgun Gothic",sans-serif);word-break:keep-all;background:#fffdf8;box-shadow:0 18px 72px #102d2540}
+.jp-user-dlg::before{content:"JP  /  MATH LAB";font:700 11px var(--jp-mono,monospace);letter-spacing:.1em;display:block;color:#93623c;margin-bottom:8px}
+.jp-user-dlg h2{font-family:var(--jp-serif,serif);font-size:24px}.jp-user-dlg input{font-size:16px;background:#fff;min-width:0}
+.jp-user-dlg .jp-me{overflow-wrap:anywhere}.jp-user-dlg .btn{background:#fff;border:1px solid #c9bcae;border-radius:9px;padding:10px 17px;min-height:44px;cursor:pointer;color:#1c332c;font:600 14px/1.4 var(--jp-sans,sans-serif);text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.jp-user-dlg .btn.pri{color:#fff;background:#214b40;border-color:#214b40}.jp-user-dlg .btn:disabled{opacity:.55;cursor:wait}
+.jp-user-dlg :is(button,a,input):focus-visible,#jp-user:focus-visible{outline:3px solid #b3783d;outline-offset:3px}
+.jp-user-dlg .r .lk{margin-right:auto;min-height:44px;color:#774623;font-size:14px}.jp-user-dlg .jp-tip{color:#695942;font-size:14px}
+@media(max-width:650px){body.jp-home .global-header{padding-inline:15px}body.jp-home .global-header .global-brand-name{display:none}#jp-user{max-width:112px}body.jp-home .global-header .header-qr{padding:0 11px}}
+@media(max-width:470px){body.jp-home .global-header .menu-open{min-width:44px;justify-content:center}body.jp-home .global-header .menu-open>span:first-child{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}body.jp-home .global-header>.header-right{gap:6px}#jp-user{max-width:93px}#jp-user svg{display:none}}
+@media(max-width:375px){body.jp-home .global-header{padding-inline:10px}body.jp-home .global-header .header-qr{padding-inline:9px;min-width:44px;justify-content:center}#jp-user{max-width:76px}}
+@media(max-width:390px){.jp-user-dlg .r{gap:7px}.jp-user-dlg .r .lk{width:100%;text-align:left}.jp-user-dlg .btn{padding:9px 12px}}
+
+
+body.jp-home .header-right a.header-qr{min-width:44px;justify-content:center}

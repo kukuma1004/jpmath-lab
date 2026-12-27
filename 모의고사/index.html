@@ -49,7 +49,9 @@ a.btn{display:inline-flex;align-items:center;text-decoration:none}.rds{display:g
 .rec .nx{display:inline-flex;align-items:center;min-height:36px;padding:0 13px;border:1px solid #8d745f;border-radius:8px;color:#fff;text-decoration:none;font-weight:600}.rec .nx:hover{background:#f0b890;border-color:#f0b890;color:#2a1f18}
 .allr{margin-top:22px}.allr details{border-top:1px solid #d9cbb8}.allr details:last-child{border-bottom:1px solid #d9cbb8}.allr summary{display:flex;justify-content:space-between;gap:12px;min-height:52px;align-items:center;cursor:pointer;font-weight:700;list-style:none}.allr summary::-webkit-details-marker{display:none}.allr summary span{font-weight:500;color:#6b5f52;font-size:14.5px}.allr ul{list-style:none;margin:0;padding:0 0 10px}.allr li a{display:grid;grid-template-columns:64px 1fr auto;gap:14px;align-items:center;min-height:50px;padding:0 10px;border-radius:8px;color:inherit;text-decoration:none}.allr li a:hover{background:#efe4d5}.allr li b{font-size:18px}.allr .ds{display:flex;gap:16px;font-size:14px;color:#5b5248}.allr .ds span{display:flex;align-items:center;gap:6px}.allr .ds i{width:12px;height:12px;border-radius:50%;border:1.5px solid #a58c74}.allr .ds .on i{background:#8f4f22;border-color:#8f4f22}.allr .ds .half i{background:linear-gradient(90deg,#8f4f22 50%,transparent 50%);border-color:#8f4f22}.allr .ds .no i{border-style:dashed;opacity:.55}.allr li em{font-style:normal;font-size:14.5px;color:#8a4a1e;font-weight:600}
 @media(max-width:700px){.allr li a{grid-template-columns:46px 1fr auto;gap:8px;padding:0 4px}.allr .ds{gap:9px;font-size:13px}.allr .ds span{gap:3px;white-space:nowrap}.rd .art{opacity:.28}}@media(max-width:1000px){.rds{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:700px){.rds{grid-template-columns:1fr;gap:11px}.rd{min-height:206px;padding:20px}.rec{padding:18px 16px}.rec th,.rec td{padding:11px 2px;font-size:14px}}
-</style></head><body><main class="wrap home" id="main"><section class="hero"><div class="hc"><p class="kick"><b>JP MATH LAB</b><i></i><span>온라인 모의고사</span></p><h1>한 회씩 풀고,<br><em>다음 회를 열기.</em></h1><p class="lead">국어, 수학, 영어, 통합사회, 통합과학을 2028학년도 수능 짜임으로 풀어요. 앞 회차에서 푼 과목은 다음 회차에서 열려요.</p><div id="acc"></div></div><section class="rec" id="rec" aria-label="내 기록"></section></section>
+</style><link rel="stylesheet" href="./usage-v1.css?v=20261227-1">
+<script defer data-jp-usage data-round="0" src="./usage-v1.js?v=20261227-1"></script>
+</head><body><main class="wrap home" id="main"><section class="hero"><div class="hc"><p class="kick"><b>JP MATH LAB</b><i></i><span>온라인 모의고사</span></p><h1>한 회씩 풀고,<br><em>다음 회를 열기.</em></h1><p class="lead">국어, 수학, 영어, 통합사회, 통합과학을 2028학년도 수능 짜임으로 풀어요. 앞 회차에서 푼 과목은 다음 회차에서 열려요.</p><div id="acc"></div></div><section class="rec" id="rec" aria-label="내 기록"></section></section>
 <h2 class="roomh"><span>ROUNDS</span> 몇 회를 풀까요</h2><div class="rds" id="rds"></div><section class="allr" id="allr"></section>
 <section class="rules"><h2>이렇게 이어져요</h2><ul><li>과목마다 따로 열려요. 앞 회차에서 같은 과목을 절반 이상 답하고 제출하면 다음 회차가 열려요. 수학은 15문항, 국어와 영어는 각각 23문항, 통합사회와 통합과학은 각각 13문항이에요.</li><li>제출하면 정답과 해설을 바로 볼 수 있어요. 절반 이상 답하면 등급도 나와요. 종합분석은 세 과목부터 미리 보고, 다섯 과목을 모두 내면 완성돼요.</li><li>기록은 푼 기기에 남아요. 제이피매쓰랩 아이디로 로그인하면 다른 기기에서도 이어져요.</li><li>등급과 백분위는 가상의 수험생 40만 명과 견준 값이에요. 실제 수능 성적이 아니에요.</li></ul></section></main>
 <script>window.ACC_CFG={"key":"AIzaSyD9mHiQ8Cyh4zJKbyhW_oYZkcu3WPMYw3k","auth":"https://identitytoolkit.googleapis.com/v1/accounts:signUp","token":"https://securetoken.googleapis.com/v1/token","db":"https://jpmathlab-default-rtdb.asia-southeast1.firebasedatabase.app"}</script><script>
@@ -128,4 +130,18 @@ document.getElementById('rds').innerHTML=RD.map((r,k)=>!MANY||k===a0||k===a0+1?c
 if(!MANY)return;const G=[];RD.forEach((r,k)=>{(G[k/10|0]=G[k/10|0]||[]).push(k)});const op=[...document.querySelectorAll('#allr details')].map(d=>d.open);
 document.getElementById('allr').innerHTML='<h2 class="roomh"><span>ALL</span> 모든 회차</h2>'+G.map((g,j)=>'<details'+((op.length?op[j]:g.includes(cur))?' open':'')+'><summary>'+RD[g[0]].n+'~'+RD[g[g.length-1]].n+'회<span>'+(g.filter(k=>SUB.every((s,i)=>did(k,i))).length)+' / '+g.length+'회 마침</span></summary><ul>'+g.map(k=>{const v=S[k],n=v.filter(x=>x==='on').length;return '<li><a href="'+RD[k].n+'회/"><b>'+RD[k].n+'회</b><span class="ds">'+SUB.map((s,i)=>'<span class="'+v[i]+'"><i role="img" aria-label="'+s+' '+W[v[i]]+'"></i>'+s.replace('통합','')+'</span>').join('')+'</span><em>'+(n===5?'결과 보기':v.includes('half')?'이어서':v.every(x=>x==='no')?'잠김':'풀기')+'</em></a></li>'}).join('')+'</ul></details>').join('')}
 paintAll();addEventListener('pageshow',paintAll);addEventListener('storage',paintAll);ACC.start({after:paintAll});ACC.mount(document.getElementById('acc'));
+
+(() => {
+ const key="jpmath-account";
+ const uid=(value)=>{try{return JSON.parse(value)?.uid||""}catch{return ""}};
+ const local=()=>{try{return uid(localStorage.getItem(key))}catch{return ""}};
+ let last=local(), leaving=false;
+ function changed(){
+  if(leaving)return; leaving=true;
+  document.body.hidden=true; history.replaceState({},"");location.reload();
+ }
+ addEventListener("storage",e=>{if((e.key===key&&uid(e.oldValue)!==uid(e.newValue))||(!e.key&&last!==local()))changed()});
+ addEventListener("pagehide",()=>{last=local()});
+ addEventListener("pageshow",e=>{if(e.persisted&&last!==local())changed()});
+})();
 </script></body></html>

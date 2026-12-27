@@ -1,0 +1,22 @@
+{
+  "mockUsageV1": {
+    ".read": false,
+    ".write": false,
+    "$uid": {
+      ".write": "auth != null && auth.uid == $uid && auth.token.firebase.sign_in_provider == 'anonymous'",
+      ".validate": "newData.hasChildren(['day'])",
+      "day": {
+        ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() <= (now + 32400000) / 86400000 + 1 && newData.val() > (now + 32400000) / 86400000 - 2"
+      },
+      "$round": {
+        ".validate": "$round.matches(/^r[1-7]$/) && newData.hasChildren(['v'])",
+        "v": {
+          ".validate": "newData.val() == true && newData.isBoolean()"
+        },
+        "$subject": {
+          ".validate": "$subject.matches(/^s[1-5]$/) && newData.isNumber() && (newData.val() == 1 || newData.val() == 2) && (!data.exists() || newData.val() >= data.val())"
+        }
+      }
+    }
+  }
+}
