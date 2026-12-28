@@ -73,7 +73,7 @@ const C={"key":"AIzaSyD9mHiQ8Cyh4zJKbyhW_oYZkcu3WPMYw3k","auth":"https://identit
    try{
     const [session,board]=await Promise.all([
      post(au('signInWithPassword'),{email:id+'@admin.jpmathlab.example',password:f.elements.pw.value,returnSecureToken:true}),
-     import('./jp-dashboard.js?v=20261228-10')
+     import('./jp-dashboard.js?v=20261228-99')
     ]);
     if(!d.open)return;
     f.reset();d.close();

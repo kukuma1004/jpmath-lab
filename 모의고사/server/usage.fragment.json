@@ -9,7 +9,7 @@
         ".validate": "newData.isNumber() && newData.val() % 1 == 0 && newData.val() <= (now + 32400000) / 86400000 + 1 && newData.val() > (now + 32400000) / 86400000 - 2"
       },
       "$round": {
-        ".validate": "$round.matches(/^r([1-9]|10)$/) && newData.hasChildren(['v'])",
+        ".validate": "$round.matches(/^r[1-9][0-9]?$/) && newData.hasChildren(['v'])",
         "v": {
           ".validate": "newData.val() == true && newData.isBoolean()"
         },

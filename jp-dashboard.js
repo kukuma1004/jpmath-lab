@@ -3,10 +3,22 @@ const labels=['국어','수학','영어','통합사회','통합과학'];
 const fmt=v=>v.toLocaleString('ko-KR');
 const stamp=date=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(date);
 
+// 공개한 회차 수는 모의고사 첫 화면의 회차 목록에서 읽는다. 새 회차를 올리면 표의 줄도 함께 늘어난다.
+export function countRounds(page){
+ const list=JSON.parse(/const RD=(\[.*?\])[,;]/.exec(page)?.[1]||'[]');
+ if(!list.length||list.length>99||!list.every((r,i)=>r.n===i+1))throw Error('rounds');
+ return list.length;
+}
+async function publishedRounds(signal){
+ const res=await fetch(new URL('./모의고사/index.html',import.meta.url),{signal,cache:'no-store'});
+ if(!res.ok)throw Error('rounds');
+ return countRounds(await res.text());
+}
+
 // 여러 회차에서 활동했어도 전체 이용 브라우저는 한 번만 센다.
-export function aggregate(states,now){
+export function aggregate(states,now,total){
  const out={visits:0,today:0,started:0,submitted:0,completed:0,
-  rounds:Array.from({length:10},()=>[0,0,0,0]),bySubject:labels.map(()=>[0,0])};
+  rounds:Array.from({length:total},()=>[0,0,0,0]),bySubject:labels.map(()=>[0,0])};
  const today=Math.floor((now+32400000)/86400000);
  for(const state of Object.values(states||{})){
   if(!Number.isInteger(state?.day))throw Error('invalid');
@@ -55,7 +67,7 @@ function render(view,metrics,legacy,now){
  metrics.bySubject.forEach((r,i)=>line('per-subj',labels[i],[...r,pct(r[1],r[0])]));
  const count=n=>Number.isSafeInteger(n)&&n>=0;
  if(!legacy||!count(legacy.at)||legacy.at>8640000000000000||!count(legacy.unique)||!count(legacy.repeat)||
-   !Array.isArray(legacy.rows)||![7,8,9,10].includes(legacy.rows.length)||!legacy.rows.every(r=>Array.isArray(r)&&r.length===7&&r.every(count))){
+   !Array.isArray(legacy.rows)||!legacy.rows.length||legacy.rows.length>99||!legacy.rows.every(r=>Array.isArray(r)&&r.length===7&&r.every(count))){
   id('legacy-time').textContent='기존 제출 집계를 불러오지 못했습니다. 선생님 PC에서 이용현황을 갱신한 뒤 다시 시도해 주세요.';
   id('legacy-stats').remove();
   return;
@@ -117,10 +129,10 @@ export function showDashboard({token,db,done}){
   view.replaceChildren();
   const timeout=setTimeout(()=>finish('연결이 지연되어 현황판을 닫았습니다. 다시 로그인해 주세요.'),25000);
   try{
-   const [states,legacy]=await Promise.all([read('mockUsageV1'),read('mockDashboardV1/legacy').catch(e=>{if(e.message==='denied')throw e;return null})]);
+   const [total,states,legacy]=await Promise.all([publishedRounds(signal),read('mockUsageV1'),read('mockDashboardV1/legacy').catch(e=>{if(e.message==='denied')throw e;return null})]);
    if(!active)return;
    const now=Date.now();
-   render(view,aggregate(states,now),legacy,now);
+   render(view,aggregate(states,now,total),legacy,now);
    msg.textContent='';
    panel.scrollTop=0;
   }catch(e){
