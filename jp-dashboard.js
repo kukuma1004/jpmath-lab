@@ -6,7 +6,7 @@ const stamp=date=>new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',year:'n
 // 여러 회차에서 활동했어도 전체 이용 브라우저는 한 번만 센다.
 export function aggregate(states,now){
  const out={visits:0,today:0,started:0,submitted:0,completed:0,
-  rounds:Array.from({length:7},()=>[0,0,0,0]),bySubject:labels.map(()=>[0,0])};
+  rounds:Array.from({length:10},()=>[0,0,0,0]),bySubject:labels.map(()=>[0,0])};
  const today=Math.floor((now+32400000)/86400000);
  for(const state of Object.values(states||{})){
   if(!Number.isInteger(state?.day))throw Error('invalid');
@@ -55,12 +55,12 @@ function render(view,metrics,legacy,now){
  metrics.bySubject.forEach((r,i)=>line('per-subj',labels[i],[...r,pct(r[1],r[0])]));
  const count=n=>Number.isSafeInteger(n)&&n>=0;
  if(!legacy||!count(legacy.at)||legacy.at>8640000000000000||!count(legacy.unique)||!count(legacy.repeat)||
-   !Array.isArray(legacy.rows)||legacy.rows.length!==7||!legacy.rows.every(r=>Array.isArray(r)&&r.length===7&&r.every(count))){
+   !Array.isArray(legacy.rows)||![7,8,9,10].includes(legacy.rows.length)||!legacy.rows.every(r=>Array.isArray(r)&&r.length===7&&r.every(count))){
   id('legacy-time').textContent='기존 제출 집계를 불러오지 못했습니다. 선생님 PC에서 이용현황을 갱신한 뒤 다시 시도해 주세요.';
   id('legacy-stats').remove();
   return;
  }
- id('legacy-time').textContent='선생님 PC에서 집계한 '+stamp(legacy.at)+' 기준입니다. PC에서 이용현황을 갱신하면 이 표에도 반영됩니다.';
+ id('legacy-time').textContent='1~'+legacy.rows.length+'회 제출 기록을 '+stamp(legacy.at)+'에 집계했습니다. 선생님 PC에서 이용현황을 갱신하면 이 표에도 반영됩니다.';
  id('unique').textContent=fmt(legacy.unique);
  id('repeat').textContent=fmt(legacy.repeat);
  const sum=Array(7).fill(0);
@@ -242,7 +242,7 @@ table{table-layout:fixed}}
 <p id="legacy-time"></p><div id="legacy-stats">
 <p class="hint">기존 기록 전송에 동의한 접수번호 기준입니다. 이용 통계 동의와 별개이므로 위 수치에 더하지 않습니다.</p>
 <div class="summary">
-<div class="card"><b>제출한 접수번호</b><div><strong id="unique"></strong>개</div><small>1~7회에서 같은 번호는 한 번만 집계</small></div>
+<div class="card"><b>제출한 접수번호</b><div><strong id="unique"></strong>개</div><small>제출 집계에 포함된 회차에서 같은 번호는 한 번만 집계</small></div>
 <div class="card"><b>여러 회차에 참여</b><div><strong id="repeat"></strong>개</div><small>두 회차 이상 제출한 번호</small></div>
 <div class="card"><b>5과목 모두 제출</b><div><strong id="all"></strong>건</div><small>회차별 완주 건수의 합</small></div></div>
 <h2>회차별 제출 현황</h2>

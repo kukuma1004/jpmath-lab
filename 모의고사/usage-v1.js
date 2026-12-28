@@ -4,7 +4,7 @@
   const config = window.ACC_CFG;
   const round = Number(document.currentScript.dataset.round);
   const subjects = ['국어','수학','영어','통합사회','통합과학'];
-  if (!config || !Number.isInteger(round) || round < 0 || round > 7 || window.jpExamUsage) return;
+  if (!config || !Number.isInteger(round) || round < 0 || round > 10 || window.jpExamUsage) return;
   const prefix = 'jp-exam-usage-v1.';
   const read = k => localStorage.getItem(prefix+k);
   const write = (k,v) => localStorage.setItem(prefix+k,String(v));
@@ -14,7 +14,7 @@
   const safe = fn => (...args) => { try { return fn(...args); } catch { /* 저장이 막혀도 응시는 계속한다. */ } };
   const snapshot = () => {
     const data={day:day()};
-    for (let i=1;i<=7;i++){
+    for (let i=1;i<=10;i++){
       const k='r'+i;
       if (!read(k)) continue;
       data[k+'/v']=true;
