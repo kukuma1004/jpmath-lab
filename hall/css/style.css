@@ -1,0 +1,55 @@
+:root{color-scheme:dark;--cream:#f6eedf;--paper:#f7f1e6;--ink:#231a1a;--soft:#6c5d5a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#1c1a1a;color:var(--cream);font:500 17px/1.7 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow:hidden;overscroll-behavior:none;word-break:keep-all;overflow-wrap:break-word}
+[hidden]{display:none!important}
+button,a{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid #ffd062;outline-offset:2px}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;display:block}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
+#label{position:fixed;left:18px;right:100px;bottom:42px;height:78px;pointer-events:none;transition:opacity .25s}
+#label h1{margin:0;font:800 20px/1.32 Hahmlet,serif;white-space:pre-line}
+#label p{margin:2px 0 0;font-size:15px;line-height:1.4;color:#d8ccba}
+#label.away,#more.away{opacity:0;pointer-events:none}
+#more{position:fixed;right:16px;bottom:62px;width:72px;height:46px;border-radius:23px;background:var(--cream);color:var(--ink);font-weight:700;font-size:16px;transition:opacity .25s}
+#walk{position:fixed;left:0;right:0;bottom:4px;display:flex;justify-content:center;align-items:center;pointer-events:none}#walk button{pointer-events:auto}
+#walk>button{display:none}#walk>button:disabled{opacity:.25;cursor:default}
+#walk #all{display:flex;width:auto;align-items:center;gap:9px;height:38px;padding:0 16px;color:#d8ccba;font-size:15px;font-variant-numeric:tabular-nums}#all svg{width:18px;height:18px;stroke-width:2}
+#note{position:fixed;left:0;right:0;bottom:0;z-index:5;max-height:62vh;overflow-y:auto;background:var(--paper);color:var(--ink);padding:20px 20px 18px;animation:up .36s cubic-bezier(.16,1,.3,1)}
+@keyframes up{from{transform:translateY(60px);opacity:0}}
+@keyframes in{from{transform:translateX(60px);opacity:0}}
+#note b{display:block;font-size:14px;line-height:22px;color:var(--soft)}
+#note p{margin:6px 0 16px}
+#noteClose{position:absolute;right:6px;top:6px;width:46px;height:46px;display:grid;place-items:center}
+#acts{display:flex;gap:10px}
+.act{flex:1;min-height:48px;padding:0 14px;display:grid;place-items:center;font-weight:700;font-size:16px;text-decoration:none;text-align:center;background:var(--ink);color:var(--paper);border-radius:24px}
+.act.alt{background:none;box-shadow:inset 0 0 0 2px var(--ink);color:var(--ink)}
+#list{position:fixed;inset:0;z-index:8;background:#1c1a1a;color:var(--cream);overflow-y:auto;overscroll-behavior:contain}#list .bar button{background:var(--cream);color:var(--ink)}
+#list .rooms{max-width:1080px;margin:auto;padding:14px 16px 60px}
+#list h2{margin:26px 0 12px;font:800 20px/1.35 Hahmlet,serif}#list section:first-child h2{margin-top:6px;padding-right:90px}
+#list .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:14px 10px}
+#list .row button{display:block;text-align:left}#list canvas{display:block;width:100%;aspect-ratio:2/3;border:3px solid #0c0b0c;background:#0c0b0c}#list span{display:block;padding:5px 2px 0;font-size:14px;line-height:1.4;color:#d8ccba}
+#list [aria-current=true] canvas{border-color:var(--cream)}#list [aria-current=true] span{color:var(--cream);font-weight:700}
+#record{position:fixed;inset:0;z-index:10;background:var(--paper);color:var(--ink);overflow-y:auto;overscroll-behavior:contain;color-scheme:light}
+#list .bar,#record .bar{position:sticky;top:0;z-index:2;display:flex;justify-content:flex-end;height:0}
+#list .bar button,#record .bar button{flex:none;height:48px;margin:10px 10px 0 0;padding:0 20px;border-radius:24px;background:var(--ink);color:var(--paper);font-weight:700}
+#record article{max-width:700px;margin:auto;padding:76px 20px 60px}
+#record h2{margin:0;font:800 clamp(28px,5vw,42px)/1.3 Hahmlet,serif;white-space:pre-line;outline:0}
+#record .who{margin:10px 0 0;color:var(--soft)}
+#record h3{margin:38px 0 6px;font-size:15px;font-weight:700;color:var(--soft)}
+#record .q{margin:0;font-size:20px;line-height:1.6;font-weight:700}
+#record .fx{margin:28px 0 0;padding:16px 0;border-block:1px solid #cdbfae;overflow-x:auto;overflow-y:hidden}#record .fx p{margin:4px 0 0;font-size:15px;color:var(--soft)}
+#record .raw{margin:0;white-space:pre-line}#record .raw .katex{white-space:normal}#record .katex-display{margin:.3em 0;overflow-x:auto;overflow-y:hidden}
+#record .side{margin-top:44px;padding:18px 20px;background:#eadfcc}#record .side h3{margin:0 0 4px}#record .side p{margin:0 0 6px;font-size:16px}
+@media(min-width:760px){
+  #label{left:0;right:0;bottom:58px;height:62px;text-align:center}#label h1{font-size:25px;white-space:normal}
+  #list .rooms{padding:24px 32px 80px}#list .row{grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:20px 16px}#list h2{font-size:24px;margin:40px 0 16px}
+  #more{right:28px;bottom:36px;width:88px}
+  #walk>button{display:grid;place-items:center;width:46px;height:46px}#walk{bottom:2px}
+  #note{left:auto;top:0;width:380px;max-height:none;padding:96px 34px 30px;font-size:18px;animation-name:in}
+  #noteClose{right:16px;top:16px}#acts{flex-direction:column}.act{flex:none}#note p{margin:10px 0 26px}
+  body.open #label,body.open #walk{right:380px}
+}
+@media(min-width:760px) and (max-height:480px){#note{padding-top:24px}#label h1{font-size:20px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
