@@ -10,12 +10,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hahmlet:wght@800&family=IBM+Plex+Sans+KR:wght@500;700&display=swap">
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=2">
 </head>
 <body>
 <canvas id="view" aria-hidden="true"></canvas>
 <main id="label" aria-live="polite"><h1 id="title"></h1><p id="name"></p></main>
 <button id="more" type="button" aria-expanded="false" aria-controls="note">해설</button>
+<a id="home" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 9.5V20h11V9.5M10 20v-5.5h4V20"/></svg>매쓰랩 홈</a>
 <nav id="walk" aria-label="액자 옮기기"><button id="prev" type="button" aria-label="이전 액자"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="all" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z"/></svg><span id="count"></span></button><button id="next" type="button" aria-label="다음 액자"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></nav>
 <aside id="note" aria-label="전시 해설" hidden><button id="noteClose" type="button" aria-label="해설 닫기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><b>전시 해설</b><p id="noteText"></p><div id="acts"></div></aside>
 <section id="list" role="dialog" aria-label="작품 목록" hidden><div class="bar"><button id="listClose" type="button">닫기</button></div></section>
