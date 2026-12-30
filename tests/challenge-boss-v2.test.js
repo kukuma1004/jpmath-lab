@@ -36,7 +36,7 @@ const engine = read('보스전/boss-engine.js');
 
 for (const source of [home, nav]) {
   assert.match(source, /오늘의 도전/, '전역 도전 메뉴에 오늘의 도전이 있어야 한다.');
-  assert.match(source, /친구방 LIVE/, '전역 도전 메뉴에 친구방 LIVE가 있어야 한다.');
+  assert.doesNotMatch(source, /친구방 LIVE|live\/room\.html/, '전역 도전 메뉴에서 친구방 LIVE를 내렸다.');
   assert.match(source, /보스전/, '전역 도전 메뉴에 보스전 모음이 있어야 한다.');
   assert.doesNotMatch(source, /<strong>기하 아레나<\/strong>/, '전역 도전 메뉴에서 기존 기하 아레나를 제거한다.');
   assert.doesNotMatch(source, /<strong>미적분 아케이드<\/strong>/, '전역 도전 메뉴에서 기존 미적분 아케이드를 제거한다.');
