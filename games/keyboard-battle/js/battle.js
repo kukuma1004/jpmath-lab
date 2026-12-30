@@ -1,0 +1,71 @@
+// 대결 규칙. 화면과 소리를 모르는 순수한 계산이라 노드에서도 돌려 볼 수 있다
+import {barAt} from './songs.js';
+export const PERFECT=.055,GOOD=.12,MISS=.14;
+export const LEVELS={
+  easy:{name:'쉬움',pow:.62,miss:3,heal:1.4,sudden:false},
+  normal:{name:'보통',pow:.76,miss:4.5,heal:1.2,sudden:false},
+  sudden:{name:'한 번에 끝',pow:.76,miss:100,heal:0,sudden:true}};
+export function chart(song,level,HAZ){
+  const bar=b=>{const i=Math.floor(b);return song.bars[i]+(b-i)*((song.bars[i+1]??song.bars[i]+1.36)-song.bars[i])};
+  const haz=HAZ.filter(h=>level!=='easy'||h.type!=='swap').map((h,i)=>({...h,id:i,t0:bar(h.a),t1:bar(h.b),missed:0,total:0,state:0}));
+  let last=-9;const notes=[];
+  song.taps.forEach(([t,lane,kind,len,at,dur])=>{
+    const n={id:notes.length,t,lane,kind,at,dur,hold:!kind&&len>=.5?len-.06:0,auto:false,done:0};
+    if(level==='easy'){ // 촘촘한 음은 저절로 울리게 두고 큰 박만 친다
+      const gap=t-last,on=Math.abs((((barAt(song,t)*4)%1+1)%1)-.5)>.45;
+      if(gap<(on?.3:.33)-1e-3)n.auto=true;else last=t;
+    }
+    notes.push(n)});
+  for(const h of haz){
+    if(h.type==='double')for(const n of notes.slice()){
+      if(n.auto||n.kind||n.hold||n.t<h.t0||n.t>=h.t1)continue;
+      const p=((barAt(song,n.t)*2)%1+1)%1;if(Math.min(p,1-p)>.04)continue; // 마디의 반마다 짝 노트
+      const m={...n,id:notes.length,lane:n.lane<2?n.lane+2:n.lane-2,twin:n.id,dbl:true};n.dbl=true;notes.push(m)}
+    for(const n of notes)if(!n.auto&&n.t>=h.t0-1e-6&&n.t<h.t1-1e-6){h.total++;n.haz=h.id;if(h.type==='swap'){n.from=n.lane;n.lane=3-n.lane}}
+  }
+  notes.sort((a,b)=>a.t-b.t||a.lane-b.lane);
+  const play=notes.filter(n=>!n.auto);
+  return {notes,play,haz,solo:song.sections.find(s=>s[0]==='솔로'),end:song.bars[song.bars.length-1]};
+}
+export class Battle{
+  constructor(c,level){Object.assign(this,{c,L:LEVELS[level],me:100,foe:100,combo:0,best:0,score:0,n:[0,0,0],i:0,over:null,ev:[],t:0,held:[null,null,null,null],off:[]});
+    this.dmg=100/(this.L.pow*c.play.length);this.floor=12}
+  inSolo(t){return t>=this.c.solo[1]-.2}
+  hurt(d,t){if(this.ko)return;const lim=t>=this.c.end-.2?(this.foe<=6?-9:0):this.inSolo(t)?1:this.floor+40*Math.max(0,1-(t-1)/(this.c.solo[1]-1));if(t>=this.c.end-.2&&this.foe<=6)d=99;this.foe=Math.max(Math.min(this.foe,lim),this.foe-d);
+    if(this.foe<=0)this.foe=0;if(this.foe<=0&&!this.ko){this.ko=true;this.emit('ko')}}
+  emit(type,o={}){this.ev.push({type,...o})}
+  press(lane,t){
+    if(this.over)return null;let best=null,bd=MISS;
+    for(let i=this.i;i<this.c.play.length;i++){const n=this.c.play[i];if(n.t>t+MISS)break;
+      if(n.done||n.lane!==lane)continue;const d=Math.abs(n.t-t);if(d<bd){bd=d;best=n;break}}
+    if(!best)return null;
+    const g=bd<=PERFECT?2:bd<=GOOD?1:0;best.done=1;this.off.push(t-best.t);
+    this.n[g===2?0:1]++;this.combo++;this.best=Math.max(this.best,this.combo);
+    const q=g===2?1:g?.7:.45;this.score+=Math.round(100*q*(1+Math.min(this.combo,100)/100));
+    this.me=Math.min(100,this.me+this.L.heal*q);
+    this.emit('hit',{n:best,g,dt:t-best.t});
+    this.hurt(this.dmg*q*(this.inSolo(t)?2.1:1),t);
+    if(best.hold)this.held[lane]=best;
+    if(this.combo%25===0){this.hurt(3,t);this.score+=1000;this.emit('attack',{combo:this.combo})}
+    return best;
+  }
+  release(lane,t){const n=this.held[lane];if(!n)return;this.held[lane]=null;const ok=t>=n.t+n.hold-.16;
+    if(ok){this.score+=200;this.hurt(this.dmg*.6,t)}this.emit('holdEnd',{n,ok})}
+  miss(n,t){n.done=2;this.n[2]++;const had=this.combo;this.combo=0;this.me=Math.max(0,this.me-this.L.miss);if(!this.ko)this.foe=Math.min(100,this.foe+.25);
+    if(n.haz!=null)this.c.haz[n.haz].missed++;this.emit('miss',{n,had});
+    if(this.me<=0&&!this.over){this.over='lose';this.emit('fail')}}
+  update(t){
+    this.t=t;if(this.over)return;
+    for(let i=this.i;i<this.c.play.length;i++){const n=this.c.play[i];if(n.t>t-MISS)break;if(!n.done){this.miss(n,t);if(this.over)return}}
+    while(this.i<this.c.play.length&&this.c.play[this.i].t<t-MISS)this.i++;
+    for(let l=0;l<4;l++){const n=this.held[l];if(n&&t>=n.t+n.hold)this.release(l,t)}
+    for(const h of this.c.haz){
+      if(!h.state&&t>=h.t0-1.5){h.state=1;this.emit('warn',{h})}
+      if(h.state===1&&t>=h.t0-.35){h.state=2;this.emit('hazard',{h})}
+      if(h.state===2&&t>=h.t1+MISS){h.state=3;const ok=!h.missed;if(ok){if(!this.ko)this.hurt(8,t);this.score+=3000}this.emit('hazardEnd',{h,ok})}
+    }
+    if(t>=this.c.end+.25){if(!this.ko&&this.foe<=6){this.foe=0;this.ko=true;this.emit('ko')}this.over=this.ko?'win':'lose';this.emit('finish',{win:this.over==='win'})}
+  }
+  drain(){const e=this.ev;this.ev=[];return e}
+  acc(){const [p,g,m]=this.n,s=p+g+m;return s?(p+g*.6)/s:0}
+}

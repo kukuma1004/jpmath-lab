@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>건반 배틀 · JP Math Lab</title>
+<meta name="description" content="날아오는 빛을 박자에 맞춰 쳐서 라이벌을 이기는 리듬게임. 곡이 터지면 건반이 드럼 세트와 사물로 바뀐다. 세 곡, 난이도 셋.">
+<meta name="theme-color" content="#020206">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309091a'/%3E%3Cpath d='M12 14h8v36h-8zM44 14h8v36h-8z' fill='%2319e3ff'/%3E%3Cpath d='M23 24h8v26h-8zM33 10h8v40h-8z' fill='%23ff3f8e'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@500;700;800&display=swap">
+<link rel="stylesheet" href="style.css?v=1">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body>
+<div id="stage"><canvas id="cv"></canvas></div>
+<div id="hud" aria-hidden="true">
+  <div id="lifes"><div class="bar me"><i id="mebar"></i><b>나</b></div><div class="bar foe"><i id="foebar"></i><b id="foeName">별대장</b></div></div>
+  <div id="score">0</div>
+  <div id="combo"><span>0</span><small>연속</small></div>
+  <div id="grade"></div>
+</div>
+<div id="say" role="status"></div>
+<button id="pbtn" aria-label="멈추기" hidden><i></i><i></i></button>
+<section id="title">
+  <a class="jp-game-back" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>게임 목록</a>
+  <h1>건반 배틀</h1>
+  <div id="songs" role="group" aria-label="곡 고르기">
+    <button data-id="star">별빛 질주</button><button data-id="hwi">휘몰이</button><button data-id="san">산왕의 역습</button>
+  </div>
+  <p id="tag"></p>
+  <div class="lv">
+    <button id="easy"><b>쉬움</b><span>큰 박만 쳐요</span><em id="b_easy"></em></button>
+    <button id="normal" class="main"><b>보통</b><span>몇 번은 봐줘요</span><em id="b_normal"></em></button>
+    <button id="sudden"><b>한 번에 끝</b><span>놓치면 바로 끝</span><em id="b_sudden"></em></button>
+  </div>
+  <p id="note" class="n"></p>
+</section>
+<section id="load" hidden><p class="wait">소리 준비 중</p></section>
+<section id="pause" hidden>
+  <h2>잠깐 멈춤</h2>
+  <div class="adj"><span>박자 맞춤</span><button id="am" aria-label="빠르게">−</button><output id="adjv">0</output><button id="ap" aria-label="늦게">+</button></div>
+  <p class="n">소리보다 노트가 먼저 오면 + 를 눌러요. 치다 보면 저절로도 맞춰져요.</p>
+  <div class="row"><button id="res" class="main">이어서</button><button id="re1">처음부터</button><button id="q1">나가기</button></div>
+</section>
+<section id="end" hidden>
+  <h2 id="endt"></h2>
+  <div id="stars"></div>
+  <p id="sc"></p><p id="rec" class="n"></p>
+  <dl><div><dt>정확도</dt><dd id="ac"></dd></div><div><dt>최고 연속</dt><dd id="mc"></dd></div><div><dt>놓침</dt><dd id="ms"></dd></div></dl>
+  <p id="hint" class="n"></p>
+  <div class="row"><button id="re2" class="main">한 판 더</button><button id="q2">나가기</button></div>
+</section>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
