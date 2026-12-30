@@ -1,46 +1,29 @@
-/* 보스를 진짜 엔진으로 싸워 본다(화면 없이).
-   대수·확통 보스 28종은 한 방 크기가 설정에서 빠져 체력이 NaN 이 되는 바람에,
-   모든 문제를 맞혀도 이길 수 없었다. 문제만 검산해서는 이런 고장이 안 보인다.
-   그래서 세 학생을 앉혀 끝까지 싸우게 한다.
-     다 아는 학생   모두 맞힌다. 주어진 풀이 시간의 85%를 쓴다 → 반드시 이긴다
-     아는 학생      한 문제 틀린다 → 반드시 이긴다
-     찍는 학생      아무거나 바로 누른다 → 이기지 못한다
+/* 보스를 진짜 결투 엔진으로 끝까지 싸워 본다(화면 없이). 문제만 검산해서는 전투 고장이 안 보인다.
+     다 아는 학생   모두 맞힌다. 주어진 시간의 85%를 쓰고 막기는 한 번도 못 한다 → 반드시 이긴다
+     아는 학생      한 문제 틀리고 막지도 못한다 → 반드시 이긴다
+     찍는 학생      그 단원에서 나왔던 답을 외워 쏘고, 모든 반격을 완벽하게 막는다 → 거의 이기지 못한다
    인자로 과목을 고를 수 있다: node tests/boss-arena.test.js algebra */
 'use strict';
-const assert = require('node:assert/strict'), fs = require('fs'), path = require('path'), vm = require('vm');
-const { play } = require('./boss-arena-sim.js'), bank = require('./boss-bank-load.js');
-const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const only = process.argv[2], GUESS = Number(process.env.JP_ARENA_N || 25);
-
-const box = { window: {}, Math }; vm.runInNewContext(read('subject-expansion-data.js'), box);
-const D = box.window.JPSubjectExpansion;
-const calc = read('미적분1/미적분1_계산스킬.js').replace(/\r\n/g, '\n');
-const cut = (a, b) => { const i = calc.indexOf(a), j = calc.indexOf(b, i); assert.ok(i >= 0 && j > i, '못 찾음: ' + a); return calc.slice(i, j + b.length) };
-const c2 = {}; vm.runInNewContext(cut('  const UNIT_MEMBERS={', '\n  };') + '\n' + cut('  const BOSS_V2_CONFIGS={', '\n  };').replace('const BOSS_V2_CONFIGS', 'CFG'), c2);
-
-const list = [];
-for (const s of ['algebra', 'statistics']) for (const t of D.subjects[s].topics) list.push({ subject: s, id: t.id, cfg: D.bossConfig(s, t.id), members: t.members });
-for (const id of Object.keys(c2.CFG)) list.push({ subject: 'calculus', id, cfg: c2.CFG[id], members: c2.CFG[id].unitOf });
-assert.equal(list.length, 59, '세 과목 보스는 모두 쉰아홉이다.');
-
-const make = b => (lv, st) => b.members ? bank.mixed(b.subject, b.members, lv, st)
-  : b.cfg.mechanic === 'sniper-lock' ? bank.make('calculus', 'boss_sniper', lv, st)
-  : b.cfg.mechanic === 'product-blades' ? bank.make('calculus', 'boss_product', lv, st)
-  : bank.make(b.subject, b.id, lv, b.cfg.mechanic === 'side-switch' ? { side: st.nextSide } : st);
-
-let battles = 0, lucky = 0, guesses = 0;
+const assert = require('node:assert/strict'), { load, roster, fight, bad } = require('./boss-duel-dom.js'), g = load(), only = process.argv[2], N = Number(process.env.JP_ARENA_N || 5);
+const list = roster(g.JPBank); assert.equal(list.length, 59, '세 과목 보스는 모두 쉰아홉이다.');
+const right = Q => Q.mode === 'card' ? Q.cards.findIndex(Q.cardOk) : { n: Q.frac[0], d: Q.frac[1] };
+const wrong = Q => Q.mode === 'card' ? Q.cards.findIndex(c => !Q.cardOk(c)) : Q.mode === 'drag' ? { n: Q.answer + Q.step > Q.max ? Q.answer - Q.step : Q.answer + Q.step, d: 1 } : { n: Q.frac[0] + Q.frac[1], d: Q.frac[1] };
+let sure = 0, lucky = 0, tries = 0;
 for (const b of list) {
-  if (only && b.subject !== only) continue;
+  if (only && b.subject !== only) continue; const seen = {};
   for (const lv of ['basic', 'applied', 'deep']) {
-    const api = () => ({ config: b.cfg, level: () => lv, pace: bank.pace, makeBossQuestion: make(b) }), P = bank.pace[lv] * .85, name = `${b.cfg.name}(${b.id}, ${lv})`;
-    const all = play(api(), q => q.correct, () => P);
-    assert.ok(all.win, `${name}: 다 맞혔는데 못 이겼다. 남은 체력 ${all.hp}, 푼 문제 ${all.asked}`);
-    let k = 0;
-    const one = play(api(), q => ++k === 3 ? q.choices.find(c => c !== q.correct) : q.correct, () => P * .85);
-    assert.ok(one.win, `${name}: 한 문제 틀렸다고 못 이긴다. 남은 체력 ${one.hp}`);
-    battles += 2;
-    for (let i = 0; i < GUESS; i++) { guesses++; if (play(api(), q => q.choices[Math.floor(Math.random() * 4)], () => 1).win) lucky++ }
+    const name = `${b.cfg.name}(${b.id}, ${lv})`, need = b.cfg.unitOf ? 12 : 8;
+    const all = fight(g, b, lv, { answer: Q => { if (Q.frac) (seen[Q.kind] ||= []).push(Q.frac); return right(Q) }, wait: .85, draw: lv === 'applied' });
+    assert.ok(all.win, `${name}: 다 맞혔는데 못 이겼다. 체력 ${all.hp}`); assert.equal(all.asked, need, `${name}: 이기는 데 필요한 문제 수`);
+    assert.equal(all.rec.bossClears, 1, `${name}: 격파 기록이 남지 않는다.`); assert.equal(all.rec.bossAttempts, 1);
+    assert.ok(fight(g, b, lv, { answer: (Q, k) => k === 3 ? wrong(Q) : right(Q), wait: .6 }).win, `${name}: 한 문제 틀렸다고 못 이긴다.`); sure += 2;
+    for (let i = 0; i < N; i++) {
+      tries++; const r = fight(g, b, lv, { guard: true, wait: 0, answer: Q => {
+        if (Q.mode === 'card') return Math.floor(Math.random() * 4); const L = (seen[Q.kind] || [[1, 1]]).filter(f => Q.mode !== 'drag' || f[0] >= Q.min && f[0] <= Q.max), f = L.length ? L[Math.floor(Math.random() * L.length)] : [Q.start ?? 1, 1]; return { n: f[0], d: f[1] };
+      } }); if (r.win) lucky++;
+    }
   }
 }
-assert.ok(lucky / guesses < .01, `아무거나 눌러도 이긴다: ${guesses}판 가운데 ${lucky}판`);
-console.log(`보스전 실전 검사 통과: ${battles}판 모두 승리, 찍기 ${guesses}판 가운데 ${lucky}판 승리`);
+assert.equal(bad.length, 0, '그림에 숫자가 아닌 값이 들어간다: ' + JSON.stringify(bad.slice(0, 3)));
+assert.ok(lucky / tries < .08, `찍어도 이긴다: ${tries}판 가운데 ${lucky}판`);
+console.log(`결투 실전 검사 통과: ${sure}판 모두 승리, 외워 찍기 ${tries}판 가운데 ${lucky}판 승리`);
