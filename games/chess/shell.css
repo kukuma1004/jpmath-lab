@@ -1,0 +1,52 @@
+/* 한판 시리즈 판놀이 공통 틀. 원본은 common/ 한 곳이고 dev/sync.sh가 각 게임에 복사한다 */
+:root { --cream: #fff4e0; --ink: #2a1c1a; --big: 'Gasoek One', 'IBM Plex Sans KR', system-ui, sans-serif; --gold: #ffd45e; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: #222; }
+body { word-break: keep-all; color: var(--cream); font: 700 16px/1.45 'IBM Plex Sans KR', system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+canvas { display: block; } #ground, #view { position: absolute; inset: 0; width: 100%; height: 100%; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible, a:focus-visible { outline: 4px solid var(--gold); outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+.side { z-index: 1; position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap, 10px); pointer-events: none; transition: opacity .25s; color: var(--tx); }
+.tall .side { left: 0; right: 0; height: var(--zone); padding-top: var(--push); }
+.tall #side0 { bottom: 0; padding-bottom: env(safe-area-inset-bottom); } .tall #side1 { top: 0; padding-bottom: env(safe-area-inset-top); }
+.tall.face #side1 { transform: rotate(180deg); }
+.tall:not(.face) #side1 { flex-direction: column-reverse; padding: env(safe-area-inset-top) 0 var(--push); }
+.wide .side { top: 0; bottom: 0; width: var(--zone); } .wide #side0 { left: 0; padding-left: env(safe-area-inset-left); } .wide #side1 { right: 0; padding-right: env(safe-area-inset-right); }
+[data-state=title] .side { opacity: 0; }
+.pad { flex: none; position: relative; width: var(--pad); height: var(--pad); border-radius: 50%; display: grid; place-items: center; transition: transform .2s cubic-bezier(.2,1.6,.4,1), opacity .25s; opacity: .5; transform: scale(.84); }
+.pad.on { opacity: 1; transform: none; }
+.pad::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(var(--gold) calc(var(--c, 1) * 360deg), rgba(128,128,128,.35) 0); opacity: 0; transition: opacity .2s; }
+.pad.on::before { opacity: 1; }
+.pad b { position: relative; width: 86%; height: 86%; border-radius: 50%; display: grid; place-items: center; overflow: hidden; background: var(--face); color: var(--facetx); font: 400 calc(var(--pad) * .25)/1.05 var(--big); text-align: center; box-shadow: 0 calc(var(--pad) * .05) 0 var(--deep); transition: transform .07s, box-shadow .07s; }
+.pad b canvas { width: 100%; height: 100%; grid-area: 1/1; } .pad b span { grid-area: 1/1; position: relative; }
+.pad.down b { transform: translateY(calc(var(--pad) * .05)) scale(.94); box-shadow: 0 0 0 var(--deep); }
+.pad.call { animation: call .7s ease-in-out infinite alternate; } @keyframes call { to { transform: scale(1.07); } }
+.txt { position: absolute; bottom: calc(100% + var(--gap)); left: 50%; width: var(--span); transform: translateX(-50%); display: grid; gap: 3px; --o: var(--ol); text-shadow: 2px 0 var(--o), -2px 0 var(--o), 0 2px var(--o), 0 -2px var(--o), 1.5px 1.5px var(--o), -1.5px 1.5px var(--o), 1.5px -1.5px var(--o), -1.5px -1.5px var(--o); }
+.tall:not(.face) #side1 .txt { bottom: auto; top: calc(100% + var(--gap)); }
+.say { text-align: center; font: 400 var(--say)/1.15 var(--big); text-wrap: balance; } .sub { text-align: center; text-wrap: balance; font-size: 16px; line-height: 1.35; } .say:empty, .sub:empty { display: none; }
+.pop { animation: pop .4s cubic-bezier(.2,1.8,.4,1); } @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+
+#title { position: absolute; inset: 0; display: none; pointer-events: none; z-index: 2; } [data-state=title] #title { display: block; }
+h1 { position: absolute; font: 400 var(--h1)/.98 var(--big); letter-spacing: -.02em; text-align: center; } h1 span { color: var(--tx); text-shadow: 0 .045em 0 var(--hs), 0 .075em 0 var(--hs); }
+.tall h1 { left: 0; right: 0; top: calc(var(--zone) / 2 + env(safe-area-inset-top) / 2 + 12px); transform: translateY(-50%); }
+.wide h1 { inset: 0; } .wide h1 span { position: absolute; top: 50%; transform: translateY(-62%); white-space: nowrap; }
+.wide h1 span:first-child { left: 0; width: var(--zone); } .wide h1 span:last-child { right: 0; width: var(--zone); }
+.go { position: absolute; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 10px; pointer-events: auto; }
+.tall .go { left: 14px; right: 14px; bottom: calc(var(--zone) / 2 + env(safe-area-inset-bottom) / 2); transform: translateY(50%); }
+.wide .go { left: 0; right: 0; bottom: max(3.4vh, 12px); }
+.go button { min-height: 58px; padding: 0 28px; border-radius: 29px; font: 400 24px/1 var(--big); background: var(--b1); color: var(--b1t); box-shadow: 0 6px 0 var(--b1s); } .go button:active { transform: translateY(5px); box-shadow: 0 1px 0 var(--b1s); }
+.go .second { background: var(--b2); color: var(--b2t); box-shadow: 0 6px 0 var(--b2s); } .go .second:active { box-shadow: 0 1px 0 var(--b2s); }
+.go .chip { flex-basis: auto; min-height: 44px; padding: 0 18px; border-radius: 22px; font: 700 15px/1 'IBM Plex Sans KR', sans-serif; background: rgba(20,10,12,.42); color: var(--cream); box-shadow: none; } .tall .go .brk { flex-basis: 100%; height: 0; } .wide .go .brk { display: none; }
+@media (max-width: 370px) { .go button { padding: 0 20px; font-size: 21px; } }
+#home { position: absolute; z-index: 2; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px 0 10px; border-radius: 22px; background: rgba(20,10,12,.42); color: var(--cream); font-size: 15px; text-decoration: none; pointer-events: auto; }
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+#tools { z-index: 3; position: absolute; display: flex; gap: 8px; right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); }
+#stage.tall:not([data-state=title]) #tools { top: calc(var(--zone) - 54px); }
+#tools button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: rgba(20,10,12,.42); color: var(--cream); } [data-state=title] #pause { display: none; }
+dialog { position: absolute; inset: 0; margin: auto; width: 264px; height: max-content; border: 0; padding: 20px; border-radius: 28px; background: var(--cream); color: var(--ink); } dialog[open] { display: grid; gap: 10px; } dialog::backdrop { background: rgba(30,10,14,.55); }
+dialog button { min-height: 54px; border-radius: 27px; background: #f1dcbc; font: 400 20px/1 var(--big); } dialog button:first-of-type { background: var(--b1s); color: var(--cream); } dialog button:disabled { opacity: .4; }
+@media (prefers-reduced-motion: reduce) { .pop, .pad.call { animation: none; } }
