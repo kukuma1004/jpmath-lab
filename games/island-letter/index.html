@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>불을 끈 사람에게 · JP Math Lab</title>
+<meta name="description" content="불 꺼진 등대섬에 온 이상한 편지의 주인을 찾는 추리 퍼즐 모음. 봉투를 골라 바로 푸는 수수께끼 40개.">
+<meta name="theme-color" content="#123a5c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23123a5c'/%3E%3Cpath d='M24 56l4-32h8l4 32z' fill='%23fffbf0'/%3E%3Cpath d='M26.500 38h11l1 8h-13z' fill='%23ef4b3a'/%3E%3Ccircle cx='32' cy='17' r='8' fill='%23ffd55c'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="css/style.css?v=1">
+</head>
+<body>
+<svg id="defs" width="0" height="0" aria-hidden="true"></svg>
+<main id="home">
+  <header id="hero"><div id="isle"></div>
+    <div id="title"><a class="jp-game-back" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>게임 목록</a><h1>불을 끈 사람에게</h1><p id="lead">불 꺼진 등대섬에 이상한 편지가 왔어요.</p></div>
+    <div id="tools"><button id="snd" type="button" aria-label="소리 켜고 끄기"></button></div>
+  </header>
+  <section id="desk">
+    <div id="case"><button id="letter" type="button"></button><p id="count"></p><button id="notes" type="button">단서 모아 보기</button></div>
+    <div id="env"></div>
+  </section>
+</main>
+<main id="play" hidden>
+  <div id="side">
+    <div id="bar"><button id="back" type="button">봉투로</button><h2 id="pname"></h2></div>
+    <div id="witness"><div id="face"></div><p id="say"></p></div>
+    <p id="rule"></p>
+    <div id="acts"><button id="hint" type="button">귀띔</button><button id="undo" type="button">되돌리기</button><button id="redo" type="button">처음부터</button><button id="ok" type="button">확인</button></div>
+  </div>
+  <div id="stage"><svg id="board" viewBox="0 0 600 600" role="group" aria-label="퍼즐 판"></svg><p id="msg" role="status"></p></div>
+</main>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="veil" hidden><div id="sheet" role="dialog" aria-modal="true" tabindex="-1"></div></div>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
