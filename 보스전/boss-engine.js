@@ -13,11 +13,16 @@
      setMath·fillAnswers·markAnswers  페이지의 조판·선택지 그리기
      rec()·save()·updateStats()       기록 저장
      telemetry     없으면 null
+     write         글과 $수식$ 이 섞인 문장을 그리는 함수. 없으면 글자만 넣는다
+     pace          문제 하나를 푸는 데 주는 시간(초) {basic,applied,deep}.
+                   있으면 제한시간 = 그 보스를 깨는 데 드는 문제 수(cfg.par) × pace.
+                   없으면 설정의 baseTime 을 그대로 쓴다(기하)
 
    엔진이 돌려주는 것:
      panelHtml()   보스 화면 HTML
      mount()       버튼을 잇는다
      reset()       전투 전 상태로
+     pause()·resume()  다른 탭을 보는 동안 전투를 멈췄다 잇는다
      state         지금 전투 상태 (읽기용)
 */
 (function () {
@@ -46,7 +51,15 @@
     const root = api.root || document;
     const $ = (s, r = root) => r.querySelector(s);
     const $$ = (s, r = root) => [...r.querySelectorAll(s)];
-    const cfg = api.config;
+    const cfg = Object.assign({}, api.config);
+    /* 단계 잠금 보스에 공격력 설정이 빠지면 피해가 NaN 이 되어 끝내 이길 수 없었다.
+       빠진 값은 평타를 기준으로 채운다. */
+    if (cfg.mechanic === 'step-lock') {
+      cfg.baseDamage = cfg.baseDamage || 180;
+      if (!Number.isFinite(cfg.tapDamage)) cfg.tapDamage = Math.round(cfg.baseDamage * .46);
+      if (!Number.isFinite(cfg.finishMultiplier)) cfg.finishMultiplier = 2.8;
+    }
+    const write = (el, text) => { if (!el) return; if (api.write) api.write(el, text); else el.textContent = text };
     // 연출에서 쓰는 잔돌림. 페이지의 것과 같은 식이다.
     const ri = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
     const pick = (arr) => arr[ri(0, arr.length - 1)];
@@ -70,10 +83,16 @@
     const LEVEL_TIME = cfg.unitOf ? [1, 1, 1] : [1, 1.2, 1.45];
     const bossLevelIndex = () => bossStartPhase() - 1;
     const bossMaxHp = () => Math.round(BOSS_V2_HP * LEVEL_HP[bossLevelIndex()]);
-    const bossBaseTime = () => Math.round(BOSS_V2_BASE_TIME * LEVEL_TIME[bossLevelIndex()]);
+    /* 문제 하나에 5초를 주던 때는 개념을 아는 학생도 찍을 수밖에 없었다.
+       페이지가 pace 를 넘기면 그 난이도 문제를 실제로 풀 시간으로 판을 짠다.
+       paceK 는 벽 간격·분열 예고처럼 초 단위로 적힌 규칙을 함께 늘리는 배수다. */
+    const pace = () => api.pace ? api.pace[api.level()] || api.pace.basic : 0;
+    const paceK = () => pace() ? pace() / 5 : 1;
+    const parCount = () => (cfg.par || [12, 12, 12])[bossLevelIndex()];
+    const bossBaseTime = () => pace() ? Math.round(parCount() * pace() / 5) * 5 : Math.round(BOSS_V2_BASE_TIME * LEVEL_TIME[bossLevelIndex()]);
     const currentBossV2Limit = () => Math.max(
-      Math.round(BOSS_V2_MIN_TIME * LEVEL_TIME[bossLevelIndex()]),
-      bossBaseTime() - (api.rec().bossClears || 0) * 2);
+      pace() ? Math.round(bossBaseTime() * .7) : Math.round(BOSS_V2_MIN_TIME * LEVEL_TIME[bossLevelIndex()]),
+      bossBaseTime() - (api.rec().bossClears || 0) * (pace() ? 4 : 2));
     const bossClearProof = () => checkClearProof(api.level(), boss);
     const clearRuleCopy = () => { const r=clearRuleFor(api.level());return `클리어 조건 · 정답 ${r.minCorrect}개 · 정답률 ${r.minAccuracy}% · ${r.minCombo}연속 정답` };
     const clearProgressCopy = (p=bossClearProof()) => `정답 ${p.correct}/${p.minCorrect} · 정답률 ${p.accuracy}/${p.minAccuracy}% · 연속 ${p.combo}/${p.minCombo}`;
@@ -82,11 +101,29 @@
     let bossSessionPlayIndex = 0, bossActivePlay = null, bossHiddenAt = 0;
 
     let boss = {};
-    function stopBossTimer(){boss.running=false;bossHiddenAt=0;cancelAnimationFrame(boss.raf)}
+    function stopBossTimer(){boss.running=false;boss.paused=false;bossHiddenAt=0;cancelAnimationFrame(boss.raf);skipFeedback=null}
+    /* 다른 탭을 누르면 전투를 멈춰 두고, 돌아오면 그 자리에서 잇는다.
+       예전에는 엔진이 꺼져 시작 버튼도 없는 화면만 남았다. */
+    function pauseBoss(){if(!boss.running||boss.paused)return;boss.paused=true;boss.pausedAt=performance.now();cancelAnimationFrame(boss.raf)}
+    function resumeBoss(){
+      if(!boss.running||!boss.paused)return;
+      const now=performance.now();boss.paused=false;boss.last=now;
+      if(boss.questionStartedAt)boss.questionStartedAt+=now-Math.max(boss.pausedAt,boss.questionStartedAt);
+      boss.raf=requestAnimationFrame(tickBoss);
+    }
+    /* 답한 뒤의 뒷일. 그 사이 판이 끝나거나 새 판이 시작되면 버린다 —
+       예전에는 '바로 다시 도전'을 빨리 누르면 지난 판의 타이머가 새 판의 문제를 갈아치웠다. */
+    let skipFeedback=null;
+    function afterAnswer(ms,fn){
+      const battle=boss;let done=false;
+      const go=()=>{if(done)return;done=true;if(skipFeedback===go)skipFeedback=null;if(boss!==battle||!boss.running)return;fn()};
+      skipFeedback=go;setTimeout(go,ms);
+    }
     function handleBossVisibility(){
       const now=performance.now();
       if(document.hidden){bossHiddenAt=now;return}
       if(!bossHiddenAt)return;
+      if(boss.paused){bossHiddenAt=0;return}
       const pausedFor=now-bossHiddenAt;bossHiddenAt=0;
       if(!boss.running)return;
       boss.last=now;
@@ -120,7 +157,8 @@
     function bossMultiplier(){return 1+Math.min(1.5,Math.floor(Math.max(0,boss.combo-1)/3)*.25)}
     function bossStartPhase(){return api.level()==='deep'?3:api.level()==='applied'?2:1}
     function bossQuestionLevel(){return cfg?.mechanic==='degree-grade'?(boss.phase===3?'deep':boss.phase===2?'applied':'basic'):api.level()}
-    function squeezeSafeWindow(){return cfg?.safeWindows?.[Math.max(0,Math.min(2,boss.phase-1))]||5}
+    function squeezeSafeWindow(){return (cfg?.safeWindows?.[Math.max(0,Math.min(2,boss.phase-1))]||5)*paceK()}
+    function chaosWindow(phase=boss.phase){return (phase===3?3.5:phase===2?4.1:4.8)*paceK()}
     function hDistanceLabel(){return ['1','0.1','0.01','0'][Math.max(0,Math.min(3,boss.hStep||0))]}
     /* 관문 수는 대단원 보스에서만 난이도를 탄다. 나머지는 설정값 그대로다. */
     function lockStepCount(){
@@ -138,10 +176,10 @@
       $('[data-boss-stage]').classList.remove('boss-heat-1','boss-heat-2','boss-heat-3','boss-overdrive','boss-flawless');lastComboTier=0;renderBossV2();renderBossHud();boss.raf=requestAnimationFrame(tickBoss)
     }
     function startBossTimer(){stopBossTimer();boss.running=true;boss.last=performance.now();boss.raf=requestAnimationFrame(tickBoss)}
-    function tickBoss(now){if(!boss.running)return;const elapsed=Math.min(.25,Math.max(0,(now-boss.last)/1000));boss.last=now;if(boss.locked){renderBossHud();boss.raf=requestAnimationFrame(tickBoss);return}boss.time=Math.max(0,boss.time-elapsed);if(true&&cfg.mechanic==='continuity-stitch'&&boss.stitches<3&&boss.hp<boss.maxHp){boss.regenBuffer+=elapsed;if(boss.regenBuffer>=1){const ticks=Math.floor(boss.regenBuffer),heal=ticks*(cfg.regenRate+Math.max(0,boss.phase-1)*2);boss.regenBuffer-=ticks;const actual=Math.min(heal,boss.maxHp-boss.hp);boss.hp+=actual;boss.healed+=actual;if(actual>0)launchBossHealFx(actual)}}if(true&&cfg.mechanic==='squeeze-walls'&&boss.questionStartedAt&&!boss.wallCrushed){const questionElapsed=(now-boss.questionStartedAt)/1000,windowLimit=squeezeSafeWindow();boss.wallGap=Math.max(0,100-questionElapsed/windowLimit*100);if(boss.wallGap<=0){boss.wallCrushed=true;boss.time=Math.max(0,boss.time-2);const stage=$('[data-boss-stage]'),monster=$('[data-boss-monster]');stage.classList.add('boss-wall-slam');monster.classList.remove('boss-hit');monster.classList.add('boss-attack');$('[data-boss-mood]').textContent='쌍벽 충돌 · 시간 −2초';launchBossFx(false,0,2);setTimeout(()=>{stage.classList.remove('boss-wall-slam');monster.classList.remove('boss-attack')},620)}}renderBossHud();if(boss.time<=0){finishBossV2(false);return}boss.raf=requestAnimationFrame(tickBoss)}
+    function tickBoss(now){if(!boss.running||boss.paused)return;const elapsed=Math.min(.25,Math.max(0,(now-boss.last)/1000));boss.last=now;if(boss.locked){renderBossHud();boss.raf=requestAnimationFrame(tickBoss);return}boss.time=Math.max(0,boss.time-elapsed);if(true&&cfg.mechanic==='continuity-stitch'&&boss.stitches<3&&boss.hp<boss.maxHp){boss.regenBuffer+=elapsed;if(boss.regenBuffer>=1){const ticks=Math.floor(boss.regenBuffer),heal=Math.round(ticks*(cfg.regenRate+Math.max(0,boss.phase-1)*2)/paceK());boss.regenBuffer-=ticks;const actual=Math.min(heal,boss.maxHp-boss.hp);boss.hp+=actual;boss.healed+=actual;if(actual>0)launchBossHealFx(actual)}}if(true&&cfg.mechanic==='squeeze-walls'&&boss.questionStartedAt&&!boss.wallCrushed){const questionElapsed=(now-boss.questionStartedAt)/1000,windowLimit=squeezeSafeWindow();boss.wallGap=Math.max(0,100-questionElapsed/windowLimit*100);if(boss.wallGap<=0){boss.wallCrushed=true;boss.time=Math.max(0,boss.time-2);const stage=$('[data-boss-stage]'),monster=$('[data-boss-monster]');stage.classList.add('boss-wall-slam');monster.classList.remove('boss-hit');monster.classList.add('boss-attack');$('[data-boss-mood]').textContent='쌍벽 충돌 · 시간 −2초';launchBossFx(false,0,2);setTimeout(()=>{stage.classList.remove('boss-wall-slam');monster.classList.remove('boss-attack')},620)}}renderBossHud();if(boss.time<=0){finishBossV2(false);return}boss.raf=requestAnimationFrame(tickBoss)}
     function renderBossV2(){
       if(!boss.running)return;boss.locked=false;const level=bossQuestionLevel(),sideBattle=cfg.mechanic==='side-switch',stitchBattle=cfg.mechanic==='continuity-stitch',squeezeBattle=cfg.mechanic==='squeeze-walls',forbiddenBattle=cfg.mechanic==='forbidden-seal',differenceBattle=cfg.mechanic==='h-collapse',productBattle=cfg.mechanic==='product-blades',sniperBattle=cfg.mechanic==='sniper-lock',stepBattle=cfg.mechanic==='step-lock';if(stitchBattle&&boss.reopenOnNext){boss.stitches=0;boss.reopenOnNext=false;boss.regenBuffer=0}if(squeezeBattle){boss.wallGap=100;boss.wallCrushed=false}if(forbiddenBattle&&boss.resealOnNext){boss.orthodoxSeal=3;boss.resealOnNext=false}if(differenceBattle&&boss.hResetOnNext){boss.hStep=0;boss.hResetOnNext=false}if(stepBattle&&boss.lockResetOnNext){boss.lockStep=0;boss.lockResetOnNext=false}if(sniperBattle&&boss.sniperResetOnNext){boss.sniperLock=0;boss.sniperTarget=null;boss.sniperResetOnNext=false}if(productBattle&&boss.bladesResetOnNext){boss.leftBladeReady=false;boss.rightBladeReady=false;boss.nextBlade='left';boss.productPair=null;boss.bladesResetOnNext=false}$('[data-boss-stage]').classList.remove('boss-stitch-complete','boss-wall-slam','boss-seal-break','boss-forbidden-cast','boss-h-collapse','boss-h-rebound','boss-blade-cross','boss-blade-break','boss-sniper-fire','boss-sniper-miss','boss-step-finish','boss-step-break');boss.q=api.makeBossQuestion(level,boss);if(sideBattle)boss.targetSide=boss.q.side||boss.nextSide;boss.attackGrade=level==='deep'?'A':level==='applied'?'B':'C';boss.questionStartedAt=performance.now();const levelName=api.levels.find(l=>l.id===level).name,directionCue=sideBattle?` · ${boss.targetSide==='left'?'← 좌극한':'우극한 →'}`:stitchBattle?` · 금실 ${boss.stitches}/3`:squeezeBattle?` · 압착 ${squeezeSafeWindow().toFixed(1)}초`:forbiddenBattle?` · 정석 ${3-boss.orthodoxSeal}/3`:differenceBattle?` · h=${hDistanceLabel()}`:productBattle?` · ${boss.nextBlade==='left'?'청록 u′v':'금빛 uv′'}`:sniperBattle?` · 조준 ${sniperLockLabel()}`:stepBattle?` · ${cfg.lockLabel} ${stepLockLabel()}`:'';const body=$('[data-boss-body]');body.innerHTML=`<div class="question-topline"><span>PHASE ${boss.phase} · ${levelName} 문제${directionCue}</span><span data-live-combo></span></div><div class="question-equation"></div><div class="question-prompt"></div><div class="answer-grid"></div>`;
-      api.setMath($('div.question-equation',body),boss.q.equation);$('div.question-prompt',body).textContent=boss.q.prompt;$('[data-live-combo]').textContent=`COMBO ${boss.combo}`;const box=$('.answer-grid',body);api.fillAnswers(box,boss.q,(v,b)=>resolveBossV2(v,b));renderBossHud();
+      api.setMath($('div.question-equation',body),boss.q.equation,boss.q);write($('div.question-prompt',body),boss.q.prompt);$('[data-live-combo]').textContent=`COMBO ${boss.combo}`;const box=$('.answer-grid',body);api.fillAnswers(box,boss.q,(v,b)=>resolveBossV2(v,b));renderBossHud();
     }
     function launchBossFx(ok,damage,penalty=2){
       const layer=$('[data-boss-fx]');if(!layer)return;
@@ -206,10 +244,10 @@
       const layer=$('[data-boss-fx]'),stage=$('[data-boss-stage]');if(!layer||!amount)return;const impact=document.createElement('b');impact.className='boss-impact boss-heal-impact';impact.textContent=`+${amount} HP`;layer.append(impact);stage.classList.remove('boss-heal-pulse');void stage.offsetWidth;stage.classList.add('boss-heal-pulse');setTimeout(()=>{impact.remove();stage.classList.remove('boss-heal-pulse')},820)
     }
     function resolveBossV2(value,button){
-      if(!boss.running||boss.locked)return;boss.locked=true;boss.attempts++;const q=boss.q,box=$('.answer-grid',$('[data-boss-body]')),ok=String(value)===q.correct,answerSeconds=(performance.now()-boss.questionStartedAt)/1000;api.markAnswers(box,q,value,button);const st=$('[data-boss-status]'),monster=$('[data-boss-monster]');
+      if(!boss.running||boss.locked||boss.paused)return;boss.locked=true;boss.attempts++;const q=boss.q,box=$('.answer-grid',$('[data-boss-body]')),ok=String(value)===q.correct,answerSeconds=(performance.now()-boss.questionStartedAt)/1000;api.markAnswers(box,q,value,button);const st=$('[data-boss-status]'),monster=$('[data-boss-monster]');
       if(ok){
         boss.combo++;boss.correct++;boss.bestCombo=Math.max(boss.bestCombo||0,boss.combo);
-        const shieldBattle=cfg.mechanic==='factor-shield',reflectBattle=cfg.mechanic==='conjugate-reflect',gradeBattle=cfg.mechanic==='degree-grade',chaosBattle=cfg.mechanic==='chaos-split',sideBattle=cfg.mechanic==='side-switch',stitchBattle=cfg.mechanic==='continuity-stitch',squeezeBattle=cfg.mechanic==='squeeze-walls',forbiddenBattle=cfg.mechanic==='forbidden-seal',differenceBattle=cfg.mechanic==='h-collapse',productBattle=cfg.mechanic==='product-blades',sniperBattle=cfg.mechanic==='sniper-lock',stepBattle=cfg.mechanic==='step-lock',breakingShield=shieldBattle&&boss.shield>0,reflecting=reflectBattle&&boss.reflectCharge===1,chaosLimit=boss.phase===3?3.5:boss.phase===2?4.1:4.8,fastFusion=chaosBattle&&answerSeconds<=chaosLimit,boundaryCrossing=sideBattle&&boss.lastSide&&boss.lastSide!==q.side,completingStitch=stitchBattle&&boss.stitches===2,withinSqueezeWindow=squeezeBattle&&!boss.wallCrushed&&answerSeconds<=squeezeSafeWindow(),breakingForbiddenSeal=forbiddenBattle&&boss.orthodoxSeal===1,exposingHCore=differenceBattle&&boss.hStep===2,completingProduct=productBattle&&q.blade==='right'&&boss.leftBladeReady,firingSniper=sniperBattle&&boss.sniperLock===2,finishingStep=stepBattle&&boss.lockStep===(lockStepCount())-1;
+        const shieldBattle=cfg.mechanic==='factor-shield',reflectBattle=cfg.mechanic==='conjugate-reflect',gradeBattle=cfg.mechanic==='degree-grade',chaosBattle=cfg.mechanic==='chaos-split',sideBattle=cfg.mechanic==='side-switch',stitchBattle=cfg.mechanic==='continuity-stitch',squeezeBattle=cfg.mechanic==='squeeze-walls',forbiddenBattle=cfg.mechanic==='forbidden-seal',differenceBattle=cfg.mechanic==='h-collapse',productBattle=cfg.mechanic==='product-blades',sniperBattle=cfg.mechanic==='sniper-lock',stepBattle=cfg.mechanic==='step-lock',breakingShield=shieldBattle&&boss.shield>0,reflecting=reflectBattle&&boss.reflectCharge===1,chaosLimit=chaosWindow(),fastFusion=chaosBattle&&answerSeconds<=chaosLimit,boundaryCrossing=sideBattle&&boss.lastSide&&boss.lastSide!==q.side,completingStitch=stitchBattle&&boss.stitches===2,withinSqueezeWindow=squeezeBattle&&!boss.wallCrushed&&answerSeconds<=squeezeSafeWindow(),breakingForbiddenSeal=forbiddenBattle&&boss.orthodoxSeal===1,exposingHCore=differenceBattle&&boss.hStep===2,completingProduct=productBattle&&q.blade==='right'&&boss.leftBladeReady,firingSniper=sniperBattle&&boss.sniperLock===2,finishingStep=stepBattle&&boss.lockStep===(lockStepCount())-1;
         if(breakingShield)boss.shield--;if(reflectBattle)boss.reflectCharge=reflecting?0:1;
         let chaosPenalty=0;if(chaosBattle){if(fastFusion){boss.splitCount=Math.max(1,boss.splitCount-1);boss.time=Math.min(boss.limit,boss.time+1)}else{boss.splitCount=Math.min(4,boss.splitCount+1);chaosPenalty=boss.splitCount;boss.time=Math.max(0,boss.time-chaosPenalty)}}
         if(sideBattle){boss.boundaryStreak++;boss.lastSide=q.side;boss.nextSide=q.side==='left'?'right':'left'}
@@ -224,8 +262,9 @@
         const hit=Math.max(1,Math.round((breakingShield?70:reflectBattle?(reflecting?cfg.baseDamage*2.15:85):chaosBattle?cfg.baseDamage*(fastFusion?1.35:.72):sideBattle?cfg.baseDamage*(boundaryCrossing?1.7:.8):stitchBattle?cfg.baseDamage*(completingStitch?2.7:.8):squeezeBattle?cfg.baseDamage*(withinSqueezeWindow?1.35:.65):forbiddenBattle?(breakingForbiddenSeal?cfg.baseDamage*2.8:78):differenceBattle?(exposingHCore?cfg.baseDamage*2.9:92):productBattle?(completingProduct?cfg.baseDamage*2.4:90):sniperBattle?(firingSniper?cfg.baseDamage*2.75:88):stepBattle?(finishingStep?cfg.baseDamage*cfg.finishMultiplier:cfg.tapDamage):cfg.baseDamage*gradeMultiplier)*bossMultiplier()));
         const proof=bossClearProof(),nextHp=boss.hp-hit,requiresFinisher=stitchBattle&&!completingStitch||forbiddenBattle&&!breakingForbiddenSeal||differenceBattle&&!exposingHCore||productBattle&&!completingProduct||sniperBattle&&!firingSniper||stepBattle&&!finishingStep,blockedByProof=nextHp<=0&&!proof.ok;boss.hp=requiresFinisher||blockedByProof?Math.max(1,nextHp):Math.max(0,nextHp);boss.damage+=hit;launchBossFx(true,hit);monster.classList.remove('boss-attack');monster.classList.add('boss-hit');if(sideBattle)$('[data-boss-stage]').classList.toggle('boss-boundary-cross',!!boundaryCrossing);if(stitchBattle&&completingStitch)$('[data-boss-stage]').classList.add('boss-stitch-complete');
         st.textContent=breakingShield?`보호막 파괴 · ${boss.shield}칸 남음 · ${q.explanation}`:reflectBattle?(reflecting?`켤레 반사! ${hit} DAMAGE · ${q.explanation}`:`첫 거울 충전 · 다음 정답이 반사 공격이 됩니다. · ${q.explanation}`):gradeBattle?`${boss.attackGrade}등급 ${boss.attackGrade==='A'?'최고차항 관통':boss.attackGrade==='B'?'정규 공격':'감쇠 공격'} · ${hit} DAMAGE · ${q.explanation}`:chaosBattle?(fastFusion?`빠른 융합! ${answerSeconds.toFixed(1)}초 · ${hit} DAMAGE · 시간 +1초 · ${boss.splitCount} ${boss.splitCount===1?'BODY':'BODIES'}`:`분열 발생 · ${answerSeconds.toFixed(1)}초 · ${hit} DAMAGE · 시간 −${chaosPenalty}초 · ${boss.splitCount} BODIES`):sideBattle?(boundaryCrossing?`경계 관통! ${q.side==='left'?'우→좌':'좌→우'} · ${hit} DAMAGE · ${q.explanation}`:`${q.side==='left'?'왼쪽':'오른쪽'} 가면 파괴 · ${hit} DAMAGE · ${q.explanation}`):stitchBattle?(completingStitch?`봉합 완료! 재생 차단 · ${hit} DAMAGE · ${q.explanation}`:`금실 봉합 ${boss.stitches}/3 · ${hit} DAMAGE · ${q.explanation}`):squeezeBattle?(withinSqueezeWindow?`압착 회피! ${answerSeconds.toFixed(1)}초 · ${hit} DAMAGE · 시간 +1.2초 · ${q.explanation}`:`쌍벽 충돌 후 반격 · ${answerSeconds.toFixed(1)}초 · ${hit} DAMAGE · ${q.explanation}`):forbiddenBattle?(breakingForbiddenSeal?`정석 봉인 해제! ${q.sealMethod} · ${hit} DAMAGE · ${q.explanation}`:`정석 각인 ${3-boss.orthodoxSeal}/3 · ${q.sealMethod} · ${hit} DAMAGE · ${q.explanation}`):differenceBattle?(exposingHCore?`h→0 완성! 접선 코어 노출 · ${hit} DAMAGE · ${q.explanation}`:`할선 고리 수축 · h=${hDistanceLabel()} · ${hit} DAMAGE · ${q.explanation}`):stepBattle?(finishingStep?`${cfg.finishText} ${hit} DAMAGE · ${q.explanation}`:`${cfg.lockLabel} ${stepLockLabel()} · ${hit} DAMAGE · ${q.explanation}`):sniperBattle?(firingSniper?`조준 완료 · 접선 레이저 발사! ${hit} DAMAGE · ${q.explanation}`:`${q.sniperStep} 고정 · 조준 ${sniperLockLabel()} · ${hit} DAMAGE · ${q.explanation}`):productBattle?(completingProduct?`쌍날 교차 베기! ${hit} DAMAGE · ${q.explanation}`:`청록 왼날 충전 · ${hit} DAMAGE · 다음은 금빛 uv′ · ${q.explanation}`):`${hit} DAMAGE · ${q.explanation}`;if(chaosBattle)st.textContent+=` · ${q.explanation}`;st.className=chaosBattle&&!fastFusion||squeezeBattle&&!withinSqueezeWindow?'boss-status bad':'boss-status good';
-        const ratio=boss.hp/boss.maxHp,nextPhase=Math.max(bossStartPhase(),ratio<=.34?3:ratio<=.67?2:1);
-        if(nextPhase!==boss.phase){boss.phase=nextPhase;if(shieldBattle){boss.shield=nextPhase===2?2:1;$('[data-boss-mood]').textContent=`석문 재결합 · 보호막 ${boss.shield}칸`}else if(reflectBattle){boss.reflectCharge=0;$('[data-boss-mood]').textContent=`거울 재정렬 · PHASE ${nextPhase}`}else if(gradeBattle)$('[data-boss-mood]').textContent=`${nextPhase===2?'중간 차수 장갑 균열':'최고차항 코어 노출'} · PHASE ${nextPhase}`;else if(chaosBattle)$('[data-boss-mood]').textContent=`예고 단축 · ${nextPhase===2?'4.1':'3.5'}초 · PHASE ${nextPhase}`;else if(sideBattle)$('[data-boss-mood]').textContent=`가면 격상 · ${boss.nextSide==='left'?'← 좌극한':'우극한 →'} · PHASE ${nextPhase}`;else if(stitchBattle)$('[data-boss-mood]').textContent=`재생축 격상 · 봉합 완료 · PHASE ${nextPhase}`;else if(squeezeBattle)$('[data-boss-mood]').textContent=`쌍벽 가속 · 안전창 ${squeezeSafeWindow().toFixed(1)}초 · PHASE ${nextPhase}`;else if(forbiddenBattle)$('[data-boss-mood]').textContent=`금단 문양 격상 · 정석 봉인 ${boss.orthodoxSeal}/3 · PHASE ${nextPhase}`;else if(differenceBattle)$('[data-boss-mood]').textContent=`할선 고리 격상 · h=${hDistanceLabel()} · PHASE ${nextPhase}`;else if(stepBattle)$('[data-boss-mood]').textContent=`${cfg.lockLabel} 격상 · ${stepLockLabel()} · PHASE ${nextPhase}`;else if(sniperBattle)$('[data-boss-mood]').textContent=`조준경 격상 · 조준 ${sniperLockLabel()} · PHASE ${nextPhase}`;else if(productBattle)$('[data-boss-mood]').textContent=`쌍날 격상 · ${bladeStateLabel()} · PHASE ${nextPhase}`;else $('[data-boss-mood]').textContent=`${nextPhase===2?'응용 장갑 전개':'심화 코어 폭주'} · PHASE ${nextPhase}`}
+        if(q.why)st.textContent=st.textContent.replace(` · ${q.explanation}`,'');
+        const ratio=boss.hp/boss.maxHp,nextPhase=Math.max(bossStartPhase(),boss.phase,ratio<=.34?3:ratio<=.67?2:1);
+        if(nextPhase!==boss.phase){boss.phase=nextPhase;if(shieldBattle){boss.shield=nextPhase===2?2:1;$('[data-boss-mood]').textContent=`석문 재결합 · 보호막 ${boss.shield}칸`}else if(reflectBattle){boss.reflectCharge=0;$('[data-boss-mood]').textContent=`거울 재정렬 · PHASE ${nextPhase}`}else if(gradeBattle)$('[data-boss-mood]').textContent=`${nextPhase===2?'중간 차수 장갑 균열':'최고차항 코어 노출'} · PHASE ${nextPhase}`;else if(chaosBattle)$('[data-boss-mood]').textContent=`예고 단축 · ${chaosWindow(nextPhase).toFixed(1)}초 · PHASE ${nextPhase}`;else if(sideBattle)$('[data-boss-mood]').textContent=`가면 격상 · ${boss.nextSide==='left'?'← 좌극한':'우극한 →'} · PHASE ${nextPhase}`;else if(stitchBattle)$('[data-boss-mood]').textContent=`재생축 격상 · 봉합 완료 · PHASE ${nextPhase}`;else if(squeezeBattle)$('[data-boss-mood]').textContent=`쌍벽 가속 · 안전창 ${squeezeSafeWindow().toFixed(1)}초 · PHASE ${nextPhase}`;else if(forbiddenBattle)$('[data-boss-mood]').textContent=`금단 문양 격상 · 정석 봉인 ${boss.orthodoxSeal}/3 · PHASE ${nextPhase}`;else if(differenceBattle)$('[data-boss-mood]').textContent=`할선 고리 격상 · h=${hDistanceLabel()} · PHASE ${nextPhase}`;else if(stepBattle)$('[data-boss-mood]').textContent=`${cfg.lockLabel} 격상 · ${stepLockLabel()} · PHASE ${nextPhase}`;else if(sniperBattle)$('[data-boss-mood]').textContent=`조준경 격상 · 조준 ${sniperLockLabel()} · PHASE ${nextPhase}`;else if(productBattle)$('[data-boss-mood]').textContent=`쌍날 격상 · ${bladeStateLabel()} · PHASE ${nextPhase}`;else $('[data-boss-mood]').textContent=`${nextPhase===2?'응용 장갑 전개':'심화 코어 폭주'} · PHASE ${nextPhase}`}
         else if(shieldBattle)$('[data-boss-mood]').textContent=boss.shield?`공통인수 봉인 · ${boss.shield}칸`:`코어 노출 · ${boss.combo} COMBO`;
         else if(reflectBattle)$('[data-boss-mood]').textContent=reflecting?`켤레 반사 성공 · ${boss.combo} COMBO`:'은빛 거울 충전 · 다음 공격 반사';
         else if(gradeBattle)$('[data-boss-mood]').textContent=`${boss.attackGrade} GRADE · ${hit} DAMAGE`;
@@ -239,7 +278,7 @@
         else if(sniperBattle)$('[data-boss-mood]').textContent=firingSniper?`접선 레이저 명중 · ${boss.sniperShots}회 발사`:`${q.sniperStep} 고정 · 조준 ${sniperLockLabel()}`;
         else $('[data-boss-mood]').textContent=`${boss.combo} COMBO · 공격 적중`;
         if(blockedByProof){const gap=clearProgressCopy(proof);st.textContent=`HP는 1 남았습니다 · 클리어 증명 부족 · ${gap}`;st.className='boss-status bad';$('[data-boss-mood]').textContent=`코어 봉인 유지 · ${gap}`}
-        if(completingStitch)boss.reopenOnNext=true;if(breakingForbiddenSeal)boss.resealOnNext=true;if(exposingHCore)boss.hResetOnNext=true;if(completingProduct)boss.bladesResetOnNext=true;if(boss.hp<=0)cancelAnimationFrame(boss.raf);renderBossHud();setTimeout(()=>{monster.classList.remove('boss-hit');$('[data-boss-stage]').classList.remove('boss-boundary-cross','boss-wall-repel','boss-seal-break','boss-h-collapse','boss-blade-cross');if(!boss.running)return;if(boss.hp<=0)finishBossV2(true);else{st.className='boss-status hidden';renderBossV2()}},620)
+        if(completingStitch)boss.reopenOnNext=true;if(breakingForbiddenSeal)boss.resealOnNext=true;if(exposingHCore)boss.hResetOnNext=true;if(completingProduct)boss.bladesResetOnNext=true;if(boss.hp<=0)cancelAnimationFrame(boss.raf);renderBossHud();afterAnswer(api.pace?900:620,()=>{monster.classList.remove('boss-hit');$('[data-boss-stage]').classList.remove('boss-boundary-cross','boss-wall-repel','boss-seal-break','boss-h-collapse','boss-blade-cross');if(boss.hp<=0)finishBossV2(true);else{st.className='boss-status hidden';renderBossV2()}})
       }else{
         boss.combo=0;
         const reflectBattle=cfg.mechanic==='conjugate-reflect',chaosBattle=cfg.mechanic==='chaos-split',sideBattle=cfg.mechanic==='side-switch',stitchBattle=cfg.mechanic==='continuity-stitch',squeezeBattle=cfg.mechanic==='squeeze-walls',forbiddenBattle=cfg.mechanic==='forbidden-seal',differenceBattle=cfg.mechanic==='h-collapse',productBattle=cfg.mechanic==='product-blades',sniperBattle=cfg.mechanic==='sniper-lock',stepBattle=cfg.mechanic==='step-lock',usedForbidden=forbiddenBattle&&String(value).includes('로피탈');
@@ -259,11 +298,15 @@
         const penalty=reflectBattle?3:chaosBattle?2+boss.splitCount:sideBattle?3:squeezeBattle?(boss.wallCrushed?3:4):forbiddenBattle?(usedForbidden?4:3):differenceBattle?3:productBattle?3:sniperBattle?3:stepBattle?3:2;
         boss.time=Math.max(0,boss.time-penalty);if(cfg.mechanic==='factor-shield')boss.shield=Math.min(3,boss.shield+1);if(reflectBattle)boss.reflectCharge=0;if(squeezeBattle){boss.wallGap=0;boss.wallCrushed=true;$('[data-boss-stage]').classList.add('boss-wall-slam')}launchBossFx(false,0,penalty);monster.classList.remove('boss-hit');monster.classList.add('boss-attack');
         $('[data-boss-mood]').textContent=cfg.mechanic==='factor-shield'?`봉인 복구 · 보호막 ${boss.shield}칸`:reflectBattle?'반사 역류 · 거울 충전 소멸':chaosBattle?`오답 분열 · ${boss.splitCount} BODIES`:sideBattle?`${q.side==='left'?'왼쪽':'오른쪽'} 가면 재봉인`:stitchBattle?'금실 파열 · 재생축 재가동':squeezeBattle?'오답 압착 · 쌍벽 충돌':forbiddenBattle?(usedForbidden?`금단 지름길 흡수 · 마력 ${boss.forbiddenPower}/3`:`정석 봉인 복구 · ${boss.orthodoxSeal}/3`):differenceBattle?`할선 고리 팽창 · h=${hDistanceLabel()}`:productBattle?'쌍날 연계 파괴 · 왼날부터 재시작':sniperBattle?'조준 실패 · 접점부터 다시 포착':'철갑 반격 · COMBO RESET';
-        st.textContent=`오답 · 시간 −${penalty}초${cfg.mechanic==='factor-shield'?' · 보호막 +1':reflectBattle?' · 거울 충전 초기화':chaosBattle?` · ${boss.splitCount}개로 분열`:sideBattle?' · 같은 방향을 다시 공격':stitchBattle?` · 봉합 0/3 · HP +${healBurst}`:squeezeBattle?' · 벽 간격 0%':forbiddenBattle?(usedForbidden?` · 로피탈 지름길 사용 · HP +${healBurst}`:` · 정석 봉인 ${boss.orthodoxSeal}/3`):differenceBattle?` · h가 ${hDistanceLabel()}로 다시 벌어짐`:productBattle?' · 쌍날 충전 초기화':sniperBattle?' · 조준 0/2로 초기화':''}${healBurst>0&&!stitchBattle&&!forbiddenBattle?` · HP +${healBurst}`:''} · ${q.explanation}`;st.className='boss-status bad';renderBossHud();setTimeout(()=>{monster.classList.remove('boss-attack');$('[data-boss-stage]').classList.remove('boss-wall-slam','boss-forbidden-cast','boss-h-rebound','boss-blade-break','boss-sniper-miss');if(!boss.running)return;st.className='boss-status hidden';renderBossV2()},760)
+        const missText=`오답 · 시간 −${penalty}초${cfg.mechanic==='factor-shield'?' · 보호막 +1':reflectBattle?' · 거울 충전 초기화':chaosBattle?` · ${boss.splitCount}개로 분열`:sideBattle?' · 같은 방향을 다시 공격':stitchBattle?` · 봉합 0/3 · HP +${healBurst}`:squeezeBattle?' · 벽 간격 0%':forbiddenBattle?(usedForbidden?` · 로피탈 지름길 사용 · HP +${healBurst}`:` · 정석 봉인 ${boss.orthodoxSeal}/3`):differenceBattle?` · h가 ${hDistanceLabel()}로 다시 벌어짐`:productBattle?' · 쌍날 충전 초기화':sniperBattle?' · 조준 0/2로 초기화':''}${healBurst>0&&!stitchBattle&&!forbiddenBattle?` · HP +${healBurst}`:''}`;st.textContent=`${missText} · ${q.explanation}`;st.className='boss-status bad';
+        /* 왜 틀렸는지 읽는 동안에는 시간이 흐르지 않는다. 다 읽었으면 눌러서 넘긴다. */
+        if(q.why){st.classList.add('boss-why');st.innerHTML='<b></b><p></p><p></p><small>눌러서 계속</small>';const say=st.children;say[0].textContent=missText;write(say[1],q.why[String(value)]||'');write(say[2],q.explanation);if(st.scrollIntoView)requestAnimationFrame(()=>st.scrollIntoView({block:'nearest',behavior:'smooth'}))}
+        renderBossHud();setTimeout(()=>monster.classList.remove('boss-attack'),760);
+        afterAnswer(q.why?12000:760,()=>{$('[data-boss-stage]').classList.remove('boss-wall-slam','boss-forbidden-cast','boss-h-rebound','boss-blade-break','boss-sniper-miss');st.className='boss-status hidden';renderBossV2()})
       }
     }
     function finishBossV2(cleared){
-      if(!boss.running)return;if(cleared&&!bossClearProof().ok){boss.hp=Math.max(1,boss.hp);renderBossHud();renderBossV2();return}stopBossTimer();const r=api.rec(),previousBest=r.bossBestDamage||0,personalBest=boss.damage>previousBest;r.bossBestDamage=Math.max(previousBest,boss.damage);if(cleared)r.bossClears++;api.save();api.updateStats();if(api.telemetry&&bossActivePlay){api.telemetry.finishPlay(bossActivePlay.playId,{score:boss.damage,accuracy:boss.attempts?Math.round(boss.correct/boss.attempts*100):0,playTime:Math.round((boss.limit-boss.time)*10)/10,retry:bossSessionPlayIndex>1,sessionPlayIndex:bossSessionPlayIndex,personalBest});bossActivePlay=null}const monster=$('[data-boss-monster]');monster.classList.remove('boss-hit','boss-attack');if(cleared)monster.classList.add('boss-defeated');const defeatText=cfg.mechanic==='factor-shield'?'석문 붕괴':cfg.mechanic==='conjugate-reflect'?'거울 연성 해제':cfg.mechanic==='degree-grade'?'최고차항 코어 붕괴':cfg.mechanic==='chaos-split'?'혼돈 코어 융합':cfg.mechanic==='side-switch'?'경계선 절단':cfg.mechanic==='continuity-stitch'?'재생축 정지':cfg.mechanic==='squeeze-walls'?'쌍벽 분쇄':cfg.mechanic==='forbidden-seal'?'금단 문양 봉인':cfg.mechanic==='h-collapse'?'접선 코어 소멸':cfg.mechanic==='product-blades'?'쌍날 코어 절단':cfg.mechanic==='sniper-lock'?'조준선 절단':cfg.mechanic==='step-lock'?cfg.defeatText:'철갑 파괴';$('[data-boss-mood]').textContent=cleared?`${defeatText} · 승리`:'시간 종료 · 전투 기록 저장';if(cleared)$$('.boss-node').forEach(x=>x.className='boss-node done');renderBossHud();const nextLimit=currentBossV2Limit(),nextLevel=api.levels.find(level=>level.id===api.level())?.name||'기본',finalAccuracy=boss.attempts?Math.round(boss.correct/boss.attempts*100):0;/* 무결점 격파. 한 번도 틀리지 않고 이긴 사람에게만 보이는 것이라
+      if(!boss.running)return;if(cleared&&!bossClearProof().ok){boss.hp=Math.max(1,boss.hp);renderBossHud();renderBossV2();return}stopBossTimer();const r=api.rec(),previousBest=Number(r.bossBestDamage)||0,personalBest=boss.damage>previousBest;r.bossBestDamage=Math.max(previousBest,boss.damage);if(cleared){r.bossClears++;if(boss.bestCombo>(r.bossBestCombo||0))r.bossBestCombo=boss.bestCombo}api.save();api.updateStats();if(api.telemetry&&bossActivePlay){api.telemetry.finishPlay(bossActivePlay.playId,{score:boss.damage,accuracy:boss.attempts?Math.round(boss.correct/boss.attempts*100):0,playTime:Math.round((boss.limit-boss.time)*10)/10,retry:bossSessionPlayIndex>1,sessionPlayIndex:bossSessionPlayIndex,personalBest});bossActivePlay=null}const monster=$('[data-boss-monster]');monster.classList.remove('boss-hit','boss-attack');if(cleared)monster.classList.add('boss-defeated');const defeatText=cfg.mechanic==='factor-shield'?'석문 붕괴':cfg.mechanic==='conjugate-reflect'?'거울 연성 해제':cfg.mechanic==='degree-grade'?'최고차항 코어 붕괴':cfg.mechanic==='chaos-split'?'혼돈 코어 융합':cfg.mechanic==='side-switch'?'경계선 절단':cfg.mechanic==='continuity-stitch'?'재생축 정지':cfg.mechanic==='squeeze-walls'?'쌍벽 분쇄':cfg.mechanic==='forbidden-seal'?'금단 문양 봉인':cfg.mechanic==='h-collapse'?'접선 코어 소멸':cfg.mechanic==='product-blades'?'쌍날 코어 절단':cfg.mechanic==='sniper-lock'?'조준선 절단':cfg.mechanic==='step-lock'?cfg.defeatText:'철갑 파괴';$('[data-boss-mood]').textContent=cleared?`${defeatText} · 승리`:'시간 종료 · 전투 기록 저장';if(cleared)$$('.boss-node').forEach(x=>x.className='boss-node done');renderBossHud();const nextLimit=currentBossV2Limit(),nextLevel=api.levels.find(level=>level.id===api.level())?.name||'기본',finalAccuracy=boss.attempts?Math.round(boss.correct/boss.attempts*100):0;/* 무결점 격파. 한 번도 틀리지 않고 이긴 사람에게만 보이는 것이라
    따로 안내하지 않는다 — 해내면 저절로 알게 된다. */
 const flawless=cleared&&boss.attempts>0&&boss.correct===boss.attempts;
 if(flawless){
@@ -272,7 +315,6 @@ if(flawless){
   if(layer){const tag=document.createElement('s');tag.className='boss-combo-up boss-combo-awake boss-flawless-tag';
     tag.innerHTML='<em>무결점</em><b>FLAWLESS</b>';layer.append(tag);setTimeout(()=>tag.remove(),1800)}
 }
-if(cleared&&boss.bestCombo>(r.bossBestCombo||0))r.bossBestCombo=boss.bestCombo;
 $('[data-boss-body]').innerHTML=`<div class="boss-result-v2${flawless?' boss-result-flawless':''}"><span>${flawless?'FLAWLESS CLEAR':cleared?'BOSS CLEAR':'TIME OVER'}</span><strong>${boss.damage} DAMAGE</strong><p>${boss.correct}문제 정답 · 정답률 ${finalAccuracy}% · 최고 콤보 ${boss.bestCombo} · 최고 데미지 ${r.bossBestDamage}</p><small>${cleared?`다음 전투 제한시간은 ${nextLimit.toFixed(0)}초입니다. 선택한 ${nextLevel} 난이도로 다시 시작합니다.`:'남은 HP '+Math.max(0,boss.hp)+' · 콤보를 유지하면 더 큰 데미지를 줄 수 있습니다.'}</small></div>`;$('[data-boss-status]').className='boss-status hidden';const start=$('[data-boss-start]');start.textContent=cleared?'더 빠른 보스 도전':'바로 다시 도전';start.classList.remove('hidden');if(window.jpMotionFeedback)window.jpMotionFeedback(cleared?'success':'info',cleared?'보스 클리어!':`${boss.damage} 데미지 · 다시 도전하세요.`)
     }
 
@@ -337,6 +379,7 @@ $('[data-boss-body]').innerHTML=`<div class="boss-result-v2${flawless?' boss-res
 
     function mount() {
       $('[data-boss-start]').addEventListener('click', startBossV2);
+      $('[data-boss-status]').addEventListener('click', () => { if (boss.locked && !boss.paused && skipFeedback) skipFeedback() });
       document.addEventListener('visibilitychange', handleBossVisibility);
       reset();
     }
@@ -348,6 +391,8 @@ $('[data-boss-body]').innerHTML=`<div class="boss-result-v2${flawless?' boss-res
       mount: mount,
       reset: reset,
       stop: stopBossTimer,
+      pause: pauseBoss,
+      resume: resumeBoss,
       limit: currentBossV2Limit,
       maxHp: bossMaxHp,
       baseTime: bossBaseTime,

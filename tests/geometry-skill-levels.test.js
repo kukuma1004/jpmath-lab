@@ -14,7 +14,7 @@ assert.doesNotMatch(js, /data-boss-body|data-boss-start/,
 const css = fs.readFileSync('기하/기하_내신스킬.css', 'utf8');
 
 assert.match(html, /기하_공통\.js\?v=7/);
-assert.match(html, /boss-engine\.js\?v=10/);
+assert.match(html, /boss-engine\.js\?v=11/);
 assert.match(html, /기하_내신스킬\.js\?v=13/);
 assert.match(html, /기하_내신스킬\.css\?v=6/);
 assert.match(js, /const LEVELS=\[/);

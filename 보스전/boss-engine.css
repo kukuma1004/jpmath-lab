@@ -38,8 +38,8 @@
 .boss-danger .boss-arena{box-shadow:inset 0 0 0 2px rgba(229,84,61,.58)}
 .boss-progress{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:17px}
 .boss-node{height:9px;border-radius:8px;background:#DDE4E1;transition:.25s ease}
-.boss-node.active{background:var(--gold);box-shadow:0 0 0 3px rgba(201,154,46,.14)}
-.boss-node.done{background:var(--success)}
+.boss-node.active{background:var(--gold,#C99A2E);box-shadow:0 0 0 3px rgba(201,154,46,.14)}
+.boss-node.done{background:var(--success,#2E7D5B)}
 .boss-start-copy{padding:24px 10px;text-align:center}
 .boss-start-copy strong{display:block;margin-bottom:8px;font:900 27px var(--font-display)}
 .boss-start-copy p{margin:0;color:var(--muted);font-size:12px;line-height:1.6}
@@ -559,3 +559,32 @@
 .boss-art-frame:has(.boss-art-mosaic){position:relative}
 .boss-overdrive .boss-art-mosaic i{filter:saturate(1.15) contrast(1.08) brightness(1)}
 @media(max-width:700px){.boss-art-mosaic{grid-template-columns:repeat(3,1fr)}}
+
+/* ── 문제은행 문제 ─────────────────────────────────────────────────
+   글과 KaTeX 수식이 한 문장에 섞인다. 가운데 큰 수식의 위아래 여백은
+   상자가 이미 갖고 있으므로 KaTeX 쪽 여백은 지운다. */
+.bank-tex .katex-display{margin:0}
+.question-equation .katex-display>.katex{white-space:nowrap}
+.answer-btn .bank-tex{white-space:nowrap}
+[data-ask],.question-prompt{word-break:keep-all;overflow-wrap:anywhere;line-height:1.75}
+
+/* 틀린 뒤: 내가 고른 답이 어디서 나온 실수인지 먼저, 바른 풀이를 다음에 */
+.boss-status.boss-why{display:grid;gap:7px;padding:15px 17px;cursor:pointer;font-weight:500;font-size:15px;line-height:1.7;word-break:keep-all}
+.boss-status.boss-why.hidden{display:none}
+.boss-status.boss-why>b{font-size:12.5px;letter-spacing:.01em}
+.boss-status.boss-why>p{margin:0;color:#33201b}
+.boss-status.boss-why>p:empty{display:none}
+.boss-status.boss-why>p:first-of-type{color:#913521;font-weight:700}
+.boss-status.boss-why>small{justify-self:end;padding:5px 11px;border-radius:999px;background:#913521;color:#fff;font-size:12px;font-weight:700}
+.answer-feedback{word-break:keep-all;line-height:1.75}
+.answer-feedback .why-next{display:block;margin:11px 0 0 auto;padding:9px 17px;border:0;border-radius:999px;background:currentColor;font:700 14px/1.3 inherit;font-family:inherit;cursor:pointer}
+.answer-feedback .why-next{background:#913521;color:#fff}
+@media(max-width:700px){
+  .boss-v2 .boss-clear-copy{padding:6px 7px;font-size:9.5px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
+  .boss-v2 .question-equation .katex{font-size:1.2em}
+  .boss-v2 .question-prompt{font-size:16px}
+  .boss-v2 .boss-status.boss-why{position:static;font-size:14px}
+}
+/* 대수·확률과 통계 페이지에는 미적분 페이지의 글자 모양이 없어 두 칸이 붙어 보였다 */
+.boss-v2 .question-topline{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
+.boss-v2 .question-prompt{margin:16px 0 18px}
