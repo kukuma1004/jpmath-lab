@@ -159,3 +159,6 @@ body:has(.hero) .masthead{background:#f5f0e9;border-bottom-color:#d3c1ae}
 @media(prefers-reduced-motion:reduce){.lab-home{transition:none}.lab-home:hover{transform:none}}
 /* The two-row mobile header must not cover hash-link and chapter destinations. */
 @media(max-width:780px){html{scroll-padding-top:151px}}
+
+/* 움직이는 전시장(hall/) 입장 단추 */
+.hero .hall-link{margin-top:14px;border-color:#4a403b;background:radial-gradient(ellipse at 80% 20%,#4a3f3a,#1c1a1a 80%);color:#f6eedf}
