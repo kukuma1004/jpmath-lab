@@ -27,7 +27,7 @@
   }
   const hash = t => [...String(t)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
   // 반격 가락: 페이즈가 오를수록 막을 것이 늘거나 박자가 어긋난다
-  const BEATS = [[[1.05]], [[1.05, 1.5], [1.4], [1, 1.35]], [[1, 1.4, 1.8], [1, 1.25, 1.85], [1.3, 1.6]]], CALL = ['한 발', '두 발', '세 발'];
+  const BEATS = [[[1.05]], [[1.05, 1.5], [1.4], [1, 1.35]], [[1, 1.4, 1.8], [1, 1.25, 1.85], [1.3, 1.6]], [[1, 1.35, 1.7, 2.05]]], CALL = ['한 발', '두 발', '세 발', '네 발'];
 
   /* 수식이 섞인 글. $…$ 는 KaTeX 로 그리고, 뒤에 붙는 조사는 읽는 소리에 맞춘다. */
   const PAIR = [['는', '은'], ['가', '이'], ['를', '을'], ['와', '과'], ['예요', '이에요']];
@@ -97,10 +97,13 @@
   }
 
   function create(api) {
-    const cfg = api.config, id = api.skillId, unitBoss = !!cfg.unitOf, seed = hash(id), rigs = g.JPDuelRigs || {};
-    const rig = rigs[id] || rigs[Array.isArray(cfg.unitOf) ? cfg.unitOf[0] : ''] || Object.values(rigs)[0], TINT = tints(rig.tint || cfg.accent);
-    const needs = unitBoss ? [4, 4, 4] : [3, 3, 2], beat = needs.map((_, i) => BEATS[i][(seed >>> i * 3) % BEATS[i].length]), style = ['bolt', 'blade', 'orb', 'spear'][seed % 4];
+    const cfg = api.config, id = api.skillId, unitBoss = !!cfg.unitOf, stages = cfg.stages || null,  seed = hash(id), rigs = g.JPDuelRigs || {};
+    const rig = rigs[id] || rigs[Array.isArray(cfg.unitOf) ? cfg.unitOf[0] : ''] || Object.values(rigs)[0], TINT = stages ? stages.map(s => [s.tint, [1, 3, 5].map(i => parseInt(s.tint.slice(i, i + 2), 16)).join()]) : tints(rig.tint || cfg.accent);
+    const needs = stages ? stages.map(() => 4) : unitBoss ? [4, 4, 4] : [3, 3, 2], beat = needs.map((_, i) => BEATS[i][(seed >>> i * 3) % BEATS[i].length]), style = ['bolt', 'blade', 'orb', 'spear'][seed % 4];
     const phases = needs.map((need, i) => ({ need, name: `반격 ${beat[i].length > 1 ? CALL[beat[i].length - 1] : beat[i][0] > 1.2 ? '늦은 한 발' : '한 발'}` }));
+    if (stages) phases.forEach((p, i) => { p.call = p.name; p.name = stages[i].name });
+    // 과목 최종 보스는 유물 셋을 하나씩 앞세운다. 싸우는 관문의 유물이 쏘고, 맞고, 깨진다. 마지막에는 본체가 나선다.
+    const gun = () => stages && rig.relics[S.phase] || rig.muzzle, heart = () => stages && rig.relics[S.phase] || rig.chest;
     const own = id === 'tangent_equation' && g.JPUnitTangent; if (own) own.phases.forEach((p, i) => { phases[i].name = p.name });
     const levelId = () => typeof api.level === 'function' ? api.level() : api.level, levelName = () => ((api.levels || []).find(l => l.id === levelId()) || { name: '기본' }).name;
     const sec = () => (own ? own.levels[levelId()].sec : ((api.pace || {})[levelId()] || 13) * 2);
@@ -124,12 +127,16 @@
     function dress() {
       const k = Math.min(1, 900 / img.width), w = img.width * k | 0, h = img.height * k | 0;
       const layer = fn => { const o = document.createElement('canvas'); o.width = w; o.height = h; const x = o.getContext('2d'); x.drawImage(img, 0, 0, w, h); fn(x); x.globalCompositeOperation = 'destination-in'; x.drawImage(img, 0, 0, w, h); return o };
-      skins = TINT.map(([col], i) => layer(x => { if (!i) return; x.globalCompositeOperation = 'hue'; x.fillStyle = col; x.fillRect(0, 0, w, h) }));
+      if (stages) skins = TINT.map((_, i) => layer(x => rig.relics.slice(0, i).forEach(([a, b], n) => { // 깨진 유물은 빛을 잃고 금이 간다
+        const X = a * w / rig.w, Y = b * h / rig.h, q = rig.rr * w / rig.w; x.save(); x.globalCompositeOperation = 'source-atop'; x.beginPath(); x.arc(X, Y, q * 1.16, 0, TAU); x.clip(); x.fillStyle = 'rgba(5,9,15,.82)'; x.fillRect(X - q * 2, Y - q * 2, q * 4, q * 4);
+        x.strokeStyle = 'rgba(200,220,235,.6)'; x.lineWidth = Math.max(1.5, q * .035); for (let k = 0; k < 7; k++) { const t = k * .9 + n, j = t + (k % 2 ? .35 : -.3); x.beginPath(); x.moveTo(X + Math.cos(t) * q * .08, Y + Math.sin(t) * q * .08); x.lineTo(X + Math.cos(j) * q * .55, Y + Math.sin(j) * q * .55); x.lineTo(X + Math.cos(t) * q * 1.1, Y + Math.sin(t) * q * 1.1); x.stroke() } x.restore();
+      })));
+      else skins = TINT.map(([col], i) => layer(x => { if (!i) return; x.globalCompositeOperation = 'hue'; x.fillStyle = col; x.fillRect(0, 0, w, h) }));
       white = layer(x => { x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#fff'; x.fillRect(0, 0, w, h) });
     }
 
     // ── 보스 ──
-    const face = rig.flip ? -1 : 1, scale = () => Math.min(B.h / rig.h, B.w / (rig.w * (rig.side ? tall ? .74 : .8 : rig.w > rig.h * 1.7 ? .8 : .94)));
+    const face = rig.flip ? -1 : 1, scale = () => Math.min(B.h / rig.h, B.w / (rig.w * (rig.side ? tall ? .74 : .8 : rig.w > rig.h * 1.7 ? .8 : rig.relics && !tall ? .84 : .94)));
     // 그림 속 점(px,py)이 화면 어디에 있는가. rig.flip 이면 그림을 뒤집어 그린다.
     function pose() {
       const k = scale(), breathe = calm ? 0 : Math.sin(S.clock * 1.7) * .007;
@@ -149,13 +156,14 @@
       c.restore();
       c.save(); c.globalCompositeOperation = 'lighter';
       const [ex, ey] = at(...rig.eye), er = (rig.glow || 34 * rig.w / 1200) * p.k * (1.3 + Math.sin(S.clock * 5) * .12) * (S.st === 'weak' ? .4 : 1 + S.charge * .9); glow(ex, ey, er * 2.2, rgb(.85));
+      if (stages && rig.relics[S.phase] && S.st !== 'title') { const [x, y] = at(...rig.relics[S.phase]), q = rig.rr * p.k; glow(x, y, q * 1.7, rgb(.32 + .12 * Math.sin(S.clock * 4))); c.strokeStyle = rgb(.9); c.lineWidth = 2; for (let i = 0; i < 3; i++) { const t = S.clock * .9 + i * TAU / 3; c.beginPath(); c.arc(x, y, q * 1.3, t, t + 1.2); c.stroke() } }
       c.restore();
     }
     // 총구에 모이는 빛. 다 모이면 쏜다. 이것이 남은 시간이다.
     function muzzle() {
       const p = pose(); c.save(); c.globalCompositeOperation = 'lighter';
       if (S.charge > .02 && !S.hold && (S.st === 'aim' || S.st === 'incoming')) {
-        const [mx, my] = at(...rig.muzzle), r = (6 + 40 * S.charge ** 1.6) * (tall ? .62 : 1) * (1 + Math.sin(S.clock * (8 + 20 * S.charge)) * .07);
+        const [mx, my] = at(...gun()), r = (6 + 40 * S.charge ** 1.6) * (tall ? .62 : 1) * (1 + Math.sin(S.clock * (8 + 20 * S.charge)) * .07);
         glow(mx, my, r * 2.6, rgb(.75)); c.fillStyle = '#fff'; c.beginPath(); c.arc(mx, my, r * .32, 0, TAU); c.fill();
         c.strokeStyle = rgb(.8); c.lineWidth = 1.5; c.beginPath(); c.arc(mx, my, r + 7, -Math.PI / 2, -Math.PI / 2 + TAU * S.charge); c.stroke();
         if (!calm && Math.random() < .25 + S.charge * .6) { const a = rnd(0, TAU), d = rnd(40, 90); S.P.push({ x: mx + Math.cos(a) * d, y: my + Math.sin(a) * d, vx: -Math.cos(a) * d * 2.6, vy: -Math.sin(a) * d * 2.6, l: .36, m: .36, s: 1.6, c: rgb(1), d: 0 }) }
@@ -187,7 +195,7 @@
     // 문제 하나. 곱셈귀의 두 날, 경계자의 두 방향처럼 이어지는 문제는 mem 에 적어 둔 상태로 잇는다.
     function make() {
       if (own) return tangent(own.make(S.phase, levelId()));
-      mem.lockStep = S.hits; if (cfg.mechanic === 'product-blades') mem.nextBlade = mem.blade || 'left'; if (cfg.mechanic === 'side-switch') mem.nextSide = mem.nextSide === 'left' ? 'right' : 'left';
+      mem.lockStep = S.hits; if (stages) mem.stage = S.phase; if (cfg.mechanic === 'product-blades') mem.nextBlade = mem.blade || 'left'; if (cfg.mechanic === 'side-switch') mem.nextSide = mem.nextSide === 'left' ? 'right' : 'left';
       return g.JPDuelInput.load(api.makeBossQuestion(levelId(), mem));
     }
     let lastKey = '';
@@ -258,18 +266,18 @@
     }
     function land() { // 명중
       S.good++; S.combo++; S.hits++; S.stop = calm ? 0 : .11; shake(22); Sound.hit(); buzz([30, 30, 60]);
-      if (cfg.mechanic === 'product-blades') mem.blade = mem.blade === 'right' ? 'left' : 'right'; S.best = Math.max(S.best || 0, S.combo); const [x, y] = S.q.scene.core(V()), [bx, by] = at(...rig.chest); S.hurt = 1; S.flash = 1; S.kick = 1; burst(x, y, 46, ink.me, 520, 2.4); burst(bx, by, 70, rgb(1), 640, 2.6); ring(bx, by, 190, '#fff', .45, 5); ring(x, y, 80, ink.me, .4, 3); S.bolt = { a: [x, y], t: 0 };
+      if (cfg.mechanic === 'product-blades') mem.blade = mem.blade === 'right' ? 'left' : 'right'; S.best = Math.max(S.best || 0, S.combo); const [x, y] = S.q.scene.core(V()), [bx, by] = at(...heart()); S.hurt = 1; S.flash = 1; S.kick = 1; burst(x, y, 46, ink.me, 520, 2.4); burst(bx, by, 70, rgb(1), 640, 2.6); ring(bx, by, 190, '#fff', .45, 5); ring(x, y, 80, ink.me, .4, 3); S.bolt = { a: [x, y], t: 0 };
       number(bx, by - 30, S.combo > 1 ? `${S.combo}연속 명중` : '명중', '#fff', true); hud(); to('hit');
     }
     function afterHit() {
       if (S.hits < need()) {
-        S.nodes = rig.weak.map((w, i) => ({ w, hit: false, in: i * .13 })); S.slumpTo = 1; to('weak');
-      } else if (S.phase < phases.length - 1) { S.slow = 1; S.breaking = true; Sound.crack(); shake(26); S.flash = 1; S.hurt = 1; const [x, y] = at(...rig.chest); burst(x, y, 120, '#fff', 760, 3); ring(x, y, 320, '#fff', .8, 6); banner(`페이즈 ${S.phase + 2}`, phases[S.phase + 1].name); to('break') }
+        S.nodes = rig.weak.map((w, i) => ({ w: stages && i === 1 ? heart() : w, hit: false, in: i * .13 })); S.slumpTo = 1; to('weak');
+      } else if (S.phase < phases.length - 1) { S.slow = 1; S.breaking = true; Sound.crack(); shake(26); S.flash = 1; S.hurt = 1; const [x, y] = at(...heart()); burst(x, y, 120, '#fff', 760, 3); ring(x, y, 320, '#fff', .8, 6); if (stages) { S.hp = Math.min(100, S.hp + REST); number(x, y - 20, `+${REST}`, ink.good) } const n = phases[S.phase + 1]; stages ? banner(n.name, n.call) : banner(`페이즈 ${S.phase + 2}`, n.name); to('break') }
       else { Sound.crack(); shatter(); shake(34); S.slow = calm ? 1 : .32; banner('격파', ''); to('finish') }
     }
     function strike(n) { if (n.hit) return; n.hit = true; const k = S.nodes.filter(n => n.hit).length, [x, y] = at(...n.w); Sound.weak(k); buzz(12); S.hurt = .55; S.flash = .5; S.kick = .5; shake(9); burst(x, y, 24, ink.me, 460, 2); S.P.push({ slash: 1, x, y, a: rnd(-.9, .9), l: .22, m: .22 }); S.hp = Math.min(100, S.hp + 3); number(x, y - 14, '+3', ink.good); hud(); if (k === S.nodes.length) S.t = Math.max(S.t, WEAK - .35) }
     // 완벽한 막기 · 막기 · 못 막음. 넷 중 하나를 고르는 문제는 찍어도 맞을 때가 있어 빗나가면 더 아프다.
-    const WEAK = 2.1, TAIL = .2, HURT = { time: [4, 9, 18], miss: [14, 20, 36], card: [20, 28, 42] };
+    const REST = 20, WEAK = 2.1, TAIL = .2, HURT = { time: [4, 9, 18], miss: [14, 20, 36], card: [20, 28, 42] };
     function incoming(from) { S.from = from; S.charge = 1; S.beats = beat[S.phase].map((t, i, a) => ({ t, g: null, done: false, x: a.length > 1 ? .28 + .44 * i / (a.length - 1) : .5 })); Sound.charge(); to('incoming') }
     // 가장 가까운 한 발을 막는다. 너무 이르면 그 한 발은 놓친 것이 된다.
     function guard() {
@@ -292,7 +300,7 @@
       Object.assign(S, { phase: 0, hits: 0, hp: 100, tint: 0, combo: 0, best: 0, shots: 0, good: 0, parry: 0, wrong: [], P: [], nums: [], charge: 0, slow: 1, rise: 0, shards: null, slump: 0, fresh: true, red: 0, played: 0, hold: false, q: null, bolt: null }); mem = {}; lastKey = '';
       grow(); const r = api.rec(); r.bossAttempts = (r.bossAttempts || 0) + 1; api.save(); plays++;
       const T = api.telemetry; if (T) { sid = sid || T.makeSessionId(); play = T.startPlay({ gameId: cfg.gameId, sessionId: sid, retry: plays > 1, sessionPlayIndex: plays, dateKey: new Date().toISOString().slice(0, 10) }) }
-      $('.title').hidden = true; $('.end').hidden = true; $('.hold').hidden = true; hud(); to('intro'); size(); banner(cfg.name, phases[0].name);
+      $('.title').hidden = true; $('.end').hidden = true; $('.hold').hidden = true; hud(); to('intro'); size(); banner(cfg.name, stages ? `첫 관문 ${phases[0].name}` : phases[0].name);
     }
     function close(win) { // 기록은 예전 칸에 그대로 이어 적는다
       const r = api.rec(); if (win) { r.bossClears = (r.bossClears || 0) + 1; if (S.best > (r.bossBestCombo || 0)) r.bossBestCombo = S.best; api.save(); if (api.updateStats) api.updateStats() }
@@ -352,7 +360,7 @@
       else if (S.st === 'weak') { S.reveal = 1; if (S.t > WEAK) ask() }
       else if (S.st === 'miss') { S.reveal = clamp(S.t / .7); if (S.t > 1.25) incoming('miss') }
       else if (S.st === 'incoming') { for (const b of S.beats) if (!b.done && S.st === 'incoming' && (S.t > b.t + TAIL || b.g && b.g !== 'bad' && S.t > b.t)) struck(b) }
-      else if (S.st === 'break') { if (S.breaking && S.t > .55) { S.breaking = false; S.phase++; S.hits = 0; S.tint = S.phase % 3; S.flash = 1; hud() } if (S.t > 1.8) { S.fresh = true; ask() } }
+      else if (S.st === 'break') { if (S.breaking && S.t > .55) { S.breaking = false; S.phase++; S.hits = 0; S.tint = S.phase % TINT.length; if (stages) mem = {}; S.flash = 1; hud() } if (S.t > 1.8) { S.fresh = true; ask() } }
       else if (S.st === 'finish') { if (S.t > .55) S.slow = lerp(S.slow, 1, .06); if (S.t > 1.7) end(true) }
       else if (S.st === 'dead') { if (S.t > 1) end(false) }
       return dt;
@@ -363,7 +371,7 @@
       const sx = S.shake * Math.sin(S.clock * 71 + S.shake), sy = S.shake * Math.cos(S.clock * 83); c.save(); c.translate(sx, sy);
       backdrop(); if (S.shards) drawShards(dt); else drawBoss();
       if (S.q && !['title', 'intro', 'end', 'break', 'finish', 'dead'].includes(S.st)) field();
-      if (S.bolt) { S.bolt.t += dt; if (S.bolt.t < .34) lightning(S.bolt.a, at(...rig.chest), 1 - S.bolt.t / .34); else S.bolt = null }
+      if (S.bolt) { S.bolt.t += dt; if (S.bolt.t < .34) lightning(S.bolt.a, at(...heart()), 1 - S.bolt.t / .34); else S.bolt = null }
       if (S.st !== 'title') muzzle(); if (S.st === 'weak') weak(); if (S.st === 'incoming') shot2me();
       parts(dt); c.restore();
       if (S.red > .02) { const a = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .3, W / 2, H / 2, Math.max(W, H) * .72); a.addColorStop(0, 'rgba(255,40,40,0)'); a.addColorStop(1, `rgba(255,40,40,${S.red * .6})`); c.fillStyle = a; c.fillRect(0, 0, W, H) }
@@ -398,7 +406,7 @@
     function lightning(a, b, p) { c.save(); c.globalCompositeOperation = 'lighter'; for (const [w, al] of [[9, .25], [2.5, 1]]) { c.strokeStyle = `rgba(255,248,220,${al * p})`; c.lineWidth = w; c.beginPath(); c.moveTo(...a); for (let i = 1; i < 9; i++) c.lineTo(lerp(a[0], b[0], i / 9) + rnd(-20, 20), lerp(a[1], b[1], i / 9) + rnd(-20, 20)); c.lineTo(...b); c.stroke() } c.restore() }
     function weak() { for (const n of S.nodes) { const t = S.t - n.in; if (t < 0 || n.hit) continue; const [x, y] = at(...n.w), r = (tall ? 17 : 22) * back(t / .22), left = clamp(1 - S.t / WEAK); c.strokeStyle = ink.me; c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); c.lineWidth = 1.25; c.beginPath(); c.arc(x, y, r + 5 + 16 * left, 0, TAU); c.stroke(); glow(x, y, r * 1.2, 'rgba(255,240,194,.5)') } }
     function shot2me() { // 날아오는 반격과 막기 고리
-      const [mx, my] = at(...rig.muzzle);
+      const [mx, my] = at(...gun());
       S.beats.forEach((b, i) => {
         if (b.done) return; const from = i ? S.beats[i - 1].t - .45 : 0, p = clamp((S.t - from) / (b.t - from), 0, 1.3); if (S.t < from) return;
         const [x, y] = ward(b), q = b.t - from > 1.2 ? inn(inn(p) * .3 + p * .7) : inn(p), blocked = b.g && b.g !== 'bad', a = Math.atan2(y - my, x - mx); c.save(); c.globalCompositeOperation = 'lighter'; c.strokeStyle = rgb(.2 + .4 * Math.min(1, p)); c.lineWidth = 1.25; c.beginPath(); c.moveTo(mx, my); c.lineTo(x, y); c.stroke();
@@ -481,7 +489,7 @@
       host = api.root.querySelector('[data-duel]') || document.querySelector('[data-duel]'); const sh = host.attachShadow({ mode: 'open' }), kx = document.querySelector('link[href*="katex"]'), q = VER ? '?' + VER : '';
       sh.innerHTML = `${kx ? `<link rel="stylesheet" href="${kx.href}">` : ''}<link rel="stylesheet" href="${BASE}duel.css${q}">${HTML}`; root = sh.querySelector('.duel'); $ = s => root.querySelector(s); cv = $('canvas'); c = cv.getContext('2d');
       if (!document.querySelector('[data-duel-font]')) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.dataset.duelFont = ''; l.href = 'https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap'; const st = document.createElement('style'); st.textContent = '.duel-host{display:block;position:relative;height:min(470px,78vh);border-radius:18px;overflow:hidden;background:#04090f}@media(max-width:560px){.duel-host{height:min(520px,82vh)}}.duel-host.duel-live{position:fixed!important;inset:0;z-index:2147483000;height:auto;border-radius:0;margin:0}html.duel-open{overflow:hidden!important}'; document.head.append(l, st) }
-      cv.setAttribute('aria-label', `${cfg.name} 결투 화면`); $('.name strong').textContent = cfg.name; $('.title h1').textContent = cfg.name; $('.title p').textContent = own ? own.how : '답을 맞혀 쏘면 명중, 빗나가면 반격이 날아와요.';
+      cv.setAttribute('aria-label', `${cfg.name} 결투 화면`); $('.name strong').textContent = cfg.name; $('.title h1').textContent = cfg.name; $('.title p').textContent = stages ? '관문 셋을 차례로 깨면 본체가 전 범위로 덤벼요.' : own ? own.how : '답을 맞혀 쏘면 명중, 빗나가면 반격이 날아와요.';
       hands(); poster(); img.onload = () => { dress(); size() }; img.src = new URL(rig.src, BASE || location.href).href;
       if (g.ResizeObserver) { const o = new ResizeObserver(() => { size(); if (S.q) fit() }); o.observe(root); o.observe($('.field')) } else g.addEventListener('resize', size); if (g.IntersectionObserver) new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting }).observe(host);
       sh.querySelectorAll('link').forEach(l => l.addEventListener('load', size)); if (document.fonts && document.fonts.ready) document.fonts.ready.then(size); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
