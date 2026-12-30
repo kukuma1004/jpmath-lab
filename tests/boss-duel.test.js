@@ -32,7 +32,7 @@ for (const b of roster(g.JPBank)) {
 
 // 4. 페이지
 for (const [f, bank] of [['대수/연산스킬.html', 'algebra'], ['확률과통계/연산스킬.html', 'statistics'], ['미적분1/미적분1_계산스킬.html', 'calculus']]) {
-  const h = read(f), at = ['문제은행/core.js', `문제은행/${bank}.js`, '결투/tex.js', '결투/scenes.js', '결투/input.js', '결투/rigs.js', '결투/duel.js'].map(x => h.indexOf(x + '?v=')); assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), f + ': 결투 파일이 빠졌거나 순서가 다르다.');
+  const h = read(f), at = ['문제은행/core.js', `문제은행/${bank}.js`, '결투/tex.js', '결투/scenes.js', '결투/input.js', '결투/rigs.js', '결투/duel.js'].map(x => h.indexOf(x + '?v=')); assert.ok(at.every((x, i) => x > 0 && (!i || x > at[i - 1])), f + ': 결투 파일이 빠졌거나 순서가 다르다.'); assert.match(h, /문제은행\/bank\.css\?v=/, f + ': 5문제·60초가 쓰는 글자 모양 bank.css 가 빠졌다.');
   const v = new Set([...h.matchAll(/결투\/[\w-]+\.js\?v=(\d+)/g)].map(m => m[1])); assert.equal(v.size, 1, f + ': 결투 파일의 버전은 함께 올린다.'); assert.doesNotMatch(h, /boss-engine\.js/, f + ': 예전 엔진은 기하만 쓴다.');
 }
 assert.match(read('subject-expansion.js'), /window\.JPDuel\.create\(/); assert.match(read('미적분1/미적분1_계산스킬.js'), /window\.JPDuel\.create\(/); assert.match(read('기하/기하_내신스킬.html'), /boss-engine\.js/);
