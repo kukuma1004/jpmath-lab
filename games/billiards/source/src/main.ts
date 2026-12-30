@@ -292,8 +292,7 @@ let hold = false;
 function frame(now: number) { if (hold) { last = now; requestAnimationFrame(frame); return; } const ms = now - last; last = now; frames++; world.measure(ms); step(Math.min(ms / 1000, .1)); world.render(); requestAnimationFrame(frame); }
 
 async function boot() {
-  const probe = '당구장3쿠션포켓볼'; await Promise.race([Promise.all([document.fonts.load('40px "Do Hyeon"', probe), document.fonts.load('40px "Do Hyeon"', '0123456789')]), new Promise(r => setTimeout(r, 2500))]).catch(() => undefined);
-  try { world = new World($<HTMLCanvasElement>('world')); } catch { document.body.append(el('p', { style: 'position:fixed;inset:auto 16px 16px;background:#fff;padding:14px;border-radius:10px;z-index:9' }, '이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저로 열어 주세요.')); return; }
+  try { world = new World($<HTMLCanvasElement>('world')); } catch { document.body.append(el('p', { style: 'position:fixed;inset:auto 16px 16px;background:#19292d;color:#f1efe2;border:1px solid #d6b77c;padding:14px;border-radius:4px;z-index:9' }, '이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저로 열어 주세요.')); return; }
   world.reduced = save.calm = save.calm || matchMedia('(prefers-reduced-motion:reduce)').matches; if (!save.sharp) world.sharp = false;
   game.onEvent = onEvent; game.onChange = () => { if (game.phase === 'stroking') { if (game.strokeProgress === 0) shotStarts(); } aimDirty = true; refresh(); }; game.onFinished = () => { if (!game.replaying && !replayDone) { shotEnds(); aiShooting = false; } replayDone = false; world.focus(null); refresh(); };
   const replay = game.replay.bind(game); game.replay = () => { const ok = replay(); replayDone = ok; return ok; };
