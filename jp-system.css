@@ -408,7 +408,7 @@ html.jp-v2[data-jp-view="content"] :where(.topbar,.site-head,.lesson-nav,.tabbar
 html.jp-v2[data-jp-view="content"] :where(.wrap,.lesson-shell,.page-shell,.container) {
   color: var(--jp-ink);
 }
-html.jp-v2[data-jp-view="content"] :where(.theory-section,.lesson-block,.visual-card,.graph-card,
+html.jp-v2[data-jp-view="content"] :where(.lesson-block,.visual-card,.graph-card,
   .lab-graph-card,.concept-box,.theorem-box,.limit-box,.question-card,.q-card) {
   border-color: var(--jp-line);
   background-color: #fff;
