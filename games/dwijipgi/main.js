@@ -1,0 +1,88 @@
+import { shell, TAU, LIGHT, canvas, clamp, mix, rnd, calm } from './shell.js';
+import { newGame, play, undo, moves, flips, count } from './rules.js';
+import * as au from './audio.js';
+
+const HOBAK = { field: '#efb42d', field2: '#f6c955', css: { ring: '#fff4e0', tx: '#3a2208', ol: '#ffe9ae', hs: '#a8701a', deep: '#a8701a', face: 'radial-gradient(circle at 34% 26%, #fff0b8, #f9cd52 45%, #dc962a)', facetx: '#4a2a08' }, motif: (g, r) => { g.lineWidth = r * .2; g.beginPath(); g.arc(0, 0, r * .72, 0, TAU); g.stroke(); for (let i = 0; i < 5; i++) { g.beginPath(); g.arc(Math.cos(i / 5 * TAU) * r * .34, Math.sin(i / 5 * TAU) * r * .34, r * .1, 0, TAU); g.fill(); } } };
+const GOGUMA = { field: '#553583', field2: '#6a4a9a', css: { ring: '#ffd45e', tx: '#fff4e0', ol: '#2c1750', hs: '#2c1750', deep: '#2c1750', face: 'radial-gradient(circle at 34% 26%, #c5a2ee, #8a5cc4 45%, #4d2c82)', facetx: '#fff4e0' }, motif: (g, r) => { g.lineWidth = r * .2; g.lineJoin = 'round'; g.beginPath(); for (let i = 0; i < 4; i++) { const a = i / 4 * TAU; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r * .85, Math.sin(a) * r * .85); } g.closePath(); g.stroke(); } };
+const RED = '#d8432e', SPAN = 8.62;
+
+let G = newGame(), U = 40, board = null, spr = {}, first = 0, jeon = new Map(), hints = [], ghost = -1, lock = false, over = false, demo = false, end = null, down = false, shown = [2, 2], blink = 2, passing = null;
+const sideOf = c => (c === 1 ? first : 1 - first), me = () => sideOf(G.turn), X = s => (s % 8 - 3.5) * U, Y = s => (3.5 - (s >> 3)) * U, cellAt = (x, y) => { const a = Math.floor(x / U + 4), b = Math.floor(4 - y / U); return a >= 0 && a < 8 && b >= 0 && b < 8 ? b * 8 + a : -1; };
+const totals = () => { const c = count(G.b); return first ? [c[2], c[1]] : [c[1], c[2]]; };
+
+function paintBoard(V) {                                              // 대나무 채반: 결이 칸마다 엇갈린다
+  const px = V.d, m = 26, w = V.b + m * 2, cv = canvas(w * px), c = cv.getContext('2d'); c.scale(px, px); c.translate(w / 2, w / 2); const h = V.b / 2, lx = Math.cos(LIGHT + Math.PI), ly = Math.sin(LIGHT + Math.PI), box = (e, r) => { c.beginPath(); c.roundRect(-e, -e, e * 2, e * 2, r); }, T = clamp(U * .13, 4, 9);
+  c.save(); c.shadowColor = 'rgba(20,8,20,.5)'; c.shadowBlur = 18 * px; c.shadowOffsetX = lx * 12 * px; c.shadowOffsetY = ly * 12 * px; c.fillStyle = '#5a3a18'; box(h, U * .34); c.fill(); c.restore();
+  for (let k = T; k > 0; k -= .5) { c.save(); c.translate(lx * k, ly * k); c.fillStyle = '#6b451c'; box(h, U * .34); c.fill(); c.restore(); }
+  const g = c.createLinearGradient(-h, -h, h, h); g.addColorStop(0, '#d9ab63'); g.addColorStop(1, '#b07c38'); c.fillStyle = g; box(h, U * .34); c.fill(); c.strokeStyle = 'rgba(255,238,200,.65)'; c.lineWidth = 1.6; box(h - 1, U * .33); c.stroke();
+  const f = U * 4 + U * .07; c.strokeStyle = '#7d5220'; c.lineWidth = 1.5; for (let i = -f + U * .3; i < f; i += U * .5) for (const k of [-1, 1]) { const e = h - U * .155; c.beginPath(); c.moveTo(i, k * (e - U * .09)); c.lineTo(i + U * .12, k * (e + U * .09)); c.moveTo(k * (e - U * .09), i); c.lineTo(k * (e + U * .09), i + U * .12); c.stroke(); }
+  c.save(); box(U * 4, 3); c.clip(); c.fillStyle = '#6f4a1c'; c.fillRect(-h, -h, V.b, V.b); let s = 5; const rr = () => (s = (s * 48271) % 2147483647) / 2147483647, K = 5, gap = Math.max(1, U * .022);
+  for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) for (let k = 0; k < K; k++) { const X0 = (x - 4) * U, Y0 = (y - 4) * U, t = U / K, up = (x + y) & 1, l = up ? 63 + rr() * 7 : 70 + rr() * 7, col = c.createLinearGradient(...(up ? [X0 + k * t, 0, X0 + k * t + t, 0] : [0, Y0 + k * t, 0, Y0 + k * t + t])); col.addColorStop(0, `hsl(37,58%,${l - 9}%)`); col.addColorStop(.35, `hsl(40,66%,${l + 5}%)`); col.addColorStop(1, `hsl(34,52%,${l - 13}%)`); c.fillStyle = col; c.beginPath(); if (up) c.roundRect(X0 + k * t + gap / 2, Y0 + gap, t - gap, U - gap * 2, t * .3); else c.roundRect(X0 + gap, Y0 + k * t + gap / 2, U - gap * 2, t - gap, t * .3); c.fill(); }
+  c.strokeStyle = 'rgba(74,44,12,.8)'; c.lineWidth = clamp(U * .045, 1.6, 3); for (let i = -4; i <= 4; i++) { c.beginPath(); c.moveTo(i * U, -4 * U); c.lineTo(i * U, 4 * U); c.moveTo(-4 * U, i * U); c.lineTo(4 * U, i * U); c.stroke(); }
+  c.fillStyle = '#4a2c0c'; for (const a of [-2, 2]) for (const b of [-2, 2]) { c.beginPath(); c.arc(a * U, b * U, clamp(U * .07, 2.6, 5), 0, TAU); c.fill(); } c.restore(); return { cv, w };
+}
+function paintJeon(who, px) {                                         // 호박전과 자색고구마전. 가장자리는 노릇하게 지져졌다
+  const r = U * .425, w = r * 2.4, cv = canvas(w * px), c = cv.getContext('2d'); c.scale(px, px); c.translate(w / 2, w / 2); let s = who ? 77 : 31; const rr = () => (s = (s * 48271) % 2147483647) / 2147483647, edge = k => { c.beginPath(); for (let i = 0; i <= 60; i++) { const a = i / 60 * TAU, q = r * k * (1 + .022 * Math.sin(a * 5 + who) + .016 * Math.sin(a * 9 + 2)); c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); };
+  edge(1); c.fillStyle = who ? '#341a5e' : '#8a4f10'; c.fill(); edge(.94); const g = c.createRadialGradient(-r * .3, -r * .35, r * .1, 0, 0, r); (who ? [[0, '#b48ae6'], [.55, '#8455c0'], [.86, '#643a9e'], [1, '#8a5530']] : [[0, '#fff0b4'], [.55, '#fbd257'], [.84, '#f0ad34'], [1, '#c07420']]).forEach(k => g.addColorStop(...k)); c.fillStyle = g; c.fill(); c.save(); c.clip();
+  if (who) { for (let i = 0; i < 9; i++) { c.strokeStyle = i % 2 ? 'rgba(226,200,255,.5)' : 'rgba(60,28,110,.42)'; c.lineWidth = r * .07; c.lineCap = 'round'; const a = rr() * TAU, q = r * (.25 + rr() * .55), x = Math.cos(a) * q, y = Math.sin(a) * q, t = rr() * TAU, l = r * (.1 + rr() * .12); c.beginPath(); c.moveTo(x - Math.cos(t) * l, y - Math.sin(t) * l); c.lineTo(x + Math.cos(t) * l, y + Math.sin(t) * l); c.stroke(); } for (let i = 0; i < 9; i++) { const a = i * 2.4, q = r * Math.sqrt((i + .5) / 9) * .85; c.fillStyle = '#23103f'; c.beginPath(); c.ellipse(Math.cos(a) * q, Math.sin(a) * q, r * .045, r * .026, a, 0, TAU); c.fill(); } }
+  else { c.strokeStyle = '#5f9a34'; c.lineWidth = r * .13; c.beginPath(); c.arc(0, 0, r * .72, 0, TAU); c.stroke(); c.strokeStyle = 'rgba(190,225,120,.9)'; c.lineWidth = r * .05; c.beginPath(); c.arc(0, 0, r * .645, 0, TAU); c.stroke(); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + .3; c.save(); c.translate(Math.cos(a) * r * .42, Math.sin(a) * r * .42); c.rotate(a); c.fillStyle = 'rgba(214,150,40,.75)'; c.beginPath(); c.ellipse(0, 0, r * .1, r * .055, 0, 0, TAU); c.fill(); c.restore(); } }
+  for (let i = 0; i < 7; i++) { const a = rr() * TAU, q = r * (.55 + rr() * .4); c.fillStyle = who ? 'rgba(120,64,30,.35)' : 'rgba(176,96,20,.3)'; c.beginPath(); c.ellipse(Math.cos(a) * q, Math.sin(a) * q, r * (.08 + rr() * .12), r * .07, rr() * 3, 0, TAU); c.fill(); }
+  c.fillStyle = 'rgba(255,255,255,.4)'; c.save(); c.rotate(LIGHT); c.beginPath(); c.ellipse(r * .72, 0, r * .07, r * .3, 0, 0, TAU); c.fill(); c.restore(); c.restore(); return { cv, w };
+}
+const shadow = (() => { const s = canvas(64), g = s.getContext('2d'), r = g.createRadialGradient(32, 32, 12, 32, 32, 32); r.addColorStop(0, 'rgba(44,20,4,.6)'); r.addColorStop(.7, 'rgba(44,20,4,.3)'); r.addColorStop(1, 'rgba(44,20,4,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return s; })();
+function face(c, who, mood, up, open = 1) { const r = U * .425; c.save(); c.rotate(up); c.strokeStyle = c.fillStyle = who ? '#fff4e0' : '#4a2408'; c.lineCap = 'round'; c.lineWidth = r * .1; for (const k of [-1, 1]) { c.beginPath(); if (mood === 'joy') { c.arc(k * r * .3, r * .06, r * .14, Math.PI * 1.1, Math.PI * 1.9); c.stroke(); } else { c.ellipse(k * r * .3, -r * .02, r * .1, Math.max(r * .02, r * .15 * open), 0, 0, TAU); c.fill(); } } c.beginPath(); c.lineWidth = r * .085; c.arc(0, r * .17, r * .13, .12 * Math.PI, .88 * Math.PI); c.stroke(); c.fillStyle = 'rgba(240,90,90,.5)'; for (const k of [-1, 1]) { c.beginPath(); c.ellipse(k * r * .52, r * .2, r * .12, r * .075, 0, 0, TAU); c.fill(); } c.restore(); }
+
+const cell = (s, c, t = 9) => ({ s, who: sideOf(c), x: X(s), y: Y(s), t, from: 0, turn: 9, delay: 0, dx: 1, dy: 0, old: 0 });
+function build() { jeon = new Map(); G.b.forEach((c, s) => c && jeon.set(s, cell(s, c))); }
+
+const game = {
+  looks: [HOBAK, GOGUMA], seam: '#fff4e0', glyphs: '뒤집기먼저두세요한판더0123456789+장', tray: false,
+  layout(sh) { const V = sh.V; U = V.b / SPAN; board = paintBoard(V); spr = [paintJeon(0, V.d * 1.25), paintJeon(1, V.d * 1.25)]; for (const [s, q] of jeon) if (!q.gx) { q.x = X(s); q.y = Y(s); } lamp(sh); },
+  title(sh) { fresh(sh, 0); demo = true; demoStep(sh); },
+  begin(sh, isFirst) { fresh(sh, isFirst ? 0 : end?.lose ?? 1 - first, true); demo = false; const w = first; sh.say(w, sh.S.solo && w ? '컴퓨터 먼저' : '먼저 두세요', '사이에 끼우면 뒤집혀요'); sh.say(1 - w, '', sh.S.solo && !w ? '컴퓨터' : '사이에 끼우면 뒤집혀요'); lamp(sh); if (sh.S.solo && w) robot(sh); },
+  point(sh, type, x, y, kind) {
+    if (type === 'cancel') { down = false; ghost = -1; return; } if (over || lock || demo || (sh.S.solo && me() === 1)) { ghost = -1; return; } const s = cellAt(x, y), ok = s >= 0 && hints.includes(s);
+    if (type === 'hover') { if (ghost !== (ok ? s : -1)) { ghost = ok ? s : -1; sh.busy(.3); } sh.stage.style.cursor = ok ? 'pointer' : ''; return; }
+    if (type === 'down') { down = true; if (!ok && s >= 0 && !G.b[s]) { au.sfx('nope'); jig = .5; sh.busy(.6); } } if (!down) return; if (type !== 'up') { if (ghost !== (ok ? s : -1)) { ghost = ok ? s : -1; if (ok) au.sfx('pick'); sh.busy(.3); } return; }
+    down = false; ghost = -1; if (ok) put(sh, s);
+  },
+  pad(sh, i) { if (over || lock || demo || i !== me()) return; jig = .5; au.sfx('tap'); sh.busy(.7); },
+  key(sh, code) { if (over || lock || demo || (sh.S.solo && me() === 1)) return false; const d = { ArrowLeft: -1, ArrowUp: 1, ArrowRight: 1, ArrowDown: -1 }[code]; if (d) { const i = hints.indexOf(ghost); ghost = hints[i < 0 ? 0 : (i + d + hints.length) % hints.length]; sh.busy(.3); return true; } if (code === 'Enter' || code === 'Space') { if (hints.includes(ghost)) put(sh, ghost); return true; } return false; },
+  canUndo: sh => sh.S.state === 'play' && !lock && !over && (sh.S.solo ? G.log.some(m => sideOf(m.c) === 0) : G.log.length > 0),
+  undo(sh) { if (!game.canUndo(sh)) return; let m; do m = undo(G); while (sh.S.solo && sideOf(m.c) !== 0); au.sfx('undo'); build(); ghost = -1; shown = totals(); sh.sayAll(); lamp(sh); },
+  label: (sh, i, t) => { sh.side[i].key.style.fontSize = ''; sh.side[i].key.textContent = t; },
+  idle: (sh, now) => G.log.length > 0 && now % 3400 < 260,
+  tick(sh, dt) { for (const q of jeon.values()) { q.t += dt; if (q.delay > 0) { q.delay -= dt; if (q.delay <= 0) { q.turn = 0; if (!demo) { au.sfx('star', q.k); sh.puff(q.x, q.y, 2, U, U * .2); } shown[q.who]++; shown[1 - q.who]--; lampCount(sh); } } else q.turn += dt; if (q.gx) { q.gt -= dt; if (q.gt < 0) { const f = clamp(-q.gt / .3, 0, 1), e = 1 - (1 - f) ** 3; q.x = mix(q.ox, q.gx[0], e); q.y = mix(q.oy, q.gx[1], e); } } if (q.turn < .5 || q.delay > 0 || q.t < .5) sh.busy(.2); } if (jig > 0) { jig -= dt; sh.busy(.2); } if (end) { end.t += dt; if (end.t < 7) sh.busy(.2); } blink -= dt; if (blink < -.13) blink = rnd(1.6, 3.4); },
+  draw(sh, c) {
+    c.drawImage(board.cv, -board.w / 2, -board.w / 2, board.w, board.w); const human = !demo && !over && !lock && !(sh.S.solo && me() === 1), who = me(), last = G.log.at(-1)?.s, a = LIGHT + Math.PI;
+    if (human) for (const s of hints) { const k = jig > 0 ? 1 + .35 * Math.abs(Math.sin(jig * TAU)) : 1, x = X(s), y = Y(s); c.beginPath(); c.arc(x, y, U * .2 * k, 0, TAU); c.fillStyle = who ? '#7a4cb8' : '#ffd34f'; c.fill(); c.strokeStyle = who ? '#fff4e0' : '#5a3208'; c.lineWidth = clamp(U * .055, 2, 4); c.stroke(); }
+    const will = human && ghost >= 0 ? new Set(flips(G.b, ghost, G.turn)) : null; if (will) { c.save(); c.globalAlpha = .82; const w = spr[who].w; c.drawImage(spr[who].cv, X(ghost) - w / 2, Y(ghost) - w / 2, w, w); c.restore(); }
+    const list = [...jeon.values()], lay = q => { const f = q.turn < .3 && q.delay <= 0 ? q.turn / .3 : 1, drop = clamp(q.t / .16, 0, 1); return { f, lift: (f < 1 ? Math.sin(f * Math.PI) * .8 : 0) + (1 - drop) * 1.1 + (will?.has(q.s) ? .12 + .05 * Math.sin(performance.now() / 90) : 0) }; };
+    for (const q of list) { const o = lay(q), k = U * (.09 + o.lift * .4), R = U * .5 * (1 + o.lift * .25); c.globalAlpha = 1 - Math.min(.55, o.lift * .5); c.drawImage(shadow, q.x + Math.cos(a) * k - R, q.y + Math.sin(a) * k - R, R * 2, R * 2); } c.globalAlpha = 1;
+    for (const q of list) { const o = lay(q), up = sh.up(q.who), z = 1 + o.lift * .22, cs = Math.cos(o.f * Math.PI), show = q.delay > 0 || (o.f < .5) ? (q.flip ? 1 - q.who : q.who) : q.who, w = spr[0].w, ang = Math.atan2(q.dy, q.dx), win = end && end.t > end.sorted && end.win === q.who;
+      const hop = win && !calm ? Math.abs(Math.sin((end.t - end.sorted) * 6 + q.x * .02)) * .13 * clamp(3 - (end.t - end.sorted), 0, 1) : 0; c.save(); c.translate(q.x, q.y); c.rotate(up); c.translate(0, -(o.lift * .3 + hop) * U); c.rotate(-up); if (o.f < 1) { c.rotate(ang); c.scale(Math.max(.06, Math.abs(cs)), 1); c.rotate(-ang); } c.scale(z, z); c.drawImage(spr[show].cv, -w / 2, -w / 2, w, w); if (win) face(c, q.who, 'joy', up); else if (!end && q.s === last && q.t > .16) face(c, q.who, '', up, blink < 0 ? .1 : 1); c.restore(); }
+    sh.effects();
+  },
+  test: { get G() { return G; }, get hints() { return hints; }, get ghost() { return ghost; }, get lock() { return lock; }, get first() { return first; }, get end() { return end; }, get shown() { return shown; }, get jeon() { return jeon; }, put: (sh, s) => put(sh, s), xy: s => [X(s), Y(s)], load(sh, str, turn, who = 0) { fresh(sh, who); [...str].forEach((k, i) => { G.b[i] = +k; }); G.turn = turn; build(); shown = totals(); lamp(sh); } },
+};
+let jig = 0;
+function fresh(sh, who, drop) { first = who; G = newGame(); ghost = -1; lock = over = down = false; end = null; jig = 0; build(); shown = totals(); if (drop) { let i = 0; for (const q of jeon.values()) q.t = -.08 * i++; } sh.busy(1); }
+function lampCount(sh) { if (sh.S.state === 'result' || demo) return; sh.side.forEach((s, i) => { const t = String(shown[i]); if (s.key.textContent !== t) s.key.textContent = t; }); }
+function lamp(sh) { if (sh.S.state === 'result') return; hints = over ? [] : moves(G.b, G.turn); const t = me(); sh.side.forEach((s, i) => { s.key.style.fontSize = '1.7em'; s.pad.classList.toggle('on', !over && i === t); s.pad.classList.remove('call'); if (demo) s.key.textContent = ''; }); lampCount(sh); sh.busy(.5); }
+function put(sh, s, quiet = false) {
+  if (over || lock) return; const col = G.turn, who = sideOf(col), r = play(G, s); if (!r) return; ghost = -1; if (!quiet && G.log.length > 1) sh.sayAll(); lock = true; const q = cell(s, col, 0); jeon.set(s, q); shown[who]++; lampCount(sh);
+  sh.after(.15, () => { if (!quiet) { au.sfx('place', sh.pan(who)); navigator.vibrate?.(12); } sh.ring(q.x, q.y, U * .85, '#fff4e0', .3, U * .1); sh.puff(q.x, q.y, 6, U * 2, U * .24); });
+  let far = 0; for (const k of r.f) { const o = jeon.get(k), dx = k % 8 - s % 8, dy = (s >> 3) - (k >> 3), d = Math.max(Math.abs(dx), Math.abs(dy)); o.who = who; o.flip = true; o.delay = .1 + d * .085; o.turn = 9; o.dx = dx; o.dy = dy; o.k = d - 1; far = Math.max(far, d); }
+  const T = .1 + far * .085 + .32; if (r.f.length > 3) sh.after(T - .15, () => { sh.word(q.x, q.y, `+${r.f.length}`, U * (r.f.length > 7 ? 1.25 : .95), '#7a1a10', '#ffd45e', U * .3); if (!quiet && r.f.length > 6) sh.S.shake = .4; });
+  sh.after(T, () => { lock = false; for (const k of r.f) jeon.get(k).flip = false; if (r.over) { over = true; lamp(sh); if (quiet) sh.after(3, () => { if (demo) { fresh(sh, 0); demoStep(sh); } }); else finish(sh); return; } lamp(sh); if (r.pass && !quiet) { const other = 1 - who; au.sfx('three'); sh.say(other, '둘 곳이 없어요', '한 번 쉬어요'); sh.say(who, '한 번 더!'); } if (!quiet && sh.S.solo && me() === 1) robot(sh); });
+}
+function finish(sh) {                                                 // 끝나면 전을 줄 맞춰 다시 쌓아 몇 칸인지 한눈에 보인다
+  const n = totals(), win = n[0] === n[1] ? -1 : n[0] > n[1] ? 0 : 1; const idx = [0, 0], list = [...jeon.values()].sort((a, b) => b.y - a.y || a.x - b.x); let last = 0; end = { t: 0, win, lose: win < 0 ? undefined : 1 - win, sorted: 9 };
+  for (const q of list) { const i = idx[q.who]++, row = i >> 3, col = i % 8, x = (col - 3.5) * U, y = (3.5 - row) * U; q.ox = q.x; q.oy = q.y; q.gx = q.who ? [-x, -y] : [x, y]; q.gt = .5 + i * .028; last = Math.max(last, q.gt); if (i % 2 === 0) sh.after(q.gt + .2, () => au.sfx('star', Math.min(7, row + (col > 3 ? 1 : 0)))); }
+  end.sorted = last + .35; const all = n[0] + n[1], line = i => `${n[i]} : ${n[1 - i]} · 전체의 ${Math.round(n[i] / all * 100)}%`; sh.after(end.sorted + .2, () => sh.finish(win, win < 0 ? [['비겼다!', line(0)], ['비겼다!', line(1)]] : [0, 1].map(i => [i === win ? '이겼다!' : '아깝다!', line(i)])));
+}
+let brain = null;
+async function robot(sh) { lock = true; const g = G, n = G.log.length, t0 = performance.now(); brain ||= sh.brain(new URL('./think.js', import.meta.url), async () => { const m = await import('./think.js'); return q => m.think(q.b, q.me, Math.min(1, q.level)); }); const s = await brain({ b: [...g.b], me: g.turn, level: sh.S.level }); sh.after(Math.max(.05, .7 - (performance.now() - t0) / 1000), () => { if (g !== G || n !== G.log.length) return; lock = false; put(sh, s); }); }
+async function demoStep(sh) { const { think } = await import('./think.js'), g = G, go = () => { if (!demo || g !== G || over || sh.S.state !== 'title') return; if (!lock) put(sh, think(g.b, g.turn, 0), true); sh.after(1, go); }; sh.after(.7, go); }
+
+shell(game).start();

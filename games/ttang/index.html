@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>땅따먹기 한판 · JP Math Lab</title>
+<meta name="description" content="한 화면에서 둘이 동시에 하는 땅따먹기. 분필로 칠판을 둘러싸 땅을 넓히고, 60초 뒤 넓이로 겨룹니다. 컴퓨터와도 겨룰 수 있어요.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#1f7fb4">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%232c5c4e'/%3E%3Cpath d='M10 54V26h22v28z' fill='%238fdcff' stroke='%23e4f7ff' stroke-width='3'/%3E%3Cpath d='M32 38V10h22v28z' fill='%23ffa27a' stroke='%23ffe4d6' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gasoek+One&family=IBM+Plex+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shell.css?v=1">
+<style>:root { --b1: #ffd45e; --b1t: #3a2208; --b1s: #a8701a; --b2: #fff4e0; --b2t: #1f7fb4; --b2s: #0d466a; } dialog button:first-of-type { background: #1f7fb4; } h1 span { color: #fff4e0; } .tall h1 span { text-shadow: 0 .045em 0 #7d2a0f, 0 .075em 0 #7d2a0f; } .tall h1 { font-size: calc(var(--h1) * .86); } .wide h1 span:first-child { text-shadow: 0 .045em 0 #0d466a, 0 .075em 0 #0d466a; font-size: .56em; } .wide h1 span:last-child { text-shadow: 0 .045em 0 #7d2a0f, 0 .075em 0 #7d2a0f; }</style>
+</head>
+<body>
+<main id="stage" data-state="title">
+  <canvas id="ground" aria-hidden="true"></canvas>
+  <canvas id="view" role="img" aria-label="칠판"></canvas>
+  <section class="side" id="side0"></section>
+  <section class="side" id="side1"></section>
+  <section id="title">
+    <a id="home" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>게임 목록</a>
+    <h1><span>땅따먹기</span> <span>한판</span></h1>
+    <div class="go" id="goMain"><button id="two" type="button">둘이 하기</button><button id="solo" type="button" class="second">혼자 하기</button></div>
+    <div class="go" id="goLevel" hidden><button type="button" data-level="0" class="second">쉬움</button><button type="button" data-level="1" class="second">보통</button><button type="button" data-level="2" class="second">어려움</button><i class="brk"></i><button type="button" id="back" class="chip">뒤로</button></div>
+  </section>
+  <nav id="tools"><button id="sound" type="button" aria-label="소리 끄기"></button><button id="pause" type="button" aria-label="잠깐 멈춤"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></nav>
+  <dialog id="menu" aria-label="잠깐 멈춤"><button id="resume" type="button">계속하기</button><button id="undo" type="button">한 수 무르기</button><button id="restart" type="button">처음부터 다시</button><button id="quit" type="button">첫 화면으로</button></dialog>
+</main>
+<script type="module" src="main.js?v=1"></script>
+</body>
+</html>
