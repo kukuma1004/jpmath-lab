@@ -35,7 +35,7 @@ const FP=[.27,.46,.16];export const reflect=(x,p)=>{const m=x/(2*p),n=1/sqrt(1+m
 const gather={pal:'night',T:13.8,at:1.9,draw(K,time){const{W,H,k}=K,T=4.6,i=floor(time/T)%3,t=time%T,p=lerp(FP[(i+2)%3],FP[i],ease(t)),u=min(W*.46,H*.5),vy=H*.88,M=(x,y)=>[W/2+x*u,vy-y*u],X=max(1.06,W/2/u+.05),par=range(121,j=>{const x=-X+2*X*j/120;return M(x,x*x/(4*p))});
   K.bg();K.area([...par,[W+9,H+9],[-9,H+9]],'deep');const F=M(0,p),t0=.95,Y0=vy/u+.03,total=Y0+p,sp=total/2.3,s=(t-t0)*sp,arr=2.3+t0,fade=1-ease((t-arr-.35)/.8),len=total*.2,xs=range(13,j=>(j/12*2-1)*min(.92,X*.9)).filter(x=>x*x/(4*p)<Y0-.05);
   const at=(x,q)=>{const{y,r}=reflect(x,p),a=Y0-y;return q<a?[x,Y0-q]:[x+r[0]*(q-a),y+r[1]*(q-a)]},path=(x,q0,q1)=>{const y=reflect(x,p).y,a=Y0-y,L=[at(x,q0)];if(q0<a&&q1>a)L.push([x,y]);L.push(at(x,q1));return L.map(q=>M(...q))};
-  if(s>0){const h=min(s,total),tail=clamp(s-len,0,total);for(const x of xs)K.line(path(x,0,h),'hair','hot',{a:.38*fade});for(const x of xs)if(tail<total)for(let j=0;j<4;j++)K.line(path(x,lerp(tail,h,j/4),h),'main','hot',{a:.22+j*.2,butt:true})}
+  if(s>0){const h=min(s,total),tail=clamp(s-len,0,total);for(const x of xs)K.line(path(x,0,h),'hair','hot',{a:.38*fade});for(const x of xs)if(tail<total)for(let j=0;j<12;j++)K.line(path(x,lerp(tail,h,j/12),h),'main','hot',{a:.21,butt:true})}
   K.line(par,'hero');if(s>0&&s<total)for(const x of xs)K.dot(M(...at(x,s)),'aux','pale',{halo:false,scale:clamp((total-s)/.25,.35,1)});
   const q=t-arr,b=clamp(q/.12)*(1-ease((q-.3)/1.1));if(q>-.05)K.glow(F,u*.42,'hot',.9*b);K.pulse(F,q/1.1,'hot');K.dot(F,'hero','alt',{halo:'bg',scale:1+.25*b})}};
 
