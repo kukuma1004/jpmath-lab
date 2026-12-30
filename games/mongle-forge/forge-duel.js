@@ -6,7 +6,7 @@ const ForgeDuel = (() => {
   const feedbackEvents = new Set(['dodge', 'miss', 'hit', 'heavy', 'hurt', 'evade', 'effect', 'phase']);
   const effectColors = { cinder: '#ffad72', solar: '#ffdb79', astral: '#c7dfff', verdant: '#b9ef96', frost: '#a7efff', storm: '#bad5ff', lunar: '#e6b5ff' };
 
-  function mount({ getState, asset, fmt, canEnter, onToggle, onVictory, onExchangeGuide }) {
+  function mount({ getState, asset, fmt, canEnter, onToggle, onVictory, onExchangeGuide, onEvent }) {
     const $ = id => document.getElementById(id);
     const modal = $('boss-duel');
     const overlay = modal.querySelector('.duel-overlay');
@@ -372,6 +372,7 @@ const ForgeDuel = (() => {
       if (events.length && events.at(-1).id !== seenId) {
         for (const event of events) {
           if (event.id <= seenId) continue;
+          onEvent?.(event.type);
           if (event.label && feedbackEvents.has(event.type)) lastFeedback = event;
           if (Number.isFinite(event.x) && Number.isFinite(event.y) && (event.value || event.type === 'evade')) {
             const text = event.value ? (event.type === 'hurt' ? '−' : '') + number.format(Math.abs(event.value)) : '회피';
@@ -566,6 +567,7 @@ const ForgeDuel = (() => {
         if (!canEnter() || state.broken || state.sold) { modal.close(); return; }
         equip();
         run++;
+        onEvent?.('start');
       }
       paused = false;
       active = true;

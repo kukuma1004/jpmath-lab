@@ -3,127 +3,144 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#191e22">
-  <meta name="description" content="한 번 더, 어디까지 갈까. 강화 제한 없이 검을 벼리고 실패와 파괴를 넘어 최고 기록에 도전하는 몽글 대장간.">
+  <meta name="theme-color" content="#1a282d">
+  <meta name="description" content="망치를 들어 올렸다가 내리쳐 검을 벼리는 강화 게임. 실패와 파괴를 넘어 최고 기록에 도전하는 몽글 대장간.">
   <title>몽글 대장간 · 끝없는 강화</title>
-  <link rel="stylesheet" href="forge-effects.css?v=infinite-1">
-  <link rel="stylesheet" href="forge.css?v=forge-duel-1">
-  <link rel="stylesheet" href="forge-magic.css?v=forge-duel-1">
-  <link rel="stylesheet" href="forge-wardrobe.css?v=forge-duel-1">
-  <script src="forge-engine.js?v=forge-climb-1" defer></script>
-  <script src="forge-ranking.js?v=forge-duel-1" defer></script>
-  <script src="forge-update.js?v=forge-duel-1" defer></script>
-  <script src="forge-magic.js?v=forge-duel-1" defer></script>
-  <script src="forge-auto.js?v=forge-duel-1" defer></script>
-  <script src="forge-wardrobe.js?v=forge-duel-1" defer></script>
-  <link rel="stylesheet" href="forge-duel.css?v=forge-guardian-1">
-  <script src="forge-duel-combat.js?v=forge-duel-3" defer></script>
-  <script src="forge-duel.js?v=forge-guardian-1" defer></script>
-  <script src="forge.js?v=forge-climb-1" defer></script>
+  <link rel="stylesheet" href="forge.css?v=hammer-1">
+  <link rel="stylesheet" href="forge-wardrobe.css?v=hammer-1">
+  <link rel="stylesheet" href="forge-duel.css?v=hammer-1">
+  <script src="forge-engine.js?v=hammer-1" defer></script>
+  <script src="forge-pose.js?v=hammer-1" defer></script>
+  <script src="forge-sound.js?v=hammer-1" defer></script>
+  <script src="forge-craft.js?v=hammer-1" defer></script>
+  <script src="forge-stage.js?v=hammer-1" defer></script>
+  <script src="forge-ranking.js?v=hammer-1" defer></script>
+  <script src="forge-update.js?v=hammer-1" defer></script>
+  <script src="forge-auto.js?v=hammer-1" defer></script>
+  <script src="forge-wardrobe.js?v=hammer-1" defer></script>
+  <script src="forge-duel-combat.js?v=hammer-1" defer></script>
+  <script src="forge-duel.js?v=hammer-1" defer></script>
+  <script src="forge.js?v=hammer-1" defer></script>
 </head>
 <body>
   <a class="skip-link" href="#strengthen">강화 버튼으로 바로가기</a>
-  <header class="site-header">
-    <a class="back" href="../"><span aria-hidden="true">←</span> 게임 목록</a>
-    <a class="lab" href="../../">JP Math Lab</a>
-    <div class="header-actions"><button class="quiet-button" id="open-ranking" type="button" aria-haspopup="dialog">무기 랭킹</button><button class="quiet-button" id="open-book" type="button" aria-label="외형 선택과 검 도감" aria-haspopup="dialog">외형·도감 <span id="book-count">1/74</span></button></div>
-  </header>
-
   <main class="shell">
-    <header class="intro">
-      <div><p class="eyebrow">시즌 1 · 끝없는 강화</p><h1>몽글 대장간</h1></div>
-      <div class="record"><span>최고 기록</span><strong id="best">+0</strong><span class="record-mark" aria-hidden="true">✦</span></div>
+    <header class="top">
+      <a class="back" href="../" aria-label="게임 목록으로"><span aria-hidden="true">‹</span><b>게임 목록</b></a>
+      <h1>몽글 대장간</h1>
+      <div class="wallet" id="smelter"><img src="assets/ore.webp" alt="별철" width="28" height="28"><strong id="wallet">10,000</strong><span id="income">+4 /초</span></div>
+      <button class="icon" id="sound-toggle" type="button" aria-pressed="true" aria-label="소리"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9Z"/><path class="wave" d="M16 8.5a5 5 0 0 1 0 7M18.6 6a8.5 8.5 0 0 1 0 12"/><path class="mute" d="m16.5 9.5 5 5m0-5-5 5"/></svg></button>
+      <button class="icon" id="open-ranking" type="button" aria-haspopup="dialog" aria-label="무기 랭킹"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10v5a5 5 0 0 1-10 0ZM7 5.500H3.500c0 3 1.2 4.7 3.7 5M17 5.500h3.500c0 3-1.2 4.7-3.7 5M12 14v3m-4 3h8m-6.5 0c0-2 1-3 2.5-3s2.5 1 2.5 3"/></svg></button>
     </header>
+    <section class="room" id="weapon-stage" aria-label="지금 벼리는 검">
+      <canvas id="stage" aria-hidden="true"></canvas>
+      <div class="filigree" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <div class="nameplate">
+        <h2 id="weapon-name">연습용 나무검</h2>
+        <p class="price" id="sword-value"></p>
+        <div class="chips"><span class="chip marks" id="magic-tag"></span><span class="chip bound" id="magic-chip" hidden></span><span class="chip aura" id="title-chip" hidden>불길을 걷는 자</span></div>
+      </div>
+      <div class="side">
+        <button type="button" id="open-book" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 4.5 9 15m10.5-10.500L15 5 7.5 12.500l4 4L19 9ZM6 11l7 7m-5-3-4 4"/></svg><b>무기고</b><span id="book-count">1/184</span></button>
+        <button type="button" id="open-duel" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9C3 7 3 4 4 3c1 2 3 3 5 3h6c2 0 4-1 5-3 1 1 1 4-1 6v5l-3 6H8l-3-6Zm3.5 3.5 2 1m5-1-2 1M10 17h4"/></svg><b>시련의 문</b><span id="duel-entry-rewards">보스</span></button>
+      </div>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <p class="combo" id="combo" hidden><b></b><span>연속 완벽</span></p>
+      <div class="outcome" id="outcome" role="status" aria-live="polite"><strong id="outcome-title"></strong><p id="outcome-copy"></p></div>
+      <div class="level-block">
+        <p class="weapon-level" id="level">+0</p>
+        <p class="record">최고 <strong id="best">+0</strong><span id="next-form"></span></p>
+        <p class="luck" id="luck" hidden></p>
+      </div>
+      <button type="button" class="tap-zone" id="tap-zone" aria-label="검 두드리기 (솜씨 연습, 강화되지 않아요)"></button>
+    </section>
 
-    <button type="button" id="open-duel" aria-haspopup="dialog"><span>⚔ 시련의 문</span><b id="duel-entry-rewards">보스 도전 · 클리어 보상 ›</b></button>
-    <div class="forge-layout">
-      <section class="weapon-stage" id="weapon-stage" aria-label="지금 벼리는 검">
-        <div class="stage-filigree" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <div class="forge-light" aria-hidden="true"></div>
-        <div class="stage-top"><div><span id="awakening" class="awakening" hidden></span><h2 id="weapon-name">연습용 나무검</h2><span class="magic-tag" id="magic-tag"></span></div><span class="stage-state" id="stage-state">강화 준비</span></div>
-        <div class="weapon-orbit" aria-hidden="true"><i></i><i></i><i></i></div>
-        <div class="enchantment-layers" id="enchantment-fx" aria-hidden="true"></div>
-        <canvas class="bound-canvas" id="bound-canvas" aria-hidden="true" hidden></canvas>
-        <div class="bound-seal" id="bound-seal" hidden><span class="bound-crown" aria-hidden="true"><svg viewBox="0 0 180 45"><path d="M4 32c25-14 41 12 65-1M176 32c-25-14-41 12-65-1M24 28c8-17 19-9 11 1m121-1c-8-17-19-9-11 1M90 3c-6 13-20 13-20 25 0 15 40 15 40 0 0-12-14-12-20-25Zm0 7c-2 10-9 14-9 20 0 9 18 9 18 0 0-6-7-10-9-20ZM53 34c14 0 22 8 37 8s23-8 37-8"/></svg></span><strong id="bound-name"></strong><small id="bound-detail"></small></div>
-        <div class="weapon-wrap" id="weapon-wrap">
-          <img id="weapon" src="assets/sword-0.webp" alt="연습용 나무검" width="360" height="360" fetchpriority="high">
-          <img class="bound-plumes" src="assets/magic-fire-plumes.webp" alt="" aria-hidden="true" width="360" height="360">
-          <span class="guardian-aura" aria-hidden="true"></span>
-        </div>
-        <div class="sold-stage" id="sold-stage" hidden><span aria-hidden="true">◇</span><strong>무기 판매 완료</strong><p>새 검을 제작해 다시 벼려 보세요.</p></div>
-        <div class="technique-fx" id="technique-fx" aria-hidden="true"></div>
-        <div class="forge-fx" id="forge-fx" aria-hidden="true"></div>
-        <div class="appraisal"><span class="appraisal-label" id="appraisal-label">감정가</span><strong id="sword-value"></strong><small id="value-formula"></small><b class="magic-value" id="magic-value" hidden></b></div>
-        <div class="stage-bottom">
-          <p class="weapon-level" id="level">+0</p>
-          <p class="next-form" id="next-form"></p>
-          <button id="open-wardrobe" class="appearance-control" type="button" aria-haspopup="dialog"><span id="appearance-status">외형 자동 변경</span><b>외형 선택 ›</b></button>
-        </div>
-      </section>
+    <section class="bench" aria-label="강화">
+      <div class="odds" id="probabilities">
+        <div class="chance-bar" id="chance-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+        <dl class="chances">
+          <div class="chance-success"><dt>성공</dt><dd id="chance-success">100%</dd></div>
+          <div class="chance-reset"><dt id="chance-reset-label">+0 초기화</dt><dd id="chance-reset">0%</dd></div>
+          <div class="chance-shatter"><dt>검 파괴</dt><dd id="chance-shatter">0%</dd></div>
+        </dl>
+      </div>
+      <div id="broken-copy" class="broken-copy" hidden><strong>검이 부서졌어요.</strong><p>새 검은 효과 하나를 갖고 +0에서 시작해요.</p></div>
+      <button class="strengthen" id="strengthen" type="button" aria-describedby="probabilities waiting"><i class="fill" aria-hidden="true"></i><span id="button-label">+1 강화하기</span><small id="attempt-cost">16 별철</small></button>
+      <p class="waiting" id="waiting"></p>
+    </section>
 
-      <section class="forge-panel" aria-label="강화와 제작">
-        <div class="resources">
-          <img src="assets/ore.webp" alt="" width="40" height="40">
-          <div><span>보유 별철</span><strong id="wallet">10,000</strong></div>
-        </div>
-        <div class="enchantment-card" id="enchantment-card">
-          <div class="magic-summary"><span>각인 <strong id="magic-slots">1 / 3</strong></span><b id="magic-multiplier"></b></div>
-          <ul class="magic-slots" id="magic-effects" aria-label="검에 붙은 특수효과"></ul>
-        </div>
-        <div class="attempt-heading"><h2 id="attempt-title">+1에 도전</h2><span id="attempt-cost">16 별철</span></div>
+    <nav class="dock" aria-label="대장간 도구">
+      <button type="button" data-tool="engrave" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.5 6.500L21 12l-6.5 2.500L12 21l-2.5-6.500L3 12l6.5-2.500Z"/></svg>각인<em id="dock-engrave"></em></button>
+      <button type="button" data-tool="protect" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6Zm-3 8.5 2.3 2.5 4-4.5"/></svg>보호권<em id="dock-protect"></em></button>
+      <button type="button" data-tool="auto" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.800M20 3v4.500h-4.500M10 9v6l5-3Z"/></svg>자동<em id="dock-auto"></em></button>
+      <button type="button" data-tool="craft" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 7.5 5 19l-1.5-1.500L12 7M9.5 5 15 3l5 5-2.5 3L15 9.5 11.5 8Z"/></svg>솜씨<em id="dock-craft"></em></button>
+      <button type="button" data-tool="more" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3.5"/></svg>더 보기<em></em></button>
+    </nav>
 
-        <div id="probabilities">
-          <div class="chance-bar" id="chance-bar" aria-hidden="true"><i></i><i></i><i></i></div>
-          <dl class="chances">
-            <div class="chance-success"><dt>성공</dt><dd id="chance-success">100%</dd></div>
-            <div class="chance-reset"><dt id="chance-reset-label">+0 초기화</dt><dd id="chance-reset">0%</dd></div>
-            <div class="chance-shatter"><dt>검 파괴</dt><dd id="chance-shatter">0%</dd></div>
-          </dl>
-          <p class="risk-copy" id="risk-copy">초반 세 단계는 확정 성공이에요.</p>
-          <p class="pity" id="forge-bonus" hidden></p>
-        </div>
+    <section class="tools" id="tools" aria-label="도구 상자">
+      <button type="button" class="tools-close" id="tools-close" aria-label="닫기">✕</button>
 
-        <div id="broken-copy" class="broken-copy" hidden><h3>검이 산산이 부서졌어요.</h3><p>특수효과 0개 · 붙어 있던 효과가 모두 소멸했어요. 제작비를 내면 효과 하나를 가진 새 검 +0으로 시작해요.</p></div>
-        <button class="strengthen" id="strengthen" type="button" aria-describedby="probabilities broken-copy"><span id="button-label">강화하기</span><span aria-hidden="true" id="button-icon">✦</span></button>
-        <p class="waiting" id="waiting">스페이스바로도 강화할 수 있어요.</p>
-        <p class="happy-hours" id="happy-hours"></p>
-        <div class="forge-market"><button type="button" id="buy-protection" class="market-button"><span id="protection-label">강화 보호권</span><strong id="protection-price"></strong></button><button type="button" id="open-sale" class="market-button sale-button"><span>무기 판매 · 감정가 10%</span><strong id="sale-price"></strong></button></div>
-        <p class="market-note" id="protection-note"></p>
-        <p class="market-note" id="protection-stock" hidden></p>
+      <div class="tool" data-panel="engrave" hidden>
+        <h3>각인 <small id="magic-slots">1 / 3</small><b id="magic-multiplier"></b></h3>
+        <div class="enchantment-card" id="enchantment-card"><ul class="magic-slots" id="magic-effects" aria-label="검에 붙은 특수효과"></ul></div>
+        <button class="action violet" id="special-strengthen" type="button" aria-describedby="special-copy"><span><strong id="special-label">특수 강화</strong><small id="special-chance"></small></span><b id="special-cost"></b></button>
+        <p class="quiet" id="value-formula"></p>
+        <p id="special-copy"></p>
+        <p id="special-waiting"></p>
+        <p class="bound-hint" id="bound-hint"></p>
+        <details class="special-rules"><summary>효과 일곱 가지와 확률</summary><ul id="special-pool"></ul><p>같은 효과도 겹쳐 붙고 배율은 서로 곱해져요. +0으로 초기화돼도 효과는 남고, 검이 깨지면 모두 사라져요.</p></details>
+      </div>
+
+      <div class="tool" data-panel="protect" hidden>
+        <h3>보호권</h3>
+        <button type="button" id="buy-protection" class="action green"><span><strong id="protection-label">강화 보호권</strong></span><b id="protection-price"></b></button>
+        <p id="protection-note"></p>
+        <p id="protection-stock" hidden></p>
         <section id="guardian-exchange" class="guardian-exchange" aria-labelledby="guardian-token-count" tabindex="-1" hidden>
           <div><strong id="guardian-token-count"></strong><p id="guardian-exchange-note"></p></div>
           <button type="button" id="exchange-protection" aria-describedby="guardian-exchange-note">보호권 교환</button>
         </section>
-        <div class="auto-ranking"><button type="button" id="auto-ranking-name">자동 등록 이름 설정</button><span id="auto-ranking-status" role="status"></span></div>
-        <div class="special-forge">
-          <button class="special-strengthen" id="special-strengthen" type="button" aria-describedby="special-copy special-waiting"><span>✧ <strong id="special-label">특수 강화</strong></span><span><b id="special-chance"></b><small id="special-cost"></small></span></button>
-          <p id="special-copy">실패하면 별철만 소모 · 단계와 효과는 유지돼요.</p>
-          <p id="special-waiting"></p>
-          <details class="special-rules"><summary>7색 효과·중복·리롤 규칙</summary><p>효과는 7종이며 같은 효과를 여러 개 붙일 수 있어요. 각 효과의 가치 배율은 중복해서 곱해져요. 3개를 모으면 리롤이 열리고 세 각인 중 하나가 각각 1/3 확률로 선택돼요. 선택한 각인의 이전 효과를 제외한 6종에서 새로 뽑으며, 다른 두 각인과 중복될 수도 있어요. 감정가가 내려갈 수도 있고 강화 단계와 나머지 두 효과는 유지해요.</p><ul id="special-pool"></ul><p>효과는 가중치로 추첨해요. 리롤 원가는 세 번째 효과 추가 비용의 1.5배예요. 일반 강화의 +0 초기화에는 효과가 유지되고, 검이 파괴되면 모두 사라져요. 할인 시간에는 모든 지출이 50%이며 소수점은 올림해요.</p></details>
-        </div>
-        <p class="bound-hint" id="bound-hint"></p>
-        <section class="auto-goal" id="auto-goal" aria-label="목표 자동 강화">
-          <div class="auto-goal-heading"><strong>⚙ 목표 자동 강화</strong><span>별철이 차면 이어가요</span></div>
-          <div class="auto-goal-controls"><label for="auto-target">목표 +</label><input id="auto-target" type="text" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="128" value="100" aria-label="자동 강화 목표 단계"><button id="auto-toggle" type="button">자동 강화 시작</button></div>
-          <label class="auto-protection"><input id="auto-protection" type="checkbox" checked> 보호권 자동 구매</label>
-          <p id="auto-goal-status" role="status">목표까지 진행 · 별철이 부족하면 자동으로 기다려요.</p>
-          <small>화면을 닫으면 쉬고, 다시 열면 이어가요. 검이 깨지면 멈춰요.</small>
-        </section>
-        <div class="outcome" id="outcome" role="status" aria-live="polite"><strong id="outcome-title">새 시즌 · 별철 10,000개로 시작!</strong><p id="outcome-copy">나만의 검을 벼리고 이름을 붙여 무기 랭킹에 등록해 보세요.</p></div>
-        <div class="smelter" id="smelter">
-          <img src="assets/mill.webp" alt="" width="35" height="35">
-          <div><span>자동 제련</span><strong id="income">+4 /초</strong><small id="income-breakdown">기본 생산 2배 · 쉬는 동안 최대 8시간</small><small id="income-capacity">최고 강화 12시간분까지 저장해요.</small></div>
-          <span class="smelter-light" aria-hidden="true"></span>
-        </div>
-      </section>
-    </div>
+      </div>
 
-    <section class="journey" aria-labelledby="history-title">
-      <div class="journey-heading"><h2 id="history-title">불꽃의 기록</h2><p><span>강화 <b id="attempts">0</b>회</span><span>파괴 <b id="shattered">0</b>회</span><span title="저장된 보호 발동 이력부터 누적">보호권 사용 <b id="protection-uses">0</b>회</span></p></div>
-      <ol class="history" id="history"></ol>
-      <p class="empty-history" id="empty-history">첫 강화를 하면 이곳에 기록돼요.</p>
+      <div class="tool" data-panel="auto" hidden>
+        <section class="auto-goal" id="auto-goal" aria-label="목표 자동 강화">
+          <h3>목표 자동 강화</h3>
+          <div class="auto-goal-controls"><label for="auto-target">목표 +</label><input id="auto-target" type="text" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="128" value="100" aria-label="자동 강화 목표 단계"><button id="auto-toggle" type="button">자동 강화 시작</button></div>
+          <label class="check"><input id="auto-protection" type="checkbox" checked> 보호권 자동 구매</label>
+          <p id="auto-goal-status" role="status">목표까지 진행 · 별철이 부족하면 자동으로 기다려요.</p>
+          <p class="quiet">이 화면이 열려 있을 때만 진행하고, 검이 깨지면 멈춰요.</p>
+        </section>
+      </div>
+
+      <div class="tool" data-panel="craft" hidden>
+        <h3>오늘의 의뢰 <small id="stamp-count"></small></h3>
+        <ul class="orders" id="orders"></ul>
+        <h3>망치 <small id="craft-count"></small></h3>
+        <ul class="hammers" id="hammers"></ul>
+        <h3>불꽃 빛깔 <small>의뢰 도장으로 열려요</small></h3>
+        <ul class="palettes" id="palettes"></ul>
+        <p class="quiet" id="luck-best"></p>
+        <p class="quiet">솜씨와 의뢰는 모양만 바꿔요. 강화 확률과 순위는 그대로예요.</p>
+      </div>
+
+      <div class="tool" data-panel="more" hidden>
+        <h3>자동 제련 <b id="income-rate"></b></h3>
+        <p id="income-breakdown"></p>
+        <p id="income-capacity"></p>
+        <p class="happy-hours" id="happy-hours"></p>
+        <button type="button" id="open-sale" class="action amber"><span><strong>무기 판매</strong><small>감정가의 10%</small></span><b id="sale-price"></b></button>
+        <h3>내 순위 이름</h3>
+        <div class="auto-ranking"><button type="button" id="auto-ranking-name">자동 등록 이름 설정</button><span id="auto-ranking-status" role="status"></span></div>
+        <h3 id="history-title">불꽃의 기록</h3>
+        <p class="totals"><span>강화 <b id="attempts">0</b>회</span><span>파괴 <b id="shattered">0</b>회</span><span title="저장된 보호 발동 이력부터 누적">보호권 <b id="protection-uses">0</b>장</span></p>
+        <ol class="history" id="history" aria-labelledby="history-title"></ol>
+        <p class="quiet" id="empty-history">첫 강화를 하면 이곳에 기록돼요.</p>
+        <p class="quiet" id="storage-status">이 브라우저에 자동 저장돼요.</p>
+        <p class="quiet" id="update-status" role="status" aria-live="polite">새 버전을 확인하고 있어요.</p>
+        <button id="update-retry" class="quiet-button" type="button" hidden>새 버전 다시 받기</button>
+        <p class="quiet"><a href="../../">JP Math Lab 첫 화면</a></p>
+      </div>
     </section>
-    <footer><p id="storage-status">이 브라우저에 자동 저장돼요.</p><p id="update-status" role="status" aria-live="polite">새 버전을 확인하고 있어요.</p><button id="update-retry" class="quiet-button" type="button" hidden>새 버전 다시 받기</button><span>최고 기록이 높아지면 자동 제련량도 늘어나요.</span></footer>
     <noscript><p>강화를 시작하려면 브라우저에서 자바스크립트를 켜 주세요.</p></noscript>
   </main>
 

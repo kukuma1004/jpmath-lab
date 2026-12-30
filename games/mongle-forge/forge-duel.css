@@ -1,12 +1,3 @@
-#open-duel {
-  width: 100%; display: flex; justify-content: space-between; align-items: center;
-  padding: 9px 17px; margin: 0 0 10px; border: 1px solid #ca9547; border-radius: 9px;
-  color: #fff0cb; background: linear-gradient(100deg, #173b3d, #1b373b 58%, #694320);
-  box-shadow: inset 0 0 0 2px #ffffff0e; text-align: left;
-}
-#open-duel span { font-weight: 900; font-size: 16px; }
-#open-duel b { color: #f6cf86; font-size: 13px; }
-
 #boss-duel {
   position: fixed; inset: 0; margin: auto; width: min(100vw, 63dvh, 600px); height: 100dvh;
   max-height: none; max-width: none; overflow: hidden; box-sizing: border-box;
