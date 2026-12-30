@@ -1,0 +1,131 @@
+/* 보스전 공용 화면. 어두운 장면 하나로 정했으므로 밝은 테마는 두지 않는다.
+   그림자 DOM 안에서만 쓰여 페이지 꾸밈과 섞이지 않는다(duel.js 가 불러온다). */
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button:focus-visible{outline:2.5px solid #fff;outline-offset:3px}
+.duel{--boss:#35c9f2;--me:#fff0c2;position:absolute;inset:0;background:#04090f;color:#eaf4f8;color-scheme:dark;font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;text-align:left;letter-spacing:0;display:grid;user-select:none;-webkit-user-select:none;overflow:hidden;
+  grid-template:"top top" auto "card boss" auto "field boss" minmax(0,1fr) "pad boss" auto/minmax(0,1.32fr) minmax(0,1fr);gap:12px 0;padding:14px 26px 20px}
+canvas{position:absolute;inset:0;width:100%;height:100%}
+.live canvas{touch-action:none}
+.top,.card,.pad{position:relative;z-index:1}
+.card,.top>.name,.top>.pips,.bossbox,.field{pointer-events:none}
+
+.top{grid-area:top;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:22px}
+.name{display:flex;align-items:baseline;gap:12px}
+.name strong{font:400 24px/1.1 "Black Han Sans","IBM Plex Sans KR",sans-serif}
+.phase{color:var(--boss);font-weight:600;font-size:15px}
+.pips{display:flex;gap:10px;height:12px}
+.pips i{display:flex;gap:3px}
+.pips b{flex:1;background:var(--boss);transform:skewX(-24deg);transition:opacity .35s,background .35s}
+.pips b.off{background:#fff;opacity:.13}
+.menu{display:flex;gap:14px}
+.menu button{padding:8px 4px;border:0;background:none;color:#a9c0cb;font-size:14px;white-space:nowrap}
+
+.card{grid-area:card;min-height:92px;max-width:100%}
+.eq{font-size:clamp(28px,2.9vw,56px);line-height:1.25;white-space:nowrap}
+.eq>span{display:inline-block}.eq.cut{white-space:normal;line-height:1.3}.eq.cut>span{margin-right:.8em;white-space:nowrap}
+.eq,.ask{text-shadow:0 0 7px #04090f,0 0 3px #04090f,0 1px 2px #04090f}
+.ask{margin-top:2px;font-size:clamp(17px,1.5vw,28px);font-weight:500;color:#d5e6ee}
+.eq .katex{font-size:1em}.ask .katex,.why .katex,.vlabel .katex{font-size:1.05em}
+.field{grid-area:field}
+.bossbox{grid-area:boss;margin:0 -26px 0 -10%}
+
+.pad{grid-area:pad;display:grid;grid-template:"note note" auto "dial fire" auto "keys keys" auto "me me" auto/minmax(0,1fr) minmax(0,1fr);gap:10px 14px}
+[data-mode=card] .pad{grid-template:"note note" auto "cards fire" auto "me me" auto/minmax(0,2.1fr) minmax(0,1fr)}
+.hintline{grid-area:note;margin:0;min-height:24px;color:var(--me);font-weight:500;font-size:15px;align-self:end}
+.why{grid-area:note;z-index:2;position:absolute;left:0;right:0;bottom:calc(100% - 26px);padding:13px 18px 14px;background:#eaf7ef;color:#0b2a1c;border-radius:4px 16px 16px 16px;animation:rise .22s ease-out}
+.why p{margin:0;font-weight:700;font-size:18px;line-height:1.5}
+.why small{display:block;margin-top:3px;font-size:16px;color:#24523d}
+.dial{grid-area:dial;display:grid;grid-template-columns:64px minmax(0,1fr) 64px;align-items:center;height:72px;border:1.5px solid rgba(255,240,194,.45);border-radius:14px;background:rgba(4,9,15,.72)}
+.keys{grid-area:keys;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.keys button{height:clamp(44px,6.2vh,68px);border:1.25px solid rgba(255,240,194,.32);border-radius:11px;background:rgba(4,9,15,.72);color:var(--me);font:400 23px/1 "Black Han Sans","IBM Plex Sans KR",sans-serif;touch-action:manipulation;transition:transform .05s,background .1s}
+.keys button:is([data-key=분수],[data-key=지움]){font:600 16px/1 "IBM Plex Sans KR",sans-serif;color:#d5e6ee}
+.keys button:is(.down,:active){background:rgba(255,240,194,.3);transform:translateY(2px)}
+.cards{grid-area:cards;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cards button{min-height:62px;padding:4px 6px;border:1.5px solid rgba(255,240,194,.4);border-radius:12px;background:rgba(4,9,15,.76);color:#eaf4f8;font-size:19px;font-weight:600;line-height:1.3;overflow:hidden}
+.cards .tex{white-space:nowrap}
+.cards button.on{background:var(--me);border-color:#fff;color:#1c1606}
+[data-mode=card] .fire{height:auto;min-height:72px}
+.dial button{height:100%;border:0;background:none;font-size:32px;font-weight:500;color:var(--me);touch-action:none}
+.dial button:active{background:rgba(255,240,194,.16)}
+.dial:has(.plus[hidden]){grid-template-columns:64px minmax(0,1fr) 20px}
+.read{display:flex;align-items:center;justify-content:center;gap:6px;overflow:hidden}
+.vside{font-size:21px;font-weight:600;color:#d5e6ee;white-space:nowrap}
+.vfrac{display:grid;justify-items:center}
+.vfrac b{min-width:1.6em;min-height:1.15em;padding:0 5px;font:400 25px/1.15 "Black Han Sans","IBM Plex Sans KR",sans-serif;color:var(--me);text-align:center}
+.vfrac b:first-child{border-bottom:2px solid var(--me)}
+.on::after{content:"";display:inline-block;width:2.5px;height:.8em;margin-left:3px;background:var(--me);vertical-align:-.04em;animation:caret 1s steps(2,jump-none) infinite}
+@keyframes caret{to{opacity:0}}
+.vlabel{font-size:15px;color:#c4d5dd;white-space:nowrap}
+.vnum{font:400 40px/1 "Black Han Sans","IBM Plex Sans KR",sans-serif;color:var(--me);text-align:center;font-variant-numeric:tabular-nums}
+.fire{grid-area:fire;height:72px;border:0;border-radius:14px;background:var(--me);color:#1c1606;font:400 28px/1 "Black Han Sans","IBM Plex Sans KR",sans-serif;box-shadow:0 5px 0 #a48f55;transition:transform .06s,box-shadow .06s,opacity .2s}
+.fire:active{transform:translateY(5px);box-shadow:0 0 0 #a48f55}
+.fire:disabled{opacity:.28}
+.fire[data-kind=incoming]{background:#fff;box-shadow:0 5px 0 var(--boss);color:#04090f}
+.fire[data-kind=why]{background:#7dffb9;box-shadow:0 5px 0 #2f9a63}
+.me{grid-area:me;display:grid;grid-template-columns:auto minmax(0,1fr) 34px;align-items:center;gap:12px;margin-top:4px;font-size:14px;color:#c4d5dd}
+.mybar{height:8px;background:rgba(255,255,255,.13);transform:skewX(-24deg)}
+.mybar b{display:block;height:100%;background:#7dffb9;transition:width .3s}
+.mybar.low b{background:#ff6a5e}
+.mynum{text-align:right;font-weight:700;color:#fff;font-variant-numeric:tabular-nums}
+
+.banner{position:absolute;z-index:3;left:0;right:0;top:38%;text-align:center;pointer-events:none;animation:slam 1.7s both}
+.banner b{display:block;font:400 clamp(56px,11vw,132px)/1 "Black Han Sans","IBM Plex Sans KR",sans-serif;text-shadow:0 0 44px var(--boss)}
+.banner span{font-size:clamp(18px,2.2vw,26px);font-weight:600;color:var(--boss)}
+@keyframes slam{0%{opacity:0;transform:scale(2.2)}11%{opacity:1;transform:scale(1)}80%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.97)}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+
+[data-st=title] :is(.top,.card,.pad,.field){display:none}[data-st=end] :is(.top,.card,.pad),[data-st=intro] :is(.card,.pad){visibility:hidden}
+.duel[data-st=title]{grid-template:"boss" minmax(0,1fr)/minmax(0,1fr);padding:0}
+[data-st=title] .bossbox{margin:16px 0 12px 46%}
+:is([data-st=break],[data-st=finish],[data-st=dead]) :is(.card,.pad){opacity:.0;transition:opacity .2s}
+.title,.end,.hold{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;justify-content:center;gap:20px;padding:26px clamp(26px,6vw,92px);background:linear-gradient(90deg,rgba(4,9,15,.94) 12%,rgba(4,9,15,.62) 44%,transparent 66%)}
+.title{padding:26px clamp(24px,5%,60px);gap:14px;pointer-events:none}.title *{pointer-events:auto}
+.hold{background:rgba(4,9,15,.86)}
+.title h1,.end h2,.hold h2{margin:0;font:400 clamp(44px,5.4vw,78px)/1.02 "Black Han Sans","IBM Plex Sans KR",sans-serif;text-wrap:balance}
+.title h1{max-width:7.2em}
+.end h2{font-size:clamp(50px,7vw,96px)}
+.end[data-win="1"] h2{color:var(--me)}
+.title p{margin:0;max-width:26em;font-size:18px;color:#d5e6ee}
+.go{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.go button{min-width:170px;height:60px;padding:0 26px;border:1.75px solid var(--me);border-radius:14px;background:rgba(4,9,15,.6);color:var(--me);font-weight:700;font-size:19px;transition:background .12s,color .12s}
+.go button:first-child{background:var(--me);color:#1c1606}
+.go button:hover{background:#fff;color:#1c1606}
+.rec{color:var(--me);font-weight:600;font-size:16px}
+.stats{display:flex;gap:36px}
+.stats b{display:block;font:400 34px/1.1 "Black Han Sans","IBM Plex Sans KR",sans-serif}
+.stats span{color:#a9c0cb;font-size:15px}
+.again h3{margin:0 0 6px;font-size:16px;color:#7dffb9}
+.again ul{margin:0;padding:0;list-style:none;display:grid;gap:9px}
+.again li>div:last-child{color:#c4d5dd;font-size:15px}
+.again li>div{overflow-wrap:anywhere}
+
+.duel.tall{grid-template:"top" auto "boss" minmax(0,.82fr) "card" auto "field" minmax(0,1.18fr) "pad" auto/minmax(0,1fr);gap:6px;padding:10px 14px 14px}
+.tall .bossbox{margin:-6px -14px -26px 0}
+.tall .top{gap:12px}
+.tall .name{flex-direction:column;gap:0}
+.tall .name strong{font-size:18px}.tall .phase{font-size:13px}
+.tall .pips{height:10px;gap:6px}
+.tall .menu{gap:8px}.tall .menu button{font-size:13px}
+.tall .top{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) auto}
+.tall .card{min-height:74px;text-align:center}
+.tall .eq{font-size:28px}.tall .ask{font-size:16.5px;line-height:1.4}
+.tall .pad{gap:7px 10px;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.tall .dial,.tall .fire{height:62px}.tall .dial{grid-template-columns:50px minmax(0,1fr) 50px}
+.tall .read{flex-direction:column;align-items:center;gap:0}.tall .vlabel{font-size:13px;line-height:1.3}.tall .vnum{font-size:32px}
+.tall .fire{font-size:24px}
+.tall .dial:has(.plus[hidden]){grid-template-columns:50px minmax(0,1fr) 8px}
+.tall[data-mode] .read{flex-direction:row;gap:5px}.tall .vside{font-size:18px}.tall .vfrac b{font-size:22px}
+.tall .keys{gap:6px}.tall .keys button{height:46px;font-size:21px}.tall .keys button:is([data-key=분수],[data-key=지움]){font-size:15px}
+.tall[data-mode=card] .pad{grid-template:"note" auto "cards" auto "fire" auto "me" auto/minmax(0,1fr)}
+.tall .cards button{min-height:54px;font-size:17px}.tall[data-mode=card] .fire{min-height:0;height:52px}
+.duel.tall:is([data-mode=keys],[data-mode=card]){grid-template-rows:auto minmax(0,.72fr) auto minmax(0,1fr) auto}
+.tall .hintline{text-align:center;min-height:22px;font-size:14px}
+.tall .why{bottom:calc(100% - 24px)}.tall .why p{font-size:16.5px}.tall .why small{font-size:15px}
+.tall .title,.tall .end{justify-content:flex-end;padding:24px 22px 40px;background:linear-gradient(0deg,rgba(4,9,15,.97) 38%,rgba(4,9,15,.7) 58%,transparent 80%)}
+.tall .title{padding:20px 22px 24px;gap:8px}.tall .title h1{font-size:46px;max-width:none}.tall .title p{font-size:16px}.tall .go button{flex:1;min-width:0}.tall .title .go button{flex:none;min-width:200px}
+.duel.tall[data-st=title]{grid-template:"boss" minmax(0,1fr)/minmax(0,1fr);padding:0}
+.tall[data-st=title] .bossbox{margin:4px 0 34%}.tall .stats{gap:26px}
+.low.duel{gap:4px 0;padding:6px 18px 8px}.low .card{min-height:0}.low .eq{font-size:24px}.low .ask{font-size:16px;margin:0}.low .dial,.low .fire{height:46px}.low .keys button{height:36px;font-size:18px}.low .cards button{min-height:42px;font-size:16px}.low .pad{gap:5px 10px}.low .hintline{min-height:0;font-size:13px}.low .me{margin:0}.low .vnum{font-size:28px}.low .vfrac b{font-size:17px}.low[data-mode=card] .fire{min-height:46px}
+@media(prefers-reduced-motion:reduce){.banner,.why,.on::after{animation:none}.pips b,.mybar b{transition:none}}
