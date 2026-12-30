@@ -65,7 +65,7 @@ add('independence','뽑은 공을 다시 넣으면 무엇이 달라질까요?',[
   // 두 번째에 주황이 나올 확률을 막대로 견준다
   const pu=lerp(g/t,(g-1)/(t-1),out),pv=lerp(g/t,g/(t-1),out);if(wide){for(const[q,p]of[[U,pu],[V,pv]]){const a=q[0]+bw/2+26*k,b=W-24*k;K.line([[a,q[1]],[b,q[1]]],20,'soft',{butt:true});K.line([[a,q[1]],[lerp(a,b,p),q[1]]],20,'hot',{butt:true})}const X=lerp(U[0]+bw/2+26*k,W-24*k,pu);K.line([[X,U[1]-24*k],[X,V[1]+24*k]],'aux','line',{dash:[4,5]})}
   else{const y=H-28*k;for(const[q,p]of[[U,pu],[V,pv]]){const a=q[0]-bw/2,b=q[0]+bw/2;K.line([[a,y],[b,y]],18,'soft',{butt:true});K.line([[a,y],[lerp(a,b,p),y]],18,'hot',{butt:true})}}
-},({t,g,c})=>c=='y'?[`P(B\\mid A)=\\frac{${g}}{${t}}\\qquad P(B\\mid A^C)=\\frac{${g}}{${t}}`,`\\text{첫 번째가 무엇이든 같으니 독립}`]:[`P(B\\mid A)=\\frac{${g-1}}{${t-1}}\\qquad P(B\\mid A^C)=\\frac{${g}}{${t-1}}`,`\\text{첫 번째에 따라 달라지니 종속}`]);
+},({t,g,c})=>c=='y'?[`\\text{A: 첫 번째가 주황 공, B: 두 번째가 주황 공}`,`P(B\\mid A)=\\frac{${g}}{${t}}\\qquad P(B\\mid A^C)=\\frac{${g}}{${t}}`,`\\text{첫 번째가 무엇이든 같으니 독립}`]:[`\\text{A: 첫 번째가 주황 공, B: 두 번째가 주황 공}`,`P(B\\mid A)=\\frac{${g-1}}{${t-1}}\\qquad P(B\\mid A^C)=\\frac{${g}}{${t-1}}`,`\\text{첫 번째에 따라 달라지니 종속}`]);
 
 const pmf=(n,p,k)=>k<0||k>n?0:C(n,k)*p**k*(1-p)**(n-k),memo=new Map,once=(k,f)=>{if(!memo.has(k)){if(memo.size>40)memo.clear();memo.set(k,f())}return memo.get(k)},hist=(n,p,s)=>once(`b${n},${p},${s}`,()=>{const r=rng(77+n*31+Math.round(p*100)),h=Array(n+1).fill(0);for(let i=0;i<s*100;i++){let c=0;for(let j=0;j<n;j++)c+=r()<p;h[c]++}return h.map(v=>s?v/s/100:0)});
 add('binomial','직접 해 본 결과가 막대를 닮아가요',[{k:'n',name:it('n'),min:4,max:30,v:10},{k:'p',name:it('p'),min:.1,max:.9,step:.1,v:.5},{k:'s',act:'100번 해 보기',sec:.7}],function(K,x,to){
@@ -97,7 +97,7 @@ add('sample_mean','여럿의 평균은 덜 흔들려요',[{k:'n',name:'표본 '+
 },({n,s})=>[`E(\\overline X)=50\\qquad\\sigma(\\overline X)=\\frac{10}{\\sqrt{${n}}}${near(10/sqrt(n))[0]}${near(10/sqrt(n))[1]}`,...(s?[`\\text{표본평균 ${s*30}개}`]:[])],{fix(t,o){if('n'in o)t.s=0}});
 
 const ZV={90:1.64,95:1.96,99:2.58},Zs=s=>once('z'+s,()=>{const r=rng(313+s*7919);return range(20,()=>gauss(r))});
-add('confidence','구간 20개 가운데 몇 개가 맞힐까요?',[{k:'n',name:'표본 '+it('n'),list:[4,9,16,25,36,64,100],v:16},{k:'l',name:'신뢰도',opts:[[90,'90%'],[95,'95%'],[99,'99%']],v:95},{k:'s',act:'표본 새로 뽑기',sec:.7}],function(K,x,to){
+add('confidence','구간 20개 가운데 몇 개가 맞을까요?',[{k:'n',name:'표본 '+it('n'),list:[4,9,16,25,36,64,100],v:16},{k:'l',name:'신뢰도',opts:[[90,'90%'],[95,'95%'],[99,'99%']],v:95},{k:'s',act:'표본 새로 뽑기',sec:.7}],function(K,x,to){
   const{k,W,H}=K,se=10/sqrt(x.n),z=ZV[90]*x.l90+ZV[95]*x.l95+ZV[99]*x.l99,tot=x.l90+x.l95+x.l99,E=z/tot*se,M=K.fit(24,76,0,20,{pads:[8,34,8,10]}),A=Zs(floor(x.s)),B=Zs(Math.ceil(x.s)),f=x.s-floor(x.s),o=M(50,20);
   K.line([M(50,0),[o[0],o[1]-6*k]],'main','alt');K.sym('μ',o[0],o[1]-19*k,{c:'alt',size:23});for(let i=0;i<20;i++){const m=50+lerp(A[i],B[i],f*f*(3-2*f))*se,hit=abs(m-50)<=E,y=M(0,19.5-i)[1],a=M(m-E,0)[0],b=M(m+E,0)[0],c=hit?'line':'hot';K.line([[a,y],[b,y]],hit?'aux':'main',c,{butt:true});for(const q of[a,b])K.line([[q,y-3.4*k],[q,y+3.4*k]],hit?'aux':'main',c,{butt:true});K.dot([M(m,0)[0],y],hit?3:4.4,c,{halo:null})}
 },({n,l,s})=>{const E=ZV[l]*10/sqrt(n),h=Zs(s).filter(v=>abs(v)<=ZV[l]).length,[e,r]=near(2*E);return[`\\bar x\\pm${ZV[l]}\\times\\frac{10}{\\sqrt{${n}}}\\qquad\\text{길이 }${e=='='?'':'\\approx'}${r}`,`\\text{20개 중 ${h}개가 }\\mu\\text{를 담았어요}`]});
