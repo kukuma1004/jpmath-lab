@@ -7,7 +7,7 @@
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
 <title>공간에서의 위치 관계 · JP Math Lab 기하</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@700;900&family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="../vendor/katex/katex.min.css"><script src="../vendor/katex/katex.min.js"></script><script src="../vendor/katex/contrib/auto-render.min.js"></script><link rel="stylesheet" href="기하_공통.css?v=2">
+<link rel="stylesheet" href="../vendor/katex/katex.min.css"><script src="../vendor/katex/katex.min.js"></script><script src="../vendor/katex/contrib/auto-render.min.js"></script><link rel="stylesheet" href="../learn-say/say.css?v=1"><script src="../learn-say/say.js?v=1"></script><script src="../learn-say/geometry.js?v=1"></script><link rel="stylesheet" href="기하_공통.css?v=2">
   <link rel="stylesheet" href="../jp-polish.css?v=11">
   <script src="../jp-polish.js?v=20261104-2" defer></script>
   <link rel="stylesheet" href="../jp-nav-2.css?v=20261104-2">
@@ -15,11 +15,7 @@
 </head>
 <body><div class="page-bg"><nav class="tabbar"><div class="tabbar-inner"><a class="tab-back" href="index.html" aria-label="기하 목록으로">←</a><button class="tab-btn" data-tab="theory">① 원리</button><button class="tab-btn" data-tab="lab">② 실험실</button><button class="tab-btn" data-tab="game">③ 스릴 아레나</button></div></nav>
 <main class="wrap">
-<section data-page="theory"><div class="eyebrow">기하 · 공간도형 · [12기하02-01]</div><h1 class="title">공간에서는 만나지 않아도 평행이 아닐 수 있다</h1><p class="desc">평면에서 보던 위치 관계에 ‘꼬인 위치’와 ‘포함’이 더해집니다. 시점을 돌려야 진짜 관계가 보입니다.</p>
-  <div class="section"><h2>1. 두 직선의 위치 관계</h2><div class="mini-grid"><div class="mini-card"><b>한 점에서 만남</b><span>수직은 이 경우의 특별한 예</span></div><div class="mini-card"><b>평행</b><span>같은 평면 위에서 만나지 않음</span></div><div class="mini-card"><b>꼬인 위치</b><span>한 평면 위에 놓이지 않고 만나지 않음</span></div></div><div class="tip">화면에서 교차해 보이더라도 실제 공간에서는 앞뒤로 떨어져 있을 수 있습니다. 3D 도형을 반드시 회전해 확인하세요.</div></div>
-  <div class="section"><h2>2. 직선과 평면</h2><p>직선은 평면에 <b>포함</b>되거나, 평면과 <b>평행</b>하거나, 평면과 <b>한 점에서 만납니다</b>. 한 점에서 만나며 평면 위 모든 방향과 수직인 특별한 경우가 직선과 평면의 수직입니다.</p><div class="concept-box"><div class="concept-label">KEY TEST</div><div class="formula">평면 위에서 만나는 두 직선과 모두 수직<br>\(\Longrightarrow\) 직선과 평면이 수직</div></div></div>
-  <div class="section"><h2>3. 두 평면</h2><p>두 평면은 일치하거나, 평행하거나, 하나의 직선을 따라 만납니다. 두 평면이 만날 때 생기는 직선을 <b>교선</b>이라고 합니다.</p><div class="cta-row"><button class="btn btn-primary" data-go-tab="lab">3D 실험실</button><button class="btn btn-danger" data-go-tab="game">회전 판별전</button></div></div>
-</section>
+<section data-page="theory"><div class="cta-row"><button class="btn btn-primary" data-go-tab="lab">3D 실험실</button><button class="btn btn-danger" data-go-tab="game">회전 판별전</button></div></section><script>JPSay.mount(document.querySelector('[data-page="theory"]'),'geometry','skew','기하 · 공간에서의 위치 관계')</script>
 
 <section data-page="lab" class="hidden"><div class="eyebrow">3D RELATION LAB</div><h1 class="title">도형을 돌려 숨은 관계를 찾아라</h1><p class="desc">드래그하여 공간을 회전하세요. 같은 장면도 시점에 따라 전혀 다르게 보입니다.</p><div class="chips" id="spaceCases"></div><div class="lab-layout"><div class="visual-card"><svg id="spaceLabSvg" class="svg-stage orbit" viewBox="0 0 640 400" role="img" aria-label="회전 가능한 정육면체 속 직선과 평면의 위치 관계"></svg><div class="legend"><span><i class="swatch" style="background:#C1442D"></i>대상 A</span><span><i class="swatch" style="background:#2B6CA3"></i>대상 B</span></div></div><div><div class="readout"><div class="readout-box"><div class="readout-label">현재 관계</div><div class="readout-value" id="spaceRelation"></div></div><div class="readout-box"><div class="readout-label">판별 근거</div><div class="readout-note" id="spaceReason"></div></div><div class="readout-box"><div class="readout-label">관찰 팁</div><div class="readout-note">정면에서 겹쳐 보이면 좌우로 크게 회전해 앞뒤 간격을 확인하세요.</div></div></div><button class="btn btn-block" id="spaceReset">시점 초기화</button></div></div><div class="cta-row"><button class="btn btn-danger" data-go-tab="game">공간 판별 아레나</button></div></section>
 
