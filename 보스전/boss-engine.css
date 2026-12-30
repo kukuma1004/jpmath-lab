@@ -588,3 +588,7 @@
 /* 대수·확률과 통계 페이지에는 미적분 페이지의 글자 모양이 없어 두 칸이 붙어 보였다 */
 .boss-v2 .question-topline{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
 .boss-v2 .question-prompt{margin:16px 0 18px}
+/* PC 에서는 짧은 수식 밑에도 가로 스크롤 막대가 생겼다. 넘치는 식은 문제은행이 글자를 줄여 맞춘다 */
+.bank-tex .katex-display,.question-equation .bank-tex .katex-display,.question-equation.bank-tex .katex-display{overflow:visible}
+/* 테두리만 있고 안쪽 여백이 없어 제목 첫 글자가 잘렸다 */
+.mode-header{padding:18px 20px}
