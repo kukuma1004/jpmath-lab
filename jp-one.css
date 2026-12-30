@@ -1,0 +1,487 @@
+/* 매쓰랩 공통 디자인. 값의 원본은 이 파일 맨 위 한 벌이다.
+   jp-motion.js가 모든 페이지에서 맨 뒤에 부른다. 게임 안쪽은 건드리지 않는다. */
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=Noto+Serif+KR:wght@700;900&display=swap');
+html[data-one]{
+  --one-paper:#f6f3ec;--one-card:#fff;--one-ink:#17231f;--one-sub:#59655f;--one-line:#dcd7ca;
+  --one-tint:#eeeadf;--one-soft:#dcd7ca;--one-key:#17362f;--one-hot:#c63d14;
+  --one-fill:#17362f;--one-on:#fdf4e4;--one-spark:#ffd062; /* 진한 면, 그 위의 글자, 그 위에서 눈이 갈 곳 */
+  --one-title:'Noto Serif KR',serif;--one-text:'IBM Plex Sans KR','Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  --one-r:16px;--one-r-s:12px;--one-w:1200px;--one-gap:14px;--one-pad:clamp(16px,4vw,40px);
+  /* 옛 이름을 새 값으로 잇는다 */
+  --paper:var(--one-paper);--jp-paper:var(--one-paper);--jp-canvas:var(--one-paper);--studio-wall:var(--one-paper);--jp-ink:var(--one-ink);--studio-ink:var(--one-ink);
+  --jp-line:var(--one-line);--jp-line-strong:var(--one-line);--studio-rule:var(--one-line);--jp-muted:var(--one-sub);--studio-muted:var(--one-sub);
+  --jp-ui:var(--one-text);--jp-sans:var(--one-text);--jp-serif:var(--one-title);--jp-mono:var(--one-text);--font-mono:var(--one-text);--font-display:var(--one-title);--font-body:var(--one-text);
+  --jp-accent:var(--one-key);--jp-accent-ink:var(--one-key);--jp-subject:var(--one-key);--jp-subject-ink:var(--one-key);--jp-theme:var(--one-key)}
+html[data-one][data-one=calculus]{--one-fill:#bd5036;--one-on:#fffaf2;--one-tint:#f7eadf;--one-soft:#ecd3bf;--one-key:#a3472c}
+html[data-one][data-one=geometry]{--one-fill:#13204a;--one-on:#f9f2e3;--one-tint:#e6eff5;--one-soft:#c8dbe7;--one-key:#345f87}
+html[data-one][data-one=economy]{--one-fill:#0f4b4c;--one-on:#f8f1e1;--one-tint:#e3f0ed;--one-soft:#c4dfd9;--one-key:#236a5e}
+html[data-one][data-one=algebra]{--one-fill:#dca63d;--one-on:#241610;--one-spark:#8f1d14;--one-tint:#f6f0d9;--one-soft:#e6dbb0;--one-key:#7a6112}
+html[data-one][data-one=statistics]{--one-fill:#4b2444;--one-on:#fbf0e4;--one-spark:#ffb070;--one-tint:#edeaf5;--one-soft:#d6cfe8;--one-key:#67528f}
+
+/* 바탕: 종이 한 장. 번짐과 모눈은 쓰지 않는다 */
+html.jp-one body,html.jp-one body.jp-studio-hub,html.jp-one[data-jp-view] body:not(#_){background:var(--one-paper)!important;color:var(--one-ink);font-family:var(--one-text);-webkit-font-smoothing:antialiased}
+html.jp-one body::before,html.jp-one .home-scene::before,html.jp-one .home-scene::after{display:none!important}
+html.jp-one .page-bg,html.jp-one body .home-rooms:not(#_),html.jp-one body .scene-intro:not(#_){background:none!important}
+html.jp-one body :is(button,input,select,textarea){font-family:var(--one-text)}
+html.jp-one :is(a,button,summary,input,select):focus-visible{outline:3px solid var(--one-ink)!important;outline-offset:3px}
+
+/* 글: 제목만 명조, 나머지는 고딕 하나 */
+html.jp-one body :is(h1,h2,.theory-h2,.global-menu strong,.room-name,.home-quick b,.hall-door b):not(#_):not(.lm-row h2){font-family:var(--one-title)!important;font-weight:900!important;letter-spacing:-.025em!important;color:var(--one-ink);word-break:keep-all;text-wrap:balance}
+html.jp-one body :is(h1,.title,.page-title):not(#_){font-size:clamp(28px,4.2vw,46px)!important;line-height:1.3!important;font-family:var(--one-title)!important;font-weight:900!important;letter-spacing:-.025em!important;margin:0 0 10px!important}
+html.jp-one body h1 em:not(#_){color:inherit!important;font-style:normal}
+html.jp-one body h2:not(#_):not(.lm-row h2),html.jp-one body .theory-h2:not(#_){font-size:clamp(21px,2.4vw,27px)!important;line-height:1.4!important}
+html.jp-one body h3:not(#_){font-family:var(--one-text)!important;font-weight:700!important;letter-spacing:-.02em!important;font-size:18px!important;line-height:1.45}
+html.jp-one body :is(p,li,.desc,.page-desc,.theory-p,.lede,.scene-description,.card-desc):not(#_):not(.katex *){letter-spacing:0!important;word-break:keep-all}
+html.jp-one body :is(.desc,.page-desc,.theory-p,.lede,.scene-description,.lesson-head p,.theory-grid p,.theory-grid li,.hero-description):not(#_){font-size:16px!important;line-height:1.75!important;color:var(--one-sub)!important}
+/* 작은 이름표: 우리말, 과목색 한 가지, 13px. 영어 코드는 뺀다 */
+html.jp-one body :is(.eyebrow,.econ-eyebrow,.section-sub,.lesson-head small,.skill-head small,.subject-hero>p,.topic-card small,.theory-grid small,.experience-kicker,.scene-index,.jp-rail-eyebrow):not(#_){font:600 14px/1.5 var(--one-text)!important;letter-spacing:0!important;text-transform:none!important;color:var(--one-key)!important}
+html.jp-one body :is(.code-chip,.index-mark,.card-code,.skill-mini-code,.experience-card>span,.arcade-game>small,.arcade-head div>span,.archive-card small):not(#_){display:none!important}
+
+/* 머리말: 모든 페이지 같은 높이, 같은 자리 */
+html[data-one] body .global-header:not(#_){height:64px;padding:0 var(--one-pad);background:color-mix(in srgb,var(--one-paper) 92%,transparent)!important;color:var(--one-ink)!important;border-bottom:1px solid var(--one-line);backdrop-filter:blur(12px)}
+html[data-one] .global-header-spacer{height:64px!important}
+html[data-one] .global-brand-mark{width:36px;height:36px;border:0;background:var(--one-ink);color:var(--one-paper);font:700 13px var(--one-text);letter-spacing:0}
+html[data-one] .global-brand-name{font:700 16px var(--one-text)!important;letter-spacing:-.01em!important}
+html[data-one] .menu-open{font:600 15px var(--one-text);min-width:64px}
+html[data-one] .header-qr{border-color:var(--one-line)!important;font:600 14px var(--one-text)!important;letter-spacing:0!important;opacity:1!important;background:var(--one-card)!important}
+html[data-one][data-one] .jp-global-nav-ready :is(.tabbar,.skill-nav,.topic-nav,.site-head),html[data-one] .lesson-tabs,html[data-one] .skill-tabs{top:64px!important}
+html[data-one] .global-menu{background:var(--one-ink)!important}
+html[data-one] body .global-menu strong:not(#_){color:inherit!important}
+
+/* 과목 안 이동 줄 */
+html.jp-one body .jp-subject-nav:not(#_){position:static;min-height:0;margin:0 0 18px!important;padding:6px 0;border:0;border-radius:0;background:none!important;box-shadow:none;backdrop-filter:none;gap:8px;overflow-x:auto;scrollbar-width:none;display:flex!important;flex-wrap:nowrap}
+html.jp-one body .jp-subject-nav strong:not(#_){display:none}
+html.jp-one body .jp-subject-nav a:not(#_){flex:none;min-height:44px;padding:0 16px;border:1px solid var(--one-line);border-radius:999px;background:var(--one-card);color:var(--one-ink);font:600 15px var(--one-text)}
+
+/* 카드: 흰 면, 가는 선, 모서리 16. 그림자와 색 띠는 없다 */
+html.jp-one body :is(.card,.topic-card,.experience-card,.arcade-game,.skill-mini,.skill-category,.resource-card,.theorem-box,.lesson-panel,.lab-card,.econ-card,.studio-frame,.home-quick a,.game-card,.panel,.boss-card,.boss-archive-card,.control-card,.readout-card,.graph-card,.canvas-wrap,.game-panel):not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;box-shadow:none!important}
+html.jp-one body :is(.card,.topic-card,.experience-card,.arcade-game,.skill-mini,.theorem-box,.lesson-panel,.home-quick a):not(#_){background:var(--one-card)!important;color:var(--one-ink)}
+html.jp-one body :is(.card,.topic-card,.subject-card,.room-card)::before{display:none!important}
+@media(hover:hover){html.jp-one body :is(a.card,a.topic-card,a.experience-card,a.arcade-game,a.game-card,a.room-card):hover{border-color:var(--one-ink)!important;transform:translateY(-2px)}}
+html.jp-one body :is(.card,.topic-card) :is(b,h2,h3,.card-title):not(#_):not(.katex *){font:700 20px/1.4 var(--one-text)!important;letter-spacing:-.02em!important;color:var(--one-ink)!important}
+html.jp-one body :is(.card,.topic-card,.experience-card,.arcade-game) p:not(#_){font:400 15px/1.65 var(--one-text)!important;color:var(--one-sub)!important}
+html.jp-one body .lm-card:not(#_){border-radius:15px 15px 0 0}
+
+/* 버튼: 으뜸은 먹색 하나, 버금은 흰 면에 선. 높이 48, 모서리 12 */
+html.jp-one body :is(.btn-primary,.primary-action,.next-action,.btn,.start-btn,.mini-result button,.skill-result button,.subject-hero a,.unit-boss,.play-button,.hero-jump,.next-btn):not(#_){display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px!important;border:1px solid var(--one-fill)!important;border-radius:var(--one-r-s)!important;background:var(--one-fill)!important;color:var(--one-on)!important;font:700 16px/1.2 var(--one-text)!important;letter-spacing:0!important;box-shadow:none!important;text-decoration:none}
+html.jp-one body :is(.btn-secondary,.subject-hero a+a,.unit-boss,.prev-btn,.hero-jump-custom):not(#_){display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 20px!important;border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:700 16px/1.2 var(--one-text)!important;box-shadow:none!important}
+
+/* 탭: 고른 것은 먹색, 나머지는 흰 면. 뒤로 가기는 늘 왼쪽 첫 칸 */
+html.jp-one body :is(.tabbar,.lesson-tabs,.skill-tabs):not(#_){background:color-mix(in srgb,var(--one-paper) 94%,transparent)!important;border:0!important;border-radius:0!important;box-shadow:none!important;padding:10px 0!important;backdrop-filter:blur(10px)}
+html.jp-one body .tabbar:not(#_){padding-inline:var(--one-pad)!important}
+html.jp-one body .tabbar-inner:not(#_){max-width:920px;margin:auto;gap:8px;padding:0!important}
+html.jp-one body :is(.tab-btn,.lesson-tabs button,.skill-tabs button,.tab-back):not(#_){min-height:46px;border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:600 15px/1 var(--one-text)!important;box-shadow:none!important}
+html.jp-one body :is(.tab-btn.active,.lesson-tabs button.active,.skill-tabs button.active):not(#_){background:var(--one-fill)!important;border-color:var(--one-fill)!important;color:var(--one-on)!important}
+html.jp-one body :is(.lesson-tabs,nav.tabs):not(#_){display:flex!important;grid-template-columns:none!important}
+html.jp-one body :is(.lesson-tabs,nav.tabs)>button:not(#_){flex:1 1 0;min-width:0;padding:0 4px!important;white-space:nowrap}
+html.jp-one body .tab-back:not(#_){flex:none;display:grid;place-items:center;width:46px;padding:0!important;text-decoration:none}
+html.jp-one .jp-tab-indicator{display:none}
+
+/* 과목 첫 화면: 다섯 과목 같은 짜임. 왼쪽 글, 오른쪽 과목색 바탕의 그림 */
+html.jp-one body .subject-shell:not(#_){max-width:var(--one-w);padding:24px var(--one-pad) 80px}
+html.jp-one body :is(.hero,.econ-hero,.subject-hero):not(#_){min-height:0!important;border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;box-shadow:none!important}
+html.jp-one body .subject-hero:not(#_){min-height:360px!important;padding:32px 52% 32px 32px}
+html.jp-one body :is(.hero,.econ-hero) h1:not(#_),html.jp-one body .subject-hero h1:not(#_){font-size:clamp(28px,3.4vw,42px)!important;line-height:1.35!important;color:var(--one-ink)!important}
+html.jp-one body .subject-hero>:is(h1,p,span):not(#_){margin-left:0!important}
+html.jp-one body .subject-hero>span:not(#_){font-size:16px;line-height:1.75;color:var(--one-sub)}
+html.jp-one body .studio-help{display:none}
+html.jp-one body .studio-next{justify-content:flex-end}
+html.jp-one body .studio-controls input{accent-color:var(--one-key)}
+html.jp-one body .studio-next a{font-weight:700;border:0}
+
+/* 경제수학 단원 */
+html.jp-one body .lesson-hero:not(#_){padding:18px 0 12px!important;min-height:0!important;margin:0!important}
+html.jp-one body :is(.lesson-code,.section-title>span):not(#_){font:600 14px/1.5 var(--one-text)!important;letter-spacing:0!important;color:var(--one-key)!important}
+html.jp-one body :is(.chapter-badge,.term-card header span):not(#_){display:none!important}
+html.jp-one body nav.tabs:not(#_){position:sticky;top:64px;z-index:30;gap:8px;padding:10px 0!important;border:0!important;border-radius:0!important;background:color-mix(in srgb,var(--one-paper) 94%,transparent)!important;box-shadow:none!important}
+html.jp-one body nav.tabs button:not(#_){min-height:46px!important;border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:600 15px/1.2 var(--one-text)!important;box-shadow:none!important}
+html.jp-one body nav.tabs button b:not(#_){display:none}
+html.jp-one body nav.tabs button.active:not(#_){background:var(--one-fill)!important;border-color:var(--one-fill)!important;color:var(--one-on)!important}
+html.jp-one body section.panel:not(#_){border:0!important;padding:14px 0!important;background:none!important}
+html.jp-one body .section-title:not(#_){margin:10px 0 16px!important}
+html.jp-one body .term-card:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;box-shadow:none!important}
+html.jp-one body .term-card aside:not(#_){background:var(--one-tint)!important;border-radius:var(--one-r-s)!important;font-size:15px!important;color:var(--one-ink)!important}
+html.jp-one body .next-step:not(#_){min-height:48px;border-radius:var(--one-r-s)!important;background:var(--one-fill)!important;color:var(--one-on)!important;font:700 16px var(--one-text)!important}
+
+/* 보스 명단: 들어가는 곳은 사이트와 같은 종이, 싸움터만 어둡다 */
+html.jp-one body .boss-hero::before,html.jp-one body .boss-hero::after{display:none!important}
+html.jp-one body main:has(.boss-hero):not(#_){max-width:var(--one-w);margin:auto;padding:0 var(--one-pad) 80px!important}
+html.jp-one body .boss-roadmap:not(#_){padding-inline:0!important;width:auto!important;margin-inline:0!important}
+html.jp-one body .hero-jump:not(#_){margin:12px 0 0!important}
+html.jp-one body .boss-roadmap:not(#_){padding-top:18px!important;margin-top:0!important}
+html.jp-one body .boss-roadmap>header:not(#_){margin:0 0 12px!important;min-height:0!important;border:0!important}
+html.jp-one body .roster-summary{display:none}
+html.jp-one body .roster-toolbar button:not(#_){min-height:46px!important;border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:600 15px var(--one-text)!important}
+html.jp-one body .roster-toolbar button.active:not(#_){background:var(--one-fill)!important;border-color:var(--one-fill)!important;color:var(--one-on)!important}
+html.jp-one body .unit-bar a:not(#_){min-height:44px!important;padding:0 14px!important;border:1px solid var(--one-line)!important;border-radius:999px!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:500 14px var(--one-text)!important}
+html.jp-one body .unit-bar:not(#_){background:color-mix(in srgb,var(--one-paper) 94%,transparent)!important}
+html.jp-one body .archive-card:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;box-shadow:none!important}
+html.jp-one body .archive-unit header span:not(#_){font:500 14px var(--one-text)!important;letter-spacing:0!important}
+
+/* 게임 목록 */
+html.jp-one body .games-intro:not(#_){margin:0 0 8px!important}
+html.jp-one body .game-copy>.device-note:not(#_){font-size:14px!important}
+html.jp-one body .play-button:not(#_){justify-content:space-between!important}
+
+/* 단원 설명(learn-say)의 값을 잇는다 */
+html.jp-one body .say-page:not(#_){--say-ink:var(--one-ink);--say-soft:var(--one-sub);--say-line:var(--one-line);--say-ground:var(--one-paper);--say-accent:var(--one-key);--say-radius:var(--one-r);--say-button:var(--one-r-s)}
+html.jp-one body .say-page .say-unit:not(#_){color:var(--one-key)}
+html.jp-one body .say-page .say-q:not(#_){font-size:clamp(28px,4.2vw,46px)!important;line-height:1.3!important}
+html.jp-one body .lesson-panel.say-page .say-q:not(#_){font-size:clamp(20px,2.8vw,27px)!important}
+
+/* 홈 */
+html.jp-one body .studio-frame[data-subject=calculus]{--one-fill:#bd5036;--one-on:#fffaf2;--one-tint:#f7eadf;--one-soft:#ecd3bf;--one-key:#a3472c}
+html.jp-one body .studio-frame[data-subject=geometry]{--one-fill:#13204a;--one-on:#f9f2e3;--one-tint:#e6eff5;--one-soft:#c8dbe7;--one-key:#345f87}
+html.jp-one body .studio-frame[data-subject=economics]{--one-fill:#0f4b4c;--one-on:#f8f1e1;--one-tint:#e3f0ed;--one-soft:#c4dfd9;--one-key:#236a5e}
+html.jp-one body .rooms-title:not(#_){font:900 24px var(--one-title)!important;color:var(--one-ink)!important;letter-spacing:-.025em}
+html.jp-one body .home-quick a:not(#_){background-image:none!important}
+html.jp-one body .home-quick b:not(#_){font:700 19px var(--one-text)!important}
+html.jp-one body .hall-door:not(#_){border-radius:var(--one-r)}
+html.jp-one body .hall-door b:not(#_){color:inherit!important;font-size:26px}
+html.jp-one body .hall-door em{border-radius:var(--one-r-s)}
+
+html.jp-one body .arcade-shelf:not(#_){padding:0!important;border:0!important;background:none!important;box-shadow:none!important}
+html.jp-one body :is(.experience-card,.arcade-game) b:not(#_),html.jp-one body :is(.experience-heading p,.arcade-head p,.studio-trail p,.studio-trail span,.studio-trail a):not(#_){font-size:14px!important}
+/* 단원 */
+html.jp-one body .lesson-head:not(#_){border:0;padding:8px 0 6px}
+html.jp-one body .lesson-head>a:not(#_){display:inline-flex;align-items:center;min-height:44px;font-weight:600;font-size:15px}
+html.jp-one body .lesson-head p:not(#_){margin:0!important}
+html.jp-one body section.lesson-panel.lesson-panel:not(#_){padding:0!important;border:0!important;background:none!important}
+html.jp-one body .lesson-panel:not(.say-page)>.lm-frame{margin-top:0}
+html.jp-one body .theory-grid article:not(#_),html.jp-one body .misconception:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important}
+html.jp-one body :is(.concept-formula,.question-equation):not(#_){background:var(--one-tint)!important;color:var(--one-ink)!important;border-radius:var(--one-r)!important;min-height:104px}
+html.jp-one body .lm-stage,html.jp-one body .lm-lab-stage{border-radius:var(--one-r)!important}
+html.jp-one body .lm-frame .lm-row h2:not(#_){font-size:clamp(20px,2.8vw,27px)!important;font-family:var(--one-title)!important}
+html.jp-one body .answer-btn:not(#_){border-radius:var(--one-r-s);border-color:var(--one-line);background:var(--one-card);font-size:18px;min-height:60px}
+html.jp-one body :is(.mini-hud,.skill-hud){font:700 15px var(--one-text)}
+html.jp-one[data-one=economy] body .jp-subject-nav:not(#_){padding-inline:var(--one-pad)!important}
+@media(max-width:760px){
+  html.jp-one body .room-card .room-line:not(#_){max-width:46%;line-height:1.4!important}
+  html.jp-one body .subject-hero:not(#_){padding:0 0 24px;min-height:0!important}
+  html.jp-one body .subject-hero>:not(.lm-hero):not(#_){margin-inline:20px!important}
+  html.jp-one body .jp-studio-hub{padding-inline:16px!important}
+  html.jp-one body .tabbar:not(#_){padding-inline:12px!important}
+  html.jp-one body .subject-shell:not(#_){padding:16px 14px 70px}
+  html.jp-one body .jp-subject-nav:not(#_){margin-inline:-4px!important}
+  html.jp-one body :is(.lesson-tabs,nav.tabs,.tabbar-inner):not(#_){gap:6px!important}
+  html.jp-one body :is(.lesson-tabs,nav.tabs) button:not(#_){font-size:14px!important}
+  html.jp-one body .tab-back:not(#_){width:40px}
+}
+
+/* ── 여기부터는 곳마다 다른 이름을 같은 값으로 잇는 자리 ── */
+html.jp-one body :is(.hero em,.killer-home-hero em,.manifesto em,.am):not(#_){font-style:normal}
+html.jp-one body .breadcrumb:not(#_){font:500 14px var(--one-text)!important;letter-spacing:0!important;color:var(--one-sub)!important}
+html.jp-one body .breadcrumb :is(a,strong):not(#_){color:inherit!important}
+
+/* 온라인 모의고사. 시험지와 답안 화면은 그대로 두고 고르는 화면만 맞춘다 */
+html[data-one][data-place=mock]{--paper:#fff;--navy:var(--one-ink);--navy2:#2f3f39;--ink:var(--one-ink);--mut:var(--one-sub);--line:var(--one-line);--bg:var(--one-paper);--tint:var(--one-tint);--serif:var(--one-title);--mono:var(--one-text)}
+html.jp-one[data-place=mock] body .wrap.home:not(#_){max-width:var(--one-w);padding-inline:var(--one-pad)}
+html.jp-one[data-place=mock] body .home :is(.kick b,.kick i,.roomh span):not(#_){display:none}
+html.jp-one[data-place=mock] body .kick:not(#_){color:var(--one-sub)}
+html.jp-one[data-place=mock] body .home h1:not(#_){letter-spacing:-.025em!important;margin:6px 0 12px!important}
+html.jp-one[data-place=mock] body .home .lead:not(#_){font-size:16px;color:var(--one-sub)}
+html.jp-one[data-place=mock] body .roomh:not(#_){margin:30px 0 14px}
+html.jp-one[data-place=mock] body .rec h2:not(#_){font:700 19px var(--one-text)!important}
+html.jp-one[data-place=mock] body :is(.rec td i,.rd .dots i,.allr .ds i):not(#_){border-color:#9a958a}
+html.jp-one[data-place=mock] body :is(.rec td .on,.rd .dots .on i,.allr .ds .on i):not(#_){background:var(--one-ink);border-color:var(--one-ink)}
+html.jp-one[data-place=mock] body :is(.rec td .half,.allr .ds .half i):not(#_){background:linear-gradient(90deg,var(--one-ink) 50%,transparent 50%);border-color:var(--one-ink)}
+html.jp-one[data-place=mock] body .soon:not(#_){--t:#fff;background:var(--one-card);border:1px solid var(--one-line)}
+html.jp-one[data-place=mock] body .sub.rcd::before{display:none}
+html.jp-one[data-place=mock] body .sub .art:not(#_){filter:none;opacity:.7}
+html.jp-one[data-place=mock] body .sub h3:not(#_){font:900 26px/1.35 var(--one-title)!important}
+html.jp-one[data-place=mock] body .rd h3:not(#_){font-size:34px!important}
+html.jp-one[data-place=mock] body .btn:not(.go,.pri):not(#_){background:var(--one-card)!important;border-color:var(--one-line)!important;color:var(--one-ink)!important}
+html.jp-one[data-place=mock] body .home .hero:not(#_){border:0!important;border-radius:0!important;background:none!important}
+html.jp-one[data-place=mock] body .rd .art:not(#_){width:88px;top:18px;bottom:auto;right:18px;opacity:.55}
+html.jp-one[data-place=mock] body :is(.who input,.adl input):not(#_){border-color:var(--one-line);border-radius:var(--one-r-s);background:var(--one-card);min-height:48px}
+html.jp-one[data-place=mock] body .home :is(a,button):not(.btn,.sub *,.jp-usage *):not(#_){text-underline-offset:3px}
+html.jp-one[data-place=mock] body .jp-usage:not(#_){border:1px solid var(--one-line);border-radius:var(--one-r);background:var(--one-card);color:var(--one-sub)}
+html.jp-one[data-place=mock] body .jp-usage :is(strong,p,span,summary,button):not(#_){color:var(--one-ink);font-size:14px}
+html.jp-one[data-place=mock] body .jp-usage strong:not(#_){font-size:16px}
+html.jp-one[data-place=mock] body .jp-usage button:not(#_){border-color:var(--one-line);border-radius:var(--one-r-s);background:var(--one-card)}
+html.jp-one[data-place=mock] body .rules:not(#_){border-top-color:var(--one-line);color:var(--one-sub)}
+html.jp-one[data-place=mock] body .rules h2:not(#_){font-size:20px!important}
+html.jp-one[data-place=mock] body .allr li a:hover{background:var(--one-card)}
+html.jp-one[data-place=mock] body .allr li em:not(#_){color:var(--one-ink)}
+
+/* 수능 문제 탐구: 목록 */
+html.jp-one[data-place=csat] body>.hero::before,html.jp-one[data-place=csat] body>.hero::after{display:none!important}
+html.jp-one[data-place=csat] body .section-head span:not(#_){font:500 15px var(--one-text)!important;letter-spacing:0;color:var(--one-sub)}
+html.jp-one[data-place=csat] body .card-top:not(#_){display:none}
+html.jp-one[data-place=csat] body .card:not(#_){min-height:0;padding:22px}
+html.jp-one[data-place=csat] body .card h3:not(#_){margin:0 0 8px!important}
+html.jp-one[data-place=csat] body .card-footer:not(#_){padding-top:18px;font:500 14px var(--one-text)!important;color:var(--one-sub)!important}
+html.jp-one[data-place=csat] body .card-footer b:not(#_){font:700 15px var(--one-text)!important;color:var(--one-ink)!important}
+
+/* 수능 문제 탐구: 한 문제 */
+html.jp-one body.tpl-dark:not(#_){--amber:var(--one-hot);--mono:var(--one-text)}
+html.jp-one body.tpl-dark>header:not(#_){background:color-mix(in srgb,var(--one-paper) 94%,transparent)!important;border-bottom:1px solid var(--one-line)!important;box-shadow:none!important}
+html.jp-one body.tpl-dark>header h1:not(#_){font-size:clamp(20px,2.4vw,26px)!important;margin:0!important}
+html.jp-one body.tpl-dark :is(.src,.back,#nav *,.yr,.pts):not(#_){font-family:var(--one-text)!important;letter-spacing:0!important;color:var(--one-sub)!important}
+html.jp-one body.tpl-dark :is(.src b,#nav .on,#nav .on *,#nav [aria-current],#nav [aria-current] *):not(#_){color:var(--one-ink)!important}
+html.jp-one body.tpl-dark #nav .on{border-bottom-color:var(--one-ink)!important}
+html.jp-one body.tpl-dark #pfill{background:var(--one-ink)!important}
+html.jp-one body.tpl-dark .am:not(#_){color:var(--one-hot)!important}
+html.jp-one body.tpl-dark :is(.prob,.cnt-lab,.widget,.demo):not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;box-shadow:none!important}
+html.jp-one body.tpl-dark :is(.prob-head,.cnt-lab-head):not(#_){background:none!important;border-bottom:1px solid var(--one-line)!important}
+html.jp-one body.tpl-dark :is(.yr,.pts):not(#_){background:none!important;border:0!important;padding:0!important;font-size:14px!important;font-weight:600!important}
+html.jp-one body.tpl-dark :is(.cond,.bogi):not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-paper)!important}
+html.jp-one body.tpl-dark .choice:not(#_){min-height:48px;border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-card)!important;color:var(--one-ink)!important;box-shadow:none!important}
+html.jp-one body.tpl-dark button.b:not(#_){min-height:48px;padding:0 20px!important;border:1px solid var(--one-fill)!important;border-radius:var(--one-r-s)!important;background:var(--one-fill)!important;color:var(--one-on)!important;font:700 16px var(--one-text)!important;box-shadow:none!important}
+html.jp-one body.tpl-dark button.b.gh:not(#_){background:var(--one-card)!important;border-color:var(--one-line)!important;color:var(--one-ink)!important}
+html.jp-one body.tpl-dark .chnav:not(#_){border-top-color:var(--one-line)!important}
+
+/* AI 킬러문제 */
+html.jp-one[data-place=killer]{--killer:var(--one-ink);--killer-soft:var(--one-paper);--killer-line:var(--one-line);--ink:var(--one-ink);--muted:var(--one-sub);--line:var(--one-line);--card:#fff}
+html.jp-one[data-place=killer] body:not(#_){--kh-ink:var(--one-ink);--kh-green:var(--one-ink);--kh-rust:var(--one-hot);--kh-gold:#fff;--kh-paper:var(--one-card);--kh-line:var(--one-line);--kh-navy:var(--one-ink)}
+html.jp-one[data-place=killer] body .killer-home-hero:not(#_){background:var(--one-card)!important;border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;box-shadow:none!important;padding:clamp(22px,3.4vw,40px)!important}
+html.jp-one[data-place=killer] body .killer-hero-actions a:not(#_){min-height:48px;border-radius:var(--one-r-s)!important;border:1px solid var(--one-line)!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:700 15px var(--one-text)!important;box-shadow:none!important}
+html.jp-one[data-place=killer] body .killer-hero-actions .killer-primary:not(#_){background:var(--one-fill)!important;border-color:var(--one-fill)!important;color:var(--one-on)!important}
+html.jp-one[data-place=killer] body :is(.killer-feature-card::after,.origin>span,.killer-section-head p,.killer-feature-card::before):not(#_){display:none!important}
+html.jp-one[data-place=killer] body :is(.origin,.killer-feature-grid>*,.killer-subjects>*,.killer-set-map>*,.killer-set-list>*,.killer-card,.paper,.q-nav):not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;box-shadow:none!important;color:var(--one-ink)}
+html.jp-one[data-place=killer] body .q-nav:not(#_){border:0!important;background:none!important;padding:8px 0!important}
+html.jp-one[data-place=killer] body .q-nav a:not(#_){min-height:46px;display:inline-flex;align-items:center;padding:0 16px;border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:600 15px var(--one-text)!important}
+html.jp-one[data-place=killer] body .paper::before{display:none!important}
+html.jp-one[data-place=killer] body :is(.no,.killer-hero-stats strong,.killer-signal b,.card-top *,.head *):not(.katex *):not(#_){font-family:var(--one-text)!important;letter-spacing:0!important}
+html.jp-one[data-place=killer] body .stem .cond:not(#_){border:0!important;border-radius:var(--one-r-s)!important;background:var(--one-paper)!important}
+html.jp-one[data-place=killer] body .answer:not(#_){background:var(--one-paper)!important;border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;box-shadow:none!important}
+html.jp-one[data-place=killer] body .answer button:not(#_){background:var(--one-fill)!important;color:var(--one-on)!important;border-radius:var(--one-r-s)!important;font:700 16px var(--one-text)!important}
+html.jp-one[data-place=killer] body .answer input:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important}
+/* 문제은행 300 */
+html.jp-one[data-place=killer] body #app:not(#_){--bg:var(--one-paper);--paper:#fff;--accent:var(--one-ink);--pale:var(--one-paper);--gold:var(--one-hot);font-family:var(--one-text)}
+html.jp-one[data-place=killer] body #app .level:not(#_){display:none}
+html.jp-one[data-place=killer] body #app :is(.subject-tabs button,.box,button,select,input):not(#_){border-color:var(--one-line);border-radius:var(--one-r-s)}
+html.jp-one[data-place=killer] body #app .box:not(#_){border-radius:var(--one-r)}
+html.jp-one[data-place=killer] body #app .subject-tabs button:not(#_){min-height:46px;font:600 15px var(--one-text)}
+
+/* 주제탐구 */
+html.jp-one[data-place=topic]{--ink:var(--one-ink);--muted:var(--one-sub);--surface:#fff;--line:var(--one-line);--green:var(--one-ink);--green-soft:var(--one-paper);--orange:var(--one-hot);--mono:var(--one-text);--sans:var(--one-text);--serif:var(--one-title)}
+html.jp-one[data-place=topic] body :is(.signal-strip,.site-header,.seed-field-head .eyebrow):not(#_){display:none!important}
+html.jp-one[data-place=topic] body main .hero:not(#_){border:0!important;background:none!important;padding:28px 0 12px!important;gap:40px}
+html.jp-one[data-place=topic] body .hero h1:not(#_){text-shadow:none}
+html.jp-one[data-place=topic] body :is(.exhibit-door,.seed-field,.sd-controls,.sd-seed,.inquiry-card,.stats>div):not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;box-shadow:none!important}
+html.jp-one[data-place=topic] body :is(.seed-field,.sd-controls):not(#_){background:none!important;border:0!important;padding:0!important}
+html.jp-one[data-place=topic] body .orbit-core:not(#_){background:var(--one-ink)!important;box-shadow:none!important}
+html.jp-one[data-place=topic] body .orbit-label:not(#_){font-family:var(--one-text)!important;box-shadow:none!important}
+
+/* 탐구전: 전시장 안의 그림과 색은 그대로, 글꼴과 단추만 */
+html.jp-one[data-place=gallery]{--wall:var(--one-paper);--wall-deep:#efeadf;--mono:var(--one-text);--serif:var(--one-title)}
+html.jp-one[data-place=gallery] body .hero:not(#_){border:0!important;border-radius:0!important;background:none!important}
+html.jp-one[data-place=gallery] body .brand small:not(#_){display:none}
+html.jp-one[data-place=gallery] body .lab-home:not(#_){min-height:44px;border:1px solid var(--one-line)!important;border-radius:999px!important;background:var(--one-card)!important;box-shadow:none!important;font:600 14px var(--one-text)!important;color:var(--one-ink)!important}
+html.jp-one[data-place=gallery] body .motion-button:not(#_){min-height:44px;border:1px solid var(--one-line)!important;border-radius:999px!important;background:var(--one-card)!important;font:500 14px var(--one-text)!important}
+html.jp-one[data-place=gallery] body .subject-room:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;box-shadow:none!important}
+
+/* 수업창고 */
+html.jp-one[data-place=store]{--ink:var(--one-ink);--muted:var(--one-sub);--line:var(--one-line);--violet:var(--one-ink);--teal:var(--one-ink);--orange:var(--one-ink)}
+html.jp-one[data-place=store] body .auth-gate:not(#_){background:var(--one-paper)!important}
+html.jp-one[data-place=store] body .auth-card:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;box-shadow:none!important;padding:32px 28px!important}
+html.jp-one[data-place=store] body :is(.auth-eyebrow,.lock-mark,.section-number,.folder-mark):not(#_){display:none!important}
+html.jp-one[data-place=store] body .auth-card input:not(#_){min-height:48px;border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important}
+html.jp-one[data-place=store] body .auth-card button:not(#_){min-height:48px;border:0!important;border-radius:var(--one-r-s)!important;background:var(--one-fill)!important;color:var(--one-on)!important;font:700 16px var(--one-text)!important;box-shadow:none!important}
+html.jp-one[data-place=store] body .auth-back:not(#_){font-size:14px!important}
+html.jp-one[data-place=store] body .resource-card:not(#_){min-height:0!important;padding:22px!important;border:1px solid var(--one-line)!important;background:var(--one-card)!important}
+html.jp-one[data-place=store] body .resource-card h3:not(#_){margin:10px 0 6px!important}
+html.jp-one[data-place=store] body :is(.card-meta,.card-action):not(#_){font:600 14px var(--one-text)!important;color:var(--one-sub)!important}
+html.jp-one[data-place=store] body .card-meta b:not(#_){display:none}
+html.jp-one[data-place=store] body .card-action:not(#_){padding-top:16px!important;color:var(--one-ink)!important}
+html.jp-one[data-place=store] body .archive-section:not(#_){margin-top:34px!important}
+
+/* 풀이길잡이 */
+html.jp-one[data-place=guide]{--card:#fff;--ink:var(--one-ink);--muted:var(--one-sub);--line:var(--one-line);--green:var(--one-ink);font-family:var(--one-text)}
+html.jp-one[data-place=guide] body .algebra:not(#_){--subject-color:#7a6112}
+html.jp-one[data-place=guide] body .calculus-1:not(#_){--subject-color:#a3472c}
+html.jp-one[data-place=guide] body .probability:not(#_){--subject-color:#67528f}
+html.jp-one[data-place=guide] body .hub-card:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important}
+html.jp-one[data-place=guide] body .hub-card strong:not(#_){font:900 23px var(--one-title)!important}
+html.jp-one[data-place=guide] body .hub-tag:not(#_){color:var(--subject-color)!important;font-size:14px!important}
+html.jp-one[data-place=guide] body :is(.chapter-index a,.tools input):not(#_){min-height:44px;border-color:var(--one-line);border-radius:var(--one-r-s);background:var(--one-card);font-size:15px}
+html.jp-one[data-place=guide] body [aria-current]:not(#_){background:var(--one-fill)!important;color:var(--one-on)!important}
+html.jp-one[data-place=guide] body .subject h2:not(#_){border-bottom:1px solid var(--one-ink)!important}
+html.jp-one[data-place=guide] body .card h3:not(#_){font-size:17px!important}
+
+/* 경제수학 목록과 게임 */
+html.jp-one[data-place=economy] body :is(.genre-tag,.gt-genre,.topic-chip,.chapter-heading small):not(#_){display:none!important}
+html.jp-one[data-place=economy] body .jp-subject-nav a:not(#_){white-space:nowrap;width:auto!important;display:inline-flex;align-items:center}
+html.jp-one[data-place=economy] body .term-button:not(#_){flex:none;white-space:nowrap;min-height:44px;padding:0 16px;border:1px solid var(--one-line)!important;border-radius:999px!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:600 15px var(--one-text)!important}
+html.jp-one[data-place=economy] body>:is(.hero):not(#_),html.jp-one[data-place=economy] body .game-hero:not(#_),html.jp-one[data-place=economy] body .game-hero .hero-copy:not(#_){border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;padding-block:16px!important;padding-inline:0!important;margin-block:0!important;min-height:0!important}
+html.jp-one[data-place=economy] body :is(.game-hero .eyebrow,.unit-head div>span,.topic-grid small,.topic-grid .number,.hero-stats,.gt-num):not(#_){display:none!important}
+html.jp-one[data-place=economy] body .topic-grid a::after{display:none!important}
+html.jp-one[data-place=economy] body .topic-grid a:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;box-shadow:none!important;min-height:0!important}
+html.jp-one[data-place=economy] body .topic-grid b:not(#_){font:700 15px var(--one-text)!important;color:var(--one-ink)!important}
+html.jp-one[data-place=economy] body .unit-nav:not(#_){margin:6px auto 30px!important;box-shadow:none!important}
+html.jp-one[data-place=economy] body .unit-nav a:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-card)!important;box-shadow:none!important}
+html.jp-one[data-place=economy] body .unit-nav a b:not(#_){background:var(--one-tint)!important;color:var(--one-key)!important}
+html.jp-one[data-place=economy] body .unit-nav small:not(#_){font:500 14px var(--one-text)!important}
+html.jp-one[data-place=economy] body .unit-head:not(#_){border-bottom:1px solid var(--one-ink)!important}
+html.jp-one[data-place=economy] body .game-tab:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;color:var(--one-ink)!important;box-shadow:none!important}
+html.jp-one[data-place=economy] body .game-tab::before{display:none!important}
+html.jp-one[data-place=economy] body .game-tab.active:not(#_){border-color:var(--one-ink)!important;box-shadow:inset 0 0 0 1px var(--one-ink)!important}
+html.jp-one[data-place=economy] body .gt-title:not(#_){font:700 17px/1.35 var(--one-text)!important;color:var(--one-ink)!important}
+html.jp-one[data-place=economy] body .gt-desc:not(#_){font:400 14px/1.6 var(--one-text)!important;color:var(--one-sub)!important}
+html.jp-one[data-place=economy] body :is(.gt-chips i,.gt-len):not(#_){font:500 13px var(--one-text)!important;letter-spacing:0!important;border:1px solid var(--one-line)!important;border-radius:999px!important;background:none!important;color:var(--one-sub)!important}
+html.jp-one[data-place=economy] body .gt-len:not(#_){background:var(--one-tint)!important;border-color:transparent!important;color:var(--one-key)!important;font-weight:700!important}
+
+html.jp-one[data-place=topic] body :is(.sd-overview,.sd-guide,.sd-feature):not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;box-shadow:none!important}
+html.jp-one[data-place=topic] body .sd-overview>div>p:not(#_),html.jp-one[data-place=topic] body .sd-guide-title span:not(#_){display:none}
+html.jp-one[data-place=topic] body .sd-overview h3:not(#_){font:900 clamp(21px,2.4vw,27px)/1.4 var(--one-title)!important}
+html.jp-one[data-place=topic] body .sd-overview p:not(#_){font-size:16px;color:var(--one-sub)}
+html.jp-one[data-place=topic] body .sd-guide-title:not(#_){background:none!important;color:var(--one-ink)!important;border-bottom:1px solid var(--one-line)}
+html.jp-one[data-place=topic] body .sd-guide i:not(#_){background:var(--one-ink)}
+html.jp-one[data-place=topic] body .sd-guide span:not(#_){font-size:14px}
+html.jp-one[data-place=topic] body .sd-feature::after{display:none!important}
+html.jp-one[data-place=topic] body :is(.sd-subject,.sd-gradechip,.sd-rel,.sd-level,.sd-cat):not(#_){font:600 13px var(--one-text)!important;letter-spacing:0!important}
+html.jp-one[data-place=topic] body .sd-chip:not(#_){min-height:44px;font:600 15px var(--one-text)!important}
+html.jp-one[data-place=topic] body .sd-feature button:not(#_){font:700 15px var(--one-text)!important}
+html.jp-one[data-place=topic] body .sd-feature:not(#_){min-height:230px;padding-bottom:58px!important}
+html.jp-one[data-place=topic] body .sd-section-title:not(#_){flex-wrap:wrap}
+
+html.jp-one[data-place=gallery] body .hero .primary-link:not(#_){min-height:52px;border:1px solid var(--one-fill)!important;border-radius:var(--one-r-s)!important;background:var(--one-fill)!important;color:var(--one-on)!important;font:700 16px var(--one-text)!important;box-shadow:none!important;text-shadow:none!important}
+html.jp-one[data-place=gallery] body .hero .primary-link:not(.hall-link):not(#_){background:var(--one-card)!important;border-color:var(--one-line)!important;color:var(--one-ink)!important}
+
+/* 들어오는 QR */
+html.jp-one body .bar h1:not(#_){font-size:clamp(18px,2.4vw,24px)!important;margin:0!important;white-space:nowrap}
+html.jp-one body .bar :is(.back,button):not(#_){min-height:44px;border-radius:var(--one-r-s);white-space:nowrap}
+html.jp-one body .addr:not(#_){font-family:var(--one-text)!important}
+html.jp-one[data-place=killer] body .feature-symbol:not(#_){display:none}
+html.jp-one[data-place=killer] body :is(.feature-room,.feature-go):not(#_){font:700 14px var(--one-text)!important;letter-spacing:0;color:var(--one-ink)}
+html.jp-one[data-place=killer] body .killer-feature-card:not(#_){min-height:210px}
+html.jp-one[data-place=killer] body .killer-feature-card h3:not(#_){max-width:none;margin:14px 0 8px!important;font-size:20px!important}
+html.jp-one[data-place=csat] body .card-footer b:not(#_){flex:none;white-space:nowrap}
+html.jp-one[data-place=economy] body .gt-foot:not(#_){flex-wrap:wrap;gap:8px}
+html.jp-one[data-place=economy] body .gt-chips i:not(#_){white-space:nowrap}
+html.jp-one[data-place=economy] body .gt-foot>:not(.gt-chips,.gt-len):not(#_){font:600 14px var(--one-text)!important}
+html.jp-one[data-place=killer] body :is(.set-index,.set-art,.set-copy p,.killer-set-map>span,.killer-set-map a>b):not(#_){display:none}
+html.jp-one[data-place=killer] body .killer-set-map:not(#_){grid-template-columns:repeat(3,1fr);gap:8px;border:0;background:var(--one-paper);box-shadow:none;padding:8px 0;top:64px;margin:30px 0}
+html.jp-one[data-place=killer] body .killer-set-map a:not(#_){grid-template-columns:1fr auto;min-height:54px}
+html.jp-one[data-place=killer] body .killer-set-list .set:not(#_){border:0!important;border-radius:0!important;background:none!important;margin-bottom:50px}
+html.jp-one[data-place=killer] body .set-copy>span:not(#_){margin-top:4px;color:var(--one-sub);font-size:16px}
+html.jp-one[data-place=killer] body :is(.set-facts b,.set-facts span,.domain-difficulty-head i,.killer-set-map i):not(#_){border:0;background:none;padding:0;color:var(--one-sub);font:600 14px var(--one-text)}
+html.jp-one[data-place=killer] body .domain-difficulty-head b:not(#_){font:700 19px var(--one-text)}
+html.jp-one[data-place=killer] body .killer-card:not(#_){border:1px solid var(--one-line)!important}
+html.jp-one[data-place=killer] body .turn:not(#_){background:var(--one-paper);font-size:14px}
+html.jp-one[data-place=killer] body .turn>b:not(#_){color:var(--one-sub);font-size:14px}
+html.jp-one[data-place=killer] body .turn li:not(#_){border-color:var(--one-line);background:var(--one-card);color:var(--one-ink);font-size:13px}
+html.jp-one[data-place=killer] body .killer-footer:not(#_){border:1px solid var(--one-line);border-radius:var(--one-r);background:var(--one-card);color:var(--one-ink)}
+html.jp-one[data-place=killer] body .killer-footer :is(b,a,p):not(#_){color:var(--one-ink);border-color:var(--one-line)}
+html.jp-one[data-place=topic] body .sd-deep-entry:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-paper)!important;color:var(--one-ink)!important}
+html.jp-one[data-place=topic] body .sd-deep-entry :is(p,b,h3,h4,strong):not(#_){color:var(--one-ink)!important}
+html.jp-one[data-place=topic] body .sd-deep-entry :is(button,a):not(#_){min-height:44px;border:0!important;border-radius:var(--one-r-s)!important;background:var(--one-fill)!important;color:var(--one-on)!important;font:700 15px var(--one-text)!important}
+/* 기하 첫 화면의 공간 실험, 주제탐구 맺음말, 경제 8게임 */
+html.jp-one[data-place=topic] body .manifesto:not(#_){border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;color:var(--one-ink)!important;box-shadow:none!important}
+html.jp-one[data-place=topic] body .manifesto :is(p,blockquote,em):not(#_){color:var(--one-ink)!important}
+html.jp-one[data-place=topic] body .sd-deep-entry :is(span,small):not(button *):not(#_){color:var(--one-sub)!important}
+html.jp-one body .archive-code:not(#_){display:none}
+html.jp-one body .catalog-heading .eyebrow:not(#_),html.jp-one body .catalog-heading small:not(#_){display:none!important}
+html.jp-one body .catalog-grid:not(#_){display:grid;gap:var(--one-gap)!important;border:0!important}
+html.jp-one body .catalog-card:not(#_){min-height:190px!important;border:1px solid var(--one-line)!important;border-radius:var(--one-r)!important;background:var(--one-card)!important;color:var(--one-ink)!important;box-shadow:none!important}
+html.jp-one body .catalog-card :is(span,p,i):not(#_){font-family:var(--one-text)!important;color:var(--one-sub)!important;letter-spacing:0!important;font-size:14px!important}
+html.jp-one body .catalog-card :is(h3,b):not(#_){color:var(--one-ink)!important}
+html.jp-one body .catalog-card b:not(#_){font:700 15px var(--one-text)!important}
+html.jp-one body .catalog-grid:not(#_),html.jp-one body section:has(>.catalog-grid):not(#_){background:none!important}
+html.jp-one body .catalog-heading>div>span:not(#_){display:none}
+html.jp-one body .experience-card:not(#_){border-top:1px solid var(--one-line)!important}
+html.jp-one body :is(.experience-heading,.library-heading)>:first-child:not(p):not(#_),html.jp-one body :is(.experience-heading,.library-heading) span:not(#_){color:var(--one-key)!important;font:700 16px var(--one-text)!important;letter-spacing:0!important}
+html.jp-one body .view-switch:not(#_){padding:0!important;gap:8px;border:0!important;background:none!important;box-shadow:none!important}
+html.jp-one body .view-btn:not(#_){min-height:46px;border:1px solid var(--one-line)!important;border-radius:var(--one-r-s)!important;background:var(--one-card)!important;color:var(--one-ink)!important;font:600 15px var(--one-text)!important;box-shadow:none!important}
+html.jp-one body .view-btn.active:not(#_){background:var(--one-fill)!important;border-color:var(--one-fill)!important;color:var(--one-on)!important}
+
+/* ── 진한 과목색 ──
+   어느 곳이든 첫머리는 진한 색 판 하나로 시작한다. 과목은 과목색, 과목이 아닌 곳은 짙은 초록.
+   색은 learn-motion/kit.js의 과목색과 같다 */
+html[data-one] .global-brand-mark{background:var(--one-fill);color:var(--one-on)}
+html.jp-one body :is(.hero,.econ-hero,.subject-hero,.boss-hero,.games-intro,.catalog-hero,.killer-home-hero,.masthead:not(#masthead)):not(#_){border:0!important;border-radius:var(--one-r)!important;background:radial-gradient(ellipse at 78% 20%,#ffffff1c,transparent 60%),var(--one-fill)!important;color:var(--one-on)!important;box-shadow:none!important}
+html.jp-one body :is(.hero,.econ-hero,.subject-hero,.boss-hero,.games-intro,.catalog-hero,.killer-home-hero,.masthead:not(#masthead)) :is(h1,h2,p,span,b,strong,em,small,dt,dd,i,label):not(a *,button *,.lm-hero *):not(#_){color:var(--one-on)!important}
+html.jp-one body :is(.hero,.econ-hero,.subject-hero,.boss-hero,.games-intro,.catalog-hero,.killer-home-hero,.masthead:not(#masthead)) :is(a,button):not(.studio-frame *,.exhibit-door,.exhibit-door *,.nx,.lk):not(#_){background:var(--one-on)!important;border-color:var(--one-on)!important;color:var(--one-fill)!important}
+html.jp-one body :is(.hero,.econ-hero,.subject-hero,.boss-hero,.games-intro,.catalog-hero,.killer-home-hero,.masthead:not(#masthead)) :is(a+a,.hero-jump-custom,.killer-hero-actions a:not(.killer-primary)):not(#_){background:#ffffff14!important;border-color:color-mix(in srgb,var(--one-on) 45%,transparent)!important;color:var(--one-on)!important}
+html.jp-one[data-one=algebra] body .subject-hero a:not(#_){background:#241610!important;border-color:#241610!important;color:#fff6e4!important}
+html.jp-one[data-one=algebra] body .subject-hero a+a:not(#_){background:none!important;border-color:#24161066!important;color:#241610!important}
+html.jp-one body .subject-hero .lm-hero:not(#_){background:var(--one-fill)}
+html.jp-one body .studio-frame:not(#_){background:color-mix(in srgb,var(--one-fill) 86%,#000)!important;color:var(--one-on);border:1px solid #ffffff26!important;box-shadow:none!important}
+html.jp-one body.jp-home .studio-frame:not(#_){background:radial-gradient(ellipse at 50% 34%,#ffffff1c,transparent 62%),var(--one-fill)!important}
+html.jp-one body .studio-frame :is(.studio-plaque,.studio-subjects,.studio-controls,.studio-next){border-color:#ffffff2b!important}
+html.jp-one body .studio-frame :is(span,b,label,p,a,button,output):not(#_){color:var(--one-on)!important;font-family:var(--one-text)!important;font-size:14px!important;letter-spacing:0!important}
+html.jp-one body .studio-frame output:not(#_){font-weight:700;font-size:16px!important}
+html.jp-one body .studio-frame .studio-controls input:not(#_){accent-color:var(--one-spark)}
+html.jp-one body .studio-subjects button[aria-pressed=true]:not(#_){background:var(--one-on)!important;color:var(--one-fill)!important;border-color:transparent!important;border-radius:var(--one-r-s)}
+/* 홈: 방 카드는 원래 진한 색, 글자만 맞춘다 */
+html.jp-one body .room-card:not(#_){border:0!important;border-radius:var(--one-r)!important;box-shadow:none!important}
+html.jp-one body .room-card .room-name:not(#_){color:inherit!important}
+html.jp-one body .room-card :is(.room-line,.room-go):not(#_){font:500 15px var(--one-text)!important;opacity:1!important}
+html.jp-one body .room-card .room-go:not(#_){font-weight:700!important}
+/* 오늘의 도전, 공간 실험 */
+html.jp-one body :is(.experience-daily,.experience-space):not(#_){background:radial-gradient(ellipse at 80% 20%,#ffffff1c,transparent 60%),var(--one-fill)!important;border:0!important;border-radius:var(--one-r)!important;box-shadow:none!important}
+html.jp-one body :is(.experience-daily,.experience-space)::before,html.jp-one body :is(.experience-daily,.experience-space)::after{display:none!important}
+html.jp-one body :is(.experience-daily,.experience-space) :is(h2,p,span,small,i,b):not(.daily-enter *,.space-enter *):not(#_){color:var(--one-on)!important}
+html.jp-one body :is(.daily-enter,.space-enter):not(#_){border:0!important;border-radius:var(--one-r-s)!important;background:var(--one-on)!important}
+html.jp-one body :is(.daily-enter,.space-enter) :is(strong,span):not(#_){color:var(--one-fill)!important;font-family:var(--one-text)!important}
+/* 첫머리 판의 여백 */
+html.jp-one body :is(.boss-hero,.games-intro,.catalog-hero):not(#_){display:block!important;min-height:0!important;margin:20px 0 14px!important;padding:clamp(22px,3.4vw,40px)!important}
+html.jp-one body .boss-hero .hero-copy:not(#_){padding:0!important}
+html.jp-one body .catalog-hero:not(#_){margin:20px var(--one-pad)!important}
+html.jp-one[data-place=csat] body>.hero:not(#_),html.jp-one[data-place=store] body .page-shell .hero:not(#_),html.jp-one[data-place=economy] body>.hero:not(#_),html.jp-one[data-place=economy] body .game-hero:not(#_),html.jp-one[data-place=topic] body main .hero:not(#_),html.jp-one[data-place=mock] body .home .hero:not(#_){margin:20px auto 22px!important;padding:clamp(22px,3.4vw,40px)!important;overflow:hidden}
+html.jp-one[data-place=economy] body .game-hero:not(#_){border-radius:var(--one-r)!important;background:radial-gradient(ellipse at 78% 20%,#ffffff1c,transparent 60%),var(--one-fill)!important}
+html.jp-one[data-place=economy] body .game-hero :is(h1,p):not(#_){color:var(--one-on)!important}
+html.jp-one body .hero-guide :is(b,i):not(#_){background:none!important;border:0!important;color:inherit!important}
+/* 게임 목록 카드: 그림 아래 글 칸이 진한 초록 */
+html.jp-one body .game-card:not(#_){background:var(--one-fill)!important;border:0!important;color:var(--one-on)!important}
+html.jp-one body .game-copy h2:not(#_){font:700 23px/1.3 var(--one-text)!important;color:var(--one-on)!important}
+html.jp-one body .game-copy h2 small:not(#_){font:500 15px/1.5 var(--one-text)!important;color:var(--one-on)!important;letter-spacing:0!important}
+html.jp-one body .game-copy>p:not(#_){font:400 15px/1.65 var(--one-text)!important;color:#fdf4e4d9!important}
+html.jp-one body .game-copy>.device-note:not(#_){font-size:14px!important}
+html.jp-one body .game-tags span:not(#_){font:500 13px var(--one-text)!important;color:var(--one-on)!important;border-color:#ffffff40!important;letter-spacing:0!important}
+html.jp-one body .play-button:not(#_):not(#_){background:var(--one-spark)!important;border-color:var(--one-spark)!important;color:#241610!important}
+/* 모의고사 다섯 과목과 회차 */
+html.jp-one[data-place=mock] body .sub:not(#_){--t:#bd5036;--o:#fffaf2;--ac:#ffd062;background:radial-gradient(ellipse at 78% 20%,#ffffff1c,transparent 60%),var(--t);border:0;border-radius:var(--one-r);color:var(--o);box-shadow:none;transition:none;transform:none}
+html.jp-one[data-place=mock] body .sub.rcd:not(#_){--t:#17362f}
+html.jp-one[data-place=mock] body .sub.c1:not(#_){--t:#13204a}
+html.jp-one[data-place=mock] body .sub.c2:not(#_){--t:#0f4b4c}
+html.jp-one[data-place=mock] body .sub.c3:not(#_){--t:#dca63d;--o:#241610;--ac:#8f1d14}
+html.jp-one[data-place=mock] body .sub.c4:not(#_){--t:#4b2444}
+html.jp-one[data-place=mock] body .sub:not(.soon) :is(h3,.mt,.st,.st b,.dots,.dots li,.dots .on,.lk,a:not(.btn),button:not(.btn)):not(#_){color:var(--o)!important}
+html.jp-one[data-place=mock] body .sub:not(.soon) .dots i:not(#_){border-color:var(--o)}
+html.jp-one[data-place=mock] body .sub:not(.soon) .dots .on i:not(#_){background:var(--ac)!important;border-color:var(--ac)!important}
+html.jp-one[data-place=mock] body .sub:not(.soon) .btn:not(#_){background:var(--o)!important;border-color:var(--o)!important;color:var(--t)!important}
+html.jp-one[data-place=mock] body .hero :is(.rec,.dial):not(#_){background:#00000030;border:0;border-radius:var(--one-r);color:var(--one-on);box-shadow:none;padding:18px 20px}
+html.jp-one[data-place=mock] body .hero .rec :is(th,td):not(#_),html.jp-one[data-place=mock] body .hero .dial li:not(#_){border-top-color:#ffffff24;color:var(--one-on)}
+html.jp-one[data-place=mock] body .hero .rec thead th:not(#_){border:0}
+html.jp-one[data-place=mock] body .hero .nx:not(#_){min-height:40px;border:1px solid #ffffff4d;border-radius:var(--one-r-s);background:none;color:var(--one-on)}
+html.jp-one[data-place=mock] body .hero :is(.dn1,.dn2,.dn3):not(#_){fill:var(--one-on)}
+html.jp-one[data-place=mock] body .hero .who input:not(#_){color:var(--one-ink)}
+html.jp-one[data-place=mock] body .hero .rec td i:not(#_){border-color:#ffffff80}
+html.jp-one[data-place=mock] body .hero .rec td .on:not(#_){background:var(--one-spark);border-color:var(--one-spark)}
+/* AI 킬러문제 묶음 */
+html.jp-one[data-place=killer] body .set-hero:not(#_){--one-fill:#bd5036;min-height:0;grid-template-columns:minmax(0,1fr) auto;padding:24px 26px;border-radius:var(--one-r);background:radial-gradient(ellipse at 78% 20%,#ffffff1c,transparent 60%),var(--one-fill);color:#fffaf2}
+html.jp-one[data-place=killer] body .set-hero :is(h2,span,b):not(#_){color:#fffaf2!important}
+html.jp-one[data-place=killer] body .killer-hero-visual svg:not(#_){filter:brightness(1.5)}
+html.jp-one[data-place=killer] body .killer-signal:not(#_){background:#fdf4e4!important;box-shadow:none!important}
+html.jp-one[data-place=killer] body .killer-hero-visual .killer-signal :is(span,b):not(a *,button *,.lm-hero *):not(#_):not(#_){color:#17362f!important;background:none!important}
+html.jp-one[data-place=killer] body .killer-subjects>*:not(#_){--one-fill:#bd5036;--one-on:#fffaf2;border:0!important;background:radial-gradient(ellipse at 78% 20%,#ffffff1c,transparent 60%),var(--one-fill)!important;color:var(--one-on)!important}
+html.jp-one[data-place=killer] body .killer-subjects>:nth-child(2):not(#_){--one-fill:#dca63d;--one-on:#241610}
+html.jp-one[data-place=killer] body .killer-subjects>:nth-child(3):not(#_){--one-fill:#4b2444;--one-on:#fbf0e4}
+html.jp-one[data-place=killer] body .killer-subjects>* *:not(#_){color:inherit!important}
+html.jp-one[data-place=killer] body .killer-hero-stats div:not(#_){border-color:#ffffff2b!important}
+/* 풀이 100개 */
+html.jp-one[data-place=guide] body:not(#_):is(.algebra){--one-fill:#dca63d;--one-on:#241610}
+html.jp-one[data-place=guide] body:not(#_):is(.calculus-1){--one-fill:#bd5036;--one-on:#fffaf2}
+html.jp-one[data-place=guide] body:not(#_):is(.probability){--one-fill:#4b2444;--one-on:#fbf0e4}
+html.jp-one[data-place=guide] body .masthead:not(#_){border-radius:0!important}
+html.jp-one[data-place=guide] body .masthead .wrap:not(#_){padding-block:26px!important}
+html.jp-one[data-place=guide] body .masthead .series a:not(#_){background:none!important;color:var(--one-on)!important}
+html.jp-one[data-place=guide] body .masthead .series a:not(.studio-frame *):not(#_):not(#_){background:none!important;color:var(--one-on)!important}
+/* 색을 조금 더: 고르는 카드의 번호, 고른 카드, 여는 글자 */
+html.jp-one[data-place=topic] body .orbit .orbit-label:not(a *,button *,.lm-hero *):not(#_):not(#_){color:#17362f!important;background:#fdf4e4!important}
+html.jp-one[data-place=topic] body .orbit .orbit-core:not(#_):not(#_){background:#bd5036!important}
+html.jp-one[data-place=topic] body .flow span:not(#_){background:#ffffff14!important;border-color:#ffffff40!important}
+html.jp-one[data-place=economy] body .unit-nav a b:not(#_){background:var(--one-fill)!important;color:var(--one-on)!important}
+html.jp-one[data-place=economy] body .game-tab.active:not(#_){background:var(--one-fill)!important;border-color:var(--one-fill)!important;box-shadow:none!important}
+html.jp-one[data-place=economy] body .game-tab.active :is(.gt-title,.gt-desc,.gt-chips i):not(#_){color:var(--one-on)!important;border-color:#ffffff40!important}
+html.jp-one[data-place=economy] body .gt-len:not(#_):not(#_){background:#ffc43d!important;border-color:transparent!important;color:#241610!important}
+html.jp-one body .catalog-card:first-child:not(#_){background:var(--one-fill)!important;border-color:var(--one-fill)!important}
+html.jp-one body .catalog-card:first-child *:not(#_){color:var(--one-on)!important}
+html.jp-one body :is(.card-footer b,.card-action,.topic-grid b,.feature-go,.experience-card b):not(#_){color:var(--one-key)!important}
+html.jp-one body .acts .primary:not(#_),html.jp-one body .bar button:not(#_){background:var(--one-fill)!important;border-color:var(--one-fill)!important;color:var(--one-on)!important}
+html.jp-one[data-place=economy] body .game-tab.active .gt-len:not(#_):not(#_){color:#241610!important}
+html.jp-one body .view-btn.active span:not(#_){color:inherit!important;opacity:1!important}
+html.jp-one[data-place=gallery] body .hero :is(.art-caption,.hero-orbit,.hero-orbit *):not(a *,button *,.lm-hero *):not(#_):not(#_){color:#5d5546!important}
+@media(max-width:760px){html.jp-one body .subject-hero:not(#_){padding-bottom:26px!important}}

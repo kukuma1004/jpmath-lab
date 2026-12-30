@@ -102,7 +102,9 @@ h2{margin:0;font-size:31px;line-height:1.1;text-align:center}
 .links{display:flex;justify-content:center;flex-wrap:wrap;gap:0 6px;margin:-6px 0 -4px}.links a{padding:9px 9px;font-size:13.5px;text-underline-offset:4px}
 @media(max-height:560px) and (orientation:landscape){#best{display:none}.links{margin:0 0 -4px}.links a{padding:3px 8px}}
 @media(max-height:480px) and (orientation:landscape){.how{display:none}}
+#title header{padding-top:calc(54px + var(--st))!important}.jp-game-back{z-index:5}
 </style>
+<link rel="stylesheet" href="../games/jp-game-shell.css?v=1">
 </head>
 <body>
 <canvas id="sea" tabindex="0" aria-label="세계시장 원정 바다 지도. 숫자 키 1에서 8로 나라를 고르고 화살표 키로 배를 몹니다."></canvas>
@@ -114,16 +116,16 @@ h2{margin:0;font-size:31px;line-height:1.1;text-align:center}
 <div id="news" aria-live="polite"><canvas width="96" height="96"></canvas><p><b></b><span></span></p></div>
 <div id="tip" aria-live="polite"></div>
 <div id="deck" hidden><div id="slots"></div><div id="avg"></div></div>
-<section id="title" class="scr">
+<section id="title" class="scr"><a class="jp-game-back" href="../games/index.html">게임 목록</a>
   <header><h1><span>세계시장</span><span>원정</span></h1></header>
   <div class="dock">
     <div class="how" aria-label="하는 법"></div>
     <div class="row"><div class="seg" role="group" aria-label="난이도"><button data-m="calm">보통</button><button data-m="wild">거친 바다</button></div>
       <label class="num"><span>시장 번호</span><input id="seed" inputmode="numeric" maxlength="4" placeholder="아무거나" aria-label="시장 번호. 같은 번호면 같은 시장이 열려요"></label>
-      <button class="ic snd" aria-label="소리 켜고 끄기"></button></div>
+      <button class="ic snd jp-game-ico" aria-label="소리 켜고 끄기"></button></div>
     <button id="bGo" class="go">출항</button>
     <p id="best"></p>
-    <nav class="links"><a href="../games/index.html">게임 목록</a><a href="index.html">경제수학</a></nav>
+    <nav class="links"><a href="index.html">경제수학</a></nav>
 
   </div>
 </section>

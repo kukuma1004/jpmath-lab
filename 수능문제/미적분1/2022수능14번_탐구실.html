@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <link data-jp-kinetic-assets rel="stylesheet" href="../../jp-motion.css?v=20261116-1">
-<script src="../../jp-motion.js?v=20261116-1" defer></script>
+<script src="../../jp-one.js?v=1"></script><script src="../../jp-motion.js?v=20261116-1" defer></script>
 
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
@@ -45,7 +45,7 @@
 
 <!-- ══════════ STEP 1 ══════════ -->
 <section class="ch on" data-ch="0">
-  <p class="eyebrow">STEP 01 · 문제 만나기</p>
+  <p class="eyebrow">1단계 · 문제 만나기</p>
   <h2 class="ct">걸어간 <span class="am">거리</span>와 옮겨 간 <span class="am">위치</span>는 다르다</h2>
 <p class="lede">속도를 그냥 적분하면 <b>위치의 변화</b>, 절댓값을 씌워 적분하면 <b>걸어 다닌 거리</b>입니다. 이 문제는 두 값이 어긋나는 순간에 대한 이야기입니다.</p><div class="prob"><div class="prob-head"><span class="yr">2022 수능</span><h4>수학 14번</h4><span class="pts">4점</span></div><div class="prob-body"><div class="qtext"><p>수직선 위를 움직이는 점 P의 시각 <span class="m" data-k="t"></span>에서의 위치 <span class="m" data-k="x(t)"></span>가 두 상수 <span class="m" data-k="a,\ b"></span>에 대하여</p><div class="eq"><div class="eqrow"><span class="m md" data-k="x(t)=t(t-1)(at+b)\qquad(a\neq 0)"></span></div></div><p>이다. 점 P의 시각 <span class="m" data-k="t"></span>에서의 속도 <span class="m" data-k="v(t)"></span>가 <span class="m am" data-k="\displaystyle\int_{0}^{1}|v(t)|\,dt=2"></span> 를 만족시킬 때, &lt;보기&gt;에서 옳은 것만을 있는 대로 고른 것은?</p></div><div class="bogi"><h5>&lt; 보 기 &gt;</h5>
 <p>ㄱ. <span class="m" data-k="\displaystyle\int_{0}^{1}v(t)\,dt=0"></span></p>
@@ -56,7 +56,7 @@
 
 <!-- ══════════ STEP 2 ══════════ -->
 <section class="ch" data-ch="1">
-  <p class="eyebrow">STEP 02 · ㄱ</p>
+  <p class="eyebrow">2단계 · ㄱ</p>
   <h2 class="ct">계산하지 말고 <span class="am">읽는다</span></h2>
 <p class="lede"><span class="m" data-k="x(t)=t(t-1)(at+b)"></span> 는 <span class="m" data-k="t=0"></span> 과 <span class="m" data-k="t=1"></span> 에서 둘 다 <span class="m" data-k="0"></span> 입니다. 출발점과 도착점이 같다는 뜻이죠. 아래에서 <span class="m" data-k="a,b"></span> 의 모양을 바꿔 보세요. <b>걸어 다닌 거리가 늘 2</b>가 되도록 크기는 알아서 맞춰 줍니다.</p><div class="cnt-lab"><div class="cnt-lab-head"><h4>점 P의 길 따라가기</h4><span>MOVE · SEE</span></div><div class="cnt-lab-body"><div class="cnt-stage"><div id="lab1"></div></div><div class="cnt-panel"><div class="cnt-control"><label><span>모양 (각도)</span><b id="th1v">60°</b></label><input id="th1" type="range" min="1" max="179" step="1" value="60"></div><div class="snap"><button data-set="60">왕복형</button><button data-set="160">0을 지나는 형</button><button data-set="135">경계</button></div><div class="cnt-row"><span>위치의 변화 ∫v</span><b id="r1a">—</b></div><div class="cnt-row"><span>걸은 거리 ∫|v|</span><b id="r1b">—</b></div><div class="cnt-row hot"><span>가장 먼 곳 |x|</span><b id="r1c">—</b></div><div class="cnt-row"><span>(0,1) 안에서 0을 지나나</span><b id="r1d">—</b></div><div class="verdict" id="v1box"><strong>—</strong><span>—</span></div><p class="cnt-hint">붉은 점선은 |x|=1 입니다. 점 P가 한 번도 이 선을 넘지 못하는 것이 보이나요?</p></div></div></div><div class="prob"><div class="prob-head"><span class="yr">ㄱ</span><h4><span class="m" data-k="\int_{0}^{1}v\,dt=0"></span> 인가?</h4></div><div class="prob-body"><div class="qtext"><span class="m" data-k="\int_{0}^{1}v\,dt"></span> 는 <span class="m" data-k="x(1)-x(0)"></span> 입니다. 미분해서 적분할 필요가 없습니다.</div><div class="sol-btns"><button class="b gh" data-sol="gaSol">계산 보기</button></div><div class="sol calc" id="gaSol"><h5>계산</h5><div class="step">미적분의 기본정리: <span class="m" data-k="\int_{0}^{1}v\,dt=x(1)-x(0)"></span></div><div class="step"><span class="m" data-k="x(0)=0"></span>, <span class="m" data-k="x(1)=0"></span> 이므로 <span class="m am" data-k="\int_{0}^{1}v\,dt=0"></span> — <span class="m" data-k="a,b"></span>와 상관없이 참.</div><div class="step"><b>ㄱ은 참.</b> <span class="m" data-k="\int|v|=2"></span> 라는 조건은 쓰지도 않았습니다.</div></div></div></div>
   <div class="chnav"><button class="b mute" data-go="prev">← 이전</button><span class="sp"></span><button class="b" data-go="next">ㄴ 판정하기 →</button></div>
@@ -64,7 +64,7 @@
 
 <!-- ══════════ STEP 3 ══════════ -->
 <section class="ch" data-ch="2">
-  <p class="eyebrow">STEP 03 · ㄴ</p>
+  <p class="eyebrow">3단계 · ㄴ</p>
   <h2 class="ct">돌아오는 사람이 가장 멀리 갈 수 있는 곳은 <span class="am">총 거리의 절반</span></h2>
 <p class="lede">총 2를 걸었고 제자리로 돌아왔다면, 가장 먼 곳은 얼마까지 갈 수 있을까요? 실험실에서 보았듯이 <b>한 번도 1을 넘지 못했습니다.</b></p><div class="prob"><div class="prob-head"><span class="yr">ㄴ</span><h4><span class="m" data-k="|x(t_1)|\gt 1"></span> 인 <span class="m" data-k="t_1"></span> 이 있는가?</h4></div><div class="prob-body"><div class="qtext">갔다가 돌아오는 길이 똑같이 걸어야 하니, 가장 먼 곳까지의 거리는 총 거리의 얼마를 넘을 수 없을까요?</div><div class="choices" data-q="half" data-ans="1"><button class="choice" data-i="0">전부 (총 거리 2까지 갈 수 있다)</button><button class="choice" data-i="1">절반 (총 거리의 <span class="m" data-k="\tfrac12"></span> = 1)</button><button class="choice" data-i="2">3분의 1</button></div><div class="sol-btns"><button class="b gh" data-sol="halfSol">직관으로 보기</button></div><div class="sol intu" id="halfSol"><h5>직관</h5><div class="step">출발점에서 가장 먼 곳까지 <b>가는 거리</b>와 거기서 도착점까지 <b>돌아오는 거리</b>는 둘 다 걸음 수에 들어갑니다.</div><div class="step">출발점과 도착점이 같으니 두 거리는 적어도 <span class="m" data-k="|x|"></span> 씩 — 합하면 <span class="m" data-k="2|x|\le 2"></span>, 곧 <span class="m am" data-k="|x(t)|\le 1"></span>.</div><div class="step">1을 <b>넘는</b> 곳은 없습니다. 같을 수는 있어요. 그래서 ㄴ은 거짓입니다.</div></div><div class="sol-btns"><button class="b gh" data-sol="halfCalc">논리로 쓰기</button></div><div class="sol calc" id="halfCalc"><h5>논리</h5><div class="step"><span class="m" data-k="x(0)=0"></span> 이므로 <span class="m" data-k="|x(t)|=\left|\int_{0}^{t}v\right|\le\int_{0}^{t}|v|"></span></div><div class="step"><span class="m" data-k="x(1)=0"></span> 이므로 <span class="m" data-k="|x(t)|=\left|\int_{t}^{1}v\right|\le\int_{t}^{1}|v|"></span></div><div class="step">두 식을 더하면 <span class="m md" data-k="2|x(t)|\le\int_{0}^{1}|v|\,dt=2\;\Longrightarrow\;|x(t)|\le 1."></span> <b><span class="m" data-k="|x|\gt 1"></span> 인 시각은 없습니다 → ㄴ 거짓.</b></div></div></div></div>
   <div class="chnav"><button class="b mute" data-go="prev">← 이전</button><span class="sp"></span><button class="b" data-go="next">ㄷ 판정하기 →</button></div>
@@ -72,7 +72,7 @@
 
 <!-- ══════════ STEP 4 ══════════ -->
 <section class="ch" data-ch="3">
-  <p class="eyebrow">STEP 04 · ㄷ</p>
+  <p class="eyebrow">4단계 · ㄷ</p>
   <h2 class="ct">0을 한 번도 안 지나면 <span class="am">정확히 한 번 왕복</span>한다</h2>
 <p class="lede">ㄷ은 "<span class="m" data-k="|x|\lt 1"></span> 이면 0을 지난다" 입니다. 뒤집으면 <b>"0을 한 번도 안 지나면 어디선가 |x|가 1에 닿는다"</b> — 이것이 대우입니다.</p><div class="cnt-lab"><div class="cnt-lab-head"><h4>모양마다 가장 먼 곳</h4><span>MOVE · COMPARE</span></div><div class="cnt-lab-body"><div class="cnt-stage"><div id="lab2"></div></div><div class="cnt-panel"><div class="cnt-control"><label><span>모양 (각도)</span><b id="th2v">100°</b></label><input id="th2" type="range" min="1" max="179" step="1" value="100"></div><div class="snap"><button data-set2="100">왕복형</button><button data-set2="150">0을 지나는 형</button></div><div class="cnt-row hot"><span>이 모양에서 가장 먼 곳</span><b id="r2a">—</b></div><div class="cnt-row"><span>(0,1) 안에서 0을 지나나</span><b id="r2b">—</b></div><div class="verdict" id="v2box"><strong>—</strong><span>—</span></div><p class="cnt-hint">곡선이 모양(각도)마다 가장 먼 곳을 보여 줍니다. 평평한 구간은 정확히 1, 내려간 구간은 1보다 작습니다.</p></div></div></div><div class="prob"><div class="prob-head"><span class="yr">ㄷ</span><h4>대우를 읽어 보자</h4></div><div class="prob-body"><div class="qtext"><span class="m" data-k="x(0)=x(1)=0"></span> 인 삼차함수 <span class="m" data-k="x(t)"></span> 가 <span class="m" data-k="(0,1)"></span> 에서 0을 한 번도 지나지 않으면, 점 P는 그 사이에 방향을 몇 번 바꿀까요?</div><div class="choices" data-q="turn" data-ans="1"><button class="choice" data-i="0">한 번도 안 바꾼다</button><button class="choice" data-i="1">정확히 한 번 (갔다가 돌아온다)</button><button class="choice" data-i="2">두 번</button></div><div class="sol-btns"><button class="b gh" data-sol="turnSol">직관으로 보기</button></div><div class="sol intu" id="turnSol"><h5>직관</h5><div class="step">한쪽 부호로만 움직이고 시작·끝이 0이니, 어느 방향으로든 <b>한 번 갔다가 돌아오는</b> 길입니다. 삼차함수는 그 사이에 방향을 두 번 바꿀 수 없습니다.</div><div class="step">그러면 걸은 거리는 <b>가장 먼 곳의 두 배</b>입니다 (갈 때 + 올 때).</div><div class="step">조건 <span class="m" data-k="\int|v|=2"></span> 에서 <span class="m am" data-k="\text{가장 먼 곳}=1"></span> — 어디선가 <span class="m" data-k="|x|=1"></span> 에 닿으니 "모든 t에서 <span class="m" data-k="|x|\lt 1"></span>" 이 깨집니다. 대우가 참이므로 <b>ㄷ은 참.</b></div></div></div></div><p class="hintline" style="margin-top:10px">반대로 0을 지나는 모양(135° 보다 큰 쪽)은 거리를 세 토막으로 나눠 걷기 때문에 가장 먼 곳이 1보다 작아질 수 있습니다. 그때는 ㄷ의 결론("0을 지난다")이 이미 성립해 있죠.</p>
   <div class="chnav"><button class="b mute" data-go="prev">← 이전</button><span class="sp"></span><button class="b" data-go="next">답 고르기 →</button></div>
@@ -80,7 +80,7 @@
 
 <!-- ══════════ STEP 5 ══════════ -->
 <section class="ch" data-ch="4">
-  <p class="eyebrow">STEP 05 · 회수와 검산</p>
+  <p class="eyebrow">5단계 · 회수와 검산</p>
   <h2 class="ct">셋을 놓고 <span class="am">둘</span>만 남긴다</h2>
 <table class="gtable"><tr><th>보기</th><th>판정</th><th>근거 한 줄</th></tr><tr class="key"><td>ㄱ</td><td class="hot">참</td><td><span class="m" data-k="x(1)-x(0)=0"></span> — 기본정리로 읽는다</td></tr><tr><td>ㄴ</td><td>거짓</td><td><span class="m" data-k="2|x|\le\int|v|=2"></span> 이므로 <span class="m" data-k="|x|\le1"></span>, 1을 넘지 못한다</td></tr><tr class="key"><td>ㄷ</td><td class="hot">참</td><td>0을 안 지나면 한 번 왕복 → 가장 먼 곳이 정확히 1</td></tr></table><div class="prob"><div class="prob-head"><span class="yr">최종 선택</span><h4>옳은 것만을 있는 대로 고르면?</h4></div><div class="prob-body"><div class="choices" data-q="final" data-ans="2"><button class="choice" data-i="0">① ㄱ</button><button class="choice" data-i="1">② ㄱ, ㄴ</button><button class="choice" data-i="2">③ ㄱ, ㄷ</button><button class="choice" data-i="3">④ ㄴ, ㄷ</button><button class="choice" data-i="4">⑤ ㄱ, ㄴ, ㄷ</button></div><div class="sol-btns"><button class="b gh" data-sol="finalSol">정답 확인</button></div><div class="sol intu" id="finalSol"><h5>마무리</h5><p class="mini-answer">ㄱ, ㄷ</p><p class="reveal-note">정답 ③ · 주어진 조건 <span class="m" data-k="\int|v|=2"></span> 는 ㄴ과 ㄷ에서만 쓰였습니다</p></div></div></div><div class="card quote pad"><h3>오늘 쓴 생각의 뼈대</h3><ul class="bul"><li><b class="am">위치와 거리</b> — <span class="m" data-k="\int v"></span> 는 위치의 변화, <span class="m" data-k="\int|v|"></span> 는 걸은 거리.</li><li><b class="am">읽는 도구</b> — 기본정리는 계산이 아니라 "끝 − 처음"을 읽는 도구.</li><li><b class="am">총 거리의 절반</b> — 제자리로 돌아오는 사람의 가장 먼 곳은 총 거리의 절반 이하.</li><li><b class="am">대우</b> — "<span class="m" data-k="|x|\lt1"></span> 이면 0을 지난다" 는 "0을 안 지나면 1에 닿는다" 로 뒤집어 읽는다.</li></ul></div>
   <div class="chnav"><button class="b mute" data-go="prev">← 이전</button><span class="sp"></span><button class="b gh" data-go="top">처음으로</button></div>

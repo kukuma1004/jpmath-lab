@@ -15,12 +15,12 @@
   if(!subject)return;
   const mount=document.querySelector(home?'.intro-object':subject==='calculus'?'.hero-motion-map':subject==='geometry'?'.hero-space-map':'.econ-hero-visual');if(!mount)return;
   const config={
-    calculus:{label:'미적분Ⅰ',title:'점을 옮기면, 기울기가 달라집니다.',help:'접점을 움직이며 곡선과 접선을 함께 보세요.',min:-1.8,max:1.8,step:.01,value:.65,input:'접점의 x좌표',formula:'f(x) = x³/3 − x',route:'미적분1/미적분1_접선의방정식.html#lab',action:'접선 실험 이어가기',color:'#efc3a0'},
-    geometry:{label:'기하',title:'평면이 지나간 자리에, 원이 남습니다.',help:'평면의 높이를 바꾸어 단면의 크기를 비교하세요.',min:-1.1,max:1.1,step:.01,value:.35,input:'평면의 높이 d',formula:'r² + d² = R² · R = 1',route:'기하/기하_구의방정식.html#lab',action:'구의 단면 더 살펴보기',color:'#c4cef2'},
-    economics:{label:'경제수학',title:'같은 이율, 쌓이는 방식은 다릅니다.',help:'이율을 바꾸어 8년 뒤 두 금액의 차이를 보세요.',min:0,max:12,step:.2,value:6,input:'연 이율',formula:'원금 100 · 8년 · 매년 같은 이율의 예시',route:'경제수학/교과서학습.html',action:'경제수학 개념 더 보기',color:'#bbd4bb'}
+    calculus:{label:'미적분Ⅰ',title:'점을 옮기면, 기울기가 달라집니다.',help:'접점을 움직이며 곡선과 접선을 함께 보세요.',min:-1.8,max:1.8,step:.01,value:.65,input:'접점의 x좌표',formula:'f(x) = x³/3 − x',route:'미적분1/미적분1_접선의방정식.html#lab',action:'접선 실험 이어가기',color:'#ffd062'},
+    geometry:{label:'기하',title:'평면이 지나간 자리에, 원이 남습니다.',help:'평면의 높이를 바꾸어 단면의 크기를 비교하세요.',min:-1.1,max:1.1,step:.01,value:.35,input:'평면의 높이 d',formula:'r² + d² = R² · R = 1',route:'기하/기하_구의방정식.html#lab',action:'구의 단면 더 살펴보기',color:'#ffd062'},
+    economics:{label:'경제수학',title:'같은 이율, 쌓이는 방식은 다릅니다.',help:'이율을 바꾸어 8년 뒤 두 금액의 차이를 보세요.',min:0,max:12,step:.2,value:6,input:'연 이율',formula:'원금 100 · 8년 · 매년 같은 이율의 예시',route:'경제수학/교과서학습.html',action:'경제수학 개념 더 보기',color:'#ffd062'}
   };
   const frame=document.createElement('section');frame.className='studio-frame';frame.setAttribute('aria-label','직접 움직여 보는 수학');
-  frame.innerHTML=(home?'<div class="studio-subjects" role="group" aria-label="실험할 과목">'+Object.entries(config).map(([key,c])=>'<button type="button" data-studio-subject="'+key+'" aria-pressed="'+(key===subject)+'">'+c.label+'</button>').join('')+'</div>':'<div class="studio-plaque"><span>손으로 시작하는 수학</span><b>01 / 작은 실험</b></div>')+'<div class="studio-canvas-wrap"><canvas aria-hidden="true"></canvas><span class="studio-formula"></span></div><div class="studio-controls"><div class="studio-control-label"><label for="studioParameter"></label><output for="studioParameter"></output></div><input id="studioParameter" type="range"><p class="studio-observation" aria-live="off"></p></div><div class="studio-next"><span class="studio-help"></span><a></a></div>';
+  frame.innerHTML=(home?'<div class="studio-subjects" role="group" aria-label="실험할 과목">'+Object.entries(config).map(([key,c])=>'<button type="button" data-studio-subject="'+key+'" aria-pressed="'+(key===subject)+'">'+c.label+'</button>').join('')+'</div>':'<div class="studio-plaque"><span>직접 움직여 보기</span></div>')+'<div class="studio-canvas-wrap"><canvas aria-hidden="true"></canvas><span class="studio-formula"></span></div><div class="studio-controls"><div class="studio-control-label"><label for="studioParameter"></label><output for="studioParameter"></output></div><input id="studioParameter" type="range"><p class="studio-observation" aria-live="off"></p></div><div class="studio-next"><span class="studio-help"></span><a></a></div>';
   mount.replaceWith(frame);document.documentElement.classList.add('jp-studio');document.body.classList.add('jp-studio-hub');document.body.dataset.studioSubject=subject;
   if(home){document.querySelectorAll('[data-scene]').forEach(s=>s.classList.add('is-visible'));document.querySelector('[data-global-header]')?.setAttribute('data-theme','light')}
   const canvas=frame.querySelector('canvas'),ctx=canvas.getContext('2d'),range=frame.querySelector('input'),output=frame.querySelector('output'),observation=frame.querySelector('.studio-observation'),label=frame.querySelector('label');
@@ -35,9 +35,9 @@
   function text(s,x,y,color='#c6c7bf',size=11){ctx.font='400 '+size+'px "IBM Plex Sans KR",sans-serif';ctx.fillStyle=color;ctx.fillText(s,x,y)}
   function calculus(w,h,m){
     const X=x=>30+(x+2.2)/4.4*(w-60),Y=y=>h*.5-y*(h*.32),f=x=>x*x*x/3-x;
-    for(const x of[-2,-1,0,1,2])line([[X(x),25],[X(x),h-22]],'#efd4b90d');line([[24,Y(0)],[w-24,Y(0)]],'#dfcebd38');line([[X(0),24],[X(0),h-22]],'#dfcebd25');
+    for(const x of[-2,-1,0,1,2])line([[X(x),25],[X(x),h-22]],'#fdf1e214');line([[24,Y(0)],[w-24,Y(0)]],'#dfcebd38');line([[X(0),24],[X(0),h-22]],'#dfcebd25');
     const points=Array.from({length:141},(_,i)=>{const x=-2.15+4.3*i/140;return[X(x),Y(f(x))]});line(points,'#efdfcc',3.4);
-    const from=m.x-1.0,to=m.x+1.0;line([[X(from),Y(m.y+m.slope*(from-m.x))],[X(to),Y(m.y+m.slope*(to-m.x))]],'#eab398',2.6);line([[X(m.x),Y(0)],[X(m.x),Y(m.y)]],'#cfb39d8c',1.2,[3,5]);dot([X(m.x),Y(m.y)],'#2b211b',9.4);dot([X(m.x),Y(m.y)],'#ffd062',7);text('x',w-22,Y(0)-8);text('f(x)',X(-2.0),Y(f(-2.0))-13,'#d7d7c9');
+    const from=m.x-1.0,to=m.x+1.0;line([[X(from),Y(m.y+m.slope*(from-m.x))],[X(to),Y(m.y+m.slope*(to-m.x))]],'#ffd062',2.6);line([[X(m.x),Y(0)],[X(m.x),Y(m.y)]],'#cfb39d8c',1.2,[3,5]);dot([X(m.x),Y(m.y)],'#2b211b',9.4);dot([X(m.x),Y(m.y)],'#ffd062',7);text('x',w-22,Y(0)-8);text('f(x)',X(-2.0),Y(f(-2.0))-13,'#d7d7c9');
     output.textContent='x = '+m.x.toFixed(2);observation.textContent='순간 기울기 f′(x) = '+m.slope.toFixed(2)+' · '+(Math.abs(m.slope)<.03?'접선이 수평에 가까워졌어요.':m.slope>0?'오른쪽으로 갈수록 올라갑니다.':'오른쪽으로 갈수록 내려갑니다.');
   }
   function geometry(w,h,m){

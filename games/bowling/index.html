@@ -10,17 +10,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bagel+Fat+One&family=Gothic+A1:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="./css/lane.css?v=1">
+<link rel="stylesheet" href="../jp-game-shell.css?v=1">
 </head>
 <body data-screen="title">
 <canvas id="lane" aria-label="볼링 레인. 공과 남은 핀이 보여요"></canvas>
 <div id="touch" tabindex="0" role="application" aria-label="볼링공. 좌우 화살표로 자리, Shift와 좌우 화살표로 회전, 위아래 화살표로 세기, 스페이스로 던지기"></div>
 
 <header id="top">
-  <a id="home" href="../">게임 목록</a>
+  <a id="home" class="jp-game-back" href="../">게임 목록</a>
   <button id="exit" type="button" hidden>나가기</button>
   <span></span>
   <button id="cam" type="button" aria-pressed="false" hidden>카메라</button>
-  <button id="mute" type="button" aria-pressed="false">소리 켜짐</button>
+  <button id="mute" class="jp-game-ico" type="button" aria-pressed="false">소리 켜짐</button>
 </header>
 
 <section id="hud" aria-label="점수판" hidden>

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <link data-jp-kinetic-assets rel="stylesheet" href="../jp-motion.css?v=20261116-1">
-<script src="../jp-motion.js?v=20261116-1" defer></script>
+<script src="../jp-one.js?v=1"></script><script src="../jp-motion.js?v=20261116-1" defer></script>
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -23,17 +23,12 @@
   <script src="../jp-nav-2.js?v=20261231-1" data-jp-section="경제수학" defer></script>
 </head>
 <body class="economy-experience-page">
-  <nav class="jp-subject-nav" aria-label="경제수학 내부 메뉴">
-    <strong>경제수학 · 개념 학습실</strong>
-    <a href="교과서학습.html">← 개념 목록</a>
-    <a href="index.html#decisionLab">결정 실험</a>
-    <a href="게임.html">혼자 플레이</a>
-  </nav>
   <main>
     <nav class="tabs" aria-label="학습 단계">
-      <button class="active" type="button" data-tab="principle"><b>01</b> 원리</button>
-      <button type="button" data-tab="lab"><b>02</b> 직접 조작</button>
-      <button type="button" data-tab="check"><b>03</b> 3단계 연습</button>
+      <a class="tab-back" href="교과서학습.html" aria-label="경제수학 개념 목록으로">←</a>
+      <button class="active" type="button" data-tab="principle">① 원리</button>
+      <button type="button" data-tab="lab">② 실험실</button>
+      <button type="button" data-tab="check">③ 연습</button>
     </nav>
 
     <section class="panel active" data-panel="principle">
@@ -41,13 +36,13 @@
     </section>
 
     <section class="panel" data-panel="lab" hidden>
-      <div class="section-title"><span>INTERACTIVE LAB</span><h2 data-lab-title></h2><p>값을 여러 번 바꾸어 보세요. 결과는 저장되지 않으니 마음껏 실험해도 됩니다.</p></div>
+      <div class="section-title"><span>실험실</span><h2 data-lab-title></h2><p>값을 여러 번 바꾸어 보세요. 결과는 저장되지 않으니 마음껏 실험해도 됩니다.</p></div>
       <div class="lab-shell" data-lab></div>
       <button class="next-step" type="button" data-go="check">세 문제로 다져 보기 →</button>
     </section>
 
     <section class="panel" data-panel="check" hidden>
-      <div class="section-title"><span>PRACTICE SET</span><h2>세 번 다르게 생각해 볼까요?</h2><p>개념 확인, 계산, 실제 상황 적용을 차례로 풀고 즉시 해설을 확인합니다.</p></div>
+      <div class="section-title"><span>연습</span><h2>세 번 다르게 생각해 볼까요?</h2><p>개념 확인, 계산, 실제 상황 적용을 차례로 풀고 즉시 해설을 확인합니다.</p></div>
       <div class="practice-meter" aria-label="연습 진행"><i data-practice-meter></i></div>
       <div class="quiz-card">
         <div class="practice-head"><span class="quiz-label" data-practice-level>기본 개념</span><b data-practice-progress>1 / 3</b></div>

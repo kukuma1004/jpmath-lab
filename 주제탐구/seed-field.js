@@ -71,7 +71,7 @@
 
     root.innerHTML =
       '<section class="sd-overview" aria-label="탐구 씨앗 안내">' +
-        '<div><p>QUESTION ATLAS · 2026</p><h3>' + seeds.length.toLocaleString('ko-KR') + '개의 질문,<br>여덟 개의 수학 방</h3></div>' +
+        '<div><p>탐구 질문</p><h3>' + seeds.length.toLocaleString('ko-KR') + '개의 질문,<br>여덟 개의 수학 방</h3></div>' +
         '<p>관심 분야와 탐구 방식을 고르면 지금 시작할 수 있는 질문을 만난다. 모든 씨앗에는 <b>질문 사다리·첫 실험·자료표·반례·보고서 구조</b>가 연결되어 있다.</p>' +
       '</section>' +
       '<section class="sd-guide" aria-label="탐구 주제 찾는 순서">' +
