@@ -739,7 +739,7 @@ const AlwaysGame = (function(){
   }
   function explain(r){
     const fd=pDer(r.f);
-    const head = KX(`f'(x) = ${pTex(fd)}`) + ` , ` + KX(`\\dfrac{D}{4} = ${r.a}^{2} - 3\\times(${r.b}) = ${r.D}`);
+    const head = KX(`f'(x) = ${pTex(fd)}`) + ` , ` + KX(`\\dfrac{D}{4} = ${r.a<0?`(${r.a})`:r.a}^{2} - 3\\times ${r.b<0?`(${r.b})`:r.b} = ${r.D}`);
     if(r.D<0)  return head + ` → 항상 양수라 <b>실수 전체에서 증가</b>해요.`;
     if(r.D===0) return head + ` → f′이 <b>한 점에서만 0</b>이고 나머지는 양수! 그래도 <b>증가</b>예요 (등호 함정).`;
     return head + ` → f′(x)=0이 서로 다른 두 실근을 가져서 그 사이에 <b>감소구간</b>이 생겨요.`;

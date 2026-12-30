@@ -998,8 +998,8 @@ const TangentApp = (function(){
       const msg = choice == null ? '⏱ 시간 초과! ' : '✕ 틀렸어요. ';
       fbEl.innerHTML = msg + explain;
       fbEl.className = 'game-feedback show bad';
-      if (state.lives <= 0) setTimeout(() => gameOver(), 1300);
-      else setTimeout(() => spawnRound(), 1300);
+      if (state.lives <= 0) setTimeout(() => gameOver(), 3000);
+      else setTimeout(() => spawnRound(), 3000);
     }
   }
 

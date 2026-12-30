@@ -157,7 +157,7 @@ input[type=range]{ width:100%; accent-color:var(--ink); margin:10px 0; }
 
   <div class="theory-section">
     <div class="theory-h2">1. 연속이란?</div>
-    <p class="theory-p">함수 f(x)가 \(x=a\)에서 <b>연속</b>이라는 건, 그래프가 그 점에서 끊기지 않고 매끄럽게 이어진다는 뜻이에요. 이걸 엄밀하게 판정하려면 아래 세 가지를 전부 확인해야 해요.</p>
+    <p class="theory-p">함수 f(x)가 \(x=a\)에서 <b>연속</b>이라는 건, 그래프가 그 점에서 끊기지 않고 이어진다는 뜻이에요. 뾰족하게 꺾여 있어도 이어져만 있으면 연속이에요. 이걸 엄밀하게 판정하려면 아래 세 가지를 전부 확인해야 해요.</p>
     <div class="theorem-box">
       <div class="theorem-eyebrow">정의 · f(x)가 x=a에서 연속이려면</div>
       <div class="theorem-formula">
@@ -677,7 +677,7 @@ const ArcadeApp = (function(){
   const START_TIME = 3000, MIN_TIME = 650, DECAY_EVERY = 3, DECAY_AMOUNT = 320;
 
   const MISCONCEPTIONS = {
-    'continuous-single': '매끄럽게 하나로 이어진 함수예요. 그래프를 끝까지 눈으로 따라가 보세요.',
+    'continuous-single': '끊긴 데 없이 하나로 이어진 함수예요. 그래프를 끝까지 눈으로 따라가 보세요.',
     'continuous-piece': '조각으로 나뉘어 있어도 이어지는 지점의 값이 같으면 연속이에요! "조각=불연속"은 오해예요.',
     'jump': '좌극한과 우극한이 서로 달라요. 극한 자체가 없으니 ' + KX('f(a)') + '가 있어도 불연속이에요.',
     'gap': '이 점에서는 ' + KX('f(a)') + '가 아예 정의되어 있지 않아요. 양쪽 극한이 같아도 함숫값이 없으면 불연속이에요.',
@@ -685,7 +685,7 @@ const ArcadeApp = (function(){
     'asymptote': '한쪽(또는 양쪽)이 무한대로 발산해요. 극한이 존재하지 않으니 불연속이에요.',
   };
   const CORRECT_HINTS = {
-    'continuous-single': '맞아요, 매끄럽게 하나로 이어져 있어요.',
+    'continuous-single': '맞아요, 끊긴 데 없이 하나로 이어져 있어요.',
     'continuous-piece': '맞아요, 조각의 값이 정확히 이어져서 연속이에요.',
     'jump': '맞아요, 좌우극한이 달라서 불연속이에요.',
     'gap': '맞아요, ' + KX('f(a)') + '가 정의되지 않아서 불연속이에요.',
@@ -886,9 +886,9 @@ const ArcadeApp = (function(){
       fbEl.innerHTML = msg + (MISCONCEPTIONS[card.kind] || '');   // 오개념 설명이 KX HTML을 품음
       fbEl.className = 'arcade-feedback show bad';
       if (state.lives <= 0) {
-        setTimeout(() => { gameOver(); }, 1300);
+        setTimeout(() => { gameOver(); }, 3000);
       } else {
-        setTimeout(() => { spawnCard(); }, 1300);
+        setTimeout(() => { spawnCard(); }, 3000);
       }
     }
   }

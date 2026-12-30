@@ -515,7 +515,7 @@ const LabApp=(function(){
         rx += `<td class="crit${hl}">${fmt(cell.x)}</td>`;
         rd += `<td class="zero${hl}">${cell.undiff?'없음':'0'}</td>`;
         const val=fmt(c.ev(cell.x));
-        rf += `<td class="crit${hl}">${cell.kind==='없음' ? '<b>—</b>변곡' : `<b>${cell.kind}</b>${val}`}</td>`;
+        rf += `<td class="crit${hl}">${cell.kind==='없음' ? '<b>—</b>극값 아님' : `<b>${cell.kind}</b>${val}`}</td>`;
       }
     });
     return rx+'</tr>'+rd+'</tr>'+rf+'</tr>';

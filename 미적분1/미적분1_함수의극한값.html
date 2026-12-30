@@ -392,8 +392,11 @@ function makeII(){
   const e = nz(1,5), f = nz(1,5);
   const xp = d===1 ? 'x' : `x^{${d}}`;
   const xp1 = d===1 ? '' : (d===2 ? 'x' : `x^{${d-1}}`);
-  const numTex = `${p}${xp} ${signedTerm(e, xp1)}`;
-  const denTex = `${q}${xp} ${signedTerm(f, xp1)}`;
+  // 계수 1 은 쓰지 않는다 (1x³ 대신 x³). 상수항일 때는 1 도 써야 한다.
+  const co = (n, v) => v && Math.abs(n)===1 ? (n<0?'-':'')+v : `${n}${v}`;
+  const plus = (n, v) => (n<0?'- ':'+ ') + co(Math.abs(n), v);
+  const numTex = `${co(p, xp)} ${plus(e, xp1)}`;
+  const denTex = `${co(q, xp)} ${plus(f, xp1)}`;
   const exprTex = `\\displaystyle \\lim_{x \\to \\infty} \\frac{${numTex}}{${denTex}}`;
   return {
     form:'∞/∞', d, p, q, e, f,

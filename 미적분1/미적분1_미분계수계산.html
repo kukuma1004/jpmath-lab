@@ -685,8 +685,8 @@ const GameApp = (function(){
       fbEl.className = 'game-feedback-box bad';
       const hint = round.correctAnswer === 'bad' ? HINTS[round.kind] : '';
       fbEl.innerHTML = (choice == null ? '⏱ 시간 초과! ' : '✕ 틀렸어요. ') + `${trueLine}. ${hint}`;   // KX HTML 포함
-      if (state.lives <= 0) setTimeout(() => gameOver(), 1800);
-      else setTimeout(() => spawnQuestion(), 1800);
+      if (state.lives <= 0) setTimeout(() => gameOver(), 3500);
+      else setTimeout(() => spawnQuestion(), 3500);
     }
   }
 

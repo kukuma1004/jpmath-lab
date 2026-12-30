@@ -299,7 +299,7 @@ input[type=range]{ width:100%; accent-color:var(--right); margin-bottom:7px; }
   <div class="info-row">
     <div class="info-box"><div class="il">극대</div><div class="iv" id="infoMax">—</div></div>
     <div class="info-box"><div class="il">극소</div><div class="iv" id="infoMin">—</div></div>
-    <div class="info-box"><div class="il">변곡점(대칭중심)</div><div class="iv" id="infoInf">—</div></div>
+    <div class="info-box"><div class="il">대칭의 중심</div><div class="iv" id="infoInf">—</div></div>
   </div>
 
   <div class="slider-card">
@@ -911,7 +911,7 @@ function makeCondRounds(rng, count){
       // 유형A : f(x)=x³+ax²+kx+e  →  D/4 = a²-3k
       const a=rPick(rng,[-6,-3,3,6,0]), e=riInt(rng,-3,3);
       const T=a*a/3;                             // a²/3 (정수)
-      const f=`x^{3} ${a===0?'':(a<0?'- ':'+ ')+(a===0?'':Math.abs(a))+'x^{2} '}+ kx ${e<0?'-':'+'} ${Math.abs(e)}`;
+      const f=`x^{3} ${a===0?'':(a<0?'- ':'+ ')+(a===0?'':Math.abs(a))+'x^{2} '}+ kx${e===0?'':` ${e<0?'-':'+'} ${Math.abs(e)}`}`;
       const opts=shuffleR([
         { t:`k < ${T}`,   ok:wantHave },
         { t:`k > ${T}`,   ok:false },
@@ -923,7 +923,7 @@ function makeCondRounds(rng, count){
         choices: opts.map(o=>KX(o.t)),
         correct: opts.findIndex(o=>o.ok),
         why: KX(`f'(x) = 3x^{2} ${a===0?'':(a<0?'-':'+')+' '+Math.abs(2*a)+'x'} + k`) + ` , ` +
-             KX(`\\dfrac{D}{4} = ${a}^{2}-3k = ${a*a}-3k`) + `<br>` +
+             KX(`\\dfrac{D}{4} = ${a===0?'':`${a<0?`(${a})`:a}^{2}-3k = ${a*a}`}-3k`) + `<br>` +
              `극값을 가지려면 ` + KX(`\\dfrac{D}{4} > 0`) + ` → ` + KX(`k < ${T}`) +
              ` , 갖지 않으려면 ` + KX(`k \\ge ${T}`) + ` <b>(등호 포함!)</b>`
       });
@@ -937,7 +937,7 @@ function makeCondRounds(rng, count){
         { t:`-${T} \\le k \\le ${T}`,                      ok:!wantHave },
       ], rng);
       rounds.push({
-        q: KX(`f(x) = x^{3} + kx^{2} + ${c}x ${e<0?'-':'+'} ${Math.abs(e)}`) +
+        q: KX(`f(x) = x^{3} + kx^{2} + ${c}x${e===0?'':` ${e<0?'-':'+'} ${Math.abs(e)}`}`) +
            `<br><span style="font-size:13.5px">극값을 <b>${wantHave?'가질':'갖지 않을'}</b> 조건은?</span>`,
         choices: opts.map(o=>KX(o.t)),
         correct: opts.findIndex(o=>o.ok),

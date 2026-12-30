@@ -520,8 +520,8 @@ const GameApp = (function(){
       fbEl.className = 'game-feedback-box bad';
       const hint = HINTS[round.kind][round.wrongType] || '';
       fbEl.innerHTML = (choice == null ? '⏱ 시간 초과! ' : '✕ 틀렸어요. ') + `정답: ${correctLine}. ${round.correctAnswer === 'bad' ? hint : ''}`;
-      if (state.lives <= 0) setTimeout(() => gameOver(), 1900);
-      else setTimeout(() => spawnQuestion(), 1900);
+      if (state.lives <= 0) setTimeout(() => gameOver(), 3500);
+      else setTimeout(() => spawnQuestion(), 3500);
     }
   }
 

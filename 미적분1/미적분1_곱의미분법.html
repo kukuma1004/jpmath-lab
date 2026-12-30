@@ -209,7 +209,7 @@ input[type=range]{ width:100%; accent-color:var(--right); }
     </div>
     <div class="misconception">
       <div class="misconception-title">❌ 부호가 \(f'g - fg'\) 아니었나요?</div>
-      <div class="misconception-body">그건 <b>몫의 미분법</b>의 분자예요. 곱은 <b>더하기</b>, 몫은 <b>빼기</b>. 넓이는 늘어나기만 하니 곱은 더하기라고 기억하면 좋아요.</div>
+      <div class="misconception-body">그건 <b>몫의 미분법</b>의 분자예요. 곱은 <b>더하기</b>, 몫은 <b>빼기</b>. 가로와 세로가 함께 늘면 띠 두 개가 <b>더해지니</b> 곱은 더하기예요.</div>
     </div>
     <div class="misconception">
       <div class="misconception-title">❌ 전개해서 미분하면 답이 달라지지 않나요?</div>
@@ -423,6 +423,11 @@ function pTexP(p){
   const t=pTex(p);
   return (pTerms(p)>1 || t.charAt(0)==='-') ? `\\left(${t}\\right)` : t;
 }
+// 두 식의 곱. 3·x 를 그냥 붙이면 3x·1 이 '3x1' 처럼 보이므로, 뒤 식에 괄호가 없으면 곱셈점을 찍는다.
+function mulTex(a,b){
+  const B=pTexP(b);
+  return pTexP(a) + (B.startsWith('\\left(') ? '' : ' \\cdot ') + B;
+}
 // 문제용 랜덤 다항식 (1~2차, 계수 작게)
 function randPoly(deg){
   if(deg===undefined) deg = pick([1,1,2]);
@@ -545,7 +550,7 @@ const LabApp = (function(){
       KX(`f(x) = ${pTex(f)}, \\quad g(x) = ${pTex(g)}`),
       `각각 미분: ` + KX(`f'(x) = ${pTex(fd)}, \\quad g'(x) = ${pTex(gd)}`),
       `곱의 미분법: ` + KX(`(fg)' = f'g + fg'`) + ` <span class="step-note">앞미분뒤 + 앞뒤미분</span>`,
-      KX(`= ${pTexP(fd)}${pTexP(g)} + ${pTexP(f)}${pTexP(gd)}`) + ` <span class="step-note">대입</span>`,
+      KX(`= ${mulTex(fd,g)} + ${mulTex(f,gd)}`) + ` <span class="step-note">대입</span>`,
       KX(`= ${pTexP(A)} + ${pTexP(B)}`) + ` <span class="step-note">각각 전개</span>`,
       KX(`= ${pTex(sum)}`) + ` <span class="step-note">동류항 정리</span>`,
     ];
@@ -608,12 +613,12 @@ const FormGame = (function(){
     const {f,g}=makePair();
     const fd=pDer(f), gd=pDer(g);
     const P=pTexP;
-    const correctTex = `${P(fd)}${P(g)} + ${P(f)}${P(gd)}`;
+    const correctTex = `${mulTex(fd,g)} + ${mulTex(f,gd)}`;
     const wrongs=[
-      { tex:`${P(fd)}${P(gd)}`,               why:'각각 미분해서 곱한 식이에요. 곱의 미분은 이렇게 하는 게 아니에요!' },
-      { tex:`${P(fd)}${P(g)} - ${P(f)}${P(gd)}`, why:'부호가 빼기예요. 빼기는 <b>몫의 미분법</b>의 분자랍니다.' },
+      { tex:mulTex(fd,gd),               why:'각각 미분해서 곱한 식이에요. 곱의 미분은 이렇게 하는 게 아니에요!' },
+      { tex:`${mulTex(fd,g)} - ${mulTex(f,gd)}`, why:'부호가 빼기예요. 빼기는 <b>몫의 미분법</b>의 분자랍니다.' },
       { tex:`${P(fd)} + ${P(gd)}`,            why:'그냥 각각 미분해서 더한 식 — 그건 <b>합</b>의 미분법이에요.' },
-      { tex:`${P(f)}${P(g)} + ${P(fd)}${P(gd)}`, why:'미분 안 한 것과 다 미분한 것을 더했어요. 각 항은 <b>한쪽만</b> 미분해야 해요.' },
+      { tex:`${mulTex(f,g)} + ${mulTex(fd,gd)}`, why:'미분 안 한 것과 다 미분한 것을 더했어요. 각 항은 <b>한쪽만</b> 미분해야 해요.' },
     ];
     const opts = shuffle(wrongs).slice(0,3).map(w=>({ tex:w.tex, ok:false, why:w.why }));
     opts.push({ tex:correctTex, ok:true, why:'앞미분 × 뒤 + 앞 × 뒤미분 — 정확해요!' });

@@ -342,7 +342,7 @@ input[type=range]{ width:100%; accent-color:var(--right); }
 
   <div id="modeSelect" class="card">
     <button class="mode-btn" id="btnModeJoint">🔧 이음새 검사<div class="mode-btn-desc">두 조각이 매끄럽게 이어지려면 계수가 얼마여야 하는지 구하기. <b>연속만으로는 부족</b>합니다.</div></button>
-    <button class="mode-btn" id="btnModeSlope" style="margin-bottom:0;">📐 탈선 판정<div class="mode-btn-desc">레일 \(f(x)\) 의 주어진 지점에서 기울기를 구해 안전 한계를 넘는지 판정하기.</div></button>
+    <button class="mode-btn" id="btnModeSlope" style="margin-bottom:0;">📐 탈선 판정<div class="mode-btn-desc">레일 \(f(x)\) 의 주어진 지점에서 기울기를 도함수로 구하기.</div></button>
   </div>
 
   <div id="jointArena" class="game-shell hidden"></div>
@@ -945,7 +945,7 @@ function makeJointRounds(rng, count){
     const opts = shuffleR(wrongs.map(v => ({ v, ok:false })).concat([{ v:ans, ok:true }]), rng);
     const f1tex = pTex([c, b, a]);
     rounds.push({
-      q: KX(`f(x)=\\begin{cases} ${f1tex} & (x \\le ${t}) \\\\ m(x-${t})+n & (x > ${t}) \\end{cases}`) +
+      q: KX(`f(x)=\\begin{cases} ${f1tex} & (x \\le ${t}) \\\\ m${t===0?'x':`(x${t<0?'+':'-'}${Math.abs(t)})`}+n & (x > ${t}) \\end{cases}`) +
          `<br><span style="font-size:14px">이 레일이 <b>매끄럽게 이어지려면</b> ` +
          KX(askSlope ? 'm' : 'n') + ` 은?</span>`,
       choices: opts.map(o => KX(String(o.v))),
