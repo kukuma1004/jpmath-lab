@@ -3,3 +3,11 @@
 .topic-card em{position:static;align-self:flex-end;margin-top:12px}.topic-card>span{width:100%;min-height:34px;display:flex;align-items:center;overflow-x:auto;overflow-y:hidden}.topic-card .katex{font-size:1.08em}
 @media(max-width:700px){.concept-formula.is-long{font-size:clamp(14px,4.5vw,25px)}}
 .lesson-head,.skill-head,.theory-grid,.concept-formula+*{word-break:keep-all}
+/* 과목 최종 보스로 가는 문 */
+.final-boss{position:relative;display:block;overflow:hidden;min-height:260px;margin:54px 0;border-radius:22px;background:radial-gradient(90% 130% at 78% 45%,color-mix(in srgb,var(--subject-accent) 46%,#0a141d),#04090f 70%);color:#fff;text-decoration:none}
+.final-boss img{position:absolute;right:4%;top:50%;height:128%;transform:translateY(-44%);transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.final-boss:hover img,.final-boss:focus-visible img{transform:translateY(-46%) scale(1.04)}
+.final-boss>span{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-height:260px;padding:28px 30px;box-sizing:border-box;text-shadow:0 0 12px #04090f,0 1px 3px #04090f}
+.final-boss small{font-size:14px;color:#d8e6ea}.final-boss b{font:800 clamp(28px,5vw,46px)/1.15 'Noto Serif KR',serif}
+.final-boss em{display:flex;flex-wrap:wrap;gap:6px 16px;font-style:normal;font-size:14px}.final-boss i{font-style:normal;color:var(--tint);font-weight:700}
+@media(max-width:700px){.final-boss img{right:-12%;height:104%;top:0;transform:none;opacity:.92}.final-boss:hover img,.final-boss:focus-visible img{transform:none}.final-boss,.final-boss>span{min-height:330px}.final-boss>span{padding:22px 20px;background:linear-gradient(transparent 40%,rgba(4,9,15,.86))}}

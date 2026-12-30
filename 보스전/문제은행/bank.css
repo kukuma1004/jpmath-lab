@@ -9,4 +9,4 @@
 /* PC 에서 짧은 수식 밑에 가로 스크롤 막대가 생기지 않게. 넘치는 식은 문제은행이 글자를 줄여 맞춘다 */
 .bank-tex .katex-display,.question-equation .bank-tex .katex-display,.question-equation.bank-tex .katex-display{overflow:visible}
 /* 미적분 쪽 제목 상자: 안쪽 여백이 없으면 첫 글자가 잘린다 */
-.mode-header{padding:18px 20px}
+.mode-header,.skill-hero{padding:18px 20px}

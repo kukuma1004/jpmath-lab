@@ -4,6 +4,7 @@
   /* 대단원 총력전 셋. 스킬 보스 스물여덟이 하나씩 잘게 쪼개져 있어
      단원 전체를 한 번에 겨루는 자리가 없었다. 명단에서도 맨 앞에 선다. */
   const calculus=[
+    ['final_calculus','FC','미적분Ⅰ 최종전','변화의 절대자','극한, 미분, 적분 관문을 차례로 깨면 본체가 전 범위로 덤빈다.','적분 기호 꼴로 몸을 튼 용','#8d5aa8'],
     ['unit_limit','U1','극한과 연속 총력전','무한의 관문지기','여덟 갈래가 뒤섞여 나오고, 한 묶음 안에서 같은 갈래는 두 번 나오지 않는다.','여덟 보스의 얼굴이 겹쳐진 관문','#8d5aa8'],
     ['unit_differentiate','U2','미분 총력전','도함수의 대군주','미분법과 도함수의 활용 열두 갈래를 한 자리에서 겨룬다.','열두 얼굴이 두른 도함수의 관','#1f8f82'],
     ['unit_integral','U3','적분 총력전','누적의 대제','적분 여덟 갈래가 겹겹이 쌓여 누적을 이룬다.','여덟 겹으로 쌓인 누적의 옥좌','#76598f'],
@@ -84,8 +85,9 @@
      64종이 모두 실제로 싸울 수 있다. 예전에는 반대로 "되는 것" 을 적었는데,
      보스를 만들 때마다 목록이 길어지기만 하고 빠뜨리기도 쉬웠다. */
   /* 2022 개정 교육과정의 일반 선택 과목 두 개를 같은 명단에 잇는다.
-     외형은 가벼운 SVG 문장으로 만들고 실제 전투는 공용 step-lock 엔진을 쓴다. */
+     그림은 결투 화면의 보스를 192px 로 줄여 쓴다(thumbs/<보스>.webp). */
   const algebra=[
+    ['final_algebra','FA','대수 최종전','규칙의 창조주','지수와 로그, 삼각함수, 수열 관문을 차례로 깨면 본체가 전 범위로 덤빈다.','세 유물을 받쳐 든 톱니 거신','#c98a2e','='],
     ['unit_exp_log','AU1','지수함수와 로그함수 총력전','지수로그의 쌍두룡','네 갈래 개념 봉인을 연속으로 해제한다.','지수 탑과 로그 거울','#a96042','aˣ↔log'],
     ['unit_trig','AU2','삼각함수 총력전','단위원의 대조율사','회전과 파동의 네 관문을 통과한다.','단위원과 파동 왕관','#5a68ad','θ'],
     ['unit_sequence','AU3','수열 총력전','무한수열의 기록자','등차·등비·합·귀납을 한 기록으로 잇는다.','수열 계단과 무한 두루마리','#397e6b','Σ∞'],
@@ -103,6 +105,7 @@
     ['induction','S04','수학적 귀납법','귀납의 계단지기','첫 계단과 다음 계단을 모두 세워야 올라간다.','무한 계단과 k+1 열쇠','#467d68','k+1']
   ];
   const statistics=[
+    ['final_statistics','FP','확률과 통계 최종전','우연의 설계자','경우의 수, 확률, 통계 관문을 차례로 깨면 본체가 전 범위로 덤빈다.','룰렛 관을 쓴 세 얼굴의 인형사','#b84a66','?'],
     ['unit_counting','PU1','경우의 수 총력전','경우의 수 미궁왕','순열·조합·중복의 미궁을 연속으로 통과한다.','갈라지는 선택 미궁','#875c96','P·C·H'],
     ['unit_probability','PU2','확률 총력전','불확실성의 지배자','사건·조건·독립의 확률을 다시 계산한다.','확률 안개와 사건핵','#ae604b','P(?)'],
     ['unit_statistics','PU3','통계 총력전','분포와 추정의 관측자','분포에서 표본과 추정까지 네 관문을 잇는다.','종곡선 망원경','#347b88','μ±σ'],
@@ -125,6 +128,7 @@
      기하는 전부 S 라서 번호로 가른다. */
   const CALC_UNITS={U:'대단원 총력전',L:'극한과 연속',D:'미분법',G:'도함수의 활용',I:'적분'};
   const unitOf=(subject,code)=>{
+    if(code[0]==='F')return '과목 최종 보스';
     // U 로 시작하는 것은 과목을 가리지 않고 대단원 총력전이다
     if(code[0]==='U'||code[1]==='U')return '대단원 총력전';
     if(subject==='calculus')return CALC_UNITS[code[0]]||'기타';
@@ -213,11 +217,6 @@
     sphere_vector:'spherical-vector-nebula-dragon.webp'
   };
 
-  function symbolArt(name,symbol,palette){
-    const safe=String(name).replace(/[<>&]/g,'');
-    const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="28" fill="#111b22"/><circle cx="96" cy="82" r="64" fill="${palette}" opacity=".32"/><path d="M28 142 48 54 96 20l48 34 20 88-40 32H68Z" fill="none" stroke="${palette}" stroke-width="7"/><circle cx="96" cy="83" r="38" fill="#101820" stroke="${palette}" stroke-width="4"/><text x="96" y="95" text-anchor="middle" fill="white" font-size="24" font-family="Arial" font-weight="700">${symbol}</text><text x="96" y="181" text-anchor="middle" fill="white" font-size="11" font-family="sans-serif">${safe}</text></svg>`;
-    return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
-  }
   function make(subject,row,index){
     const [skillId,code,skillTitle,name,mechanic,visual,palette,symbol]=row;
     const folder=subject==='calculus'?'미적분1/미적분1_계산스킬':subject==='geometry'?'기하/기하_내신스킬':subject==='algebra'?'대수/연산스킬':'확률과통계/연산스킬';
@@ -227,7 +226,7 @@
       order:index+1,
       skillId,code,skillTitle,name,mechanic,visual,palette,
       unit:unitOf(subject,code),
-      thumb:THUMBS[skillId]?THUMB_DIR+THUMBS[skillId]:symbolArt(name,symbol||code,palette),
+      thumb:THUMB_DIR+(THUMBS[skillId]||`${skillId}.webp`),
       status:PLANNED.includes(skillId)?'planned':'playable',
       href:`../${folder}.html?id=${skillId}&mode=boss`
     };

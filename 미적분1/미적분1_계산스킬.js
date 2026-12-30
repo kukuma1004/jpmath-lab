@@ -45,7 +45,9 @@
        좋은데, 단원 전체를 한 번에 겨루는 자리가 없었다. 셋을 둔다. */
     S('unit_limit','U1','극한과 연속 총력전','극한과 연속 여덟 스킬을 뒤섞어 겨룬다','unit','대단원','극한과 연속 전 범위',['극한과 연속의 모든 스킬이 섞여 나옵니다','한 묶음 안에서 같은 스킬은 두 번 나오지 않습니다','약한 갈래가 있으면 반드시 걸립니다'],'한 갈래만 파고들면 묶음을 못 채웁니다'),
     S('unit_differentiate','U2','미분 총력전','미분법과 도함수의 활용 열두 스킬을 뒤섞어 겨룬다','unit','대단원','미분 전 범위',['미분의 모든 스킬이 섞여 나옵니다','한 묶음 안에서 같은 스킬은 두 번 나오지 않습니다','약한 갈래가 있으면 반드시 걸립니다'],'한 갈래만 파고들면 묶음을 못 채웁니다'),
-    S('unit_integral','U3','적분 총력전','적분 여덟 스킬을 뒤섞어 겨룬다','unit','대단원','적분 전 범위',['적분의 모든 스킬이 섞여 나옵니다','한 묶음 안에서 같은 스킬은 두 번 나오지 않습니다','약한 갈래가 있으면 반드시 걸립니다'],'한 갈래만 파고들면 묶음을 못 채웁니다')
+    S('unit_integral','U3','적분 총력전','적분 여덟 스킬을 뒤섞어 겨룬다','unit','대단원','적분 전 범위',['적분의 모든 스킬이 섞여 나옵니다','한 묶음 안에서 같은 스킬은 두 번 나오지 않습니다','약한 갈래가 있으면 반드시 걸립니다'],'한 갈래만 파고들면 묶음을 못 채웁니다'),
+    /* 과목 최종 보스. 대단원 셋을 관문으로 차례로 겨루고, 마지막 관문은 전 범위다. */
+    S('final_calculus','FC','미적분Ⅰ 최종전','극한, 미분, 적분을 한 판에 겨룬다','unit','과목 최종전','미적분Ⅰ 전 범위',['첫 관문은 극한과 연속, 둘째는 미분, 셋째는 적분에서 네 문제씩 나옵니다','마지막 관문은 스물여덟 스킬이 모두 섞입니다','관문을 깰 때마다 체력이 조금 돌아옵니다'],'앞 관문에서 너무 많이 맞으면 마지막 관문까지 버티지 못합니다')
   ];
   const skills=Object.fromEntries(skillList.map(s=>[s.id,s]));
 
@@ -63,9 +65,9 @@
   /* 스물여덟 스킬이 모두 기본·응용·심화를 갖는다. 대단원도 멤버를 따라 문제가 달라진다. */
   const hasLevels=id=>!!UNIT_MEMBERS[id]||!!window.JPBank.banks.calculus[id];
   const UNIT_LEVEL_DESC={
-    basic:'전 범위가 기본형으로 섞여 나옵니다. 관문 4단계.',
-    applied:'같은 범위가 2단계 변형으로 나옵니다. 체력 1.25배 · 관문 4단계.',
-    deep:'역조건과 부호, 풀이 선택까지 묻습니다. 체력 1.5배 · 관문 5단계.'
+    basic:'전 범위가 기본형으로 섞여 나옵니다.',
+    applied:'같은 범위가 2단계 변형으로 나옵니다.',
+    deep:'역조건과 부호, 풀이 선택까지 묻습니다.'
   };
   const levelDesc=(skillId,levelId)=>(UNIT_MEMBERS[skillId]&&UNIT_LEVEL_DESC[levelId])||LEVELS.find(l=>l.id===levelId).desc;
   /* 대단원 보스가 어느 스킬에서 문제를 뽑는지. 보스 설정보다 앞에 둔다 —
@@ -76,6 +78,9 @@
     unit_differentiate:['derivative_definition','differentiate_polynomial','product_rule','tangent_equation','monotonic_interval','extrema_sign','cubic_extrema','quartic_shape','real_roots','mean_value','motion_rate','horizontal_tangent'],
     unit_integral:['antiderivative','initial_antiderivative','definite_integral','integral_symmetry','area_axis','area_between','distance_velocity','fundamental_theorem'],
   };
+  const FINAL_STAGES=[['극한과 연속','#a77dff','unit_limit'],['미분','#2fd6a8','unit_differentiate'],['적분','#ff6fb4','unit_integral']].map(([name,tint,id])=>({name,tint,members:UNIT_MEMBERS[id]}));
+  UNIT_MEMBERS.final_calculus=FINAL_STAGES.flatMap(s=>s.members);
+  FINAL_STAGES.push({name:'전 범위',tint:'#ffe08a',members:UNIT_MEMBERS.final_calculus});
 
   /* 문제는 보스전/문제은행/calculus.js 가 만든다. 예제·5문제·60초·보스가 같은 문제를 쓴다.
      대단원 총력전은 제 문제가 없고 멤버 스킬에서 하나씩 골라 낸다. */
@@ -121,6 +126,7 @@
   /* par: 그 보스를 깨는 데 드는 문제 수 [기본,응용,심화]. 적지 않으면 아홉이다.
      엔진이 여기에 문제당 시간을 곱해 제한시간을 정한다(baseTime 은 쓰지 않는다). */
   const BOSS_V2_CONFIGS={
+    final_calculus:{name:'변화의 절대자',theme:'unit',art:'../assets/bosses/duel/final_calculus.webp',alt:'적분 기호 꼴로 몸을 틀고 극한·접선·넓이 유물을 거느린 용',accent:'#8d5aa8',hp:6000,mechanic:'step-lock',par:[24,29,34],baseTime:100,minTime:70,baseDamage:230,tapDamage:110,finishMultiplier:3,lockLabel:'관문',lockSteps:4,gameId:'calculus-final-boss',unitOf:UNIT_MEMBERS.final_calculus,stages:FINAL_STAGES,intro:'극한, 미분, 적분 관문을 차례로 깨면 본체가 전 범위로 덤빕니다.'},
     unit_limit:{name:'무한의 관문지기',par:[17,21,25],theme:'unit',art:'../assets/bosses/infinity-gatekeeper.jpg',alt:'무한으로 뻗은 탑과 여덟 개의 극한 구슬을 두른 무한의 관문지기',accent:'#8d5aa8',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'관문',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'여덟 관문 관통!',breakText:'관문 재봉인 · 처음부터',moodStart:'관문 4단계 · 0/4',defeatText:'여덟 관문 관통',unitOf:UNIT_MEMBERS.unit_limit,gameId:'calculus-unit-boss-limit',intro:'극한과 연속 8개 스킬이 뒤섞여 나옵니다. 관문을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 관문이 처음으로 돌아가고 시간 3초를 잃습니다.'},
     unit_differentiate:{name:'도함수의 대군주',par:[17,21,25],theme:'unit',art:'../assets/bosses/derivative-overlord.jpg',alt:'손끝에 접선과 곡선을 띄운 도함수의 대군주',accent:'#1f8f82',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'봉인',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'열두 봉인 절단!',breakText:'봉인 복원 · 처음부터',moodStart:'봉인 4단계 · 0/4',defeatText:'열두 봉인 절단',unitOf:UNIT_MEMBERS.unit_differentiate,gameId:'calculus-unit-boss-differentiate',intro:'미분 12개 스킬이 뒤섞여 나옵니다. 봉인을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 봉인이 처음으로 돌아가고 시간 3초를 잃습니다.'},
     unit_integral:{name:'누적의 대제',par:[17,21,25],theme:'unit',art:'../assets/bosses/accumulation-emperor.jpg',alt:'겹겹이 쌓인 적분 계단 위에 앉은 누적의 대제',accent:'#76598f',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'누적',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'여덟 겹 누적 붕괴!',breakText:'누적 재시작 · 처음부터',moodStart:'누적 4단계 · 0/4',defeatText:'여덟 겹 누적 붕괴',unitOf:UNIT_MEMBERS.unit_integral,gameId:'calculus-unit-boss-integral',intro:'적분 8개 스킬이 뒤섞여 나옵니다. 누적을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 누적이 처음으로 돌아가고 시간 3초를 잃습니다.'},
@@ -267,7 +273,7 @@
   const bossConfig=BOSS_V2_CONFIGS[skill.id]||null;
   const bossV2=!!bossConfig;
   // 설정에 남아 있는 체력·제한시간·봉인 값은 예전 엔진(기하)과 같은 꼴을 지키려고 둔 것이고, 결투는 쓰지 않는다.
-  const bossIntro=bossConfig&&bossConfig.unitOf?`${bossConfig.unitOf.length}개 스킬이 뒤섞여 나옵니다. 맞힌 문제만 보스를 깎습니다.`:'맞힌 문제만 보스를 깎습니다. 빗나가면 날아오는 반격을 막으세요.';
+  const bossIntro=bossConfig&&bossConfig.stages?'극한, 미분, 적분 관문을 차례로 깨면 본체가 전 범위로 덤빕니다.':bossConfig&&bossConfig.unitOf?`${bossConfig.unitOf.length}개 스킬이 뒤섞여 나옵니다. 맞힌 문제만 보스를 깎습니다.`:'맞힌 문제만 보스를 깎습니다. 빗나가면 날아오는 반격을 막으세요.';
   const levelBar=hasLevels(skill.id)?`<div class="skill-level-bar">
       <span class="skill-level-label">난이도</span>
       <div class="skill-level-seg" role="group" aria-label="난이도 선택">${LEVELS.map(l=>`<button type="button" class="skill-level-btn${l.id===currentLevel?' active':''}" data-level="${l.id}" aria-pressed="${l.id===currentLevel}"><b>${l.name}</b><small>${l.tag}</small></button>`).join('')}</div>
@@ -312,7 +318,7 @@
      state 는 엔진이 가진 전투 상태다. 조준 단계·다음 날·다음 방향을 문제은행이 여기서 읽는다. */
   function makeBossQuestion(level,state){
     const m=bossConfig.mechanic;
-    if(bossConfig.unitOf)return bank.mixed('calculus',bossConfig.unitOf,level,state,names);
+    if(bossConfig.unitOf)return bank.mixed('calculus',bossConfig.stages?bossConfig.stages[state.stage||0].members:bossConfig.unitOf,level,state,names);
     return bank.make('calculus',m==='sniper-lock'?'boss_sniper':m==='product-blades'?'boss_product':skill.id,level,m==='side-switch'?{side:state.nextSide}:state);
   }
   const engine=bossV2&&window.JPDuel?window.JPDuel.create({
