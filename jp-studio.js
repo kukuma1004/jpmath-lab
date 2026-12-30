@@ -36,23 +36,23 @@
   function calculus(w,h,m){
     const X=x=>30+(x+2.2)/4.4*(w-60),Y=y=>h*.5-y*(h*.32),f=x=>x*x*x/3-x;
     for(const x of[-2,-1,0,1,2])line([[X(x),25],[X(x),h-22]],'#efd4b90d');line([[24,Y(0)],[w-24,Y(0)]],'#dfcebd38');line([[X(0),24],[X(0),h-22]],'#dfcebd25');
-    const points=Array.from({length:141},(_,i)=>{const x=-2.15+4.3*i/140;return[X(x),Y(f(x))]});line(points,'#efdfcc',2.1);
-    const from=m.x-1.0,to=m.x+1.0;line([[X(from),Y(m.y+m.slope*(from-m.x))],[X(to),Y(m.y+m.slope*(to-m.x))]],'#eab398',1.6);line([[X(m.x),Y(0)],[X(m.x),Y(m.y)]],'#cfb39d66',1,[3,5]);dot([X(m.x),Y(m.y)],'#f4dfb9',5);dot([X(m.x),Y(m.y)],'#fff8e9',2);text('x',w-22,Y(0)-8);text('f(x)',X(-2.0),Y(f(-2.0))-13,'#d7d7c9');
+    const points=Array.from({length:141},(_,i)=>{const x=-2.15+4.3*i/140;return[X(x),Y(f(x))]});line(points,'#efdfcc',3.4);
+    const from=m.x-1.0,to=m.x+1.0;line([[X(from),Y(m.y+m.slope*(from-m.x))],[X(to),Y(m.y+m.slope*(to-m.x))]],'#eab398',2.6);line([[X(m.x),Y(0)],[X(m.x),Y(m.y)]],'#cfb39d8c',1.2,[3,5]);dot([X(m.x),Y(m.y)],'#2b211b',9.4);dot([X(m.x),Y(m.y)],'#ffd062',7);text('x',w-22,Y(0)-8);text('f(x)',X(-2.0),Y(f(-2.0))-13,'#d7d7c9');
     output.textContent='x = '+m.x.toFixed(2);observation.textContent='순간 기울기 f′(x) = '+m.slope.toFixed(2)+' · '+(Math.abs(m.slope)<.03?'접선이 수평에 가까워졌어요.':m.slope>0?'오른쪽으로 갈수록 올라갑니다.':'오른쪽으로 갈수록 내려갑니다.');
   }
   function geometry(w,h,m){
     const size=Math.min(w*.28,h*.40),cx=w*.5,cy=h*.51,yaw=.5+time*.055,P=p=>{const q=project(p,yaw);return[cx+q[0]*size,cy-q[1]*size,q[2]]};
-    const wire=(axis,k,front)=>{let pts=[];for(let i=0;i<=90;i++){const q=i/90*Math.PI*2,p=axis==='lat'?[Math.cos(k)*Math.cos(q),Math.sin(k),Math.cos(k)*Math.sin(q)]:[Math.cos(q)*Math.cos(k),Math.sin(q),Math.cos(q)*Math.sin(k)],v=P(p);if((v[2]>=0)===front)pts.push(v);else{if(pts.length>1)line(pts,front?'#b6c8e17a':'#9aaad42b',front?1.1:.8);pts=[]}}if(pts.length>1)line(pts,front?'#b6c8e17a':'#9aaad42b',front?1.1:.8)};
+    const wire=(axis,k,front)=>{let pts=[];for(let i=0;i<=90;i++){const q=i/90*Math.PI*2,p=axis==='lat'?[Math.cos(k)*Math.cos(q),Math.sin(k),Math.cos(k)*Math.sin(q)]:[Math.cos(q)*Math.cos(k),Math.sin(q),Math.cos(q)*Math.sin(k)],v=P(p);if((v[2]>=0)===front)pts.push(v);else{if(pts.length>1)line(pts,front?'#b6c8e17a':'#9aaad42b',front?1.4:.9);pts=[]}}if(pts.length>1)line(pts,front?'#b6c8e17a':'#9aaad42b',front?1.4:.9)};
     for(const front of[false,true]){if(front){const plane=[[-1.25,m.d,-1.15],[1.25,m.d,-1.15],[1.25,m.d,1.15],[-1.25,m.d,1.15]].map(P);ctx.beginPath();plane.forEach((p,i)=>i?ctx.lineTo(...p.slice(0,2)):ctx.moveTo(...p.slice(0,2)));ctx.closePath();ctx.fillStyle='#a4b5e119';ctx.fill();line([...plane,plane[0]],'#acbbe446')}
       for(const k of[-Math.PI/3,-Math.PI/6,0,Math.PI/6,Math.PI/3])wire('lat',k,front);for(const k of[0,Math.PI/4,Math.PI/2,Math.PI*.75])wire('lon',k,front)}
-    const O=P([0,0,0]),C=P([0,m.d,0]);line([O,C],'#d2dcf180',1,[3,5]);dot(O,'#d3d9ec',2.5);
-    if(m.r!==null){const ring=Array.from({length:101},(_,i)=>{const a=i/100*Math.PI*2;return P([m.r*Math.cos(a),m.d,m.r*Math.sin(a)])});line(ring,'#e2e5f0',2.2);const Q=P([m.r,m.d,0]);line([C,Q],'#e4c899',1.5);dot(C,'#e5e5e9',2.5);text('r',(C[0]+Q[0])/2+6,(C[1]+Q[1])/2-7,'#e4c899',12)}
+    const O=P([0,0,0]),C=P([0,m.d,0]);line([O,C],'#d2dcf180',1,[3,5]);dot(O,'#d3d9ec',3.4);
+    if(m.r!==null){const ring=Array.from({length:101},(_,i)=>{const a=i/100*Math.PI*2;return P([m.r*Math.cos(a),m.d,m.r*Math.sin(a)])});line(ring,'#f0f2fb',3.4);const Q=P([m.r,m.d,0]);line([C,Q],'#ffd062',2.6);dot(C,'#e5e5e9',3.6);text('r',(C[0]+Q[0])/2+6,(C[1]+Q[1])/2-7,'#e4c899',12)}
     output.textContent='d = '+m.d.toFixed(2);observation.textContent=m.r===null?'|d| > R · 평면이 구를 벗어나 단면이 없습니다.':'단면의 반지름 r = '+m.r.toFixed(3)+' · '+(Math.abs(m.d)<.05?'중심을 지나면 가장 큰 원이 됩니다.':'중심에서 멀어질수록 원이 작아집니다.');
   }
   function economics(w,h,m){
     const X=t=>34+t/8*(w-82),Y=v=>h-23-(v-90)/170*(h-48),end=m.compound;
     line([[30,Y(100)],[w-30,Y(100)]],'#c2d0bc45');const comp=[],simple=[];for(let i=0;i<=100;i++){const t=i/100*8;comp.push([X(t),Y(100*(1+m.rate/100)**t)]);simple.push([X(t),Y(100*(1+m.rate/100*t))])}
-    ctx.beginPath();comp.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));[...simple].reverse().forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fillStyle='#c8ddaf26';ctx.fill();line(simple,'#bdc2a4a0',1.3,[4,5]);line(comp,'#dce5bf',2.2);line([[X(8),Y(m.simple)],[X(8),Y(end)]],'#e3c78c',2);dot([X(8),Y(end)],'#eff1d7');text('복리',X(8)+8,Y(end)+4,'#e2e7cb',11);text('단리',X(8)+8,Y(m.simple)+15,'#bfc6b7',11);text('0년',X(0),h-7);text('8년',X(8)-12,h-7);text('100',6,Y(100)+4);
+    ctx.beginPath();comp.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));[...simple].reverse().forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fillStyle='#c8ddaf26';ctx.fill();line(simple,'#bdc2a4c8',1.8,[4,5]);line(comp,'#eef3d8',3.4);line([[X(8),Y(m.simple)],[X(8),Y(end)]],'#ffd062',3);dot([X(8),Y(end)],'#ffd062',6);text('복리',X(8)+8,Y(end)+4,'#e2e7cb',11);text('단리',X(8)+8,Y(m.simple)+15,'#bfc6b7',11);text('0년',X(0),h-7);text('8년',X(8)-12,h-7);text('100',6,Y(100)+4);
     output.textContent=m.rate.toFixed(1)+'%';observation.textContent='8년 뒤 · 단리 '+m.simple.toFixed(1)+' / 복리 '+m.compound.toFixed(1)+' · 차이 '+m.gap.toFixed(1);
   }
   function paint(){const {w,h}=fit(),m=model(active,value);ctx.save();ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();if(active==='calculus')calculus(w,h,m);else if(active==='geometry')geometry(w,h,m);else economics(w,h,m);ctx.restore()}

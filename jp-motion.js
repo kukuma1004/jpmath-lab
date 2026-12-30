@@ -134,3 +134,12 @@
   window.JPKinetic={version:'20261117-1',kind,refresh:()=>queueScan(document.body)};
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
+/* 배우기 다섯 과목과 홈의 움직이는 그림(learn-motion/). 이 파일이 있는 곳을 기준으로 부른다. */
+(() => {
+  'use strict';
+  const src=document.currentScript?.src,kind=window.JPKinetic?.kind;
+  if(!src||window.JPLearnMotion||(kind!=='lab'&&kind!=='entrance'))return;
+  window.JPLearnMotion=true;
+  const run=()=>import(new URL('learn-motion/embed.js?v=20261230-1',src).href).catch(()=>{});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
+})();
