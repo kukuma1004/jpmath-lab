@@ -408,7 +408,7 @@
       <a class="experience-card" href="#arcade"><span>ARCADE</span><h3>그래프로 게임하기</h3><p>극값과 함수 개형을 제한시간 안에 판별합니다.</p><b>게임 고르기 →</b></a>
       <a class="experience-card" href="#arcade"><span>BATTLE</span><h3>기록으로 겨루기</h3><p>혼자 기록전과 같은 기기 1:1로 순발력을 겨룹니다.</p><b>대결 고르기 →</b></a>
       <a class="experience-card" href="#skills" data-open-view="skills"><span>TRAINING</span><h3>계산 스킬 훈련</h3><p>28개 루틴을 5문제·60초 러시·보스로 익힙니다.</p><b>훈련 지도 →</b></a>
-      <a class="experience-card" href="#topics" data-open-view="concepts"><span>LAB</span><h3>개념 실험실</h3><p>24개 개념의 그래프와 조건을 직접 움직입니다.</p><b>개념 고르기 →</b></a>
+      <a class="experience-card" href="#topics" data-open-view="concepts"><span>LAB</span><h3>개념 실험실</h3><p>25개 개념의 그래프와 조건을 직접 움직입니다.</p><b>개념 고르기 →</b></a>
     </div>
   </section>
 
@@ -427,7 +427,7 @@
   </section>
 
   <div class="view-switch" id="learningMap" aria-label="미적분 학습 방식 선택">
-    <button class="view-btn active" data-main-view="concepts">개념 학습 <span>24</span></button>
+    <button class="view-btn active" data-main-view="concepts">개념 학습 <span>25</span></button>
     <button class="view-btn" data-main-view="skills">수능·계산 스킬 <span>28</span></button>
   </div>
 
@@ -942,26 +942,10 @@
     const sourcePanel = document.querySelector('[data-main-panel="concepts"]');
     const sourceGrids = [...sourcePanel.querySelectorAll('.unit .grid')];
     const cards = sourceGrids.flatMap(grid => [...grid.children]);
-    const additionalConcepts = [
-      ['16','REAL ROOTS','방정식의 실근 개수','삼차·사차함수와 수평선의 교점으로 실근 수를 판정','미적분1_방정식실근개수.html','교점 수 = 실근 수','M10'],
-      ['17','MOTION','속도와 가속도','위치·속도·가속도를 미분으로 연결하고 부호를 해석','미적분1_속도가속도.html',"v=s′, a=v′",'M11'],
-      ['18','CUBIC RATIO','삼차함수와 이차함수의 비율 관계','두 극점 사이 높이 차를 도함수의 근 간격으로 계산','미적분1_삼차이차비율관계.html','|Δf|=|a|d³/2','M12'],
-      ['19','L’HÔPITAL CHECK','로피탈 정리','다항함수 0/0꼴 극한을 빠르게 확인하는 교육과정 밖 검산 도구','미적분1_로피탈정리.html',"lim f/g=lim f′/g′",'X19'],
-      ['20','ANTIDERIVATIVE','부정적분과 원함수','미분을 거꾸로 하여 원함수의 가족과 적분상수를 이해','미적분1_부정적분.html','∫f(x)dx=F(x)+C','I14'],
-      ['21','DEFINITE','정적분의 계산과 성질','원시함수의 위끝값과 아래끝값 차로 누적량 계산','미적분1_정적분.html','F(b)−F(a)','I15'],
-      ['22','ACCUMULATION','정적분으로 정의된 함수','누적함수의 값과 변화율을 미적분의 기본정리로 연결','미적분1_정적분정의함수.html',"F′(x)=f(x)",'I16'],
-      ['23','AREA','정적분과 넓이','부호와 두 그래프의 위아래를 판단해 실제 넓이 계산','미적분1_정적분넓이.html','넓이=∫|f(x)|dx','I17'],
-      ['24','DISTANCE','속도와 이동거리','변위와 총 이동거리를 속도의 부호 변화로 구분','미적분1_속도이동거리.html','거리=∫|v(t)|dt','I18']
-    ];
-    additionalConcepts.forEach(item => {
-      const li = document.createElement('li');
-      li.innerHTML = `<a class="card" href="${item[4]}"><span class="index-mark">${item[0]}</span><div class="card-top"><span class="icon-tile"><svg viewBox="0 0 24 24" fill="none"><path d="M3 18c3-1 4-10 7-10s4 8 7 7 2-6 4-8" stroke="var(--accent)" stroke-width="1.7" stroke-linecap="round"/><path d="M3 12h18" stroke="var(--accent)" stroke-width="1.1" opacity=".45"/></svg></span><span class="code-chip">${item[1]}</span></div><h2 class="card-title">${item[2]}</h2><p class="card-desc">${item[3]}</p><div class="card-footer"><span class="card-meta">${item[5]}</span><span class="card-arrow">입장하기 →</span></div></a>`;
-      cards.push(li);
-    });
     const groups = [
-      { key: 'limits', mark: 'lim', name: '극한과 연속', summary: '극한 · 극한값 · 연속 · 최대최소 · 사잇값', indexes: [0, 1, 2, 7, 8] },
-      { key: 'derivative', mark: "f'", name: '미분', summary: '미분계수 · 도함수 · 접선 · 그래프 · 실근 · 변화율 · 로피탈 검산', indexes: [3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] },
-      { key: 'integral', mark: '∫', name: '적분', summary: '부정적분 · 정적분 · 누적함수 · 넓이 · 이동거리', indexes: [19, 20, 21, 22, 23] }
+      { key: 'limits', mark: 'lim', name: '극한과 연속', summary: '극한 · 극한값 · 연속 · 최대최소 · 사잇값 · 로피탈 검산', indexes: [0, 1, 2, 3, 4, 5] },
+      { key: 'derivative', mark: "f'", name: '미분', summary: '미분계수 · 도함수 · 접선 · 그래프 · 실근 · 변화율', indexes: [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19] },
+      { key: 'integral', mark: '∫', name: '적분', summary: '부정적분 · 정적분 · 누적함수 · 넓이 · 이동거리', indexes: [20, 21, 22, 23, 24] }
     ];
 
     const nav = document.createElement('div');
