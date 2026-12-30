@@ -16,7 +16,7 @@ const run={hero:'rin',difficulty:'normal',score:45000,durationMs:85000,kills:42,
 const fixture=(hero,score,nickname)=>({...run,hero,score,nickname,submittedAt:1700000000000});
 const boards={'normal:rin':{alpha:fixture('rin',10000,'꽃바람'),beta:fixture('rin',10000,'별바람')},'normal:golem':{gamma:fixture('golem',15000,'철산')},'normal:ryu':{},'story:rin':{story: {...fixture('rin',7000,'수련전사'),difficulty:'story'}},'story:golem':{},'story:ryu':{}};
 const cors={'access-control-allow-origin':'*','access-control-expose-headers':'ETag,Date','access-control-allow-methods':'GET,PUT,DELETE,OPTIONS','access-control-allow-headers':'content-type,if-match,x-firebase-etag'};
-await page.addInitScript(({run})=>{localStorage.setItem('jp-math-lab:cheonroe:v1:runs',JSON.stringify({'normal:rin':run}));},{run});
+await page.addInitScript(({run})=>{localStorage.setItem('jp-math-lab:cheonroe:v2:runs',JSON.stringify({'normal:rin':run}));},{run});
 await page.route('https://www.gstatic.com/firebasejs/**',async route=>{
  const auth=route.request().url().includes('firebase-auth');if(auth)authImports++;
  const body=auth?`const user={uid:'QA_BROWSER',getIdToken:async()=> 'MOCK_ONLY'};export function getAuth(){return {currentUser:user,authStateReady:async()=>{}}}export async function signInAnonymously(){return {user}}`:`export function getApps(){return []}export function initializeApp(config,name){return {name}}`;

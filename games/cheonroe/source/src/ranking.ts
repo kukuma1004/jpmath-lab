@@ -3,7 +3,8 @@ import { fromState, validRun, validNickname, type RunRecord, type PublicRecord }
 import { loadOnline, publishOnline, deleteOnline } from './ranking-api';
 import './ranking.css';
 
-const key='jp-math-lab:cheonroe:v1:runs',profile='jp-math-lab:cheonroe:v1:ranking-profile';
+// 시즌 1의 내 기록(v1:runs)은 채점이 달라 새 순위판에 섞이지 않게 따로 둔다. 지우지 않는다.
+const key='jp-math-lab:cheonroe:v2:runs',profile='jp-math-lab:cheonroe:v1:ranking-profile';
 const heroName=(id:HeroId)=>HEROES.find(h=>h.id===id)!.name;
 const modeName=(id:Difficulty)=>id==='normal'?'아케이드':'수련';
 const read=(name:string)=>{try{return localStorage.getItem(name);}catch{return null;}};
@@ -12,8 +13,8 @@ function json(name:string):Record<string,unknown>{try{const v=JSON.parse(read(na
 interface Options{getSelection:()=>{hero:HeroId;difficulty:Difficulty};beforeOpen:()=>()=>void;canPublish:boolean;}
 export function bindRanking(options:Options){
   document.body.insertAdjacentHTML('beforeend',`<dialog id="ranking-dialog" class="ranking-dialog" aria-labelledby="ranking-title">
-   <div class="rank-heading"><div><p class="eyebrow">JP MATH LAB · 천뢰 시즌 1</p><h2 id="ranking-title">철화전선 랭킹</h2></div><button type="button" class="icon-btn" id="rank-close" aria-label="랭킹 닫기">×</button></div>
-   <div class="rank-modes" role="group" aria-label="랭킹 종류"><button data-rank-scope="online" aria-pressed="true">공개 랭킹</button><button data-rank-scope="local" aria-pressed="false">내 기록</button><button id="rank-refresh" class="rank-refresh" type="button">새로고침 ↻</button></div>
+   <div class="rank-heading"><div><p class="eyebrow">JP MATH LAB · 천뢰 시즌 2 · 질풍</p><h2 id="ranking-title">철화전선 랭킹</h2></div><button type="button" class="icon-btn" id="rank-close" aria-label="랭킹 닫기">×</button></div>
+   <div class="rank-modes" role="group" aria-label="랭킹 종류"><button data-rank-scope="online" aria-pressed="true">공개 랭킹</button><button data-rank-scope="past" aria-pressed="false">지난 시즌</button><button data-rank-scope="local" aria-pressed="false">내 기록</button><button id="rank-refresh" class="rank-refresh" type="button">새로고침 ↻</button></div>
    <div class="rank-filters"><label>난이도<select id="rank-difficulty"><option value="normal">아케이드 · 목숨 3</option><option value="story">수련 · 목숨 5</option></select></label><label>전사<select id="rank-hero"><option value="all">전체 전사</option>${HEROES.map(h=>`<option value="${h.id}">${h.name} · ${h.epithet}</option>`).join('')}</select></label></div>
    <p class="rank-scope-note" id="rank-scope-note">난이도별 상위 100개 · 같은 점수는 공동 순위</p>
    <p class="rank-status" id="rank-status" role="status" aria-live="polite"></p>
@@ -25,16 +26,16 @@ export function bindRanking(options:Options){
   const dialog=$<HTMLDialogElement>('ranking-dialog'),difficulty=$<HTMLSelectElement>('rank-difficulty'),hero=$<HTMLSelectElement>('rank-hero');
   const nickname=$<HTMLInputElement>('rank-nickname'),submit=$<HTMLButtonElement>('rank-submit'),remove=$<HTMLButtonElement>('rank-delete');
   const cachedProfile=json(profile);nickname.value=typeof cachedProfile.nickname==='string'?cachedProfile.nickname:'';
-  let owner=typeof cachedProfile.uid==='string'?cachedProfile.uid:'',scope:'online'|'local'='online',busy=false,requestId=0,rows:PublicRecord[]=[],status='',closeAction=()=>{};
+  let owner=typeof cachedProfile.uid==='string'?cachedProfile.uid:'',scope:'online'|'past'|'local'='online',busy=false,requestId=0,rows:PublicRecord[]=[],status='',closeAction=()=>{};
   let memory:Record<string,RunRecord>={};
   function localRuns(){const best=new Map<string,RunRecord>();for(const value of [...Object.values(json(key)),...Object.values(memory)])if(validRun(value)){const k=`${value.difficulty}:${value.hero}`,old=best.get(k);if(!old||value.score>old.score)best.set(k,value);}return [...best.values()];}
   function candidate(){return localRuns().filter(r=>r.difficulty===difficulty.value&&(hero.value==='all'||r.hero===hero.value)).sort((a,b)=>b.score-a.score)[0];}
   function markOwner(uid:string){owner=uid;write(profile,JSON.stringify({uid,nickname:nickname.value.trim()}));}
   function render(){
-    const selected=candidate(),mode=difficulty.value as Difficulty,local=scope==='local';
+    const selected=candidate(),mode=difficulty.value as Difficulty,local=scope==='local',past=scope==='past';
     const list=local?localRuns().filter(r=>r.difficulty===mode&&(hero.value==='all'||r.hero===hero.value)).sort((a,b)=>b.score-a.score).map(r=>({...r,nickname:'내 기록',submittedAt:0,uid:r.hero})):rows;
-    $('rank-status').textContent=status;$('rank-empty').hidden=Boolean(list.length)||Boolean(status);$('rank-empty').textContent=local?'아직 완주하거나 도전한 기록이 없어요.':'아직 공개 기록이 없어요. 첫 번째 점수에 도전하세요.';
-    $('rank-table').hidden=!list.length;$('rank-form').classList.toggle('hidden',local);$('rank-scope-note').textContent=`${modeName(mode)} · ${hero.value==='all'?'전체 전사':heroName(hero.value as HeroId)} · ${local?'이 브라우저의 기록':'상위 100개 / 같은 점수는 공동 순위'}`;
+    $('rank-status').textContent=status;$('rank-empty').hidden=Boolean(list.length)||Boolean(status);$('rank-empty').textContent=local?'아직 완주하거나 도전한 기록이 없어요.':past?'이 난이도와 전사에는 지난 시즌 기록이 없어요.':'아직 공개 기록이 없어요. 첫 번째 점수에 도전하세요.';
+    $('rank-table').hidden=!list.length;$('rank-form').classList.toggle('hidden',local||past);$('rank-scope-note').textContent=`${modeName(mode)} · ${hero.value==='all'?'전체 전사':heroName(hero.value as HeroId)} · ${local?'이 브라우저의 기록':past?'질풍 전의 기록 / 지금 점수와는 따로 봐요':'상위 100개 / 같은 점수는 공동 순위'}`;
     document.querySelectorAll<HTMLButtonElement>('[data-rank-scope]').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.rankScope===scope));b.disabled=busy;});
     let last=-1,rank=0;const children=list.map((r,index)=>{
       if(r.score!==last)rank=index+1;last=r.score;
@@ -52,8 +53,8 @@ export function bindRanking(options:Options){
   async function refresh(){
     const id=++requestId,mode=difficulty.value as Difficulty,filter=hero.value as HeroId|'all';rows=[];
     if(scope==='local'){status='';render();return;}
-    status='공개 랭킹을 불러오는 중…';render();
-    try{const result=await loadOnline(mode,filter);if(id!==requestId||!dialog.open)return;rows=result;status='';}
+    status=scope==='past'?'지난 시즌을 불러오는 중…':'공개 랭킹을 불러오는 중…';render();
+    try{const result=await loadOnline(mode,filter,scope==='past'?'first':'gale');if(id!==requestId||!dialog.open)return;rows=result;status='';}
     catch(error){if(id!==requestId||!dialog.open)return;status=error instanceof Error?error.message:'순위표에 연결하지 못했어요. 다시 시도해 주세요.';}
     render();
   }
@@ -61,7 +62,7 @@ export function bindRanking(options:Options){
   function close(){++requestId;dialog.close();closeAction();closeAction=()=>{};}
   $('rank-close').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
   $('rank-refresh').onclick=()=>void refresh();difficulty.onchange=()=>void refresh();hero.onchange=()=>void refresh();
-  document.querySelectorAll<HTMLButtonElement>('[data-rank-scope]').forEach(b=>b.onclick=()=>{scope=b.dataset.rankScope as 'online'|'local';void refresh();});
+  document.querySelectorAll<HTMLButtonElement>('[data-rank-scope]').forEach(b=>b.onclick=()=>{scope=b.dataset.rankScope as 'online'|'past'|'local';void refresh();});
   nickname.oninput=()=>nickname.setCustomValidity('');
   $('rank-form').onsubmit=async e=>{
     e.preventDefault();const run=candidate(),name=nickname.value.trim();nickname.setCustomValidity(validNickname(name)?'':'닉네임은 한글·영문·숫자와 공백 _ . - 를 사용해 1~12자로 입력해 주세요.');
@@ -73,7 +74,7 @@ export function bindRanking(options:Options){
   };
   remove.onclick=async()=>{
     if(busy||hero.value==='all'||!options.canPublish)return;const mode=difficulty.value as Difficulty,id=hero.value as HeroId;busy=true;status='내 공개 기록을 삭제하는 중…';render();
-    try{await deleteOnline(mode,id);await refresh();status='선택한 전사의 공개 기록을 삭제했어요. 내 기록은 보관돼 있어요.';}
+    try{await deleteOnline(mode,id,scope==='past'?'first':'gale');await refresh();status='선택한 전사의 공개 기록을 삭제했어요. 내 기록은 보관돼 있어요.';}
     catch(error){status=error instanceof Error?error.message:'삭제하지 못했어요. 다시 시도해 주세요.';}
     finally{busy=false;render();}
   };

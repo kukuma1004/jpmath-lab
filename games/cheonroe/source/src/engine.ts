@@ -1,7 +1,7 @@
-import { ENEMIES, GAUGE_MAX, GAUGE_PER_STOCK, GRAZE_R, HEIGHT, PLAYER_R, SCORE_CAP, TEMPO, heroDef,
+import { ENEMIES, GAUGE_MAX, GAUGE_PER_STOCK, GRAZE_R, HEIGHT, PLAYER_R, RUSH_TEMPO, SCORE_CAP, STORY_TEMPO, TEMPO, heroDef,
   type Bullet, type Difficulty, type Enemy, type EnemyKind, type EnemyPath, type FirePattern, type GameEvent, type GameState, type HeroId,
   type InputIntent, type Laser, type Shot, type ShotKind, type Pickup } from './types';
-import { STAGES, bossSeconds, bossTempo, type BulletOpts, type Ctx } from './stages';
+import { STAGES, bossTempo, type BulletOpts, type Ctx } from './stages';
 import { AWAKENING_MAX, getAwakening, supportPositions } from './progression';
 import { bossContext, bossPressure } from './boss-balance';
 export { HEIGHT, TEMPO };
@@ -21,11 +21,15 @@ function segmentCircleEntry(ax:number,ay:number,bx:number,by:number,cx:number,cy
   const t=(-b-Math.sqrt(d))/a;return t>=0&&t<=1?t:Infinity;
 }
 const NO_INPUT:InputIntent={x:0,y:0,focus:false,charge:false,ultimate:false,dash:false};
-const EXTENDS=[200000,600000,1200000,2000000,3000000];
-export const DASH_MAX=2, DASH_RECHARGE=2.2, DASH_TIME=.13, DASH_SPEED=1650, DASH_IFRAMES=.3;
-export const ULT_TIME=3.2;
-/** Boss HP is sized from its attack script: this much damage per world second, for every second of attacks. */
-export const BOSS_DPS=250;
+const EXTENDS=[500000];
+export const DASH_MAX=2, DASH_RECHARGE=1.7, DASH_TIME=.13, DASH_SPEED=1750, DASH_IFRAMES=.3;
+export const ULT_TIME=2;
+/** 전사의 실제 이동 속도. 세상이 빨라진 만큼 발도 빨라진다. */
+export const HERO_PACE=1.12;
+/** 보스 체력. 각성으로 세지는 만큼만 늘려, 어느 보스든 20초 안팎이면 끝난다. 예전 판보다 모두 낮다. */
+export const BOSS_HP=[6400,7600,8800,10000,11200,12400,13600,17500] as const;
+/** 이만큼 버티면 보스가 폭주한다. 더 빨리 쏘지만 더 크게 다쳐서, 싸움이 늘어지지 않는다. */
+export const RAGE_AT=21, RAGE_RATE=1.22, RAGE_HURT=1.7;
 /** Automatic melee rewards close-range damage; it does not cancel bullets or grant invulnerability. */
 export const MELEE_REACH:{[k in HeroId]:number}={rin:150,golem:150,ryu:190,hanui:150,arang:175};
 
@@ -84,6 +88,9 @@ export class Engine {
   private pierceHits=new Map<number,Set<number>>();
   private shotEffects=new Map<number,{splash:number;cancel:number;kind:'bloom'|'strike'|'near'}>();
   private bossCtx?:Ctx;
+  private bossOrder:number[][]=[];
+  private bossStep=0;
+  private bossAge=0;
 
   constructor(seed=42) {
     this.seed(seed);
@@ -102,10 +109,13 @@ export class Engine {
   }
   /** 0 on the first chapter, 1 on the last, whatever the chapter count. */
   private depth():number {return this.state.stage/Math.max(1,STAGES.length-1);}
-  private hardness():number {const s=this.state,f=this.depth();return s.difficulty==='story'?.8+f*.08:1+f*.1;}
+  private hardness():number {const s=this.state,f=this.depth();return s.difficulty==='story'?.8+f*.1:.96+f*.3;}
+  /** 세상 시계의 빠르기. 기세가 차면 탄도 적도 조금 더 빨라진다. */
+  get tempo():number {const s=this.state;return (s.difficulty==='story'?STORY_TEMPO:TEMPO)*(1+RUSH_TEMPO*s.rush);}
+  private gainRush(v:number):void {const s=this.state;s.rush=Math.min(1,s.rush+v);}
   private empty(hero:HeroId,difficulty:Difficulty,stage:number):GameState {
     const hp=difficulty==='story'?5:3;
-    return {practice:!!this.practice,phase:'playing',hero,difficulty,time:0,score:0,combo:0,comboTimer:0,graze:0,stage,stageTime:0,startStage:stage,
+    return {practice:!!this.practice,rush:0,bossRage:false,phase:'playing',hero,difficulty,time:0,score:0,combo:0,comboTimer:0,graze:0,stage,stageTime:0,startStage:stage,
       bossActive:false,bossDefeated:false,clearTimer:0,transition:0,attackName:'',attackTime:0,bossName:'',bossTitle:'',bossPhases:0,
       player:{x:260,y:HEIGHT/2,bank:0,hp,maxHp:hp,invulnerable:2.4,charge:0,power:1,shotTimer:.1,gauge:difficulty==='story'?200:100,ultimateTimer:0,nearTimer:0,
         dashCharges:DASH_MAX,dashRecharge:0,dashTime:0,dashVX:0,dashVY:0,dashIframes:0,perfectThisDash:false,faceX:0,faceY:-1,moving:0,missileTimer:.5,
@@ -141,10 +151,10 @@ export class Engine {
 
   // ───────────── stage flow ─────────────
   private beginStage(i:number):void {
-    const s=this.state;s.stage=i;s.stageTime=0;s.bossActive=false;s.bossDefeated=false;s.clearTimer=0;s.transition=0;
+    const s=this.state;s.stage=i;s.stageTime=0;s.bossActive=false;s.bossDefeated=false;s.bossRage=false;s.clearTimer=0;s.transition=0;
     s.attackName='';s.bossName='';s.bossTitle='';s.bossPhases=0;s.attackTime=0;
     this.waveIndex=0;this.pending=[];this.warned=false;this.bossCtx=undefined;this.stageHits=0;this.stageGraze=s.graze;this.stageKills=s.stats.kills;
-    s.enemies=[];s.bullets=[];s.lasers=[];s.player.invulnerable=Math.max(s.player.invulnerable,2);
+    s.enemies=[];s.bullets=[];s.lasers=[];s.player.invulnerable=Math.max(s.player.invulnerable,1.2);
     const st=STAGES[i];this.event({kind:'stage',x:this.W/2,y:HEIGHT/2,value:i,text:st.name,sub:st.chapter});
   }
   private updateStage(g:number,dt:number):void {
@@ -152,37 +162,57 @@ export class Engine {
     if(s.transition>0){s.transition-=dt;if(s.transition<=0)this.beginStage(s.stage+1);return;}
     if(s.clearTimer>0){s.clearTimer-=dt;if(s.clearTimer<=0)this.finishStage();return;}
     s.stageTime+=g;
+    this.skipEmpty();
     while(this.waveIndex<st.waves.length&&st.waves[this.waveIndex].t<=s.stageTime)st.waves[this.waveIndex++].run(this.ctx);
     if(this.pending.length) {
       const due=this.pending.filter(p=>p.at<=s.stageTime);
       if(due.length){this.pending=this.pending.filter(p=>p.at>s.stageTime);for(const d of due)d.run();}
     }
-    if(!this.warned&&s.stageTime>=st.bossAt-3.6){this.warned=true;this.event({kind:'warning',x:this.W*.7,y:HEIGHT/2,text:st.boss.name,sub:st.boss.title});}
+    if(!this.warned&&s.stageTime>=st.bossAt-1.7){this.warned=true;this.event({kind:'warning',x:this.W*.7,y:HEIGHT/2,text:st.boss.name,sub:st.boss.title});}
     if(!s.bossActive&&!s.bossDefeated&&s.stageTime>=st.bossAt)this.spawnBoss();
   }
+  /** 싸울 것이 하나도 없으면 다음 물결을 바로 부른다. 빈 화면에서 기다리는 시간을 없앤다. */
+  private skipEmpty():void {
+    const s=this.state,st=this.stageDef;
+    if(s.bossActive||s.bossDefeated||s.lasers.length||this.pending.length||s.bullets.length>8||s.enemies.some(e=>e.x>60))return;
+    const next=this.waveIndex<st.waves.length?st.waves[this.waveIndex].t:st.bossAt-1.7;
+    if(next-s.stageTime>.15)s.stageTime=next-.15;
+  }
   private spawnBoss():void {
-    const s=this.state,def=this.stageDef.boss,hp=Math.round(BOSS_DPS*bossSeconds(def)*(s.difficulty==='story'?.75:1));
+    const s=this.state,def=this.stageDef.boss,hp=Math.round(BOSS_HP[s.stage]*(s.difficulty==='story'?.75:1));
+    // 형태마다 공격 순서를 섞는다. 마지막 형태만 고유 공격으로 끝맺는다.
+    this.bossOrder=def.phases.map((p,k)=>{
+      const n=p.attacks.length,last=k===def.phases.length-1,list=Array.from({length:last?n-1:n},(_,i)=>i);
+      for(let i=list.length-1;i>0;i--){const j=Math.floor(this.random()*(i+1));[list[i],list[j]]=[list[j],list[i]];}
+      if(last)list.splice(Math.min(1,list.length),0,n-1);
+      return list;
+    });
+    this.bossStep=0;this.bossAge=0;s.bossRage=false;
     const e=this.spawnEnemy(def.kind,this.W+330,HEIGHT/2,{type:'boss',speed:0});
-    e.hp=e.maxHp=hp;e.boss=true;e.shield=2.6;e.tx=this.W-270;e.ty=HEIGHT/2;
-    s.bossActive=true;s.bossName=def.name;s.bossTitle=def.title;s.bossPhases=def.phases.length;s.attackName=def.phases[0].attacks[0].name;s.attackTime=0;
+    e.hp=e.maxHp=hp;e.boss=true;e.shield=1.3;e.attack=this.bossOrder[0][0];e.tx=this.W-270;e.ty=HEIGHT/2;
+    s.bossActive=true;s.bossName=def.name;s.bossTitle=def.title;s.bossPhases=def.phases.length;s.attackName=def.phases[0].attacks[e.attack].name;s.attackTime=0;
     this.event({kind:'boss',x:e.x,y:e.y,text:def.name,sub:def.title});
   }
+  private swiftBonus=0;
   private bossDefeated(e:Enemy):void {
     const s=this.state;
     s.bossActive=false;s.bossDefeated=true;s.attackName='';s.lasers=[];this.pending=[];
     this.clears.push({x:0,y:0,r:-1,gold:true});
     for(const other of s.enemies)this.event({kind:'kill',x:other.x,y:other.y,value:0,enemy:other.kind});
     s.enemies=[];
-    s.hitstop=.42;s.slow=1.6;s.clearTimer=3.4;s.player.invulnerable=Math.max(s.player.invulnerable,6);
+    s.hitstop=.3;s.slow=.7;s.clearTimer=1.25;s.player.invulnerable=Math.max(s.player.invulnerable,3.4);
+    // 빨리 쓰러뜨릴수록 큰 점수.
+    const swift=Math.max(0,Math.round((30-this.bossAge)*10)/10);this.swiftBonus=Math.round(swift*1000*(1+s.stage*.35));
     this.event({kind:'explode',x:e.x,y:e.y,big:true,enemy:e.kind});
   }
   private finishStage():void {
     const s=this.state,st=this.stageDef;
-    const clear=15000*(s.stage+1),grazeBonus=(s.graze-this.stageGraze)*25,noMiss=this.stageHits===0?60000:0;
-    const bonus=clear+grazeBonus+noMiss;
+    const clear=8000*(s.stage+1),grazeBonus=(s.graze-this.stageGraze)*25,noMiss=this.stageHits===0?30000:0;
+    const swift=this.swiftBonus;this.swiftBonus=0;
+    const bonus=clear+grazeBonus+noMiss+swift;
     this.addScore(bonus);s.stats.stagesCleared++;
     this.event({kind:'stageclear',x:this.W/2,y:HEIGHT/2,value:bonus,text:`${st.chapter} ${st.name}`,
-      sub:`돌파 ${clear.toLocaleString()} · 스친 탄 ${grazeBonus.toLocaleString()} · 무피격 ${noMiss?noMiss.toLocaleString():'—'} · 격파 ${s.stats.kills-this.stageKills}`});
+      sub:`돌파 ${clear.toLocaleString()} · 속공 ${swift.toLocaleString()} · 스친 탄 ${grazeBonus.toLocaleString()} · 무피격 ${noMiss?noMiss.toLocaleString():'—'}`});
     if(s.stage>=STAGES.length-1){s.phase='victory';this.event({kind:'victory',x:s.player.x,y:s.player.y,value:s.score});}
     else {
       const before=s.player.awakening;
@@ -192,7 +222,7 @@ export class Engine {
         const a=getAwakening(s.hero,s.player.awakening,s.player.power);
         this.event({kind:'awaken',x:s.player.x,y:s.player.y,value:a.rank,text:`${a.rank}단 · ${a.name}`,sub:a.unlock,big:true});
       }
-      s.transition=4.2;
+      s.transition=1.2;
     }
   }
 
@@ -232,10 +262,10 @@ export class Engine {
       split:o.split??0,splitSpeed:(o.splitSpeed??0)*h,owner:o.owner?.id};
     s.bullets.push(b);return b;
   }
-  private laser(x:number,y:number,a:number,o:{length?:number;width?:number;warn?:number;life?:number;color?:string;spin?:number;owner?:Enemy;guide?:Laser['guide']}):Laser {
+  private laser(x:number,y:number,a:number,o:{length?:number;width?:number;warn?:number;life?:number;color?:string;spin?:number;owner?:Enemy;guide?:Laser['guide'];band?:Laser['band']}):Laser {
     const story=this.state.difficulty==='story';
     const l:Laser={id:this.nextId++,x,y,angle:a,length:o.length??2400,width:o.width??44,warn:(o.warn??1)*(story?1.25:1),life:o.life??1.2,age:0,
-      color:o.color??'#ff4767',spin:(o.spin??0)*(story?.8:1),owner:o.owner?.id,ox:o.owner?x-o.owner.x:0,oy:o.owner?y-o.owner.y:0,grazeTick:0,guide:o.guide?{...o.guide}:undefined};
+      color:o.color??'#ff4767',spin:(o.spin??0)*(story?.8:1),owner:o.owner?.id,ox:o.owner?x-o.owner.x:0,oy:o.owner?y-o.owner.y:0,grazeTick:0,guide:o.guide?{...o.guide}:undefined,band:o.band};
     this.state.lasers.push(l);return l;
   }
   private drop(kind:Pickup['kind'],x:number,y:number,magnet=false):void {
@@ -252,12 +282,12 @@ export class Engine {
   }
   private gainGauge(v:number):void {const p=this.state.player;p.gauge=Math.min(GAUGE_MAX,p.gauge+v);}
   private grazeAt(x:number,y:number):void {
-    const s=this.state;s.graze++;this.addScore(40+10*s.stage);this.gainGauge(1.6);this.event({kind:'graze',x,y});
+    const s=this.state;s.graze++;this.addScore(40+10*s.stage);this.gainGauge(1.9);this.gainRush(.006);this.event({kind:'graze',x,y});
   }
   private perfect():void {
     const s=this.state,p=s.player;
     p.perfectThisDash=true;s.stats.perfects++;p.dashCharges=Math.min(DASH_MAX,p.dashCharges+1);
-    s.slow=Math.max(s.slow,.5);this.gainGauge(14);this.addScore(2000+500*s.stage);
+    s.slow=Math.max(s.slow,.32);this.gainGauge(14);this.gainRush(.15);this.addScore(2000+500*s.stage);
     this.clears.push({x:p.x,y:p.y,r:100,gold:true});
     this.event({kind:'perfect',x:p.x,y:p.y,text:'완벽 회피!'});
   }
@@ -279,9 +309,9 @@ export class Engine {
   private hurt():void {
     const s=this.state,p=s.player;
     if(p.invulnerable>0||p.dashIframes>0||p.ultimateTimer>0||s.phase!=='playing'||s.clearTimer>0||s.transition>0)return;
-    p.hp--;p.invulnerable=2.4;p.power=Math.max(1,p.power-1);p.charge=0;s.combo=0;s.comboTimer=0;s.stats.damageTaken++;this.stageHits++;
+    p.hp--;p.invulnerable=1.8;s.rush=0;p.power=Math.max(1,p.power-1);p.charge=0;s.combo=0;s.comboTimer=0;s.stats.damageTaken++;this.stageHits++;
     this.clears.push({x:p.x,y:p.y,r:220,gold:false});
-    this.gainGauge(60);s.hitstop=.2;
+    this.gainGauge(45);s.hitstop=.16;
     this.event({kind:'hurt',x:p.x,y:p.y,value:p.hp});
     if(p.hp<=0){s.phase='gameover';this.event({kind:'gameover',x:p.x,y:p.y,value:s.score});}
   }
@@ -290,7 +320,7 @@ export class Engine {
     if(e.hp<=0||!s.enemies.includes(e))return;
     if(e.boss&&e.shield>0){e.flash=.03;return;}
     // All sources enter here with base damage. Awakening is applied once, including splash, melee and ultimates.
-    dmg*=getAwakening(s.hero,s.player.awakening,s.player.power).damageMultiplier;
+    dmg*=getAwakening(s.hero,s.player.awakening,s.player.power).damageMultiplier*(1+.25*s.rush)*(e.boss&&s.bossRage?RAGE_HURT:1);
     e.hp-=dmg;e.flash=.07;
     this.event({kind:'hit',x:hx,y:hy,value:dmg,enemy:e.kind});
     if(e.boss) {
@@ -303,17 +333,18 @@ export class Engine {
   private bossPhaseBreak(e:Enemy):void {
     const s=this.state,def=this.stageDef.boss;
     e.hp=Math.max(1,Math.min(e.hp,e.maxHp*def.phases[e.phase].until));
-    e.phase++;e.attack=0;e.attackTime=0;e.shield=1.7;e.tx=this.W-280;e.ty=HEIGHT/2;
+    e.phase++;this.bossStep=0;e.attack=this.bossOrder[e.phase][0];e.attackTime=0;e.shield=.7;e.tx=this.W-280;e.ty=HEIGHT/2;
     this.clears.push({x:0,y:0,r:-1,gold:true});s.lasers=[];this.pending=[];
-    this.gainGauge(25);this.addScore(10000*(s.stage+1));
-    s.attackName=def.phases[e.phase].attacks[0].name;s.attackTime=0;s.hitstop=.14;s.slow=.6;
+    this.gainGauge(25);this.addScore(5000*(s.stage+1));
+    s.attackName=def.phases[e.phase].attacks[e.attack].name;s.attackTime=0;s.hitstop=.12;s.slow=.25;this.gainRush(.15);
     this.event({kind:'phase',x:e.x,y:e.y,value:e.phase,text:s.attackName});
   }
   private killEnemy(e:Enemy,near:boolean):void {
     const s=this.state,def=ENEMIES[e.kind];
     s.enemies=s.enemies.filter(x=>x!==e);
     s.stats.kills=Math.min(1000,s.stats.kills+1);s.combo++;s.comboTimer=2.6;if(near)s.stats.nearKills++;
-    const value=Math.round(def.score*(e.mid?4:1)*(1+Math.min(s.combo,100)*.02)*(near?1.5:1));
+    this.gainRush(e.mid?.12:.022);
+    const value=e.boss?def.score*2:Math.round(def.score*(e.mid?4:1)*(1+Math.min(s.combo,100)*.02)*(near?1.5:1)*(1+s.rush));
     this.addScore(value);
     const big=e.boss||e.mid||e.kind==='brute'||e.kind==='turret';
     this.gainGauge(e.boss?0:big?4:.8);
@@ -321,10 +352,10 @@ export class Engine {
     if(e.boss){this.bossDefeated(e);return;}
     this.dropCount++;
     if(e.drop)this.drop(e.drop,e.x,e.y);
-    else if(this.dropCount%13===0)this.drop(s.player.power<4?'power':'gauge',e.x,e.y);
+    else if(this.dropCount%11===0)this.drop(s.player.power<4?'power':'gauge',e.x,e.y);
     else if(this.dropCount%29===0)this.drop('gauge',e.x,e.y);
     else this.drop('gold',e.x,e.y);
-    if(big)s.hitstop=Math.max(s.hitstop,e.mid?.14:.05);
+    if(big)s.hitstop=Math.max(s.hitstop,e.mid?.07:.03);
     if(e.mid)this.clears.push({x:0,y:0,r:-1,gold:true});
   }
 
@@ -468,7 +499,7 @@ export class Engine {
     p.gauge-=GAUGE_PER_STOCK;p.ultimateTimer=ULT_TIME;p.invulnerable=Math.max(p.invulnerable,ULT_TIME+.5);
     this.ultTick=.25;this.strikeTick=.3;this.bloomTick=0;
     this.clears.push({x:0,y:0,r:-1,gold:true});s.lasers=[];
-    s.stats.ultimates++;s.hitstop=.3;
+    s.stats.ultimates++;s.hitstop=.18;
     this.event({kind:'ultimate',x:p.x,y:p.y,text:heroDef(s.hero).ultimate});
   }
   private inGolemLane(e:Enemy):boolean {
@@ -486,8 +517,8 @@ export class Engine {
       this.ultTick+=.1;
       for(const e of [...s.enemies]) {
         let dmg:number;
-        if(s.hero==='rin'||s.hero==='hanui'||s.hero==='arang')dmg=e.boss?13:30;
-        else if(s.hero==='golem')dmg=this.inGolemLane(e)?(e.boss?14:60):(e.boss?2:10);
+        if(s.hero==='rin'||s.hero==='hanui'||s.hero==='arang')dmg=e.boss?20:46;
+        else if(s.hero==='golem')dmg=this.inGolemLane(e)?(e.boss?22:90):(e.boss?3:15);
         else dmg=e.boss?2:8;
         this.damageEnemy(e,dmg,false,e.x,e.y);
       }
@@ -504,7 +535,7 @@ export class Engine {
         const pickBoss=boss&&(!others.length||this.random()<.5);
         const t=pickBoss?boss:others.length?others[Math.floor(this.random()*others.length)]:null;
         const x=t?t.x+(this.random()-.5)*40:this.W*(.35+this.random()*.55),y=t?t.y:150+this.random()*(HEIGHT-300);
-        if(t)this.damageEnemy(t,t.boss?34:80,false,x,y);
+        if(t)this.damageEnemy(t,t.boss?54:120,false,x,y);
         this.event({kind:'strike',x,y});
       }
     }
@@ -526,7 +557,7 @@ export class Engine {
     if(p.dashTime>0){const t=Math.min(p.dashTime,pd);p.x+=p.dashVX*t;p.y+=p.dashVY*t;p.dashTime-=pd;}
     else if(drag&&(drag.dx||drag.dy)){p.x+=drag.dx;p.y+=drag.dy;}
     else if(mx||my) {
-      const l=Math.max(1,Math.hypot(mx,my)),sp=def.speed*(input.focus?.42:1)*(p.ultimateTimer>0&&s.hero==='golem'?.6:1);
+      const l=Math.max(1,Math.hypot(mx,my)),sp=def.speed*HERO_PACE*(input.focus?.45:1)*(p.ultimateTimer>0&&s.hero==='golem'?.6:1);
       p.x+=mx/l*sp*pd;p.y+=my/l*sp*pd;
     }
     p.x=clamp(p.x,40,W-90);p.y=clamp(p.y,34,HEIGHT-34);
@@ -567,22 +598,25 @@ export class Engine {
     const s=this.state,def=this.stageDef.boss;
     e.x+=(e.tx-e.x)*Math.min(1,2.4*g);e.y+=(e.ty-e.y)*Math.min(1,2.4*g);
     if(e.shield>0){e.shield-=g;return;}
+    this.bossAge+=g;
+    if(!s.bossRage&&!this.practice&&this.bossAge>=RAGE_AT){s.bossRage=true;this.event({kind:'rage',x:e.x,y:e.y,text:'수호신 폭주',sub:'더 빨리 쏘지만 더 크게 다쳐요. 지금 몰아치세요!'});}
     const phase=def.phases[e.phase],atk=phase.attacks[e.attack%phase.attacks.length];
     const t0=e.attackTime,t1=t0+g;e.attackTime=t1;s.attackTime=t1;
     const tempo=bossTempo[atk.tempo];
-    const warning=tempo.warning+(s.stage===0?.22:0);
-    const recovery=tempo.recovery+(s.stage===0?.22:0);
+    const warning=tempo.warning+(s.stage===0?.15:0);
+    const recovery=tempo.recovery+(s.stage===0?.15:0);
     const activeFrom=t0-warning,activeTo=t1-warning;
     if(t1<warning){
       e.tx=this.W-270+tempo.drawback;
       e.ty=HEIGHT/2+tempo.lift;
       return;
     }
-    const every=(period:number,offset=0)=>{period/=bossPressure(s.stage).rate;const f=(x:number)=>x<offset?-1:Math.floor((x-offset)/period);return Math.max(0,f(activeTo)-f(activeFrom));};
+    const every=(period:number,offset=0)=>{period/=bossPressure(s.stage).rate*(s.bossRage?RAGE_RATE:1);const f=(x:number)=>x<offset?-1:Math.floor((x-offset)/period);return Math.max(0,f(activeTo)-f(activeFrom));};
     if(t1<atk.dur-recovery)atk.run(e,this.bossCtx??=bossContext(this.ctx,s.stage),activeTo,every);
     else {e.tx=this.W-290-tempo.drawback*.35;e.ty=HEIGHT/2;}
     if(t1>=atk.dur) {
-      e.attack=this.practice?this.practice.attack:(e.attack+1)%phase.attacks.length;e.attackTime=0;
+      const order=this.bossOrder[e.phase];
+      e.attack=this.practice?this.practice.attack:order[++this.bossStep%order.length];e.attackTime=0;
       const next=phase.attacks[e.attack];s.attackName=next.name;s.attackTime=0;
       this.event({kind:'attack',x:e.x,y:e.y,text:next.name});
     }
@@ -751,7 +785,8 @@ export class Engine {
     dt=Math.min(dt,.05);
     if(s.hitstop>0){s.hitstop=Math.max(0,s.hitstop-dt);return;}
     s.time+=dt;
-    const pg=dt*(s.slow>0?.33:1),g=pg*TEMPO;s.slow=Math.max(0,s.slow-dt);
+    const pg=dt*(s.slow>0?.33:1),g=pg*this.tempo;s.slow=Math.max(0,s.slow-dt);
+    s.rush=Math.max(0,s.rush-pg*(s.bossActive||s.clearTimer>0||s.transition>0?.012:.03));
     s.comboTimer=Math.max(0,s.comboTimer-pg);if(s.comboTimer===0)s.combo=0;
     const playerStartX=s.player.x,playerStartY=s.player.y;
     this.updatePlayer(dt,pg,input);

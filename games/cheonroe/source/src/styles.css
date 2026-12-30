@@ -60,7 +60,7 @@ kbd{font:inherit;font-size:.82em;border:1px solid #ffffff38;border-bottom-width:
 .boss-track{height:.55em;margin-top:.3em;background:#ffffff1a;border:1px solid #ffffff33;overflow:hidden}
 .boss-track i{display:block;height:100%;background:linear-gradient(90deg,#ff4567,#ffb36c);box-shadow:0 0 12px #ff4567;transition:width .1s}
 .attack-name{margin-top:.5em;font-family:var(--serif);font-weight:700;font-size:1.05em;color:#fff4dc;text-shadow:0 0 14px #ff6b5a,0 2px 4px #000;opacity:0}
-.attack-name.show{animation:attack-in 3.2s ease-out forwards}
+.attack-name.show{animation:attack-in 2s ease-out forwards}
 @keyframes attack-in{0%{opacity:0;transform:translateX(30px);letter-spacing:.5em}12%{opacity:1;transform:none;letter-spacing:.08em}75%{opacity:1}100%{opacity:.55}}
 .combo{position:absolute;right:calc(16px + var(--safe-r));top:calc(5.6em + var(--safe-t));text-align:right;text-shadow:0 2px 8px #000}
 .combo strong{display:block;font-size:2.2em;font-weight:900;font-style:italic;color:#ffe3a6;line-height:1}.combo span{font-size:.7em;letter-spacing:.3em;color:#e0b46e}
@@ -74,7 +74,7 @@ kbd{font:inherit;font-size:.82em;border:1px solid #ffffff38;border-bottom-width:
 .stage-intro small{font-family:var(--serif);font-size:calc(var(--ui)*1.3);letter-spacing:.6em;color:var(--gold)}
 .stage-intro h2{margin:.15em 0;font-family:var(--serif);font-weight:900;font-size:clamp(34px,8vh,84px);letter-spacing:.12em}
 .stage-intro span{font-size:var(--ui);color:#e6d7bd;letter-spacing:.2em}
-.stage-intro.show{animation:intro 3s ease-out forwards}
+.stage-intro.show{animation:intro 1.3s ease-out forwards}
 @keyframes intro{0%{opacity:0;transform:scale(1.15);filter:blur(8px)}14%{opacity:1;transform:none;filter:none}80%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
 .warning{left:0;right:0;top:38%;text-align:center;padding:1.2em 0;background:linear-gradient(90deg,transparent,#a3122ccc 15%,#a3122ccc 85%,transparent);border-block:2px solid #ff4a5f;animation:warn .5s steps(2) infinite}
 .warning span{display:block;font-family:var(--serif);font-size:calc(var(--ui)*1.2);letter-spacing:1em;color:#ffd3d3}
@@ -84,13 +84,13 @@ kbd{font:inherit;font-size:.82em;border:1px solid #ffffff38;border-bottom-width:
 .clear-panel{left:50%;top:30%;transform:translateX(-50%);text-align:center;padding:1.4em 3em;background:radial-gradient(ellipse at center,#0d0f16ee,#0d0f1600 72%);font-size:var(--ui)}
 .clear-panel small{letter-spacing:.6em;color:var(--gold)}.clear-panel h2{font-family:var(--serif);font-size:clamp(26px,5vh,48px);margin:.2em 0}
 .clear-panel p{margin:.1em 0;font-size:clamp(24px,4.5vh,42px);font-weight:900;color:#ffe3a6;font-variant-numeric:tabular-nums}.clear-panel span{color:#d7c8ad;font-size:.9em}
-.clear-panel.show{animation:intro 3.8s ease-out forwards}
+.clear-panel.show{animation:intro 2.2s ease-out forwards}
 .ultimate-cut{left:0;right:0;top:50%;height:clamp(110px,24vh,220px);transform:translateY(-50%);display:flex;align-items:center;gap:2em;padding-left:12vw;overflow:hidden;
   background:linear-gradient(100deg,transparent 4%,color-mix(in srgb,var(--accent) 70%,#000) 4%,#0d0f16f2 50%,transparent 96%);border-block:2px solid var(--accent)}
 .ultimate-cut img{height:170%;margin-top:18%;filter:drop-shadow(0 0 20px var(--accent))}
 .ultimate-cut small{display:block;letter-spacing:.5em;color:var(--gold);font-size:var(--ui)}.ultimate-cut strong{display:block;font-family:var(--serif);font-weight:900;font-size:clamp(34px,8vh,80px);letter-spacing:.1em;text-shadow:0 0 22px var(--accent)}
 .ultimate-cut span{font-size:var(--ui);color:#efe0c6;letter-spacing:.2em}
-.ultimate-cut.show{animation:cut 1.25s cubic-bezier(.2,.8,.2,1) forwards}
+.ultimate-cut.show{animation:cut .8s cubic-bezier(.2,.8,.2,1) forwards}
 @keyframes cut{0%{clip-path:inset(0 100% 0 0);transform:translateY(-50%) skewX(-8deg)}18%{clip-path:inset(0 0 0 0);transform:translateY(-50%)}80%{opacity:1}100%{opacity:0;transform:translateY(-50%) translateX(-6vw)}}
 .notification{left:50%;bottom:calc(16% + var(--safe-b));transform:translateX(-50%);font-size:var(--ui);background:#0d0f16d9;border:1px solid var(--line);padding:.55em 1.3em;color:#f6e7cb;white-space:nowrap}
 

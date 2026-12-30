@@ -170,6 +170,8 @@ export class GameRenderer {
   private later:Pending[]=[];
   private shownStage=-1;
   private scroll=0;
+  private pace=.55;
+  private streakX=0;
   private shake=0;
   private flash=0;
   private flashColor=new THREE.Color('#ffffff');
@@ -266,6 +268,7 @@ export class GameRenderer {
     const slash=canvasTexture(256,256,c=>{c.beginPath();c.arc(70,128,118,-1.2,1.2);c.arc(36,128,104,1.02,-1.02,true);c.closePath();const gr=c.createLinearGradient(0,0,256,0);gr.addColorStop(0,'#ffffff00');gr.addColorStop(.5,'#ffffff88');gr.addColorStop(1,'#ffffff');c.fillStyle=gr;c.fill();});
     this.b={
       streak:new Batch(s,g,streak,90,-5,true),
+      band:new Batch(s,g,canvasTexture(8,8,c=>{c.fillStyle='#ffffff';c.fillRect(0,0,8,8);}),12,4,false),
       weatherBack:new Batch(s,g,soft,160,-9,true),
       petalW:new Batch(s,g,petal,120,-3,false),
       pickups:new Batch(s,g,coin,320,5,false),power:new Batch(s,g,power,40,5,false),gauge:new Batch(s,g,gauge,40,5,false),life:new Batch(s,g,life,20,5,false),
@@ -392,7 +395,7 @@ export class GameRenderer {
     this.scroll+=st.scroll*speedMul*dt;
     this.sky.position.set(cx,(t+b)/2,0);this.sky.scale.set(cw+40,ch+40,1);
     if(this.bg.visible){const map=this.bg.material.map!,img=map.image as HTMLImageElement,aspect=img.width/img.height;const bh=Math.max(ch,cw/aspect)+20,bw=bh*aspect;
-      this.bg.position.set(cx,(t+b)/2+((bh-ch)/2)*.4,0);this.bg.scale.set(cw+20,bh,1);map.repeat.set((cw+20)/bw,1);map.offset.x=(this.scroll*.035)/bw;}
+      this.bg.position.set(cx,(t+b)/2+((bh-ch)/2)*.4,0);this.bg.scale.set(cw+20,bh,1);map.repeat.set((cw+20)/bw,1);map.offset.x=(this.scroll*.05)/bw;}
     const layer=(m:THREE.Mesh<THREE.PlaneGeometry,THREE.MeshBasicMaterial>,top:number,height:number,factor:number,tileW:number,toBottom=false)=>{
       const bottom=toBottom?Math.min(b-10,Y(top)-height):Y(top)-height;const hh=Y(top)-bottom;m.position.set(cx,bottom+hh/2,0);m.scale.set(cw+20,hh,1);
       const map=m.material.map;if(map){map.repeat.set((cw+20)/tileW,1);map.offset.x=(this.scroll*factor)/tileW%1;}
@@ -429,8 +432,8 @@ export class GameRenderer {
         this.explosion(e.x,e.y,size,col(st.accent));if(e.big)this.shake=Math.max(this.shake,5);break;}
       case 'explode':{
         const def=ENEMIES[e.enemy??'boss1'];
-        for(let i=0;i<12;i++)this.later.push({at:this.elapsed+i*.11,run:()=>{this.explosion(e.x+(Math.random()-.5)*def.w*.7,e.y+(Math.random()-.5)*def.w*.5,90+Math.random()*80,col(i%2?st.accent:'#ffffff'));this.shake=Math.max(this.shake,10);}});
-        this.later.push({at:this.elapsed+1.4,run:()=>{this.explosion(e.x,e.y,320,col('#ffffff'));this.flash=1;this.flashColor.set('#ffffff');this.shake=18;}});
+        for(let i=0;i<12;i++)this.later.push({at:this.elapsed+i*.055,run:()=>{this.explosion(e.x+(Math.random()-.5)*def.w*.7,e.y+(Math.random()-.5)*def.w*.5,90+Math.random()*80,col(i%2?st.accent:'#ffffff'));this.shake=Math.max(this.shake,10);}});
+        this.later.push({at:this.elapsed+.72,run:()=>{this.explosion(e.x,e.y,320,col('#ffffff'));this.flash=1;this.flashColor.set('#ffffff');this.shake=18;}});
         break;}
       case 'hurt':this.flash=.7;this.flashColor.set('#ff3355');this.shake=12;this.explosion(e.x,e.y,90,col('#ff6688'),false);break;
       case 'graze':this.add('spark',{x:e.x,y:e.y,vx:-60,vy:(Math.random()-.5)*80,life:.18,size:16,color:col('#b8fff4')});break;
@@ -451,6 +454,7 @@ export class GameRenderer {
         break;}
       case 'cancel':if((e.value??0)>12&&state.player.ultimateTimer<=0){this.flash=Math.max(this.flash,.16);this.flashColor.set('#fff4c6');}break;
       case 'phase':this.flash=.5;this.flashColor.set('#ffffff');this.shake=10;this.add('ring',{x:e.x,y:e.y,life:.7,size:60,grow:1400,color:col(st.accent)});break;
+      case 'rage':this.flash=.6;this.flashColor.set('#ff4a5f');this.shake=14;this.add('ring',{x:e.x,y:e.y,life:.6,size:80,grow:1500,color:col('#ff5a6e')});break;
       case 'ultimate':
         this.flash=1;this.flashColor.set(hero.glow);this.shake=12;
         this.add('ring',{x:e.x,y:e.y,life:.9,size:60,grow:2200,color:hc});
@@ -466,7 +470,7 @@ export class GameRenderer {
     }
   }
   private bloomAt:{x:number;y:number;life:number}[]=[];
-  reset(){for(const k of Object.keys(this.particles) as (keyof GameRenderer['particles'])[])this.particles[k]=[];this.bolts=[];this.later=[];this.ghostData=[];this.bloomAt=[];this.shake=0;this.flash=0;this.lightning=0;this.frameTimes=[];}
+  reset(){this.pace=1;for(const k of Object.keys(this.particles) as (keyof GameRenderer['particles'])[])this.particles[k]=[];this.bolts=[];this.later=[];this.ghostData=[];this.bloomAt=[];this.shake=0;this.flash=0;this.lightning=0;this.frameTimes=[];}
 
   render(state:GameState,dt:number,focus=false,freeze=false) {
     const raw=dt;if(freeze)dt=0;
@@ -476,7 +480,9 @@ export class GameRenderer {
     const slow=state.slow>0?.33:1,gdt=dt*slow*(state.hitstop>0?0:1);
     for(let i=this.later.length-1;i>=0;i--)if(this.later[i].at<=this.elapsed){const l=this.later[i];this.later.splice(i,1);l.run();}
     // Speed: scrolling quickens in dashes and ultimates, pauses with the world.
-    const speedMul=(active?1:.55)*(p.dashTime>0?2.2:1)*(p.ultimateTimer>0?1.6:1)*(state.transition>0?2.4:1);
+    // 기세가 찰수록 더 빨리 흐르고, 마당 사이에서는 한 번에 치고 나간다.
+    const want=(active?1.75+1.35*state.rush:.55)*(p.dashTime>0?1.8:1)*(p.ultimateTimer>0?1.35:1)*(state.transition>0||state.clearTimer>0?2.6:1);
+    this.pace+=(want-this.pace)*Math.min(1,raw*7);const speedMul=this.pace;
     this.placeBackground(gdt,st,speedMul);
     this.shake*=Math.exp(-raw*8);this.flash=Math.max(0,this.flash-raw*2.8);
     const sh=this.reducedMotion?0:this.shake;
@@ -484,10 +490,11 @@ export class GameRenderer {
     const {l,r,b,t:top}=this.cam,cw=r-l,ch=top-b,cx=(l+r)/2;
 
     // Speed streaks and weather.
-    const sp=st.scroll*speedMul;
-    for(let i=0;i<70;i++){const k=(i*7919)%1000/1000,y=((i*331)%H),len=80+k*220,x=r-((t*sp*(1.6+k*1.6)+i*397)%(cw+len*2))+len;
-      const burst=p.dashTime>0||p.ultimateTimer>0||state.transition>0;if(!burst&&i%5)continue;
-      this.b.streak.push(x,y,len,3+k*2,0,col(st.light),(.03+k*.06)*(burst?3:1)*(active?1:.6));}
+    const sp=st.scroll*speedMul;this.streakX+=sp*gdt;
+    const burst=p.dashTime>0||p.ultimateTimer>0||state.transition>0||state.clearTimer>0;
+    const lines=!active?14:burst?84:Math.round(16+58*state.rush);
+    for(let i=0;i<lines;i++){const k=(i*7919)%1000/1000,y=((i*331)%H),len=(90+k*230)*(burst?1.7:1+.6*state.rush),x=r-((this.streakX*(1.6+k*1.6)+i*397)%(cw+len*2))+len;
+      this.b.streak.push(x,y,len,3+k*2,0,col(st.light),(.04+k*.07)*(burst?3:1+.8*state.rush)*(active?1:.6));}
     this.b.streak.end();
     const wt=st.weather;let wn=0;
     for(let i=0;i<110;i++){
@@ -508,7 +515,7 @@ export class GameRenderer {
 
     // Foreground silhouettes rushing past sell the speed.
     this.foreTimer-=gdt;
-    if(this.foreTimer<=0&&active&&!this.reducedMotion&&st.terrain!=='clouds'&&st.terrain!=='storm'&&st.terrain!=='underworld'){this.foreTimer=7+Math.random()*7;this.foreX=r+260;}
+    if(this.foreTimer<=0&&active&&!this.reducedMotion&&st.terrain!=='clouds'&&st.terrain!=='storm'&&st.terrain!=='underworld'){this.foreTimer=3+Math.random()*4;this.foreX=r+260;}
     if(this.foreX>l-300){this.foreX-=sp*2.6*gdt;this.fore.visible=true;this.quad(this.fore,this.foreX,H/2,240,ch+200);this.fore.material.color.set(st.near);this.fore.material.opacity=st.bg?.5:.7;}
     else this.fore.visible=false;
 
@@ -599,6 +606,11 @@ export class GameRenderer {
         for(const y of [guide.minY,guide.maxY])this.b.escapeBand.push(cx,y,cw,2,0,green,.45);
         this.b[`escape-${guide.side}`].push(l+cw*.55,mid,240,67.5,0,WHITE,.96);
       }
+      if(ls.band){
+        const [top,bottom]=ls.band,go=Math.min(1,ls.age/1.15),red=col('#ff3355');
+        this.b.band.push(cx,(top+bottom)/2,cw+40,bottom-top,0,red,.1+.16*go+(go>=1?.12:.05*Math.sin(ls.age*26)));
+        for(const y of [top,bottom])this.b.band.push(cx,y,cw+40,3,0,col('#ffb0a8'),.5+.45*go);
+      }
       const c=col(ls.color),dx=Math.cos(ls.angle),dy=Math.sin(ls.angle),mx=ls.x+dx*ls.length/2,my=ls.y+dy*ls.length/2;
       if(ls.age<ls.warn){
         const progress=ls.age/ls.warn;
@@ -613,7 +625,7 @@ export class GameRenderer {
         this.add('spark',{x:ls.x,y:ls.y,vx:(Math.random()-.5)*200,vy:(Math.random()-.5)*200,life:.15,size:30,color:c});}
     }
     this.b.laserSight.end();this.b.laserGlow.end();this.b.laserCore.end();
-    this.b.escapeBand.end();this.b['escape-up'].end();this.b['escape-down'].end();
+    this.b.band.end();this.b.escapeBand.end();this.b['escape-up'].end();this.b['escape-down'].end();
 
     // Enemy bullets: coloured glow behind, white core in front whose edge is the hit radius.
     for(const bl of state.bullets){
@@ -640,7 +652,7 @@ export class GameRenderer {
       this.hero.material.opacity=p.invulnerable>0&&p.ultimateTimer<=0&&state.clearTimer<=0&&state.transition<=0?(.91+.09*Math.sin(t*18)):1;
       this.hero.material.color.set(p.dashIframes>0?'#ffffff':'#ffffff').multiplyScalar(p.dashIframes>0?1.6:1);
       // Dash afterimages
-      if(p.dashTime>0&&Math.floor(t*60)%2===0)this.ghostData.push({x:sx,y:sy,life:.22});
+      if((p.dashTime>0&&Math.floor(t*60)%2===0)||(state.rush>=.6&&p.moving>240&&Math.floor(t*60)%5===0))this.ghostData.push({x:sx,y:sy,life:.22});
       for(let i=this.ghostData.length-1;i>=0;i--){this.ghostData[i].life-=raw;if(this.ghostData[i].life<=0)this.ghostData.splice(i,1);}
       this.ghosts.forEach((g,i)=>{const d=this.ghostData[this.ghostData.length-1-i];g.visible=!!d;if(d){g.material.map=ht;g.material.color.copy(hc);g.material.opacity=d.life/.25*.6;g.position.set(d.x,Y(d.y),0);g.scale.set(ww,hh,1);}});
       this.lastPlayer.x=p.x;this.lastPlayer.y=p.y;

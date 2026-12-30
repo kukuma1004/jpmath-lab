@@ -2,8 +2,8 @@ import type { Ctx, BulletOpts } from './stages';
 
 /** More pressure as run growth arrives, without inflating boss HP or closing authored gaps. */
 export const BOSS_PRESSURE = [
-  {density:1,rate:1}, {density:1.2,rate:1.08}, {density:1.25,rate:1.1}, {density:1.3,rate:1.12},
-  {density:1.35,rate:1.14}, {density:1.4,rate:1.16}, {density:1.45,rate:1.18}, {density:1.5,rate:1.2}
+  {density:1,rate:1}, {density:1.2,rate:1.14}, {density:1.27,rate:1.2}, {density:1.34,rate:1.24},
+  {density:1.37,rate:1.28}, {density:1.5,rate:1.42}, {density:1.55,rate:1.48}, {density:1.58,rate:1.46}
 ] as const;
 export const bossPressure=(stage:number)=>BOSS_PRESSURE[Math.max(0,Math.min(7,stage|0))];
 export function bossContext(base:Ctx,stage:number):Ctx {

@@ -12,7 +12,7 @@ export interface Ctx {
   bullet(x:number,y:number,angle:number,speed:number,o?:BulletOpts):Bullet|undefined;
   ring(x:number,y:number,n:number,speed:number,o?:BulletOpts&{offset?:number;gap?:number;gapAt?:number}):void;
   fan(x:number,y:number,angle:number,n:number,spread:number,speed:number,o?:BulletOpts):void;
-  laser(x:number,y:number,angle:number,o:{length?:number;width?:number;warn?:number;life?:number;color?:string;spin?:number;owner?:Enemy;guide?:LaserGuide}):Laser;
+  laser(x:number,y:number,angle:number,o:{length?:number;width?:number;warn?:number;life?:number;color?:string;spin?:number;owner?:Enemy;guide?:LaserGuide;band?:[number,number]}):Laser;
   later(delay:number,run:()=>void):void;
   announce(text:string,sub:string):void;
 }
@@ -20,15 +20,16 @@ export interface BulletOpts {owner?:Enemy;r?:number; style?:BulletStyle; color?:
 
 export interface Wave {t:number; run:(c:Ctx)=>void;}
 export const bossTempo={
-  volley:{warning:.48,recovery:.62,drawback:24,lift:0,cue:'포구 정렬'},
-  rain:{warning:.72,recovery:.52,drawback:8,lift:-48,cue:'상공 전개'},
-  orbit:{warning:.58,recovery:.72,drawback:16,lift:18,cue:'탄환 응축'},
-  rush:{warning:.84,recovery:1.08,drawback:56,lift:0,cue:'돌진 준비'},
-  beam:{warning:.64,recovery:.94,drawback:32,lift:0,cue:'광선 충전'},
-  summon:{warning:.74,recovery:.68,drawback:42,lift:-22,cue:'대형 전개'},
-  aurora:{warning:0,recovery:.68,drawback:0,lift:0,cue:'광선 충전'}
+  volley:{warning:.4,recovery:.3,drawback:24,lift:0,cue:'포구 정렬'},
+  rain:{warning:.45,recovery:.3,drawback:8,lift:-48,cue:'상공 전개'},
+  orbit:{warning:.42,recovery:.32,drawback:16,lift:18,cue:'탄환 응축'},
+  rush:{warning:.5,recovery:.45,drawback:56,lift:0,cue:'돌진 준비'},
+  beam:{warning:.45,recovery:.4,drawback:32,lift:0,cue:'광선 충전'},
+  summon:{warning:.5,recovery:.32,drawback:42,lift:-22,cue:'대형 전개'},
+  aurora:{warning:0,recovery:.35,drawback:0,lift:0,cue:'광선 충전'}
 } as const;
-export interface BossAttack {name:string;hint?:string;cue?:string;tempo:keyof typeof bossTempo; dur:number; run:(b:Enemy,c:Ctx,t:number,every:(period:number,offset?:number)=>number)=>void;}
+/** whole: 돌진처럼 도중에 끊기면 안 되는 공격. 길이를 줄이지 않는다. */
+export interface BossAttack {whole?:boolean;name:string;hint?:string;cue?:string;tempo:keyof typeof bossTempo; dur:number; run:(b:Enemy,c:Ctx,t:number,every:(period:number,offset?:number)=>number)=>void;}
 export interface BossPhase {until:number; attacks:BossAttack[];}
 export interface BossDef {kind:EnemyKind; name:string; title:string; mark:string; phases:BossPhase[];}
 export type Terrain='valley'|'clouds'|'forge'|'snow'|'storm'|'bamboo'|'night'|'underworld';
@@ -73,16 +74,31 @@ function timeline(build:(at:(t:number,run:(c:Ctx)=>void)=>void)=>void):Wave[] {c
 
 // ───────────── bosses ─────────────
 const hover=(b:Enemy,c:Ctx,t:number,amp=170,speed=.75,x?:number)=>{b.tx=x??c.W-260;b.ty=c.H/2+Math.sin(t*speed)*amp*c.H/900;};
-const ORD=['첫째','둘째','셋째','넷째','다섯째','여섯째','일곱째','여덟째','아홉째','열째','열한째','열두째','열셋째','열넷째'];
-/** Seconds of attack script a boss has: its HP is sized so that every attack gets its turn. */
-export const bossSeconds=(def:BossDef)=>def.phases.reduce((t,p)=>t+p.attacks.reduce((u,a)=>u+a.dur,0),0)*1.1;
-/** Numbers the attacks in Korean and sets each phase's HP share from its attack time. */
+/** 공격 하나의 길이. 예전 대본의 약 0.6배라 한 보스에서 네댓 가지를 빠르게 갈아 쓴다. */
+const ATTACK_PACE=.6, ATTACK_MIN=4.2;
+export const bossSeconds=(def:BossDef)=>def.phases.reduce((t,p)=>t+p.attacks.reduce((u,a)=>u+a.dur,0),0);
+/** 마지막 공격에 이름표를 붙이고, 형태마다 체력을 고르게 나눈다. */
 function boss(def:BossDef):BossDef {
   const all=def.phases.flatMap(p=>p.attacks);
-  all.forEach((a,i)=>{a.name=`${i===all.length-1?'마지막':ORD[i]} 수 · ${a.name}`;});
-  const secs=def.phases.map(p=>p.attacks.reduce((t,a)=>t+a.dur,0)),total=secs.reduce((a,b)=>a+b,0);
-  let left=1;def.phases.forEach((p,i)=>{left-=secs[i]/total;p.until=i===def.phases.length-1?0:left;});
+  all[all.length-1].name=`마지막 수 · ${all[all.length-1].name}`;
+  for(const a of all)a.dur=a.whole?a.dur:Math.max(ATTACK_MIN,Math.round(a.dur*ATTACK_PACE*10)/10);
+  def.phases.forEach((p,i)=>{p.until=i===def.phases.length-1?0:1-(i+1)/def.phases.length;});
   return def;
+}
+/** 몸으로 밀고 들어오는 돌진. 몸이 지나갈 띠가 먼저 붉게 뜨고, 돌아갈 때까지 그대로 남는다.
+ *  마당이 올라도 박자가 어긋나지 않도록 발사 빈도와 따로 센다. 돌려주는 값은 방금 지난 순간인지 묻는 함수다. */
+function charge(b:Enemy,c:Ctx,t:number,color:string):{k:number;at:(moment:number)=>boolean} {
+  const cycle=2.6,lead=1.15,k=t%cycle,last=b.vx||Infinity;b.vx=t+1e-6;
+  const fresh=t<last-1e-3&&t<.5||Math.floor(t/cycle)!==Math.floor(last/cycle);
+  if(fresh){
+    // 사람이 가운데 쪽으로 110만 비키면 벗어나도록 자리를 잡아, 구석에 있던 사람도 갇히지 않는다.
+    const y=c.player.y;b.ty=Math.max(0,Math.min(c.H,y>c.H/2?y+88:y-32));b.spin=b.ty;
+    c.laser(c.W+30,b.ty-30,Math.PI,{width:30,warn:lead+.76,life:0,color,length:c.W+90,band:[b.ty-198,b.ty+142]});
+  }
+  b.tx=c.W-270;
+  if(k>lead&&k<lead+.68)b.x=c.W-270-(c.W*.56)*Math.sin((k-lead)/.68*Math.PI);
+  if(k>lead&&k<lead+.68)b.y=b.spin;
+  return {k,at:m=>!fresh&&k>=m&&(last%cycle)<m};
 }
 
 const BOSS1=boss({kind:'boss1',name:'도깨비 장군',title:'붉은 달 계곡의 수호신',mark:'첫째 수호신',phases:[
@@ -94,10 +110,11 @@ const BOSS1=boss({kind:'boss1',name:'도깨비 장군',title:'붉은 달 계곡�
  {until:0,attacks:[
   {name:'염주 나선',tempo:'orbit',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,90,.6);const k=ev(.095);for(let i=0;i<k;i++)for(let a=0;a<2;a++)c.bullet(b.x-40,b.y,t*2.1+a*Math.PI,210,{color:VIOLET,r:6});if(ev(1.7,.5))c.fan(b.x-80,b.y,c.aim(b.x-80,b.y),3,.34,180,{style:'big',r:12,color:RED});}},
   {name:'겹 고리',tempo:'orbit',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,100,.5);if(ev(1.55,.3)){const o=c.rand()*TAU;c.ring(b.x-60,b.y,32,150,{offset:o,color:YELLOW,r:6});c.later(.4,()=>c.ring(b.x-60,b.y,32,150,{offset:o+TAU/64,color:ORANGE,r:6}));}}},
+  {name:'방망이 돌진',hint:'붉은 띠 밖으로 위아래 이동',cue:'돌진 준비',tempo:'rush',dur:6.5,whole:true,run:(b,c,t,ev)=>{const go=charge(b,c,t,RED);if(go.at(1.85))c.ring(b.x-40,b.y,16,250,{offset:t,color:ORANGE,r:6});}},
   {name:'붉은 비',tempo:'rain',dur:7,run:(b,c,t,ev)=>{hover(b,c,t,200,.7);const k=ev(.11);for(let i=0;i<k;i++)c.bullet(c.rand()*c.W*.85,-14,Math.PI/2+(c.rand()-.5)*.25,170+c.rand()*110,{style:'rice',color:ORANGE,r:5});if(ev(1.25,.4))c.fan(b.x-120,b.y,c.aim(b.x-120,b.y),5,.14,340,{style:'rice',color:RED});}}
  ]},
  {until:0,attacks:[
-  {name:'도깨비불 광선',tempo:'beam',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,120,.45);if(ev(2.6,.2)){const a=c.aim(b.x-60,b.y);for(const d of [-.42,0,.42])c.laser(b.x-60,b.y,a+d,{width:46,warn:.95,life:1.35,spin:d===0?0:-d*.35,color:RED,owner:b});}if(ev(.85,.6))c.ring(b.x-60,b.y,16,200,{offset:t,color:PINK,r:6});}},
+  {name:'도깨비불 광선',tempo:'beam',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,120,.45);if(ev(2.5,.2)){const a=c.aim(b.x-60,b.y);for(const d of [-.3,.3])c.laser(b.x-60,b.y,a+d,{width:46,warn:1,life:.9,spin:-d*.12,color:RED,owner:b});}if(ev(1.5,1))c.ring(b.x-60,b.y,14,200,{offset:t,color:PINK,r:6});}},
   {name:'백팔번뇌',tempo:'orbit',dur:9,run:(b,c,t,ev)=>{b.tx=c.W-290;b.ty=c.H/2;const k=ev(.24);for(let i=0;i<k;i++){const flip=Math.floor(t/.24)%2?1:-1;c.ring(b.x-40,b.y,11,165,{offset:t*1.6*flip,color:flip>0?RED:YELLOW,accel:90,maxSpeed:300,r:6});}}}
  ]}
 ]});
@@ -114,7 +131,7 @@ const BOSS2=boss({kind:'boss2',name:'철갑 거북선',title:'구름바다의 �
   {name:'정지 폭뢰',tempo:'orbit',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,120,.5);if(ev(1.4,.3))c.ring(b.x-140,b.y,14,260,{offset:t,style:'big',r:12,color:VIOLET,accel:-260,wait:.95,reaim:1,reaimSpeed:280});}}
  ]},
  {until:0,attacks:[
-  {name:'주포 「뇌운」',tempo:'beam',dur:9,run:(b,c,t,ev)=>{hover(b,c,t,210,.42);if(ev(3,.2))c.laser(b.x-230,b.y+10,Math.PI,{width:96,warn:1.1,life:1.7,color:CYAN,owner:b,length:2600});if(ev(1.3,.9))c.fan(b.x-120,b.y+80,c.aim(b.x-120,b.y+80),5,.2,300,{style:'rice',color:ORANGE});}},
+  {name:'주포 「뇌운」',tempo:'beam',dur:9,run:(b,c,t,ev)=>{hover(b,c,t,120,.42);if(ev(2.6,.2))c.laser(b.x-230,b.y+10,Math.PI,{width:92,warn:1,life:.8,color:CYAN,owner:b,length:2600});if(ev(1.3,.9))c.fan(b.x-120,b.y+80,c.aim(b.x-120,b.y+80),5,.2,300,{style:'rice',color:ORANGE});}},
   {name:'함포 그물',tempo:'volley',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,160,.45);if(ev(1.25,.2))for(const s of [-1,1])c.fan(b.x-160,b.y+s*90,Math.PI-s*.32,9,.11,190,{style:'rice',color:s>0?ORANGE:BLUE});if(ev(2.5,1))c.bullet(b.x-200,b.y,c.aim(b.x-200,b.y),330,{style:'big',r:13,color:VIOLET});}},
   {name:'폭풍 함대',hint:'옆에서 오는 탄벽의 빈 통로를 따라 이동',cue:'탄벽 전개',tempo:'summon',dur:9,run:(b,c,t,ev)=>{hover(b,c,t,60,.4,c.W-230);if(ev(.62)){const gap=c.H/2+Math.sin(t*.9)*c.H*.29;for(let y=26;y<c.H;y+=36)if(Math.abs(y-gap)>90)c.bullet(c.W+20,y,Math.PI,240,{style:'rice',color:BLUE,r:5});}if(ev(.55,.25))c.bullet(b.x-200,b.y,c.aim(b.x-200,b.y),420,{style:'needle',color:WHITE,r:4});}}
  ]}
@@ -150,15 +167,16 @@ const BOSS4=boss({kind:'boss4',name:'빙룡',title:'설산의 기계 용',mark:'
   {name:'빙정 낙하',tempo:'rain',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,180,.7);if(ev(.7,.3))c.bullet(150+c.rand()*(c.W-450),-20,Math.PI/2,280,{style:'big',r:14,color:BLUE,accel:-260,wait:1,split:7,splitSpeed:190});if(ev(1.5,.8))c.fan(b.x-150,b.y,c.aim(b.x-150,b.y),3,.25,320,{style:'rice',color:CYAN});}}
  ]},
  {until:0,attacks:[
-  {name:'오로라 광선',tempo:'aurora',dur:9,run:(b,c,t,ev)=>{
+  {name:'오로라 광선',tempo:'aurora',dur:5.7,whole:true,run:(b,c,t)=>{
     b.tx=c.W-270;b.ty=c.H/2;
-    if(ev(4.4,.2)&&t<5.6){
+    // 앞 광선이 꺼진 뒤에 다음 통로를 연다. 발사 빈도가 올라도 겹치지 않게 따로 센다.
+    const last=b.vx||9;b.vx=t+1e-6;
+    if([.15,2.95].some(m=>t>=m&&(last<m||last>t+1e-3&&m===.15))){
       const up=b.spin>=0;b.spin=up?-1:1;
       const guide:LaserGuide={side:up?'up':'down',minY:c.H*(up?.075:.67),maxY:c.H*(up?.33:.925)};
       const rows=up?[.42,.64,.86]:[.14,.36,.58];
-      rows.forEach((row,i)=>c.laser(c.W+24,c.H*row,Math.PI,{width:66,warn:2,life:.85,spin:0,length:c.W+80,color:i%2?VIOLET:CYAN,guide:i===0?guide:undefined}));
+      rows.forEach((row,i)=>c.laser(c.W+24,c.H*row,Math.PI,{width:66,warn:1.7,life:.6,spin:0,length:c.W+80,color:i%2?VIOLET:CYAN,guide:i===0?guide:undefined}));
     }
-    if(ev(4.4,7.65))c.ring(b.x-80,b.y,24,180,{offset:t,color:WHITE,r:5,gap:4,gapAt:8});
   }},
   {name:'얼음 거울',tempo:'volley',dur:8,run:(b,c,t,ev)=>{b.tx=c.W-290;b.ty=c.H/2;const k=ev(.1);for(let i=0;i<k;i++){const w=Math.sin(t*1.3)*1.3;c.bullet(b.x-60,b.y,Math.PI+w,220,{color:CYAN,r:6});c.bullet(b.x-60,b.y,Math.PI-w,220,{color:VIOLET,r:6});}}},
   {name:'절대영도',tempo:'orbit',dur:10,run:(b,c,t,ev)=>{b.tx=c.W-290;b.ty=c.H/2;if(ev(.42)){const f=Math.floor(t/.42)%2;c.ring(b.x-60,b.y,20,f?150:220,{offset:f?t*.3:-t*.3,color:f?BLUE:CYAN,r:6});}if(ev(1.7,.9))c.fan(b.x-150,b.y,c.aim(b.x-150,b.y),5,.12,380,{style:'needle',color:WHITE,r:4});}}
@@ -211,10 +229,10 @@ const BOSS7=boss({kind:'boss7',name:'삼족오',title:'해를 품은 세발까�
  {until:0,attacks:[
   {name:'태양 고리',tempo:'orbit',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,120,.5);if(ev(1.4,.3))c.ring(b.x-60,b.y,24,280,{offset:t,style:'big',r:11,color:ORANGE,accel:-320,wait:.85,reaim:1,reaimSpeed:230});}},
   {name:'날개 바람',tempo:'volley',dur:8,run:(b,c,t,ev)=>{hover(b,c,t,60,.4,c.W-230);if(ev(.6)){const gap=c.H/2+Math.sin(t*1.1)*c.H*.3;for(let y=26;y<c.H;y+=36)if(Math.abs(y-gap)>88)c.bullet(c.W+20,y,Math.PI+Math.sin(t*1.1+y*.01)*.1,230,{style:'rice',color:YELLOW,r:5});}}},
-  {name:'불새 돌진',tempo:'rush',dur:8,run:(b,c,t,ev)=>{const ph=Math.floor(t/2)%2;b.tx=c.W-260;b.ty=ph?c.H*.18:c.H*.82;const k=ev(.12);for(let i=0;i<k;i++)c.bullet(b.x-60,b.y,Math.PI+(c.rand()-.5)*.9,150+c.rand()*90,{color:RED,r:6});}}
+  {name:'불새 돌진',hint:'붉은 띠 밖으로 위아래 이동',cue:'돌진 준비',tempo:'rush',dur:6.5,whole:true,run:(b,c,t,ev)=>{const go=charge(b,c,t,RED);if(go.k>1.25&&go.k<1.8){const k=ev(.09);for(let i=0;i<k;i++)for(const d of [-1,1])c.bullet(b.x,b.y,d*Math.PI/2+(c.rand()-.5)*.5,170,{color:ORANGE,r:6});}}}
  ]},
  {until:0,attacks:[
-  {name:'일식',tempo:'beam',dur:9,run:(b,c,t,ev)=>{hover(b,c,t,80,.4);if(ev(3.2,.2))for(let i=0;i<3;i++)c.laser(b.x-60,b.y,Math.PI+(i-1)*.6,{width:36,warn:1.3,life:1.6,spin:.18,color:ORANGE,owner:b});if(ev(.9,.6))c.ring(b.x-60,b.y,16,170,{offset:t,color:YELLOW,r:6});}},
+  {name:'일식',tempo:'beam',dur:9,run:(b,c,t,ev)=>{hover(b,c,t,80,.4);if(ev(2.8,.2))for(let i=0;i<3;i++)c.laser(b.x-60,b.y,Math.PI+(i-1)*.6,{width:36,warn:1.05,life:1.1,spin:.14,color:ORANGE,owner:b});if(ev(1,.6))c.ring(b.x-60,b.y,14,170,{offset:t,color:YELLOW,r:6});}},
   {name:'해를 품다',tempo:'orbit',dur:10,run:(b,c,t,ev)=>{b.tx=c.W-290;b.ty=c.H/2+Math.sin(t*.6)*80;const k=ev(.09);for(let i=0;i<k;i++)for(let a=0;a<3;a++)c.bullet(b.x-50,b.y,t*1.7+a*TAU/3,220,{color:a?ORANGE:YELLOW,r:6});if(ev(1.8,.8))c.fan(b.x-120,b.y,c.aim(b.x-120,b.y),3,.18,340,{style:'needle',color:WHITE,r:4});}}
  ]}
 ]});

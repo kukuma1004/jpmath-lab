@@ -57,7 +57,7 @@ test('rules fragment isolates Cheonroe, validates schema, owner and bounded scor
   assert.deepEqual(Object.keys(rules),['cheonroeV1']);
   const hero=rules.cheonroeV1.$season.$difficulty.$hero,owner=hero.$uid;
   assert.deepEqual(hero['.indexOn'],['score']);
-  for(const phrase of ["$season == 'season-20261120-1'","query.orderByChild == 'score'","query.limitToLast >= 1","query.limitToLast <= 100"])assert(hero['.read'].includes(phrase));
+  for(const phrase of ["$season == 'season-20261120-1'","$season == 'season-20261231-2'","query.orderByChild == 'score'","query.limitToLast >= 1","query.limitToLast <= 100"])assert(hero['.read'].includes(phrase));
   for(const phrase of ['$uid == auth.uid','!newData.exists()','now - data.child(\'submittedAt\').val() >= 10000'])assert(owner['.write'].includes(phrase));
   assert(owner.submittedAt['.validate'].includes('newData.val() == now'));
   assert.equal(owner.$other['.validate'],false);
@@ -84,14 +84,23 @@ test('public load uses only scoped score queries, filters malformed records and 
     assert.equal(requested.length,5);
     assert.deepEqual(rows.map(row=>row.uid),['uid_golem','uid_arang','uid_hanui','uid_rin','uid_ryu']);
     for(const target of requested) {
-      assert(target.pathname.startsWith('/cheonroeV1/season-20261120-1/normal/'));
+      assert(target.pathname.startsWith('/cheonroeV1/season-20261231-2/normal/'));
       assert.equal(target.searchParams.get('orderBy'),'"score"');
       assert.equal(target.searchParams.get('limitToLast'),'100');
       assert.equal(target.searchParams.has('auth'),false);
     }
     await assert.rejects(()=>loadOnline('other','rin'),/분류/);
     assert.equal(requested.length,5);
+    // 시즌 1은 그대로 보관하며 따로 읽는다.
+    await loadOnline('normal','rin','first');
+    assert.equal(requested.length,6);
+    assert.equal(requested.at(-1).pathname,'/cheonroeV1/season-20261120-1/normal/rin.json');
     globalThis.fetch=async()=>new Response('{"error":"Permission denied"}',{status:403});
-    await assert.rejects(()=>loadOnline('normal','rin'),/온라인 랭킹을 사용할 수 없어요/);
+    await assert.rejects(()=>loadOnline('normal','rin'),/순위판이 아직 열리지 않았어요/);
   }finally{globalThis.fetch=previousFetch;}
+});
+test('새 순위판에는 시즌 2의 내 기록만 쓰고 시즌 1의 내 기록은 건드리지 않는다',async()=>{
+  const ui=await readFile(new URL('../games/cheonroe/source/src/ranking.ts',import.meta.url),'utf8');
+  assert(ui.includes("key='jp-math-lab:cheonroe:v2:runs'"));
+  assert(!ui.includes('cheonroe:v1:runs'));assert(!/localStorage\.(removeItem|clear)/.test(ui));
 });

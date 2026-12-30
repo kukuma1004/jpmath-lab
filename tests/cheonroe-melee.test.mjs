@@ -44,7 +44,7 @@ test('melee still awards its close-kill score bonus',()=>{
  const near=fixture(),far=fixture();near.target.hp=1;near.e.step(1/120,idle);
  far.target.hp=1;far.e.damageEnemy(far.target,20,false,far.target.x,far.target.y);
  assert.equal(near.e.state.stats.nearKills,1);assert.equal(near.e.state.stats.kills,1);
- assert.equal(near.e.state.score,far.e.state.score*1.5);
+ assert(Math.abs(near.e.state.score-far.e.state.score*1.5)<=1,'근접 격파는 1.5배(반올림 차이 1점)');
 });
 test('enemy contact and active beams remain dangerous while swinging',()=>{
  const contact=fixture();contact.target.x=contact.p.x;contact.e.step(1/120,idle);assert.equal(contact.e.state.stats.damageTaken,1);

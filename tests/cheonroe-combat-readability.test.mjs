@@ -61,7 +61,7 @@ test('all chapters increase authored opposition without saturating entities or e
  for(let stage=0;stage<8;stage++){
   const e=new Engine(42);e.start('rin','story',stage);e.state.player.awakening=1;let spawned=0,peak=0,maxBullets=0;
   const spawn=e.ctx.enemy;e.ctx.enemy=(...args)=>{spawned++;return spawn(...args);};
-  for(let t=0;t<(e.stageDef.bossAt-.1)/TEMPO;t+=1/30){e.state.player.invulnerable=999;e.state.player.shotTimer=999;e.state.player.missileTimer=999;e.step(1/30,{x:0,y:0,focus:false,charge:false,ultimate:false,dash:false});e.state.events=[];peak=Math.max(peak,e.state.enemies.length);maxBullets=Math.max(maxBullets,e.state.bullets.length);assert(e.state.enemies.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y)));}
+  for(let t=0;e.state.stageTime<e.stageDef.bossAt-.1&&t<60;t+=1/30){e.state.player.invulnerable=999;e.state.player.shotTimer=999;e.state.player.missileTimer=999;e.step(1/30,{x:0,y:0,focus:false,charge:false,ultimate:false,dash:false});e.state.events=[];peak=Math.max(peak,e.state.enemies.length);maxBullets=Math.max(maxBullets,e.state.bullets.length);assert(e.state.enemies.every(v=>Number.isFinite(v.x)&&Number.isFinite(v.y)));}
   assert(spawned>=before[stage]*1.25,`stage ${stage+1} needs more opposition than ${before[stage]}`);assert(peak<40);assert(maxBullets<500);
  }
 });

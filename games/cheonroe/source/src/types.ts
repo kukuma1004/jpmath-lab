@@ -44,15 +44,21 @@ export interface Bullet {
 }
 export interface Shot {chargedSeeker?:boolean; targetId?:number; id:number; kind:ShotKind; x:number; y:number; vx:number; vy:number; r:number; damage:number; age:number; life:number; pierce:boolean;}
 export interface LaserGuide {side:'up'|'down'; minY:number; maxY:number;}
-export interface Laser {id:number; x:number; y:number; angle:number; length:number; width:number; warn:number; life:number; age:number; color:string; spin:number; owner?:number; ox:number; oy:number; grazeTick:number; guide?:LaserGuide;}
+export interface Laser {id:number; x:number; y:number; angle:number; length:number; width:number; warn:number; life:number; age:number; color:string; spin:number; owner?:number; ox:number; oy:number; grazeTick:number; guide?:LaserGuide;
+  /** 돌진이 지나갈 띠의 위아래 끝(화면에 붉게 칠한다). 닿아도 아프지 않은 예고다. */
+  band?:[number,number];}
 export interface Pickup {id:number; kind:'power'|'gold'|'life'|'gauge'; x:number; y:number; vx:number; vy:number; age:number; magnet:boolean;}
 
 export type EventKind = 'shot'|'hit'|'kill'|'hurt'|'graze'|'pickup'|'charge'|'ultimate'|'boss'|'victory'|'gameover'|'near'
-  |'dash'|'perfect'|'phase'|'attack'|'stage'|'stageclear'|'cancel'|'strike'|'extend'|'explode'|'warning'|'bloom'|'awaken'|'encounter';
+  |'dash'|'perfect'|'phase'|'attack'|'stage'|'stageclear'|'cancel'|'strike'|'extend'|'explode'|'warning'|'bloom'|'awaken'|'encounter'|'rage';
 export interface GameEvent {kind:EventKind; x:number; y:number; value?:number; text?:string; sub?:string; enemy?:EnemyKind; big?:boolean;}
 
 export interface GameState {
   practice:boolean;
+  /** 기세 0~1. 격파와 스침으로 차고, 맞으면 꺼진다. */
+  rush:number;
+  /** 보스가 폭주했는지. 폭주하면 더 빨리 쏘고 더 크게 다친다. */
+  bossRage:boolean;
   phase:Phase; hero:HeroId; difficulty:Difficulty; time:number; score:number; combo:number; comboTimer:number; graze:number;
   stage:number; stageTime:number; startStage:number; bossActive:boolean; bossDefeated:boolean; clearTimer:number; transition:number;
   attackName:string; attackTime:number; bossName:string; bossTitle:string; bossPhases:number;
@@ -64,7 +70,12 @@ export interface GameState {
 /** World height. The camera always shows exactly this height, so a smaller world is a closer view. */
 export const HEIGHT=720;
 /** World clock relative to real time: bullets, enemies, stage timeline and boss attacks. The player keeps real time. */
-export const TEMPO=.66;
+export const TEMPO=1.06;
+/** 수련은 세상이 느리게 돈다. 기세가 차면 세상이 조금 더 빨라진다. */
+export const STORY_TEMPO=.76, RUSH_TEMPO=.14;
+/** 기세 단계의 경계. 화면과 소리가 같은 값을 쓴다. */
+export const RUSH_STEPS=[.3,.6,.9] as const;
+export const rushLevel=(rush:number)=>RUSH_STEPS.filter(x=>rush>=x).length;
 export const GAUGE_PER_STOCK=100, GAUGE_MAX=300;
 /** Real hit radius of the player core. The drawn white core is exactly this size. */
 export const PLAYER_R=4, GRAZE_R=30;

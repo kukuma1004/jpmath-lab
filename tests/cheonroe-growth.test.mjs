@@ -56,15 +56,15 @@ test('charge progression changes contact damage or projectile behavior for every
 test('all eight stages have their own opening, goals and paced boss schedule',()=>{
  assert.equal(STAGES.length,8);assert.equal(new Set(STAGE_TACTICS.map(t=>t.objective)).size,8);const signatures=[];
  for(let stage=0;stage<8;stage++){
-  const e=new Engine(42);e.start('rin','story',stage);const observations=[];for(let t=0;t<12;t+=1/30){e.state.player.invulnerable=999;e.state.player.shotTimer=999;e.step(1/30,{...idle,charge:true});for(const v of e.state.events.splice(0))if(v.kind==='encounter')observations.push(v.text);}
-  const enemies=e.state.enemies.map(v=>`${v.kind}:${v.path.type}:${v.mid}:${Math.round(v.path.sy||0)}`).sort();signatures.push(JSON.stringify([enemies,e.state.lasers.length,e.state.bullets.map(b=>b.style).slice(0,5)]));assert(observations.length>0);assert(STAGES[stage].waves.every((w,i,all)=>w.t<STAGES[stage].bossAt&&(!i||w.t>=all[i-1].t)));assert(STAGES[stage].bossAt>=90&&STAGES[stage].bossAt<=112);
+  const e=new Engine(42);e.start('rin','story',stage);const observations=[];for(let t=0;t<6;t+=1/30){e.state.player.invulnerable=999;e.state.player.shotTimer=999;e.step(1/30,{...idle,charge:true});for(const v of e.state.events.splice(0))if(v.kind==='encounter')observations.push(v.text);}
+  const enemies=e.state.enemies.map(v=>`${v.kind}:${v.path.type}:${v.mid}:${Math.round(v.path.sy||0)}`).sort();signatures.push(JSON.stringify([enemies,e.state.lasers.length,e.state.bullets.map(b=>b.style).slice(0,5)]));assert(observations.length>0);assert(STAGES[stage].waves.every((w,i,all)=>w.t<STAGES[stage].bossAt&&(!i||w.t>=all[i-1].t)));assert(STAGES[stage].bossAt>=20&&STAGES[stage].bossAt<=32,'한 마당은 짧고 빠르게');
  }assert.equal(new Set(signatures).size,8);
 });
 test('entire authored encounter scripts are bounded and telegraph hazards across eight stages',()=>{
  for(let stage=0;stage<8;stage++){
   const e=new Engine(42);e.start('golem','story',stage);let maxBullets=0,maxLasers=0,announcements=0,sources=0;
-  for(let t=0;t<(STAGES[stage].bossAt-.5)/.66;t+=1/30){e.state.player.invulnerable=999;e.state.player.shotTimer=999;e.step(1/30,{...idle,charge:true});maxBullets=Math.max(maxBullets,e.state.bullets.length);maxLasers=Math.max(maxLasers,e.state.lasers.length);sources=Math.max(sources,e.state.enemies.filter(v=>v.mid).length);for(const l of e.state.lasers)assert(l.warn>=1.25);for(const v of e.state.events.splice(0))if(v.kind==='encounter')announcements++;}
-  assert(maxBullets<500,`${stage} bounded bullets ${maxBullets}`);assert(maxLasers<24);assert(announcements>=4);assert(sources>0);
+  for(let t=0;e.state.stageTime<STAGES[stage].bossAt-.5&&t<60;t+=1/30){e.state.player.invulnerable=999;e.state.player.shotTimer=999;e.step(1/30,{...idle,charge:true});maxBullets=Math.max(maxBullets,e.state.bullets.length);maxLasers=Math.max(maxLasers,e.state.lasers.length);sources=Math.max(sources,e.state.enemies.filter(v=>v.mid).length);for(const l of e.state.lasers)assert(l.warn>=(l.life?.9:.7),'광선은 0.9, 돌격대 예고선은 0.7 세상 초 이상');for(const v of e.state.events.splice(0))if(v.kind==='encounter')announcements++;}
+  assert(maxBullets<500,`${stage} bounded bullets ${maxBullets}`);assert(maxLasers<24);assert(announcements>=1);assert(sources>0);
  }
 });
 test('long maximum-rank simulation bounds projectiles/effect metadata and remains deterministic',async()=>{

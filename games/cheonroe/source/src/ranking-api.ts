@@ -8,7 +8,11 @@ const config={
   authDomain:'jpmathlab.firebaseapp.com',
   appId:'1:1061208248935:web:839fa3cc986bc687cebac2'
 };
-const base='https://jpmathlab-default-rtdb.asia-southeast1.firebasedatabase.app/cheonroeV1/season-20261120-1';
+const root='https://jpmathlab-default-rtdb.asia-southeast1.firebasedatabase.app/cheonroeV1';
+/** 질풍(시즌 2)은 채점과 한 판 길이가 달라 따로 겨룬다. 시즌 1 기록은 그대로 보관하고 읽기만 한다. */
+export type Season='gale'|'first';
+const seasons:Record<Season,string>={gale:'season-20261231-2',first:'season-20261120-1'};
+const boardUrl=(season:Season)=>`${root}/${seasons[season]}`;
 const appSdkUrl='https://www.gstatic.com/firebasejs/12.16.0/firebase-app.js';
 const authSdkUrl='https://www.gstatic.com/firebasejs/12.16.0/firebase-auth.js';
 const heroes:HeroId[]=['rin','golem','ryu','hanui','arang'];
@@ -44,7 +48,7 @@ async function request(url:string,options:RequestInit={},allowConflict=false):Pr
   try{response=await fetch(url,{credentials:'omit',cache:'no-store',...options,signal:AbortSignal.timeout(12000)});}
   catch{throw new Error('온라인 랭킹에 연결하지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요.');}
   if(allowConflict&&response.status===412)return response;
-  if(response.status===401||response.status===403)throw new Error('온라인 랭킹을 사용할 수 없어요. 잠시 후 다시 시도해 주세요.');
+  if(response.status===401||response.status===403)throw new Error('순위판이 아직 열리지 않았어요. 내 기록은 이 기기에 남아 있으니, 열린 뒤에 등록할 수 있어요.');
   if(response.status===429)throw new Error('랭킹 요청이 많아요. 잠시 기다린 뒤 다시 시도해 주세요.');
   if(!response.ok)throw new Error('랭킹 요청에 실패했어요. 다시 시도해 주세요.');
   return response;
@@ -65,7 +69,7 @@ function publicRecord(value:unknown,uid:string,difficulty:Difficulty,hero:HeroId
     nickname:data.nickname,submittedAt:data.submittedAt,uid};
 }
 
-export async function loadOnline(difficulty:Difficulty,hero:'all'|HeroId):Promise<PublicRecord[]> {
+export async function loadOnline(difficulty:Difficulty,hero:'all'|HeroId,season:Season='gale'):Promise<PublicRecord[]> {
   const selected=hero==='all'?heroes:[hero];
   for(const id of selected)scope(difficulty,id);
   const query=new URLSearchParams({orderBy:JSON.stringify('score'),limitToLast:'100'});
@@ -73,7 +77,7 @@ export async function loadOnline(difficulty:Difficulty,hero:'all'|HeroId):Promis
   let failed:unknown=null,failures=0;
   const boards=await Promise.all(selected.map(async id=>{
     let data:unknown;
-    try{data=await json(await request(`${base}/${difficulty}/${id}.json?${query}`));}
+    try{data=await json(await request(`${boardUrl(season)}/${difficulty}/${id}.json?${query}`));}
     catch(error){failed=error;failures++;return [];}
     if(data===null)return [];
     if(!data||typeof data!=='object'||Array.isArray(data))throw new Error('랭킹 목록을 읽지 못했어요. 다시 불러와 주세요.');
@@ -95,7 +99,7 @@ export async function publishOnline(run:RunRecord,nickname:string,onOwner:(uid:s
   const user=await identity();onOwner(user.uid);
   let token:string;
   try{token=await user.getIdToken();}catch{throw new Error('랭킹 로그인을 갱신하지 못했어요. 다시 등록해 주세요.');}
-  const url=`${base}/${run.difficulty}/${run.hero}/${encodeURIComponent(user.uid)}.json?auth=${encodeURIComponent(token)}`;
+  const url=`${boardUrl('gale')}/${run.difficulty}/${run.hero}/${encodeURIComponent(user.uid)}.json?auth=${encodeURIComponent(token)}`;
   for(let attempt=0;attempt<3;attempt++) {
     const previousResponse=await request(url,{headers:{'X-Firebase-ETag':'true'}});
     const raw=await json(previousResponse);
@@ -118,10 +122,10 @@ export async function publishOnline(run:RunRecord,nickname:string,onOwner:(uid:s
   throw new Error('다른 창에서 기록이 바뀌었어요. 랭킹을 새로 불러온 뒤 다시 등록해 주세요.');
 }
 
-export async function deleteOnline(difficulty:Difficulty,hero:HeroId):Promise<void> {
+export async function deleteOnline(difficulty:Difficulty,hero:HeroId,season:Season='gale'):Promise<void> {
   scope(difficulty,hero);
   const user=await identity();
   let token:string;
   try{token=await user.getIdToken();}catch{throw new Error('랭킹 로그인을 갱신하지 못했어요. 다시 시도해 주세요.');}
-  await request(`${base}/${difficulty}/${hero}/${encodeURIComponent(user.uid)}.json?auth=${encodeURIComponent(token)}`,{method:'DELETE'});
+  await request(`${boardUrl(season)}/${difficulty}/${hero}/${encodeURIComponent(user.uid)}.json?auth=${encodeURIComponent(token)}`,{method:'DELETE'});
 }

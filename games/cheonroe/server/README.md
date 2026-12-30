@@ -1,6 +1,8 @@
-# 천뢰 시즌 1 공개 랭킹
+# 천뢰 공개 랭킹
 
-Firebase 프로젝트 `jpmathlab`의 Realtime Database 중 `cheonroeV1/season-20261120-1/{difficulty}/{hero}/{anonymousUid}`만 사용합니다. 난이도는 `normal`과 `story`, 전사는 `rin`, `golem`, `ryu`, `hanui`(궁수 하늬), `arang`(처녀귀신 아랑)입니다. `cheonroe-ranking-v1`이라는 별도 Firebase 앱에서 사용자가 직접 등록/삭제를 누를 때만 익명 인증합니다. 공개 목록을 볼 때는 인증 계정을 만들지 않습니다.
+> 2026-12-31 질풍판부터 채점과 한 판 길이가 달라져 **시즌 2**(`season-20261231-2`)에 새로 겨룹니다. 시즌 1(`season-20261120-1`)의 규칙과 기록은 바꾸지 않고, 게임의 `지난 시즌`에서 읽기만 합니다. 시즌 2 보드는 아래 `--apply`를 한 번 실행해야 열립니다. 그 전에는 게임이 "순위판이 아직 열리지 않았어요"라고 알리고 내 기록만 기기에 남깁니다.
+
+Firebase 프로젝트 `jpmathlab`의 Realtime Database 중 `cheonroeV1/{season}/{difficulty}/{hero}/{anonymousUid}`만 사용합니다. 난이도는 `normal`과 `story`, 전사는 `rin`, `golem`, `ryu`, `hanui`(궁수 하늬), `arang`(처녀귀신 아랑)입니다. `cheonroe-ranking-v1`이라는 별도 Firebase 앱에서 사용자가 직접 등록/삭제를 누를 때만 익명 인증합니다. 공개 목록을 볼 때는 인증 계정을 만들지 않습니다.
 
 각 보드는 점수 정렬로 최대 100개만 공개 조회합니다. 본인 UID만 기록을 읽고 쓰거나 삭제할 수 있습니다. 서버 시각, 10초 갱신 간격, 닉네임, 필드 허용 목록, 숫자 범위, 경로 일치, 최고 점수 보전을 검사합니다. 동점 갱신은 당시 통계와 클리어 여부를 유지하며 닉네임을 바꿀 수 있습니다. 클라이언트는 ETag 조건부 쓰기로 동시 갱신을 보호합니다.
 

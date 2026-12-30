@@ -56,7 +56,7 @@ export class AudioSystem {
     if(!this.ok())return;
     this.clock-=dt;if(this.clock>0)return;
     const stage=Math.min(SCALES.length-1,s.stage),boss=s.bossActive,scale=SCALES[stage];
-    this.clock+=TEMPO[stage]*(boss?.88:1);
+    this.clock+=TEMPO[stage]*(boss?.8:.88)*(1-.12*s.rush)*(s.bossRage?.9:1);
     const n=this.beat++,mel=boss?BOSS_MELODY:MELODY;
     if(s.clearTimer>0||s.transition>0){if(n%4===0)this.tone(scale[(n/4|0)%scale.length]*2,.5,'triangle',.06,1,'music');return;}
     if(n%2===0)this.tone(scale[mel[(n/2|0)%mel.length]]*(boss&&n%16>7?2:1),.36,'triangle',.07,1,'music');
@@ -86,7 +86,8 @@ export class AudioSystem {
       case 'cancel':if(this.throttle('cancel',.2))for(let i=0;i<5;i++)this.tone(1500+i*220,.12,'sine',.05,1,'sfx',i*.03);break;
       case 'phase':this.hiss(.8,.4,1500,60,'lowpass');this.tone(98,.8,'sawtooth',.12,.5);break;
       case 'attack':this.tone(587,.18,'triangle',.06);this.tone(880,.25,'triangle',.05,1,'sfx',.08);break;
-      case 'warning':for(let i=0;i<4;i++){this.tone(440,.35,'square',.07,1,'sfx',i*.7);this.tone(415,.35,'square',.07,1,'sfx',i*.7+.35);}break;
+      case 'warning':for(let i=0;i<3;i++){this.tone(440,.2,'square',.07,1,'sfx',i*.42);this.tone(415,.2,'square',.07,1,'sfx',i*.42+.21);}break;
+      case 'rage':this.tone(82,.7,'sawtooth',.2,1.8);this.tone(660,.18,'square',.07);this.tone(660,.18,'square',.07,1,'sfx',.24);this.hiss(.5,.3,400,4000,'bandpass');break;
       case 'boss':this.tone(55,1.5,'sawtooth',.14);this.tone(58,1.5,'sawtooth',.12);break;
       case 'stage':[0,2,4].forEach((k,i)=>this.tone(SCALES[Math.min(SCALES.length-1,stage)][k]*2,.6,'triangle',.08,1,'sfx',i*.12));break;
       case 'stageclear':case 'victory':[0,2,4,5].forEach((k,i)=>this.tone(SCALES[Math.min(SCALES.length-1,stage)][k]*2,1.2,'triangle',.11,1,'sfx',i*.14));break;
