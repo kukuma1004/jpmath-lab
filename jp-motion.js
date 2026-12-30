@@ -140,6 +140,6 @@
   const src=document.currentScript?.src,kind=window.JPKinetic?.kind;
   if(!src||window.JPLearnMotion||(kind!=='lab'&&kind!=='entrance'))return;
   window.JPLearnMotion=true;
-  const run=()=>import(new URL('learn-motion/embed.js?v=20261230-1',src).href).catch(()=>{});
+  const run=()=>import(new URL('learn-motion/embed.js?v=20261230-2',src).href).catch(()=>{});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 })();
