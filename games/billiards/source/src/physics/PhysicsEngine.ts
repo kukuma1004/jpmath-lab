@@ -1,5 +1,5 @@
 import type { BallState, PhysicsEvent, PhysicsSnapshot, ShotInput, TableConfig, Vec2 } from './types';
-import { DEFAULT_PHYSICS, FIXED_DT, TABLE, shotSpeedLimit } from './config';
+import { BREAK_BOOST, DEFAULT_PHYSICS, FIXED_DT, TABLE, shotSpeedLimit } from './config';
 import type { PhysicsConfig } from './config';
 import { applyCloth, applyCueImpulse, integrateOrientation } from './SpinSystem';
 import { correctPositions, earliestContact, resolveBallCollision, resolveCushionCollision, resolveCushionNormal } from './CollisionSystem';
@@ -70,7 +70,7 @@ export class PhysicsEngine {
     if(!ball||ball.pocketed||!this.settled||![input.angle,input.power,input.tip.x,input.tip.y].every(Number.isFinite)
       ||input.power<=0||input.power>1||this.config.maxShotSpeed*input.power<=this.config.restSpeed||Math.hypot(input.tip.x,input.tip.y)>0.75+1e-10)return false;
     this.activeContacts.clear();
-    const speed=this.config.maxShotSpeed*input.power;
+    const speed=this.config.maxShotSpeed*input.power*(input.break&&this.table.kind==='pool'?BREAK_BOOST:1);
     applyCueImpulse(ball,input,this.table.ballRadius,speed);
     this.hadMotion=true;
     this.events.push({type:'shot',time:this.time,sequence:this.sequence++,ballId:ball.id,speed});

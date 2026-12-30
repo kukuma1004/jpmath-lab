@@ -18,9 +18,9 @@ describe('physics to competitive lifecycle',()=>{
  },15000);
  it('a physical miss switches cues and blocks human input during the actual AI turn',()=>{
   const g=new GameManager();g.newMatch({mode:'ai',discipline:'four-ball'});g.angle=Math.PI;g.power=.2;g.shoot();finish(g);
-  expect(g.match.state.currentPlayer).toBe(1);expect(g.cueBall).toBe('yellow');expect(g.pressShot()).toBe(false);
+  expect(g.match.state.currentPlayer).toBe(1);expect(g.cueBall).toBe('yellow');expect(g.grip()).toBe(false);
   expect(g.beginThinking()).toBe(true);const p=planShot({requestId:1,balls:g.engine.snapshot().balls,table:g.engine.table,config:g.match.config,state:g.match.state,seed:2});
-  expect(p.error).toBeUndefined();expect(g.executeAI(p.shot)).toBe(true);g.update(.7);finish(g);expect(g.match.state.shotNumber).toBe(2);
+  expect(p.error).toBeUndefined();expect(g.executeAI(p.shot)).toBe(true);g.update(1.1);finish(g);expect(g.match.state.shotNumber).toBe(2);
  },15000);
 });
 describe('complete initial-table bot matches through shared shot interface',()=>{

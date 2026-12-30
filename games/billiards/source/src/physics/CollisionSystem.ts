@@ -33,7 +33,8 @@ export function earliestContact(balls: readonly BallState[], table: TableConfig,
   for(let i=0;i<balls.length;i++) {
     if(balls[i].pocketed)continue;
     const {position:p,velocity:v}=balls[i];
-    if(table.pockets?.length){
+    // A ball at rest cannot reach a rail; skipping it changes no result and makes full racks fast.
+    if(table.pockets?.length){if(v.x||v.z){
       for(const segment of getRailSegments(table)){
         const dx=segment.b.x-segment.a.x,dz=segment.b.z-segment.a.z,length=Math.hypot(dx,dz),tx=dx/length,tz=dz/length;
         const px=p.x-segment.a.x,pz=p.z-segment.a.z,distance=px*segment.normal.x+pz*segment.normal.z,vn=v.x*segment.normal.x+v.z*segment.normal.z;
@@ -58,7 +59,7 @@ export function earliestContact(balls: readonly BallState[], table: TableConfig,
         const along=(p.x+v.x*time-center.x)*tx+(p.z+v.z*time-center.z)*tz;
         const halfWidth=Math.hypot(geometry.throat.b.x-geometry.throat.a.x,geometry.throat.b.z-geometry.throat.a.z)/2-table.ballRadius;
         if(Math.abs(along)<=halfWidth+EPS&&depth<=table.ballRadius)consider({time,a:i,pocketId:geometry.pocket.id});
-      }
+      }}
     }else{
       if(v.x < -EPS) consider({time:(-xLimit-p.x)/v.x,a:i,rail:'left'});
       if(v.x > EPS) consider({time:(xLimit-p.x)/v.x,a:i,rail:'right'});

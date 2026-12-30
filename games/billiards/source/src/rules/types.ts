@@ -8,12 +8,16 @@ export interface MatchConfig {
   discipline: Discipline;
   mode: 'practice' | 'local' | 'ai';
   target: number;
+  /** 수지 대전: each side plays to its own handicap. Falls back to target. */
+  targets?: [number, number];
   difficulty: 'easy' | 'normal' | 'hard' | 'expert';
   profile: 'domestic' | 'wpa' | 'casual';
   fourBallFoul: 'off' | 'turn' | 'penalty';
   equalInnings: boolean;
   callShots: boolean;
   playerNames: [string, string];
+  /** Opponent-specific skill on top of the difficulty preset. */
+  aiTune?: { angleError: number; powerError: number };
 }
 export interface PlayerState {
   name: string;
@@ -74,6 +78,7 @@ export interface RuleContext {
 export interface DisciplineRules {
   evaluate(result: ShotResult, context: RuleContext): RuleOutcome;
 }
+export const goalOf = (config: MatchConfig, player: PlayerIndex): number => config.targets?.[player] ?? config.target;
 export const otherPlayer = (player: PlayerIndex): PlayerIndex => player === 0 ? 1 : 0;
 export const oppositeGroup = (group: BallGroup): BallGroup => group === 'solid' ? 'stripe' : 'solid';
 export const outcome = (changes: Partial<RuleOutcome> = {}): RuleOutcome => ({

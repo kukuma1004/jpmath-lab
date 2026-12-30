@@ -2,17 +2,16 @@
   "version": "1.0.0",
   "phase": 6,
   "physicsHz": 240,
-  "shotControl": "two-press-oscillating-power",
+  "shotControl": "pull-and-release",
   "files": [
     "index.html",
+    "assets/Worker-DY-MU0Sg.js",
     "assets/baize-BYZwvvqS.webp",
-    "assets/index-DEKRwUYg.css",
-    "assets/index-DX3CCS8t.js",
+    "assets/index-BvXgzHu2.css",
+    "assets/index-D0LN6KVi.js",
     "assets/leather-CzZksV_R.webp",
     "assets/parquet-oMxSe_PC.webp",
-    "assets/PredictionWorker-BPjfqUMm.js",
-    "assets/three-BQO9Tbo3.js",
-    "assets/walnut-DiqT6ZNy.webp",
-    "assets/Worker-aR7zvEyK.js"
+    "assets/three-Cma-xLvZ.js",
+    "assets/walnut-DiqT6ZNy.webp"
   ]
 }

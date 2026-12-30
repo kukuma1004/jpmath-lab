@@ -25,7 +25,7 @@ describe('shot lifecycle and replay', () => {
 
   it('pause freezes cue animation and physics without losing a pending shot', () => {
     const game = new GameManager(); game.start(); game.shoot();
-    game.update(.1);
+    game.update(.03);
     game.paused = true;
     const stroke = game.strokeProgress;
     game.update(.1);

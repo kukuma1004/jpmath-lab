@@ -23,7 +23,7 @@ export function getPocketLabel(id: string): string {
   return POCKET_LABELS[id] ?? '?';
 }
 
-const POOL_COLORS = ['#f0b52d', '#2353a8', '#bf2f32', '#743d8c', '#dd742b', '#286746', '#792e39', '#101417'];
+export const POOL_COLORS = ['#f0b52d', '#2353a8', '#bf2f32', '#743d8c', '#dd742b', '#286746', '#792e39', '#101417'];
 
 /** Same colours and band pattern as MaterialKit.poolBallTexture, without a DOM dependency. */
 export function poolBallStyle(number: number): { color: string; pattern: 'solid' | 'stripe' } {

@@ -5,7 +5,7 @@ import { FourBallRules } from './FourBallRules';
 import { ThreeCushionRules } from './ThreeCushionRules';
 import { groupOf, numberOf } from './events';
 import { createCaromOpening } from './layouts';
-import { otherPlayer, oppositeGroup, outcome } from './types';
+import { goalOf, otherPlayer, oppositeGroup, outcome } from './types';
 import type { BreakOption, DisciplineRules, MatchConfig, MatchState, PlayerIndex, PlayerState, RuleContext, RuleOutcome } from './types';
 
 export type { MatchConfig, MatchState, RuleOutcome, PlayerState, BreakOption } from './types';
@@ -16,7 +16,7 @@ export const DEFAULT_MATCH: Readonly<MatchConfig> = Object.freeze({
 });
 
 function normalize(config: Partial<MatchConfig>, previous: MatchConfig = DEFAULT_MATCH): MatchConfig {
-  const next = { ...previous, ...config, playerNames: [...(config.playerNames ?? previous.playerNames)] as [string, string] };
+  const next: MatchConfig = { ...previous, targets: undefined, aiTune: undefined, ...config, playerNames: [...(config.playerNames ?? previous.playerNames)] as [string, string] };
   if (!['four-ball', 'three-cushion', 'eight-ball'].includes(next.discipline)) next.discipline = 'four-ball';
   if (!['practice', 'local', 'ai'].includes(next.mode)) next.mode = 'local';
   if (!['easy', 'normal', 'hard', 'expert'].includes(next.difficulty)) next.difficulty = 'normal';
@@ -25,6 +25,7 @@ function normalize(config: Partial<MatchConfig>, previous: MatchConfig = DEFAULT
   if (next.discipline === 'four-ball') next.profile = 'domestic';
   if (!['off', 'turn', 'penalty'].includes(next.fourBallFoul)) next.fourBallFoul = 'turn';
   next.target = Number.isFinite(Number(next.target)) ? Math.max(1, Math.min(999, Math.floor(Number(next.target)))) : 10;
+  if (next.targets) next.targets = next.targets.map(n => Math.max(1, Math.min(999, Math.floor(Number(n) || next.target)))) as [number, number];
   next.equalInnings = !!next.equalInnings;
   next.callShots = !!next.callShots;
   next.playerNames = [0, 1].map(index => String(next.playerNames[index] ?? '').trim().slice(0, 24) || `플레이어 ${index + 1}`) as [string, string];
@@ -113,7 +114,7 @@ export class MatchController {
     }
 
     if (resultRule.winner !== undefined) { this.finish(resultRule.winner); return resultRule; }
-    if (this.config.discipline !== 'eight-ball' && player.score >= this.config.target) {
+    if (this.config.discipline !== 'eight-ball' && player.score >= goalOf(this.config, shooter)) {
       if (state.equalizing) {
         resultRule.winner = 'draw';
         this.finish('draw');
@@ -130,7 +131,7 @@ export class MatchController {
         this.updateInning();
       } else {
         resultRule.winner = shooter; this.finish(shooter);
-        state.message = resultRule.message = `${player.name} ${this.config.target}점 도달 · 승리!`;
+        state.message = resultRule.message = `${player.name} ${goalOf(this.config, shooter)}점 도달 · 승리!`;
       }
       return resultRule;
     }

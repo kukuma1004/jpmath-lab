@@ -101,7 +101,7 @@ function runSimulation(request:AIRequest,candidate:Candidate,budget:DifficultyCo
 
 /** Synchronous pure planning API used inside a dedicated Worker and deterministic tests. */
 export function planShot(request:AIRequest):AIResponse {
-  const start=performance.now(),budget=DIFFICULTY[request.config.difficulty]??DIFFICULTY.normal;
+  const start=performance.now(),budget={...(DIFFICULTY[request.config.difficulty]??DIFFICULTY.normal),...request.config.aiTune};
   const id=cueId(request),cue=request.balls.find(b=>b.id===id);
   const target=request.balls.find(b=>b.id!==id&&!b.pocketed);
   const fallback:ShotInput={ballId:id,angle:cue&&target?angleTo(cue.position,target.position):0,power:.35,tip:{x:0,y:0}};

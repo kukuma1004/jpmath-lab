@@ -107,7 +107,9 @@ export function getRailSegments(table:TableConfig):RailSegment[]{
 }
 
 /** WPA rack constraints: apex on foot spot, 8 in centre, rear corners opposite groups. */
-export function createPoolRack():BallState[]{
+export function createPoolRack(seed=0):BallState[]{
+  // A hand-set rack is never perfect. The hair of space between balls is what lets a break open up.
+  let s=seed|0;const slack=():number=>{if(!seed)return 0;s=Math.imul(s^(s>>>15),0x2c1b3c6d)+0x6D2B79F5|0;return((s>>>9)/8388608)*.00035;};
   const r=POOL_TABLE.ballRadius,gap=.00005,rowStep=Math.sqrt(3)*(r+gap/2),columnStep=2*r+gap;
   const numbers=[1,9,2,10,8,3,11,4,12,5,6,13,7,14,15];
   // Start clearly behind the head string; the exact boundary is not a legal
@@ -115,7 +117,7 @@ export function createPoolRack():BallState[]{
   const balls=[makeBall('white','white',-.85,0)];
   let index=0;
   for(let row=0;row<5;row++)for(let column=0;column<=row;column++){
-    const number=numbers[index++],ball=makeBall(`ball-${number}`,'pool',POOL_TABLE.width/4+row*rowStep,(column-row/2)*columnStep);
+    const number=numbers[index++],ball=makeBall(`ball-${number}`,'pool',POOL_TABLE.width/4+row*(rowStep+(seed?.00035:0))+slack(),(column-row/2)*(columnStep+(seed?.0004:0))+slack());
     ball.number=number;balls.push(ball);
   }
   return balls;

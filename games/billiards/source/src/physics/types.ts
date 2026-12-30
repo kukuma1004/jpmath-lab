@@ -16,7 +16,7 @@ export interface BallState {
 }
 export interface PocketConfig extends Vec2 { id: string; radius: number; mouth: number }
 export interface TableConfig { width: number; height: number; ballRadius: number; ballMass: number; kind?: 'carom'|'pool'; pockets?: PocketConfig[] }
-export interface ShotInput { ballId: string; angle: number; power: number; tip: { x: number; y: number }; calledBall?: string; calledPocket?: string; safety?: boolean }
+export interface ShotInput { ballId: string; angle: number; power: number; tip: { x: number; y: number }; calledBall?: string; calledPocket?: string; safety?: boolean; /** The opening break may be hit harder than any other pool shot. */ break?: boolean }
 export type PhysicsEvent =
   | { type: 'ball-ball'; time: number; sequence: number; ballA: string; ballB: string; speed: number; positionA?: Vec2; positionB?: Vec2 }
   | { type: 'cushion'; time: number; sequence: number; ballId: string; rail: 'left'|'right'|'top'|'bottom'; speed: number; position?: Vec2 }

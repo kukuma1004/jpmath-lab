@@ -1,372 +1,304 @@
-import {firstContactGuide} from './render/ContactGuide';
 import './style.css';
-import './flow.css';
-import {SceneManager} from './render/SceneManager';
-import {GameManager} from './game/GameManager';
-import {AudioManager} from './game/AudioManager';
-import {getPoolGuide,getPocketLabel,poolBallStyle} from './game/PoolGuide';
-import type {PredictionRequest,PredictionResponse} from './game/PredictionWorker';
-import type {AIRequest,AIResponse} from './ai/types';
-import type {MatchConfig,Discipline,BreakOption} from './rules/types';
-import type {Vec2,BallState,ShotInput} from './physics/types';
+import { World } from './render/World';
+import { GameManager, freshRack, pullToPower } from './game/GameManager';
+import { AudioManager } from './game/AudioManager';
+import { previewShot, readAhead, tempo, thicknessName } from './game/Director';
+import type { AimPreview, Plan } from './game/Director';
+import { POOL_COLORS, getPoolGuide } from './game/PoolGuide';
+import { DRILLS } from './game/drills';
+import { drillBalls, judgeDrill } from './game/drillRules';
+import type { Drill } from './game/drillRules';
+import { CLOTHS, RIVALS, brainFor, clothColor, goalFor, loadSave, rivalAt, settleMatch, starsFor, totalStars, tuneFor, writeSave } from './game/Progress';
+import type { Rival } from './game/Progress';
+import { $, CueSlider, ScoreBoard, drawThickness, el, starRow } from './hud';
+import { planShot } from './ai/ShotPlanner';
+import type { AIRequest, AIResponse } from './ai/types';
+import type { Discipline, MatchConfig } from './rules/types';
+import type { BallState, PhysicsEvent, Vec2 } from './physics/types';
 
-import {TABLE} from './physics/config';
+type Mode = 'match' | 'drill' | 'run' | 'duo' | 'free';
+const save = loadSave(), game = new GameManager(), audio = new AudioManager(), board = new ScoreBoard($('score')), slider = new CueSlider($('groove'));
+audio.enabled = save.sound;
+const GAME: Record<Discipline, string> = { 'four-ball': '4구', 'three-cushion': '3쿠션', 'eight-ball': '8볼' };
+const RULE: Record<Discipline, string> = { 'four-ball': '내 공으로 빨간 공 두 개를 모두 맞히면 1점. 맞히면 계속 치고, 상대 공을 건드리면 차례가 넘어가요.', 'three-cushion': '두 번째 공에 닿기 전에 내 공이 벽을 세 번 이상 맞아야 1점이에요. 첫 샷은 빨간 공부터 바로 맞혀요.', 'eight-ball': '먼저 넣은 공의 무늬가 내 공이에요. 내 공을 다 넣고 마지막에 8번을 넣으면 이겨요. 흰 공이 빠지면 상대가 원하는 데 놓고 쳐요.' };
+let world: World, mode: Mode = 'match', rival: Rival = rivalAt(save.suji), eye = false, plan: Plan | null = null, shotStart = 0, preview: AimPreview | null = null, aimDirty = true, lastPhase = '', last = performance.now();
+let drill: Drill = DRILLS[0], tries = 0, lives = 3, runScore = 0, streak = 0, railCount = 0, wanted = new Set<string>(), trail: Vec2[] = [], trailAge = 0, pocketLock: string | null = null, placing: Vec2 | null = null, moving = false, held = false, heldFor = 0;
+let ai: Worker | null | undefined, aiId = 0, aiWait = 0, aiBusy = false, aiAnswer: AIResponse | null = null, bounceNext = 0, slowRate = 1, over = false, timers: number[] = [], sayTimer = 0, frames = 0, qaFast = 1, pendingEnd: (() => void) | null = null;
+const later = (f: () => void, ms: number) => { timers.push(window.setTimeout(f, ms / qaFast)); };
+const clearTimers = () => { timers.forEach(clearTimeout); timers = []; pendingEnd = null; };
+const disc = () => game.match.config.discipline, dialogs = [...document.querySelectorAll('dialog')], anyDialog = () => dialogs.some(d => d.open);
 
-import {PhysicsEngine} from './physics/PhysicsEngine';
-const elements=new Map<string,HTMLElement>();
-const $=<T extends HTMLElement=HTMLElement>(id:string):T=>{let element=elements.get(id);if(!element){element=document.getElementById(id)!;elements.set(id,element);}return element as T;};
-const canvas=$<HTMLCanvasElement>('world'),game=new GameManager(),audio=new AudioManager();
-const titles:Record<Discipline,string>={'four-ball':'4구','three-cushion':'3구 · 3쿠션','eight-ball':'포켓볼 · 8볼'};
-const rulesText:Record<Discipline,string>={
- 'four-ball':'국내식 4구 · 두 빨간 공을 모두 맞히면 1점. 득점하면 계속 공격합니다. 상대 수구 접촉은 경기 옵션에서 정합니다.',
- 'three-cushion':'3쿠션 · 두 번째 목적구를 맞히기 전 수구가 쿠션에 3회 이상 닿아야 1점. 초구는 빨간 공을 직접 먼저 맞혀야 합니다. 후구는 선택 사항입니다.',
- 'eight-ball':'흰 공으로 내 무늬의 공을 넣고, 검은 8번은 마지막에 넣으세요. 숫자는 치는 순서가 아닙니다. 쉬운 8볼은 일반 공을 미리 지정하지 않으며, 정식 WPA는 공과 구멍을 미리 고릅니다.'
-};
-interface Settings{autoCamera:boolean;sound:boolean;assist:'none'|'basic'|'contact'|'advanced';quality:'high'|'low';reducedMotion:boolean}
-const key='jpmath-billiards-settings-v1';
-let stored:Partial<Settings>={};try{stored=JSON.parse(localStorage.getItem(key)??'{}')??{};}catch{}
-const settings:Settings={autoCamera:stored.autoCamera!==false,sound:stored.sound===true,assist:['none','basic','contact','advanced'].includes(stored.assist??'')?stored.assist!:'contact',quality:stored.quality==='high'||stored.quality==='low'?stored.quality:matchMedia('(max-width:900px)').matches?'low':'high',reducedMotion:stored.reducedMotion??matchMedia('(prefers-reduced-motion:reduce)').matches};
-const save=()=>{try{localStorage.setItem(key,JSON.stringify(settings));}catch{}};
-interface HistoryItem{date:string;discipline:Discipline;mode:string;names:[string,string];scores:[number,number];winner:string;innings:[number,number]}
-const historyKey='jpmath-billiards-history-v1';
-function readHistory():HistoryItem[]{try{const rows=JSON.parse(localStorage.getItem(historyKey)??'[]');return Array.isArray(rows)?rows.slice(0,12):[];}catch{return[];}}
-let discipline:Discipline='four-ball',mode:MatchConfig['mode']='ai';
-let scene:SceneManager,prediction:Worker|null=null,ai:Worker|null=null;
-let predictionId=0,aiId=0,aiPending=false,aiResponse:AIResponse|null=null,aiTimeout=0,aiError=false;
-let lastAI:AIResponse|null=null,aiTimer=0,predictionTimer=0,advanced=false,editing=false,placement:Vec2|null=null;
-let frameCount=0,lastTime=performance.now(),screenshotPaused=false,qaFreezeAI=false,lastPhase=game.phase;
-let lastPower=-1,aimDirty=false,selectedTarget:string|null=null,poolGuideKey='',resultTimer=0;
-const powerNumber=document.createTextNode('45'),powerUnit=document.createElement('span');powerUnit.textContent='%';$('power-value').replaceChildren(powerNumber,powerUnit);
-const pocketIds=['tl','tm','tr','bl','bm','br'] as const;
-let frameTimes:number[]=[];
-const dialogs=['pause-dialog','help-dialog','record-dialog','result-dialog','history-dialog','confirm-dialog'];
-function anyDialog():boolean{return dialogs.some(id=>$<HTMLDialogElement>(id).open);}
-function closeDialog(id:string):void{$<HTMLDialogElement>(id).close();}
-function openDialog(id:string):void{if(anyDialog())return;game.paused=true;refresh();$<HTMLDialogElement>(id).showModal();}
-function resize():void{if(scene){const r=canvas.getBoundingClientRect();scene.resize(r.width,r.height);}}
-function setCamera(value:'top'|'cue'):void{scene.setCamera(value);$('camera-top').setAttribute('aria-pressed',String(value==='top'));$('camera-cue').setAttribute('aria-pressed',String(value==='cue'));updateAimLabel();}
-function soundUI():void{$('sound').setAttribute('aria-pressed',String(audio.enabled));$('sound').setAttribute('aria-label',audio.enabled?'소리 끄기':'소리 켜기');$<HTMLInputElement>('sound-setting').checked=audio.enabled;}
-async function setSound(value:boolean):Promise<void>{await audio.setEnabled(value);settings.sound=audio.enabled;soundUI();save();}
-function updateMenu():void{
- document.querySelectorAll<HTMLButtonElement>('[data-discipline]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.discipline===discipline)));
- document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===mode)));
- $('difficulty-label').hidden=mode!=='ai';$('target-label').hidden=discipline==='eight-ball'||mode==='practice';$('target-custom').hidden=discipline==='eight-ball'||mode==='practice'||$<HTMLSelectElement>('target-preset').value!=='custom';
- $('profile-label').hidden=discipline!=='eight-ball';$('foul-label').hidden=discipline!=='four-ball';$('equal-label').hidden=discipline!=='three-cushion';$('call-label').hidden=discipline!=='eight-ball'||$<HTMLSelectElement>('profile').value!=='casual';
- $('menu-pool-note').hidden=discipline!=='eight-ball';$('menu-pool-note').textContent=$<HTMLSelectElement>('profile').value==='wpa'?'정식 WPA: 넣을 공과 구멍을 미리 고릅니다. 처음이라면 쉬운 8볼을 선택하세요.':$<HTMLInputElement>('call-shots').checked?'공·구멍 미리 지정이 켜져 있어요. 경기 옵션에서 끄면 숫자 선택 없이 플레이합니다.':'숫자를 고를 필요 없어요. 흰 공으로 내 무늬의 공을 넣고, 검은 8번은 맨 마지막에!';
- $('rule-preview').textContent=rulesText[discipline];$('start').innerHTML=`${mode==='practice'?'자유 연습 시작':mode==='ai'?'AI와 경기 시작':'2인 경기 시작'} <span>↗</span>`;
+// ---- words on the table -----------------------------------------------------
+function say(text: string, stay = false) { const p = $('say'); clearTimeout(sayTimer); p.textContent = text; if (text && !stay) sayTimer = window.setTimeout(() => { p.textContent = ''; }, 3600); }
+function shout(text: string, bad = false) { const s = $('shout'); s.textContent = text; s.className = bad ? 'bad' : ''; void s.offsetWidth; s.classList.add('go'); }
+
+// ---- starting things --------------------------------------------------------
+function dress() { world.setTable(game.engine.table); world.setCloth(clothColor(save.cloth)); }
+function enter(next: Mode) {
+  mode = next; replayDone = false; clearTimers(); invalidateAI(); over = false; eye = false; plan = null; preview = null; aimDirty = true; streak = 0; placing = null; moving = false; pocketLock = null; trail = [];
+  document.body.dataset.screen = 'game'; $('menu').hidden = true; $('hud').hidden = false; $('shout').className = ''; $('labels').replaceChildren(); say('');
+  dress(); world.trail.erase(); world.memory.erase(); world.clearStamps(); world.sync(game.renderBalls); layout(); refresh();
 }
-function menuConfig():Partial<MatchConfig>{
- const preset=$<HTMLSelectElement>('target-preset').value;return{discipline,mode,target:Number(preset==='custom'?$<HTMLInputElement>('target-custom').value:preset),difficulty:$<HTMLSelectElement>('difficulty').value as MatchConfig['difficulty'],profile:discipline==='eight-ball'?$<HTMLSelectElement>('profile').value as MatchConfig['profile']:'domestic',fourBallFoul:$<HTMLSelectElement>('four-foul').value as MatchConfig['fourBallFoul'],equalInnings:$<HTMLInputElement>('equal-innings').checked,callShots:$<HTMLInputElement>('call-shots').checked,playerNames:[$<HTMLInputElement>('name-one').value,mode==='ai'?`AI · ${$<HTMLSelectElement>('difficulty').selectedOptions[0].textContent}`:$<HTMLInputElement>('name-two').value]};
+const aimAtFirst = () => { const c = game.engine.balls.find(b => b.id === game.cueBall)!, t = game.engine.balls.find(b => b.color === 'red' || b.color === 'pool'); if (t) game.angle = Math.atan2(t.position.z - c.position.z, t.position.x - c.position.x); aimDirty = true; };
+function breakReady() { if (disc() === 'eight-ball' && game.phase === 'placing' && game.match.state.breakShot && !game.isAITurn) { game.placeCue(game.engine.balls.find(b => b.id === 'white')!.position); game.angle = 0; } }
+function startMatch(r: Rival) {
+  rival = r; const d = save.discipline;
+  game.newMatch({ discipline: d, mode: 'ai', difficulty: brainFor(r, d), aiTune: tuneFor(r, d), profile: d === 'eight-ball' ? 'casual' : 'domestic', callShots: false, target: goalFor(save.suji, d), targets: [goalFor(save.suji, d), goalFor(r.suji, d)], playerNames: ['나', r.name] });
+  breakReady(); enter('match'); aimAtFirst(); say(`${r.name}: “${r.line}”`);
 }
-function invalidateAI():void{aiId++;aiPending=false;aiResponse=null;aiError=false;clearTimeout(aiTimeout);clearTimeout(aiTimer);if(ai){ai.terminate();createAI();}}
-function newGame(config:Partial<MatchConfig>):void{
- invalidateAI();clearTimeout(resultTimer);editing=false;placement=null;selectedTarget=null;poolGuideKey='';game.newMatch(config);
- if(game.match.config.discipline==='eight-ball'&&game.match.config.profile==='casual'&&game.phase==='placing'&&game.match.state.breakShot){const cue=game.engine.balls.find(b=>b.id==='white')!;game.placeCue(cue.position);}
- scene.setStroke(null);scene.setBallPlacement(null);setCamera('top');refresh();if(settings.sound)void setSound(true);
+function startDuo() {
+  const d = save.discipline, name = (id: string, f: string) => $<HTMLInputElement>(id).value.trim() || f;
+  game.newMatch({ discipline: d, mode: 'local', target: Number($<HTMLSelectElement>('target').value), profile: d === 'eight-ball' ? $<HTMLSelectElement>('profile').value as MatchConfig['profile'] : 'domestic', callShots: false, fourBallFoul: $<HTMLSelectElement>('foul').value as MatchConfig['fourBallFoul'], equalInnings: $<HTMLInputElement>('equal').checked, playerNames: [name('n1', '플레이어 1'), name('n2', '플레이어 2')] });
+  breakReady(); enter('duo'); aimAtFirst(); say(`${game.match.state.players[0].name}부터 쳐요`);
 }
-function start():void{newGame(menuConfig());}
-function nameBall(id:string):string{const b=game.engine.balls.find(b=>b.id===id);return id==='white'?'흰 수구':id==='yellow'?'노란 수구':b?.number?`${b.number}번 공`:id==='red2'?'빨간 공 2':'빨간 공';}
-function callRequired():boolean{
- return game.match.config.discipline==='eight-ball'&&!game.safety&&getPoolGuide(game.match.config,game.match.state,game.engine.balls).requiresCall;
+function startFree() { game.newMatch({ discipline: save.discipline, mode: 'practice', profile: 'casual', callShots: false }); game.match.state.openingRequired = false; breakReady(); enter('free'); aimAtFirst(); }
+function startRun() { game.newMatch({ discipline: save.discipline, mode: 'practice', profile: 'casual', callShots: false }); game.match.state.openingRequired = false; breakReady(); lives = 3; runScore = 0; enter('run'); aimAtFirst(); say('놓칠 때마다 초크가 하나씩 줄어요'); }
+function startDrill(d: Drill, again = false) {
+  const keep = again && drill.id === d.id; const angle = game.angle, power = game.power; drill = d; if (!keep) tries = 0;
+  game.loadDrill(d.discipline, drillBalls(d));
+  if (keep) { game.angle = angle; game.power = power; const path = plan?.cuePath ?? []; clearTimers(); moving = false; over = false; $('shout').className = ''; world.clearStamps(); world.trail.erase(); trail = []; plan = null; world.memory.color = 0xf6e7bd; world.memory.setPath(path); aimDirty = true; refresh(); }
+  else { enter('drill'); aimAtFirst(); world.settleCamera(); say(d.tip, true); }
 }
-function updatePower():void{
- const percent=Math.round(game.power*100);
- if(percent!==lastPower){
-  lastPower=percent;powerNumber.nodeValue=String(percent);$('power-gauge').style.setProperty('--power',`${percent}%`);$('power-gauge').setAttribute('aria-valuenow',String(percent));
- }
- if(game.phase==='charging'){
-  scene.setAim(game.cueBall,game.angle,game.power,game.tip);
-  if(!game.paused&&(settings.assist==='contact'||settings.assist==='advanced')) refreshContactGuide();
- }
+function toMenu() { clearTimers(); invalidateAI(); game.newMatch({ discipline: save.discipline, mode: 'practice', profile: 'casual', callShots: false }); if (game.phase === 'placing') game.placeCue(game.engine.balls[0].position); game.toMenu(); plan = null; world.setGuide(null); world.trail.erase(); world.memory.erase(); world.clearStamps(); world.setHints([], null); world.setPocket(null); world.setPlacing(null); world.focus(null); dress(); document.body.dataset.screen = 'menu'; $('menu').hidden = false; $('hud').hidden = true; menuUI(); }
+
+// ---- menu and sheets ----------------------------------------------------------
+const soundUI = () => $('sound').setAttribute('aria-pressed', String(save.sound));
+function menuUI() {
+  document.querySelectorAll<HTMLElement>('[data-game]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.game === save.discipline)));
+  const mine = DRILLS.filter(d => d.discipline === save.discipline), got = mine.reduce((n, d) => n + (save.stars[d.id] ?? 0), 0);
+  $('v-match').textContent = `내 수지 ${save.suji}`; $('v-drill').replaceChildren('★ ', `${got}/${mine.length * 3}`); const b = save.best[save.discipline]; $('v-run').textContent = b ? `최고 ${b}점` : '첫 도전';
 }
-function refreshContactGuide():void{
- const {table,balls,config}=game.engine;
- const cue=balls.find(b=>b.id===game.cueBall&&!b.pocketed);
- if(cue)scene.setContactGuide(cue.position,firstContactGuide(table,balls,cue,game.input,config));
- else scene.setGuide([]);
+function open(id: string) { const d = $<HTMLDialogElement>(id); if (d.open) return; game.paused = document.body.dataset.screen === 'game'; slider.drop(); if (game.phase === 'charging') game.cancelCharge(); held = false; d.showModal(); d.scrollTop = 0; }
+function close(id: string) { $<HTMLDialogElement>(id).close(); }
+function rivalSheet() {
+  $('rivals').replaceChildren(...RIVALS.map((r, i) => { const mine = RIVALS.findIndex(x => x.suji === save.suji), can = i <= mine + 1; const pts = save.discipline === 'eight-ball' ? '' : `${save.discipline === 'three-cushion' ? r.three : r.four}점`;
+    return el('li', { className: r.suji === save.suji ? 'me' : '' }, el('button', { disabled: !can, onclick: () => { close('d-rival'); startMatch(r); } }, el('b', {}, String(r.suji)), el('strong', {}, r.name), el('small', {}, can ? r.line : `수지 ${RIVALS[i - 1].suji}이 되면 만나요`), el('em', {}, r.suji === save.suji ? '승급전' : pts))); }));
+  open('d-rival'); $('rivals').querySelector('.me')?.scrollIntoView({ block: 'center' });
 }
-function updateAimLabel():void{
- $('aim-label').textContent=editing?'옮길 위치를 누르세요':game.phase==='placing'?'겹치지 않게 수구 놓기':game.phase==='charging'?'현재 세기에서 다시 누르면 샷':scene.cameraMode==='top'?'원하는 방향으로 누르거나 끌기':'좌우로 끌어서 조준';
+function drillSheet() {
+  const order: Discipline[] = ['four-ball', 'three-cushion', 'eight-ball']; order.sort((a, b) => Number(b === save.discipline) - Number(a === save.discipline));
+  $('drills').replaceChildren(...order.flatMap(d => [el('h3', {}, GAME[d]), el('div', {}, ...DRILLS.filter(x => x.discipline === d).map((x, i) => { const n = save.stars[x.id] ?? 0, b = el('button', { className: n ? 'done' : '', onclick: () => { close('d-drill'); startDrill(x); } }, String(i + 1), starRow(n)); b.setAttribute('aria-label', `${GAME[d]} ${i + 1}번 ${x.name}, 별 ${n}개`); return b; }))])); open('d-drill');
 }
-function refreshAim():void{
- if(!scene)return;scene.setAim(game.cueBall,game.angle,game.power,game.tip);scene.setCueVisible(['aiming','charging','ai-aim','stroking'].includes(game.phase)&&!game.paused);
- $('angle-label').textContent=`${((game.angle*180/Math.PI%360+360)%360).toFixed(1)}°`;
- $('tip-dot').style.left=`${50+game.tip.x*50}%`;$('tip-dot').style.top=`${50-game.tip.y*50}%`;
- const labels=[game.tip.y>.1?'밀기':game.tip.y<-.1?'끌기':'',game.tip.x>.1?'우회전':game.tip.x<-.1?'좌회전':''].filter(Boolean);$('tip-label').textContent=labels.length?labels.join(' + '):'중앙 · 무회전';
- $('cue-white').setAttribute('aria-pressed',String(game.cueBall==='white'));$('cue-yellow').setAttribute('aria-pressed',String(game.cueBall==='yellow'));
- const contactActive=!editing&&!game.paused&&(settings.assist==='contact'&&game.canAim||
-  game.phase==='charging'&&(settings.assist==='contact'||settings.assist==='advanced'));
- $('contact-key').hidden=!contactActive;
- clearTimeout(predictionTimer);predictionId++;
- if(contactActive){refreshContactGuide();return;}
- if(!game.canAim||editing||settings.assist==='none'){scene.setGuide([]);return;}
- const b=game.engine.balls.find(b=>b.id===game.cueBall&&!b.pocketed);if(!b){scene.setGuide([]);return;}
- const t=game.engine.table,dx=Math.cos(game.angle),dz=Math.sin(game.angle),limitX=t.width/2-t.ballRadius,limitZ=t.height/2-t.ballRadius;
- const tx=Math.abs(dx)>1e-6?((dx>0?limitX:-limitX)-b.position.x)/dx:1e3,tz=Math.abs(dz)>1e-6?((dz>0?limitZ:-limitZ)-b.position.z)/dz:1e3;
- const length=Math.max(0,Math.min(.6,tx,tz));scene.setGuide([{...b.position},{x:b.position.x+dx*length,z:b.position.z+dz*length}]);
- if(settings.assist==='advanced'&&prediction)predictionTimer=window.setTimeout(()=>prediction!.postMessage({requestId:predictionId,balls:game.engine.snapshot().balls,table:game.engine.table,shot:game.input} satisfies PredictionRequest),90);
+function settingSheet() {
+  $<HTMLInputElement>('s-sound').checked = save.sound; $<HTMLSelectElement>('s-guide').value = save.guide; $<HTMLInputElement>('s-sharp').checked = save.sharp; $<HTMLInputElement>('s-calm').checked = save.calm; const have = totalStars(save); $('s-stars').textContent = `별 ${have}개`;
+  $('cloths').replaceChildren(...CLOTHS.map(c => { const ok = have >= c.stars, b = el('button', { disabled: !ok, onclick: () => { save.cloth = c.id; writeSave(save); world.setCloth(clothColor(c.id)); close('d-set'); settingSheet(); } }, c.name, ...(ok ? [] : [el('br'), `별 ${c.stars}개`])); b.style.setProperty('--dye', c.swatch); b.setAttribute('aria-pressed', String(save.cloth === c.id)); return b; })); open('d-set');
 }
-function scoreboard():void{
- const s=game.match.state,c=game.match.config;const el=$('scoreboard');el.replaceChildren();
- for(let i=0;i<2;i++){
-  if(i===1){const center=document.createElement('div');center.className='match-center';center.textContent=c.mode==='practice'?'FREE PRACTICE':c.mode==='ai'?'VS AI':'LOCAL MATCH';const text=document.createElement('strong');text.textContent=c.discipline==='eight-ball'?(s.openTable?'오픈 테이블':'8볼'):`${c.target}점 / ${s.inning}이닝`;center.append(text);el.append(center);}
-  const p=s.players[i],entry=document.createElement('div');entry.className='player-score'+(s.currentPlayer===i?' active':'');entry.setAttribute('aria-current',s.currentPlayer===i?'true':'false');
-  const name=document.createElement('span');name.className='player-name';name.textContent=p.name;const score=document.createElement('strong');score.textContent=String(p.score);const info=document.createElement('small');info.textContent=c.discipline==='eight-ball'?p.group==='solid'?'● 단색 공':p.group==='stripe'?'◒ 띠무늬 공':'무늬 미정':`${i===0?'○ 흰 수구':'● 노란 수구'} · ${p.innings}이닝 · 연속 ${p.highRun}`;entry.append(name,score,info);el.append(entry);
- }
+const HISTORY = 'jpmath-billiards-history-v1';
+type Past = { date: string; discipline: Discipline; names: string[]; scores: number[]; winner: string };
+const readHistory = (): Past[] => { try { const v = JSON.parse(localStorage.getItem(HISTORY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+function historySheet() { const rows = readHistory(); $('history').replaceChildren(...(rows.length ? rows.map(h => el('li', {}, el('strong', {}, `${GAME[h.discipline] ?? '당구'} · ${h.winner === '무승부' ? '비겼어요' : `${h.winner} 이김`}`), `${(h.names ?? []).join(' 대 ')} · ${(h.scores ?? []).join(' : ')}`, el('br'), el('small', {}, new Date(h.date).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })))) : [el('li', {}, '아직 끝낸 경기가 없어요')])); open('d-history'); }
+function remember() { const s = game.match.state, c = game.match.config; try { localStorage.setItem(HISTORY, JSON.stringify([{ date: new Date().toISOString(), discipline: c.discipline, mode: c.mode, names: s.players.map(p => p.name), scores: s.players.map(p => p.score), winner: s.winner === 'draw' ? '무승부' : s.players[s.winner ?? 0].name, innings: s.players.map(p => p.innings) }, ...readHistory()].slice(0, 12))); } catch { /* storage off */ } }
+
+// ---- HUD ------------------------------------------------------------------------
+const drillNumber = (d: Drill) => DRILLS.filter(x => x.discipline === d.discipline).findIndex(x => x.id === d.id) + 1;
+function refresh() {
+  if (document.body.dataset.screen !== 'game') return; const s = game.match.state, d = disc(), mine = !game.isAITurn && !over;
+  if (mode === 'match') board.match(game.match.config, s, game.engine.balls, [`나 ${save.suji}`, `상대 ${rival.suji}`]);
+  else if (mode === 'duo') board.match(game.match.config, s, game.engine.balls, [s.players[0].name, s.players[1].name]);
+  else if (mode === 'drill') board.solo(`${drillNumber(drill)}. ${drill.name}`, over && save.stars[drill.id] && !pendingEnd ? `${tries}번 만에 성공` : tries ? `${tries + 1}번째 도전` : '한 번에 되면 별 셋', starRow(save.stars[drill.id] ?? 0));
+  else if (mode === 'run') { const w = el('div', { className: 'solo' }, el('strong', {}, String(runScore)), board.lives(lives, 3)); board.solo('세 번의 기회', `${GAME[d]} · 최고 ${save.best[d]}점`, w); }
+  else board.solo('자유 연습', `${GAME[d]} · ${game.shotCount}번 쳤어요`, String(s.players[game.cueBall === 'yellow' ? 1 : 0].score));
+  const active = mine && ['aiming', 'charging'].includes(game.phase), placingNow = mine && game.phase === 'placing', choosing = mine && game.phase === 'choosing';
+  document.body.dataset.idle = String(!(active || placingNow || choosing)); document.body.dataset.cue = game.cueBall; document.body.dataset.phase = game.phase;
+  $('groove').hidden = placingNow || choosing; $('upper').hidden = placingNow || choosing; $('placing').hidden = !placingNow; $('choices').hidden = !choosing;
+  $('view').textContent = eye ? '전체 보기' : '가까이 보기'; $('again').hidden = !game.canReplay || mode === 'drill'; $('move').hidden = mode !== 'free'; $('move').setAttribute('aria-pressed', String(moving)); $('fresh').hidden = mode !== 'free'; $('swap').hidden = mode !== 'free' || d === 'eight-ball'; $('swap').textContent = game.cueBall === 'white' ? '노란 수구' : '흰 수구';
+  $('answer').hidden = !(mode === 'drill' && tries >= 4); $('safety').hidden = !(d === 'eight-ball' && game.match.config.profile === 'wpa' && !s.breakShot); $('safety').setAttribute('aria-pressed', String(game.safety));
+  if (choosing && s.pendingChoice) $('choices').replaceChildren(el('p', {}, s.message), ...s.pendingChoice.options.map(o => el('button', { onclick: () => { game.chooseBreak(o.id); placing = null; breakReady(); refresh(); } }, o.label)));
+  if (placingNow && !placing) { const b = game.engine.balls.find(x => x.id === 'white')!, zone = s.ballInHandZone === 'head-string' ? 'kitchen' : 'anywhere'; placing = !b.pocketed && game.engine.validatePocketPlacement('white', b.position, zone) ? { ...b.position } : spot(zone); say('흰 공을 끌어서 놓을 곳을 정해요', true); }
+  if (!placingNow) placing = null; showPlacing(); tipUI(); slider.measure();
 }
-function recordLog():void{
- const last=game.lastShot,log=$('record-dialog-log');log.replaceChildren();
- if(!last){$('record-dialog-summary').textContent='샷이 끝나면 접촉과 판정이 표시됩니다.';return;}
- const contacts=last.events.filter(e=>e.type==='ball-ball'),cushions=last.events.filter(e=>e.type==='cushion'&&e.ballId===last.input.ballId),pots=last.events.filter(e=>e.type==='pocket');
- $('record-dialog-summary').textContent=`${game.lastOutcome?.message??''}\n공 충돌 ${contacts.length}회 · 수구 쿠션 ${cushions.length}회 · 포켓인 ${pots.length}회\n샷 ${game.shotCount} · ${last.events.at(-1)?.time.toFixed(2)??0}초 · 파워 ${Math.round(last.input.power*100)}%`;
- for(const e of last.events.filter(e=>['ball-ball','cushion','pocket'].includes(e.type)).slice(0,70)){
-  const li=document.createElement('li'),time=document.createElement('time'),text=document.createElement('span');time.textContent=`${e.time.toFixed(3)}s`;
-  text.textContent=e.type==='ball-ball'?`${nameBall(e.ballA)} → ${nameBall(e.ballB)}`:e.type==='cushion'?`${nameBall(e.ballId)} · ${e.rail==='left'||e.rail==='right'?'단':'장'}쿠션`:e.type==='pocket'?`${nameBall(e.ballId)} · ${e.pocketId} 포켓`:'';li.append(time,text);log.append(li);
- }
+function spot(zone: 'anywhere' | 'kitchen'): Vec2 { const t = game.engine.table; for (let x = -.62; x < .9; x += .06) for (const z of [0, .1, -.1, .25, -.25, .4, -.4]) { const p = { x: x * t.width / 2, z: z * t.height }; if (game.engine.validatePocketPlacement('white', p, zone)) return p; } return { x: -t.width / 3, z: 0 }; }
+function showPlacing() { const z = game.match.state.ballInHandZone === 'head-string', ok = !!placing && game.engine.validatePocketPlacement('white', placing, z ? 'kitchen' : 'anywhere'); world.setPlacing(placing, ok, z); $<HTMLButtonElement>('put').disabled = !ok; }
+const tipWords = () => { const { x, y } = game.tip, a = y > .12 ? '밀어치기' : y < -.12 ? '끌어치기' : '', b = x > .12 ? '오른쪽 회전' : x < -.12 ? '왼쪽 회전' : ''; return [a, b].filter(Boolean).join(' + ') || '중앙'; };
+function tipUI() { const put = (e: HTMLElement, k: number) => { e.style.left = `${50 + game.tip.x * k}%`; e.style.top = `${50 - game.tip.y * k}%`; }; put($('tip').firstElementChild as HTMLElement, 44); put($('tip-dot'), 50); $('tip-name').textContent = tipWords(); $('tip').setAttribute('aria-label', `당점 고르기, 지금 ${tipWords()}`); }
+function setTip(x: number, y: number) { if (!game.canAim) return; const l = Math.hypot(x, y), k = l > .75 ? .75 / l : 1; game.tip = { x: Math.abs(x * k) < .05 ? 0 : x * k, y: Math.abs(y * k) < .05 ? 0 : y * k }; aimDirty = true; tipUI(); }
+function layout() {
+  const w = innerWidth, h = innerHeight; world.resize(w, h); if (document.body.dataset.screen !== 'game') return;
+  const plate = $('plate').getBoundingClientRect(), con = $('console').getBoundingClientRect(), flat = w > h;
+  world.setInsets(flat ? { top: plate.bottom + 5, bottom: 6, left: 6, right: w - con.left + 6 } : { top: plate.bottom + 5, bottom: Math.min(210, h - Math.min(con.top, h - 128)) + 4, left: 4, right: 4 }); slider.measure();
 }
-function refreshCalls():void{
- const select=$<HTMLSelectElement>('called-ball'),value=game.calledBall??'';select.replaceChildren(new Option('공 선택',''));
- for(const b of game.engine.balls.filter(b=>!b.pocketed&&b.number))select.append(new Option(`${b.number}번`,b.id));select.value=value;$<HTMLSelectElement>('called-pocket').value=game.calledPocket??'';$<HTMLInputElement>('safety').checked=game.safety;
- const editor=$<HTMLSelectElement>('edit-ball'),old=editor.value;editor.replaceChildren(...game.engine.balls.map(b=>new Option(nameBall(b.id)+(b.pocketed?' · 포켓됨':''),b.id)));if(old)editor.value=old;
+
+// ---- aiming -------------------------------------------------------------------
+const COLORS: Record<string, string> = { white: '#f7efda', yellow: '#efbb21', red: '#b52227', red2: '#b52227' };
+function ballCss(b?: BallState) { return !b ? '#888' : b.color === 'pool' ? POOL_COLORS[((b.number ?? 1) - 1) % 8] : COLORS[b.color]; }
+function updateAim() {
+  aimDirty = false; const d = disc(), cue = game.engine.balls.find(b => b.id === game.cueBall);
+  if (!cue || cue.pocketed || !['aiming', 'charging'].includes(game.phase) || game.isAITurn || over || moving) { world.setGuide(null); preview = null; return; }
+  const guide = mode === 'drill' ? 'drill' : save.guide, pool = d === 'eight-ball';
+  const len = pool ? { long: [.34, .95], short: [.12, .32], none: [0, 0], drill: [.2, .4] }[guide] : { long: [d === 'three-cushion' ? 1.5 : 1.05, .4], short: [.28, .18], none: [0, 0], drill: [.55, .3] }[guide];
+  const input = game.input; if (game.phase === 'charging') input.power = Math.max(.05, input.power);
+  preview = previewShot(game.engine, input, len[0], len[1], guide === 'long' ? .7 : guide === 'none' ? 0 : .3);
+  world.setGuide({ cue: preview.cue, ghost: preview.ghost, after: len[0] ? preview.after : [], object: len[1] ? preview.object : [] });
+  const hit = game.engine.balls.find(b => b.id === preview!.ballId); drawThickness($('thick').querySelector('canvas')!, hit ? preview.side : null, ballCss(cue), ballCss(hit)); $('thick').querySelector('span')!.textContent = hit ? thicknessName(preview.thickness) : preview.cue.length > 2 ? '벽 먼저' : '빈 곳';
+  if (pool) callPocket();
 }
-function chooseTarget(id:string,point?:Vec2):void{
- if(!game.canAim||editing)return;const ball=game.engine.balls.find(b=>b.id===id&&!b.pocketed),cue=game.engine.balls.find(b=>b.id===game.cueBall&&!b.pocketed);if(!ball||!cue)return;
- const target=point??ball.position;
- selectedTarget=id;if(callRequired())game.calledBall=id;game.angle=Math.atan2(target.z-cue.position.z,target.x-cue.position.x);refresh();canvas.focus({preventScroll:true});
+/** The called pocket follows your aim; tapping a pocket pins it. */
+function callPocket() {
+  const g = getPoolGuide(game.match.config, game.match.state, game.engine.balls), need = g.requiresCall && !game.safety && mode !== 'free' && mode !== 'run' && mode !== 'drill'; world.setHints(g.stage === 'break' || mode === 'drill' || mode === 'run' ? [] : g.targetIds, preview?.ballId ?? null);
+  if (!need) { game.calledBall = game.calledPocket = undefined; world.setPocket(null); return; }
+  game.calledBall = g.autoCalledBall ?? (preview?.ballId && g.targetIds.includes(preview.ballId) ? preview.ballId : g.targetIds[0]);
+  const ball = game.engine.balls.find(b => b.id === game.calledBall), path = preview?.object ?? []; let best = pocketLock;
+  if (!best && ball) { const end = preview?.ballId === ball.id && path.length > 1 ? path.at(-1)! : ball.position, from = ball.position, a = Math.atan2(end.z - from.z, end.x - from.x); let low = Infinity; for (const p of game.engine.table.pockets!) { const to = Math.atan2(p.z - from.z, p.x - from.x), dist = Math.hypot(p.x - from.x, p.z - from.z), cost = path.length > 1 ? Math.abs(Math.atan2(Math.sin(a - to), Math.cos(a - to))) * 3 + dist * .15 : dist; if (cost < low) { low = cost; best = p.id; } } }
+  game.calledPocket = best ?? 'tr'; world.setPocket(game.calledPocket);
 }
-function choosePocket(id:string):void{if(!game.canAim||game.match.state.breakShot)return;game.calledPocket=id;refresh();canvas.focus({preventScroll:true});}
-function renderPoolGuide():void{
- const pool=game.match.config.discipline==='eight-ball'&&game.phase!=='menu';$('pool-guide').hidden=!pool;
- if(!pool){delete document.body.dataset.poolStage;$('pocket-hotspots').hidden=true;scene.setBallHints([]);return;}
- const c=game.match.config,s=game.match.state,guide=getPoolGuide(c,s,game.engine.balls);
- document.body.dataset.poolStage=guide.stage;
- if(guide.autoCalledBall&&!game.isAITurn&&['aiming','charging'].includes(game.phase))game.calledBall=guide.autoCalledBall;
- const live=guide.targetIds.includes(selectedTarget??'');if(!live)selectedTarget=null;
- const declaring=guide.requiresCall&&!game.safety&&!s.breakShot,interactive=['aiming','charging'].includes(game.phase)&&!game.isAITurn&&!game.paused;
- scene.setBallHints(interactive&&guide.stage!=='break'?guide.targetIds:[],game.calledBall??selectedTarget);
- $('pocket-choice').hidden=!declaring||!interactive;$('pocket-hotspots').hidden=!declaring||!interactive;
- const key=JSON.stringify([guide,s.currentPlayer,game.phase,c.profile,game.calledBall,game.calledPocket,selectedTarget,game.paused,game.safety]);if(key===poolGuideKey)return;poolGuideKey=key;
- $('pool-stage').textContent=c.profile==='wpa'?'정식 WPA · 미리 지정':c.callShots?'캐주얼 · 미리 지정':'쉬운 8볼';
- $('pool-title').textContent=game.isAITurn?'상대가 샷을 준비합니다':guide.title;
- const detail=guide.stage==='break'?'흰 공으로 모여 있는 공을 세게 쳐 보세요. 바로 게이지를 시작하면 됩니다.':guide.stage==='eight'?'검은 공은 자동 선택됐어요. 원하는 구멍만 고르세요.':guide.stage==='open'?'숫자는 순서가 아니에요. 먼저 넣은 공의 무늬가 내 공이 됩니다.':guide.stage==='group'?'내 공은 어떤 순서로 넣어도 됩니다. 공 모양을 누르면 조준해 줍니다.':guide.detail;
- $('pool-detail').textContent=game.phase==='moving'?'공이 멈추면 다음 샷을 안내합니다.':game.phase==='placing'?'흰 공을 원하는 빈 곳에 놓고 확인하세요.':c.profile==='wpa'&&guide.stage!=='break'&&guide.stage!=='eight'?'공 모양을 누르고, 넣을 구멍을 고르세요. 숫자는 치는 순서가 아닙니다.':detail;
- $('pool-remaining').textContent=guide.stage==='group'?`${guide.remaining}개`:guide.stage==='eight'?'마지막':guide.stage==='break'?'첫 샷':'';
- $('pool-symbol').textContent=guide.stage==='eight'?'8':guide.group==='stripe'?'◒':'●';$('pool-symbol').className=`group-symbol ${guide.group??'open'}`;
- const targets=$('pool-targets');targets.hidden=guide.stage==='eight';targets.replaceChildren();
- if(guide.stage!=='break')for(const id of guide.targetIds){const ball=game.engine.balls.find(b=>b.id===id)!,n=ball.number??Number(id.replace(/\D/g,'')),style=poolBallStyle(n),button=document.createElement('button');button.type='button';button.className=`ball-choice ${style.pattern}`;button.style.setProperty('--ball-color',style.color);button.setAttribute('aria-label',`${n}번 ${style.pattern==='stripe'?'줄무늬':'단색'} 공 조준`);button.setAttribute('aria-pressed',String((game.calledBall??selectedTarget)===id));button.disabled=!game.canAim;button.dataset.ballId=id;const face=document.createElement('span');face.className='ball-face';const number=document.createElement('i');number.textContent=String(n);face.append(number);button.append(face);button.onclick=()=>chooseTarget(id);targets.append(button);}
- $('pocket-choice-label').textContent=guide.stage==='eight'?'검은 공을 넣을 구멍만 고르세요':'넣을 구멍을 고르세요';
- for(const id of pocketIds)for(const prefix of ['pocket-pick-','pocket-alt-']){const button=$<HTMLButtonElement>(prefix+id);button.setAttribute('aria-pressed',String(game.calledPocket===id));button.disabled=!game.canAim;}
+function turn(amount: number) { if (!game.canAim || moving || !amount) return; game.angle += amount; aimDirty = true; if (save.taught === 0) { save.taught = 1; say('이제 아래 큐를 당겼다 놓아요', true); } }
+function grab(): boolean { void audio.wake(); if (moving) { moving = false; refresh(); } if (over || !game.grip()) return false; aimDirty = true; $('say').textContent = ''; return true; }
+function pullTo(p: number) { game.draw(p); aimDirty = true; }
+function letGo() { if (game.phase !== 'charging') return; const soft = game.pull < .06; if (game.release()) { if (save.taught < 2) { save.taught = 2; writeSave(save); } } else if (soft) say('조금 더 당겼다 놓아야 쳐져요'); aimDirty = true; refresh(); }
+
+// ---- a shot, start to finish ------------------------------------------------------
+function shotStarts() {
+  plan = readAhead(game.engine, game.input, disc(), game.match.state.breakShot); shotStart = game.engine.time; railCount = 0; bounceNext = 0; trail = [{ ...game.engine.balls.find(b => b.id === game.cueBall)!.position }]; trailAge = 0; wanted = new Set(game.engine.balls.filter(b => b.id !== game.cueBall && (disc() === 'three-cushion' || b.color === 'red' || b.color === 'red2')).map(b => b.id));
+  world.setGuide(null); world.setHints([], null); world.clearStamps(); $('labels').replaceChildren(); world.trail.color = game.cueBall === 'yellow' ? 0xf0c545 : 0xf6e7bd; world.trail.alpha = .8; if (mode !== 'drill') world.memory.erase();
 }
-function setupPocketButtons():void{for(const id of pocketIds)for(const [container,prefix] of [['pocket-hotspots','pocket-pick-'],['pocket-buttons','pocket-alt-']]){const button=document.createElement('button');button.type='button';button.id=prefix+id;button.textContent=getPocketLabel(id);button.setAttribute('aria-label',`${getPocketLabel(id)} 구멍 지정`);button.onclick=()=>choosePocket(id);$(container).append(button);}}
-function updatePocketPositions():void{if($('pocket-hotspots').hidden)return;const rect=canvas.parentElement!.getBoundingClientRect(),points=pocketIds.map(id=>scene.projectPocket(id,true));for(let i=0;i<pocketIds.length;i++){const point=points[i],button=$('pocket-pick-'+pocketIds[i]);button.hidden=!point||scene.cameraMode!=='top';if(point){const x=`${(point.x-rect.left).toFixed(1)}px`,y=`${(point.y-rect.top).toFixed(1)}px`;if(button.style.left!==x)button.style.left=x;if(button.style.top!==y)button.style.top=y;}}}
-function refresh():void{
- if(!scene)return;const c=game.match.config,s=game.match.state,playing=game.phase!=='menu',pool=c.discipline==='eight-ball';
- document.body.dataset.screen=playing?'game':'menu';document.body.dataset.phase=game.phase;document.body.dataset.editing=String(editing);$('welcome').hidden=playing;
- document.querySelector<HTMLElement>('.cue-console')!.inert=!playing;canvas.tabIndex=playing?0:-1;
- scene.setTable(game.engine.table);scene.sync(game.renderBalls);scene.setPaused(game.paused||screenshotPaused);scene.setCalledPocket(game.calledPocket??null);
- renderPoolGuide();scoreboard();$('discipline-label').textContent=`${titles[c.discipline]} · ${c.mode==='practice'?'자유 연습':pool?c.profile==='wpa'?'정식 WPA':'쉬운 8볼':'캐롬'}`;
- const phaseLabels:Record<string,string>={menu:'나만의 한 수',aiming:game.isAITurn?'AI 차례':'조준 준비',charging:'세기 선택 중',stroking:'타격 준비',moving:game.replaying?'이전 샷 재생':'공이 움직이는 중',placing:'볼 인 핸드',choosing:'브레이크 선택',thinking:'AI 생각 중','ai-aim':'AI 조준 중',finished:'경기 종료'};
- $('state-label').textContent=phaseLabels[game.phase];$('current-name').textContent=s.players[s.currentPlayer].name;
- $('shoot-label').textContent=game.phase==='charging'?'지금 타격!':game.phase==='moving'?'진행 중':game.phase==='stroking'?'타격 준비':callRequired()&&(!game.calledBall||!game.calledPocket)?'콜샷 선택':'게이지 시작';
- $<HTMLButtonElement>('shoot').disabled=!game.canPressShot||editing;$('cancel-charge').hidden=game.phase!=='charging';
- $('power-hint').textContent=game.phase==='charging'?'원하는 세기에서 한 번 더 눌러 타격!':'한 번 눌러 시작 · 다시 눌러 타격';
- $('shot-banner').textContent=game.phase==='charging'?'게이지가 왕복합니다. 한 번 더 누르면 그 세기로 샷!':game.replaying?'직전 샷을 재현합니다. 점수와 공격권은 그대로 유지합니다.':game.phase==='moving'?'모든 공이 멈추면 다음 차례가 열립니다.':game.phase==='placing'?'당구대에서 위치를 고르고 ‘여기에 놓기’를 누르세요.':game.phase==='thinking'?'AI가 같은 물리엔진으로 샷을 비교합니다.':game.phase==='ai-aim'?'AI가 조준하고 있습니다.':s.message;
- if(pool&&game.canAim){const guide=getPoolGuide(c,s,game.engine.balls);$('shot-banner').textContent=guide.stage==='break'?'흰 공으로 모여 있는 공을 향해 조준하세요.':guide.stage==='eight'?'마지막 검은 공입니다. 넣을 구멍을 먼저 눌러 주세요.':guide.requiresCall?'맞힐 공을 고르고, 넣을 구멍을 눌러 주세요.':'숫자 선택 없이 내 무늬의 공을 넣으세요.';}
- if(pool&&game.phase==='placing'&&game.lastOutcome?.foul){const foul=game.lastOutcome.foul;$('shot-banner').textContent=foul.includes('수구 포켓인')?'흰 공이 구멍에 빠졌어요. 상대가 흰 공을 놓고 시작합니다.':foul.includes('브레이크')?'공 묶음을 조금 더 세게 쳐 주세요. 이번엔 상대 차례입니다.':foul.includes('첫 목적구')?'내 무늬의 공을 먼저 맞혀야 해요. 상대가 흰 공을 놓습니다.':'이번 샷은 파울이에요. 상대가 흰 공을 놓고 시작합니다.';}
- $('advanced-controls').hidden=!advanced;$('collapse').setAttribute('aria-expanded',String(advanced));$('collapse').textContent=advanced?'세부 접기 ⌃':'당점 · 세부 ⌄';
- $('pool-calls').hidden=!pool||!advanced||!getPoolGuide(c,s,game.engine.balls).requiresCall||s.breakShot||!['aiming','charging'].includes(game.phase)||game.isAITurn;
- $('placement-controls').hidden=game.phase!=='placing'||game.isAITurn;$('placement-label').textContent=s.ballInHandZone==='head-string'?'브레이크 구역에 흰 공을 놓고 확인하세요.':'흰 공을 빈 곳에 놓아 주세요. 다른 공과 겹치면 놓을 수 없어요.';
- if(game.phase==='placing'&&!placement){const b=game.engine.balls.find(b=>b.id==='white');placement=b&&!b.pocketed&&b.position.x<-game.engine.table.width/4?{...b.position}:{x:-game.engine.table.width*.33,z:0};}
- const valid=placement?game.engine.validatePocketPlacement('white',placement,s.ballInHandZone==='head-string'?'kitchen':'anywhere'):false;
- scene.setBallPlacement(game.phase==='placing'&&!game.isAITurn?placement:null,valid);$<HTMLButtonElement>('confirm-placement').disabled=!valid||game.paused;
- $('choice-controls').hidden=game.phase!=='choosing'||game.isAITurn;const choice=$('choice-controls');choice.replaceChildren();if(s.pendingChoice){const p=document.createElement('p');p.textContent=s.message;choice.append(p);for(const o of s.pendingChoice.options){const b=document.createElement('button');b.textContent=o.label;b.onclick=()=>{game.chooseBreak(o.id);placement=null;};choice.append(b);}}
- $('ai-status').hidden=!game.isAITurn||game.phase==='menu';$('ai-retry').hidden=!aiError;
- $('practice-controls').hidden=c.mode!=='practice'||!advanced;$<HTMLSelectElement>('layout').disabled=!game.canAim||pool;
- $('cue-yellow').hidden=pool;$('cue-white').hidden=pool;$('edit-ball').hidden=!editing;$('edit-balls').setAttribute('aria-pressed',String(editing));
- for(const id of ['called-ball','called-pocket','safety','reset-tip','aim-left','aim-right','cue-white','cue-yellow','edit-balls'])($(id) as HTMLButtonElement).disabled=!game.canAim;
- $<HTMLButtonElement>('replay').disabled=!game.canReplay;$<HTMLButtonElement>('reset-layout').disabled=game.busy||game.phase==='thinking';$('tip-pad').setAttribute('aria-disabled',String(!game.canAim));
- updateAimLabel();
- $('console-footnote').textContent=rulesText[c.discipline];$('help-rule').textContent=rulesText[c.discipline];
- refreshCalls();recordLog();updatePower();refreshAim();
+function onEvent(e: PhysicsEvent) {
+  const id = e.type === 'ball-ball' ? e.ballA : e.type === 'rest' ? '' : e.ballId, p = world.position(id); audio.impact(e, p && world.view === 'top' ? (world.portrait ? p.z : p.x) * .5 : 0, slowRate);
+  if (e.type === 'shot') { const b = world.position(e.ballId)!; world.puff({ x: b.x, z: b.z }, game.angle, e.speed / 7); world.bump(e.speed / 9); }
+  if (e.type === 'ball-ball') { const a = e.positionA!, b = e.positionB!; if (e.speed > .12 && (e.ballA === game.cueBall || e.ballB === game.cueBall) || e.speed > 2.6) world.ring({ x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }, e.speed); if (e.speed > 2.5) world.bump(e.speed / 14); if (e.ballA === game.cueBall) wanted.delete(e.ballB); if (e.ballB === game.cueBall) wanted.delete(e.ballA); }
+  if (e.type === 'cushion' && e.ballId === game.cueBall && disc() !== 'eight-ball') { railCount++; if (wanted.size && !game.replaying) world.stamp(e.position!, railCount, disc() === 'three-cushion' && railCount >= 3 ? 0xffc85e : 0xf6e7bd); }
+  if (e.type === 'pocket') { world.ring({ x: game.engine.table.pockets!.find(q => q.id === e.pocketId)!.x, z: game.engine.table.pockets!.find(q => q.id === e.pocketId)!.z }, 2.4, e.ballId === 'white' ? 0xe57058 : 0xffc85e); navigator.vibrate?.(18); }
 }
-function showResult():void{
- const s=game.match.state,w=s.winner;const title=w==='draw'?'같은 이닝, 무승부':`${s.players[w??0].name} 승리!`;$('result-title').textContent=title;$('result-summary').textContent=`${titles[game.match.config.discipline]} · ${s.players[0].score} : ${s.players[1].score}`;
- const stats=$('result-stats');stats.replaceChildren();for(const p of s.players){const d=document.createElement('div'),strong=document.createElement('strong');strong.textContent=p.name;d.append(strong,document.createElement('br'),document.createTextNode(`${p.score}점 · ${p.innings}이닝 · ${p.shots}샷`),document.createElement('br'),document.createTextNode(`최고 연속 ${p.highRun} · 파울 ${p.fouls}`));stats.append(d);}openDialog('result-dialog');
+function shotEnds() {
+  if (game.lastShot === null) return; const o = game.lastOutcome!, s = game.match.state, d = disc(); pocketLock = null; const shooterWasAI = mode === 'match' && game.lastShot.input.ballId === 'yellow' || mode === 'match' && d === 'eight-ball' && aiShooting;
+  if (mode === 'drill') return drillEnds(); if (mode === 'run') return runEnds();
+  const pots = game.lastShot.events.filter(e => e.type === 'pocket' && e.ballId !== 'white').length;
+  if (o.scored && !o.foul) { streak++; audio.score(streak); if (d === 'eight-ball') { if (pots > 1) shout(`${pots}개!`); } else shout(streak > 1 ? `${streak}연속!` : shooterWasAI ? '상대 1점' : '1점!', shooterWasAI && streak < 2); if (!shooterWasAI) navigator.vibrate?.(25); }
+  else { streak = 0; if (o.foul && s.status !== 'finished') { shout(d === 'eight-ball' ? foulWord(o.foul) : o.foul.includes('초구') ? '빨간 공부터!' : '상대 공을 건드렸어요', true); audio.sad(); } }
+  if (s.status === 'finished') { over = true; later(resultMatch, 1250); }
+  else if (mode !== 'free' && s.status === 'playing' && !o.retainTurn) say(mode === 'match' ? game.isAITurn ? `${rival.name} 차례` : '내 차례예요' : `${s.players[s.currentPlayer].name} 차례`);
+  else if (d === 'eight-ball' && o.assignedGroup && mode !== 'free') say(`${shooterWasAI ? '상대' : mode === 'match' ? '내' : s.players[s.currentPlayer].name} 공은 ${o.assignedGroup === 'solid' ? '색이 꽉 찬 공' : '띠무늬 공'}이에요`);
+  if (!game.isAITurn && d !== 'eight-ball' && mode !== 'free' && !o.retainTurn) aimAtFirst();
 }
-function saveHistory():void{const s=game.match.state,c=game.match.config;const entry:HistoryItem={date:new Date().toISOString(),discipline:c.discipline,mode:c.mode,names:[s.players[0].name,s.players[1].name],scores:[s.players[0].score,s.players[1].score],winner:s.winner==='draw'?'무승부':s.players[s.winner??0].name,innings:[s.players[0].innings,s.players[1].innings]};try{localStorage.setItem(historyKey,JSON.stringify([entry,...readHistory()].slice(0,12)));}catch{}}
-function showHistory():void{const list=$('history-list');list.replaceChildren();for(const item of readHistory()){const el=document.createElement('div');el.className='history-entry';const winner=document.createElement('strong');winner.textContent=`${titles[item.discipline]??'당구'} · ${item.winner}`;const p=document.createElement('div');p.textContent=`${item.names?.join(' vs ')} · ${item.scores?.join(' : ')}`;const date=document.createElement('small');date.textContent=new Date(item.date).toLocaleString('ko-KR');el.append(winner,p,date);list.append(el);}if(!list.children.length)list.textContent='아직 끝낸 경기가 없습니다.';openDialog('history-dialog');}
-function createAI():void{
- try{ai=new Worker(new URL('./ai/Worker.ts',import.meta.url),{type:'module'});ai.onmessage=({data}:MessageEvent<AIResponse>)=>{if(data.requestId!==aiId)return;clearTimeout(aiTimeout);aiResponse=data;};ai.onerror=()=>{aiPending=false;aiError=true;game.cancelThinking();$('ai-retry').hidden=false;};}catch{ai=null;aiError=true;}
+let aiShooting = false;
+const foulWord = (f: string) => f.includes('수구 포켓인') || f.includes('스크래치') ? '흰 공이 빠졌어요' : f.includes('첫 목적구') || f.includes('목적구') ? '다른 공부터 맞았어요' : f.includes('쿠션') ? '벽에 안 닿았어요' : f.includes('브레이크') ? '더 세게 흩어야 해요' : '파울이에요';
+function drillEnds() {
+  const r = judgeDrill(drill.goal, game.lastShot!); tries++; over = true;
+  if (!r.ok) { shout(r.why, true); audio.sad(); pendingEnd = () => startDrill(drill, true); later(() => { pendingEnd?.(); if (tries === 4) say('막히면 ‘길 보기’를 눌러요'); }, 1050); return; }
+  const n = starsFor(tries), old = save.stars[drill.id] ?? 0; if (n > old) save.stars[drill.id] = n; writeSave(save); shout('성공!'); audio.score(4); for (let i = 0; i < n; i++) later(() => audio.star(i), 900 + i * 210);
+  const all = DRILLS, next = all[(all.findIndex(x => x.id === drill.id) + 1) % all.length], unlocked = CLOTHS.find(c => c.stars > totalStars(save) - Math.max(0, n - old) && c.stars <= totalStars(save) && c.stars > 0);
+  later(() => { $('r-title').textContent = drill.name; $('r-body').replaceChildren(starRow(n), el('p', {}, n === 3 ? '한 번에 해냈어요.' : `${tries}번 만에 됐어요. 한 번에 되면 별 셋이에요.`), ...(unlocked ? [el('p', {}, `새 천 ‘${unlocked.name}’이 열렸어요. 설정에서 깔아 보세요.`)] : [])); ending(`다음: ${next.name}`, () => { if (next.discipline !== save.discipline) save.discipline = next.discipline; startDrill(next); }, n === 3 ? '다른 문제 고르기' : '다시 해서 별 셋', () => n === 3 ? drillSheet() : startDrill({ ...drill, id: drill.id })); }, 1300);
 }
-function requestAI():void{
- if(qaFreezeAI||!game.isAITurn||game.paused||aiPending||aiError||!['aiming','placing','choosing'].includes(game.phase))return;
- if(!ai){aiError=true;refresh();return;}aiPending=true;aiId++;game.beginThinking();const request:AIRequest={requestId:aiId,balls:game.engine.snapshot().balls,table:game.engine.table,config:structuredClone(game.match.config),state:structuredClone(game.match.state),seed:7103+game.shotCount*971};ai.postMessage(request);
- aiTimeout=window.setTimeout(()=>{aiPending=false;aiError=true;game.cancelThinking();refresh();},30000);
+function runEnds() {
+  const o = game.lastOutcome!, d = disc(), ev = game.lastShot!.events, scratch = ev.some(e => e.type === 'pocket' && e.ballId === 'white'), pots = ev.filter(e => e.type === 'pocket' && e.ballId !== 'white').length, wasBreak = d === 'eight-ball' && ev.length > 0 && game.lastShot!.before.balls.filter(b => !b.pocketed).length === 16;
+  const gain = d === 'eight-ball' ? scratch ? 0 : pots : o.scored ? 1 : 0;
+  if (gain) { runScore += gain; streak++; audio.score(streak); shout(streak > 1 ? `${streak}연속!` : gain > 1 ? `${gain}점!` : '1점!'); } else if (!wasBreak || scratch) { streak = 0; lives--; audio.sad(); shout(scratch ? '흰 공이 빠졌어요' : lives ? `${lives}번 남았어요` : '끝!', true); }
+  if (d === 'eight-ball' && game.engine.balls.filter(b => !b.pocketed && b.id !== 'white').length <= 1) { game.engine.reset(freshRack()); Object.assign(game.match.state, { breakShot: true, ballInHand: true, ballInHandZone: 'head-string' }); game.phase = 'placing'; breakReady(); say('새로 모았어요. 한 번 더 흩어요'); }
+  if (lives <= 0) { over = true; const best = save.best[d], record = runScore > best; if (record) { save.best[d] = runScore; writeSave(save); } later(() => { if (record && runScore) audio.win(); $('r-title').textContent = record && runScore ? '새 기록!' : '여기까지'; $('r-body').replaceChildren(el('p', { className: 'big' }, `${runScore}점`), el('p', {}, record && runScore ? best ? `지난 최고 ${best}점을 넘었어요.` : '첫 기록이에요.' : `최고 기록은 ${save.best[d]}점이에요.`)); ending('한 번 더', startRun, '처음으로', toMenu); }, 1150); }
 }
-function consumeAI():void{
- if(!aiResponse||game.paused)return;const result=aiResponse;aiResponse=null;aiPending=false;lastAI=result;
- if(result.error){aiError=true;game.cancelThinking();refresh();return;}
- if(result.choice){game.chooseBreak(result.choice);placement=null;return;}
- if(game.match.state.ballInHand){if(!result.placement||!game.placeCue(result.placement)){aiError=true;game.cancelThinking();refresh();return;}}
- if(!game.executeAI(result.shot)){aiError=true;game.cancelThinking();refresh();}
+function resultMatch() {
+  const s = game.match.state, won = s.winner === 0, draw = s.winner === 'draw'; remember();
+  const rows = el('table', {}, el('tr', {}, el('th', {}, ''), ...s.players.map((p, i) => el('td', {}, mode === 'match' ? i ? '상대' : '나' : p.name))), ...([['점수', p => p.score], ['친 횟수', p => p.shots], ['가장 길게 이어 친 점수', p => p.highRun]] as [string, (p: typeof s.players[0]) => number][]).map(([k, f]) => el('tr', {}, el('th', {}, k), ...s.players.map(p => el('td', {}, String(f(p)))))));
+  if (mode === 'match') { const before = save.suji, { up } = settleMatch(save, rival.suji, won); writeSave(save); if (won) audio.win(); else audio.sad(); $('r-title').textContent = won ? '이겼어요!' : '졌어요'; $('r-body').replaceChildren(up ? el('p', { className: 'big' }, el('s', {}, `수지 ${before}`), ' → ', String(save.suji)) : el('p', { className: 'big' }, `수지 ${save.suji}`), el('p', {}, up ? `다음 상대는 ${rivalAt(save.suji).name}이에요.` : won ? '내 수지와 같거나 높은 상대를 이기면 수지가 올라요.' : `${rival.name}: “한 판 더 칠래요?”`), rows); ending(up ? '다음 상대와 치기' : '한 판 더', () => startMatch(up ? rivalAt(save.suji) : rival), '처음으로', toMenu); }
+  else { audio.win(); $('r-title').textContent = draw ? '비겼어요' : `${s.players[s.winner as 0 | 1].name} 승리!`; $('r-body').replaceChildren(rows); ending('한 판 더', startDuo, '처음으로', toMenu); }
 }
-function pressShot():void{if(editing)return;if(game.phase==='aiming'&&callRequired()&&(!game.calledBall||!game.calledPocket)){$('shot-banner').textContent=game.calledBall?'넣을 구멍을 당구대에서 눌러 주세요.':'넣을 공을 아래 공 모양에서 고른 뒤, 구멍을 눌러 주세요.';(game.calledBall?$('pocket-alt-tl'):$('pool-targets').querySelector('button'))?.focus();return;}if(game.pressShot()){void audio.setEnabled(audio.enabled);canvas.focus({preventScroll:true});}}
-function changeAim(amount:number):void{if(game.canAim&&!editing&&amount!==0){game.angle+=amount;aimDirty=true;}}
-function aimAtPointer(clientX:number,clientY:number):void{
- const radius=game.engine.table.ballRadius;
- const point=scene.screenToTable(clientX,clientY,radius),cue=game.engine.balls.find(b=>b.id===game.cueBall);
- if(!point||!cue)return;
- const x=point.x-cue.position.x,z=point.z-cue.position.z;
- if(Math.hypot(x,z)<radius*1.7)return;
- game.angle=Math.atan2(z,x);aimDirty=true;
+function ending(a: string, fa: () => void, b: string, fb: () => void) { $('r-next').textContent = a; $('r-other').textContent = b; $('r-next').onclick = () => { close('d-result'); fa(); }; $('r-other').onclick = () => { close('d-result'); fb(); }; open('d-result'); }
+
+// ---- the opponent ---------------------------------------------------------------------
+function invalidateAI() { aiId++; aiBusy = false; aiAnswer = null; aiWait = 0; if (ai) { ai.terminate(); ai = undefined; } }
+function askAI() {
+  const req: AIRequest = { requestId: ++aiId, balls: game.engine.snapshot().balls, table: game.engine.table, config: structuredClone(game.match.config), state: structuredClone(game.match.state), seed: (Date.now() ^ game.shotCount * 971) | 0 }; aiBusy = true; game.beginThinking(); const mine = aiId, local = () => later(() => { if (mine === aiId) aiAnswer = planShot(req); }, 30);
+  if (ai === undefined) { try { ai = new Worker(new URL('./ai/Worker.ts', import.meta.url), { type: 'module' }); } catch { ai = null; } }
+  if (!ai) return local(); const w = ai; w.onmessage = ({ data }: MessageEvent<AIResponse>) => { if (data.requestId === aiId) aiAnswer = data; }; w.onerror = () => { w.terminate(); ai = null; if (mine === aiId && !aiAnswer) local(); }; w.postMessage(req);
 }
-function bindInputs():void{
- document.querySelectorAll<HTMLButtonElement>('[data-discipline]').forEach(b=>b.onclick=()=>{discipline=b.dataset.discipline as Discipline;newGame({discipline,mode:'practice',profile:discipline==='eight-ball'?$<HTMLSelectElement>('profile').value as MatchConfig['profile']:'domestic',callShots:false});game.toMenu();updateMenu();});
- document.querySelectorAll<HTMLButtonElement>('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode as MatchConfig['mode'];updateMenu();});
- for(const id of ['profile','target-preset','call-shots'])$(id).onchange=updateMenu;
- $('start').onclick=start;$('cancel-charge').onclick=()=>game.cancelCharge();
- const shootButton=$<HTMLButtonElement>('shoot');
- shootButton.onclick=pressShot;
- let shotTouch: Touch | null = null;
- shootButton.addEventListener('touchstart',event=>{
-  shotTouch=event.touches.length===1?event.changedTouches[0]:null;
- },{passive:true});
- shootButton.addEventListener('touchmove',event=>{
-  const touch=event.changedTouches[0];
-  if(shotTouch&&(event.touches.length!==1||Math.hypot(touch.clientX-shotTouch.clientX,touch.clientY-shotTouch.clientY)>12))shotTouch=null;
- },{passive:true});
- shootButton.addEventListener('touchend',event=>{
-  const touch=event.changedTouches[0],start=shotTouch;shotTouch=null;
-  if(!event.cancelable)return;
-  // Consume the validated tap even when the browser suppresses the click after a drag.
-  event.preventDefault();
-  if(!start||touch.identifier!==start.identifier||event.touches.length||shootButton.disabled||
-   Math.hypot(touch.clientX-start.clientX,touch.clientY-start.clientY)>12)return;
-  const hit=document.elementFromPoint(touch.clientX,touch.clientY);
-  if(shootButton.contains(hit))pressShot();
- },{passive:false});
- shootButton.addEventListener('touchcancel',()=>{shotTouch=null;});
- $('camera-top').onclick=()=>setCamera('top');$('camera-cue').onclick=()=>setCamera('cue');$('reset-camera').onclick=()=>{scene.resetCamera();setCamera('top');};
- $('assist').onchange=e=>{settings.assist=(e.target as HTMLSelectElement).value as Settings['assist'];save();refreshAim();};
- $('sound').onclick=()=>void setSound(!audio.enabled);$('menu').onclick=()=>openDialog('pause-dialog');$('help').onclick=()=>openDialog('help-dialog');$('history').onclick=showHistory;
- $('resume').onclick=()=>closeDialog('pause-dialog');$('help-done').onclick=()=>closeDialog('help-dialog');$('record-done').onclick=()=>closeDialog('record-dialog');$('open-record').onclick=()=>openDialog('record-dialog');
- $('back-title').onclick=()=>{closeDialog('pause-dialog');invalidateAI();game.toMenu();updateMenu();};
- $('new-practice')?.addEventListener('click',()=>newGame(game.match.config));
- $('reset-layout').onclick=()=>{if(game.match.config.mode==='practice'){placement=null;game.reset();setCamera('top');}else openDialog('confirm-dialog');};
- $('restart-confirm').onclick=()=>{closeDialog('pause-dialog');openDialog('confirm-dialog');};$('confirm-restart').onclick=()=>{closeDialog('confirm-dialog');newGame(game.match.config);};$('keep-playing').onclick=()=>closeDialog('confirm-dialog');
- $('rematch').onclick=()=>{closeDialog('result-dialog');newGame(game.match.config);};$('result-menu').onclick=()=>{closeDialog('result-dialog');invalidateAI();game.toMenu();};$('result-record').onclick=()=>{closeDialog('result-dialog');openDialog('record-dialog');};
- $('replay').onclick=()=>{if(game.replay()){scene.setStroke(null);scene.sync(game.renderBalls);setCamera('top');}};
- $('collapse').onclick=()=>{advanced=!advanced;if(!advanced)editing=false;refresh();};
- $('layout').onchange=e=>{if(game.canAim){placement=null;game.reset((e.target as HTMLSelectElement).value as typeof game.layout);setCamera('top');}};
- for(const cue of ['white','yellow'] as const)$(`cue-${cue}`).onclick=()=>{game.selectPracticeCue(cue);};
- $('called-ball').onchange=e=>{game.calledBall=(e.target as HTMLSelectElement).value||undefined;refresh();};$('called-pocket').onchange=e=>{game.calledPocket=(e.target as HTMLSelectElement).value||undefined;scene.setCalledPocket(game.calledPocket??null);refresh();};$('safety').onchange=e=>{game.safety=(e.target as HTMLInputElement).checked;refresh();};
- $('confirm-placement').onclick=()=>{if(placement&&game.placeCue(placement)){placement=null;scene.setBallPlacement(null);refresh();}};
- $('edit-balls').onclick=()=>{if(game.canAim){editing=!editing;setCamera('top');refresh();}};
- $('ai-retry').onclick=()=>{invalidateAI();game.cancelThinking();refresh();};
- $('auto-camera').onchange=e=>{settings.autoCamera=(e.target as HTMLInputElement).checked;save();};$('sound-setting').onchange=e=>void setSound((e.target as HTMLInputElement).checked);
- $('quality').onchange=e=>{settings.quality=(e.target as HTMLSelectElement).value as Settings['quality'];scene.setQuality(settings.quality);save();};$('reduce-motion').onchange=e=>{settings.reducedMotion=(e.target as HTMLInputElement).checked;scene.setReducedMotion(settings.reducedMotion);save();};
- for(const id of dialogs)$<HTMLDialogElement>(id).addEventListener('close',()=>{game.paused=anyDialog();lastTime=performance.now();refresh();});
- const setTip=(x:number,y:number)=>{if(!game.canAim)return;const len=Math.hypot(x,y),factor=len>.75?.75/len:1;game.tip={x:x*factor,y:y*factor};refreshAim();};
- const pad=$('tip-pad');let tipDrag=false;const tip=(e:PointerEvent)=>{const r=pad.getBoundingClientRect();setTip((e.clientX-r.left-r.width/2)/(r.width/2),-(e.clientY-r.top-r.height/2)/(r.height/2));};
- pad.onpointerdown=e=>{if(!game.canAim)return;tipDrag=true;pad.setPointerCapture(e.pointerId);tip(e);};pad.onpointermove=e=>{if(tipDrag)tip(e);};pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>tipDrag=false;
- pad.onkeydown=e=>{const d:Record<string,[number,number]>={ArrowLeft:[-.04,0],ArrowRight:[.04,0],ArrowUp:[0,.04],ArrowDown:[0,-.04]};if(d[e.key]){e.preventDefault();setTip(game.tip.x+d[e.key][0],game.tip.y+d[e.key][1]);}};
- $('reset-tip').onclick=()=>setTip(0,0);$('aim-left').onclick=()=>{changeAim(-Math.PI/720);canvas.focus({preventScroll:true});};$('aim-right').onclick=()=>{changeAim(Math.PI/720);canvas.focus({preventScroll:true});};
- const pointers=new Map<number,{x:number;y:number}>();let multiTouch=false,distance=0,right=false,moved=0;
- const clear=()=>{pointers.clear();multiTouch=false;distance=0;right=false;tipDrag=false;};
- canvas.oncontextmenu=e=>e.preventDefault();canvas.onpointerdown=e=>{if((e.button!==0&&e.button!==2)||game.phase==='menu'||game.paused||game.isAITurn)return;canvas.focus({preventScroll:true});canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});right=e.button===2;moved=0;if(pointers.size===1)multiTouch=false;if(pointers.size===2){multiTouch=true;const[a,b]=[...pointers.values()];distance=Math.hypot(a.x-b.x,a.y-b.y);}};
- canvas.onpointermove=e=>{
-  const previous=pointers.get(e.pointerId);if(!previous)return;
-  const dx=e.clientX-previous.x,dy=e.clientY-previous.y;
-  moved+=Math.abs(dx)+Math.abs(dy);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pointers.size===2){const[a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(distance)scene.zoom((distance-d)*7);distance=d;return;}
-  if(multiTouch)return;
-  if(right){scene.orbit(dx,dy);return;}
-  if(game.phase==='placing'||editing){
-   const point=scene.screenToTable(e.clientX,e.clientY);
-   if(point){
-    placement=point;
-    const id=editing?$<HTMLSelectElement>('edit-ball').value:'white';
-    const zone=game.match.state.ballInHandZone==='head-string'&&!editing?'kitchen':'anywhere';
-    scene.setBallPlacement(point,game.engine.validatePocketPlacement(id,point,zone));
-   }
-   return;
-  }
-  if(!game.canAim||moved<4)return;
-  if(scene.cameraMode==='top'&&!e.shiftKey)aimAtPointer(e.clientX,e.clientY);
-  else changeAim(dx*(e.shiftKey?.0004:.0035));
- };
- canvas.onpointerup=e=>{
-  const single=pointers.has(e.pointerId)&&!multiTouch&&!right&&pointers.size===1;
-  pointers.delete(e.pointerId);distance=0;if(!pointers.size)right=false;
-  if(!single)return;
-  if(game.phase==='placing'||editing){
-   const point=scene.screenToTable(e.clientX,e.clientY);if(!point)return;
-   if(game.phase==='placing'){placement=point;refresh();}
-   else{
-    const id=$<HTMLSelectElement>('edit-ball').value;
-    if(!game.movePracticeBall(id,point))$('shot-banner').textContent='공이 겹치거나 테이블을 벗어난 위치에는 놓을 수 없습니다.';
-    scene.setBallPlacement(null);
-   }
-   return;
-  }
-  if(moved>=4||!game.canAim||scene.cameraMode!=='top')return;
-  if(game.match.config.discipline==='eight-ball'&&!game.match.state.breakShot){
-   const hint=getPoolGuide(game.match.config,game.match.state,game.engine.balls);
-   const picked=scene.pickBall(e.clientX,e.clientY,hint.targetIds);
-   if(picked){
-    const point=scene.screenToTable(e.clientX,e.clientY,game.engine.table.ballRadius);
-    chooseTarget(picked,point??undefined);
-    return;
-   }
-   if(callRequired()){
-    const point=scene.screenToTable(e.clientX,e.clientY);
-    const pocket=point&&game.engine.table.pockets?.find(p=>Math.hypot(p.x-point.x,p.z-point.z)<p.radius+.045);
-    if(pocket){choosePocket(pocket.id);return;}
-   }
-  }
-  aimAtPointer(e.clientX,e.clientY);
- };
- canvas.onpointercancel=canvas.onlostpointercapture=e=>{pointers.delete(e.pointerId);distance=0;};canvas.addEventListener('wheel',e=>{e.preventDefault();scene.zoom(e.deltaY);},{passive:false});
- window.addEventListener('keydown',e=>{if(anyDialog()||e.target instanceof HTMLInputElement||e.target instanceof HTMLSelectElement||e.target===pad)return;if(e.code==='Escape'){e.preventDefault();if(game.phase==='charging')game.cancelCharge();else openDialog('pause-dialog');return;}if(game.phase==='menu')return;if(e.code==='Space'&&e.target instanceof HTMLButtonElement)return;if(e.code==='Space'){e.preventDefault();if(!e.repeat)pressShot();}if(e.code==='KeyV'&&!e.repeat)setCamera(scene.cameraMode==='top'?'cue':'top');if(e.code==='KeyR'){scene.resetCamera();setCamera('top');}if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();changeAim((e.code==='ArrowLeft'?-1:1)*Math.PI/(e.shiftKey?18000:720));}});
- window.addEventListener('blur',clear);document.addEventListener('visibilitychange',()=>{clear();lastTime=performance.now();if(document.hidden&&game.phase!=='menu'&&!anyDialog())openDialog('pause-dialog');});
+function runAI(dt: number) {
+  if (!game.isAITurn || over || game.paused || document.body.dataset.screen !== 'game') return;
+  if (['aiming', 'placing', 'choosing'].includes(game.phase) && !aiBusy) { aiWait += dt; if (aiWait > .55) { aiWait = 0; askAI(); } return; }
+  if (!aiAnswer) return; const a = aiAnswer; aiAnswer = null; aiBusy = false; if (a.choice) { game.chooseBreak(a.choice); refresh(); return; }
+  if (game.match.state.ballInHand) { const zone = game.match.state.ballInHandZone === 'head-string' ? 'kitchen' : 'anywhere'; if (!a.placement || !game.placeCue(a.placement)) game.placeCue(spot(zone)); }
+  aiShooting = true; if (!game.executeAI(a.shot)) game.cancelThinking();
 }
-function frame(now:number):void{
- const dt=Math.min((now-lastTime)/1000,.1);lastTime=now;if(!screenshotPaused)game.update(dt);
- if(lastPhase!==game.phase){if(game.phase==='moving'){scene.setStroke(null);scene.setCueVisible(false);if(settings.autoCamera)setCamera('top');}lastPhase=game.phase;}
- if(game.phase==='stroking')scene.setStroke(Math.min(1,game.strokeProgress));else scene.setStroke(null);
- if(aimDirty){aimDirty=false;refreshAim();}updatePower();scene.sync(game.renderBalls);scene.setPaused(game.paused||screenshotPaused);scene.update(dt);updatePocketPositions();scene.render();
- audio.updateRolling(game.engine.balls.reduce((v,b)=>v+Math.hypot(b.velocity.x,b.velocity.z),0),game.paused||screenshotPaused);
- if(!screenshotPaused){consumeAI();requestAI();}frameCount++;if(frameTimes.length>=120)frameTimes.shift();frameTimes.push(dt*1000);requestAnimationFrame(frame);
+
+// ---- input ------------------------------------------------------------------------------
+function bind() {
+  $('groove').addEventListener('contextmenu', e => e.preventDefault()); slider.onGrip = grab; slider.onDraw = pullTo; slider.onRelease = letGo; slider.onCancel = () => game.cancelCharge();
+  document.querySelectorAll<HTMLElement>('[data-game]').forEach(b => { b.onclick = () => { save.discipline = b.dataset.game as Discipline; writeSave(save); toMenu(); void audio.wake().then(() => audio.bead()); }; });
+  const go = (id: string, f: () => void) => { $(id).onclick = () => { void audio.wake().then(() => audio.bead(1)); f(); }; };
+  go('go-match', rivalSheet); go('go-drill', drillSheet); go('go-run', startRun); go('go-free', startFree); go('go-duo', () => { const p = save.discipline === 'eight-ball'; $('o-target').hidden = p; $('o-foul').hidden = save.discipline !== 'four-ball'; $('o-equal').hidden = save.discipline !== 'three-cushion'; $('o-profile').hidden = !p; open('d-duo'); }); go('duo-start', () => { close('d-duo'); startDuo(); });
+  go('open-set', settingSheet); go('open-history', historySheet); $('help').onclick = () => open('d-help'); $('sound').onclick = () => { save.sound = !save.sound; writeSave(save); audio.setEnabled(save.sound); soundUI(); }; $('pause').onclick = () => { if (document.body.dataset.screen !== 'game') { settingSheet(); return; } $('p-rule').textContent = RULE[disc()]; open('d-pause'); };
+  document.querySelectorAll<HTMLElement>('[data-close]').forEach(b => { b.onclick = () => (b.closest('dialog') as HTMLDialogElement).close(); }); dialogs.forEach(d => { d.addEventListener('close', () => { game.paused = anyDialog() && document.body.dataset.screen === 'game'; last = performance.now(); if (d.id === 'd-result' || d.id === 'd-drill') { const stuck = over && document.body.dataset.screen === 'game' && !anyDialog(); if (stuck) later(() => { if (over && !anyDialog() && !timers.length) toMenu(); }, 0); } refresh(); }); d.addEventListener('click', e => { if (e.target === d && d.id !== 'd-result') d.close(); }); });
+  $('d-result').addEventListener('cancel', e => e.preventDefault()); $('d-drill').addEventListener('close', () => { if (over && document.body.dataset.screen === 'game' && mode === 'drill') window.setTimeout(() => { if (over && !anyDialog()) toMenu(); }, 0); });
+  $('p-restart').onclick = () => { close('d-pause'); ({ match: () => startMatch(rival), drill: () => startDrill({ ...drill }), run: startRun, duo: startDuo, free: startFree })[mode](); }; $('p-set').onclick = () => { close('d-pause'); settingSheet(); }; $('p-menu').onclick = () => { close('d-pause'); toMenu(); };
+  $('s-sound').onchange = e => { save.sound = (e.target as HTMLInputElement).checked; audio.setEnabled(save.sound); writeSave(save); }; $('s-guide').onchange = e => { save.guide = (e.target as HTMLSelectElement).value as typeof save.guide; aimDirty = true; writeSave(save); }; $('s-sharp').onchange = e => { save.sharp = (e.target as HTMLInputElement).checked; world.sharp = save.sharp; writeSave(save); }; $('s-calm').onchange = e => { save.calm = (e.target as HTMLInputElement).checked; world.reduced = save.calm; writeSave(save); };
+  $('view').onclick = () => { eye = !eye; refresh(); }; $('again').onclick = () => { if (game.replay()) { $('labels').replaceChildren(); refresh(); } }; $('safety').onclick = () => { game.safety = !game.safety; aimDirty = true; refresh(); };
+  $('move').onclick = () => { moving = !moving; eye = false; aimDirty = true; say(moving ? '공을 끌어서 옮겨요' : ''); refresh(); }; $('swap').onclick = () => { game.selectPracticeCue(game.cueBall === 'white' ? 'yellow' : 'white'); aimDirty = true; refresh(); }; $('fresh').onclick = () => { game.reset('opening'); game.match.state.openingRequired = false; breakReady(); world.trail.erase(); aimAtFirst(); refresh(); };
+  $('answer').onclick = () => { const p = readAhead(game.engine, { ballId: 'white', ...drill.answer }, drill.discipline); world.memory.color = 0x65eac1; world.memory.setPath(p.cuePath); const t = drill.answer.tip; say(`민트색 선이 되는 길이에요${t.x || t.y ? ` · 당점 ${[t.y > 0 ? '위' : t.y < 0 ? '아래' : '', t.x > 0 ? '오른쪽' : t.x < 0 ? '왼쪽' : ''].filter(Boolean).join(' ')}` : ''}`, true); };
+  $('put').onclick = () => { if (placing && game.placeCue(placing)) { placing = null; say(''); aimAtFirst(); if (disc() === 'eight-ball') { const g = getPoolGuide(game.match.config, game.match.state, game.engine.balls), t = game.engine.balls.find(b => b.id === g.targetIds[0]), c = game.engine.balls.find(b => b.id === 'white')!; if (t) game.angle = Math.atan2(t.position.z - c.position.z, t.position.x - c.position.x); } refresh(); } };
+  // Spin
+  const sheet = $('tip-sheet'), pad = $('tip-pad'); let dot = false; $('tip').onclick = () => { if (!game.canAim) return; sheet.hidden = false; tipUI(); pad.focus({ preventScroll: true }); }; sheet.onpointerdown = e => { if (e.target === sheet || (e.target as HTMLElement).id === 'tip-name') { sheet.hidden = true; } };
+  const at = (e: PointerEvent) => { const r = pad.getBoundingClientRect(); setTip((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); }; pad.onpointerdown = e => { dot = true; pad.setPointerCapture(e.pointerId); at(e); }; pad.onpointermove = e => { if (dot) at(e); }; pad.onpointerup = pad.onpointercancel = () => { if (dot) { dot = false; audio.chalk(); window.setTimeout(() => { if (!dot) sheet.hidden = true; }, 420); } }; $('tip-center').onclick = () => { setTip(0, 0); sheet.hidden = true; };
+  // Table
+  const c = $('world'), touch = new Map<number, { x: number; y: number }>(); let start = { x: 0, y: 0, t: 0 }, travel = 0, drag: string | null = null, pace = 0, lastMove = 0, gap = 0, was: Vec2 | null = null; const cuePos = () => game.engine.balls.find(b => b.id === game.cueBall)!.position;
+  c.addEventListener('contextmenu', e => e.preventDefault());
+  c.addEventListener('pointerdown', e => {
+    void audio.wake(); if (document.body.dataset.screen !== 'game' || game.paused) return; if (pendingEnd && over) { const f = pendingEnd; clearTimers(); f(); return; }
+    c.focus({ preventScroll: true }); c.setPointerCapture(e.pointerId); touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); start = { x: e.clientX, y: e.clientY, t: performance.now() }; travel = 0; drag = null; pace = 0; lastMove = start.t; const p = world.toTable(e.clientX, e.clientY, game.engine.table.ballRadius); was = p;
+    if (touch.size > 1) { gap = 0; return; } if (!p) return;
+    if (game.phase === 'placing' && !game.isAITurn) { drag = 'white'; placing = p; showPlacing(); } else if (moving && game.canAim) { let near = .13; for (const b of game.engine.balls) { const l = Math.hypot(b.position.x - p.x, b.position.z - p.z); if (!b.pocketed && l < near) { near = l; drag = b.id; } } }
+  });
+  c.addEventListener('pointermove', e => {
+    const prev = touch.get(e.pointerId); if (!prev) return; const dx = e.clientX - prev.x, dy = e.clientY - prev.y, now = performance.now(); touch.set(e.pointerId, { x: e.clientX, y: e.clientY }); travel += Math.hypot(dx, dy);
+    if (touch.size > 1) { const [a, b] = [...touch.values()], g = Math.hypot(a.x - b.x, a.y - b.y); if (gap) world.zoomed = Math.max(.6, Math.min(1.25, world.zoomed * gap / g)); gap = g; return; }
+    if (e.buttons === 2) { world.orbit(dx, dy); return; } const p = world.toTable(e.clientX, e.clientY, game.engine.table.ballRadius); if (!p) return;
+    if (drag) { if (game.phase === 'placing') { placing = p; showPlacing(); } else if (game.movePracticeBall(drag, p)) { aimDirty = true; } return; }
+    if (!game.canAim || moving || travel < 5) { was = p; return; }
+    // Fast strokes swing the cue with the finger; slow ones are geared down for the last half degree.
+    const v = Math.hypot(dx, dy) / Math.max(4, now - lastMove); lastMove = now; pace = pace * .7 + v * .3; const gear = .16 + .84 * Math.min(1, Math.max(0, (pace - .06) / .55));
+    if (eye) turn(dx * .0042 * gear); else if (was) { const q = cuePos(), a = Math.atan2(was.z - q.z, was.x - q.x), b = Math.atan2(p.z - q.z, p.x - q.x), near = Math.min(1, Math.hypot(p.x - q.x, p.z - q.z) / .22); turn(Math.atan2(Math.sin(b - a), Math.cos(b - a)) * gear * near); } was = p;
+  });
+  const up = (e: PointerEvent) => {
+    const single = touch.size === 1 && touch.delete(e.pointerId); touch.delete(e.pointerId); if (!single || e.type !== 'pointerup') { drag = null; return; } if (drag) { drag = null; return; }
+    if (travel > 5 || performance.now() - start.t > 450 || !game.canAim || moving || eye) return; const p = world.toTable(e.clientX, e.clientY, game.engine.table.ballRadius); if (!p) return;
+    if (disc() === 'eight-ball' && game.calledPocket) { const k = game.engine.table.pockets!.find(q => Math.hypot(q.x - p.x, q.z - p.z) < q.radius + .05); if (k) { pocketLock = k.id; aimDirty = true; audio.bead(); return; } }
+    let target = p, near = Math.max(.075, game.engine.table.ballRadius * 2); for (const b of game.engine.balls) { const l = Math.hypot(b.position.x - p.x, b.position.z - p.z); if (!b.pocketed && b.id !== game.cueBall && l < near) { near = l; target = b.position; } }
+    const q = cuePos(); if (Math.hypot(target.x - q.x, target.z - q.z) > .05) { const a = Math.atan2(target.z - q.z, target.x - q.x); turn(Math.atan2(Math.sin(a - game.angle), Math.cos(a - game.angle))); }
+  };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('wheel', e => { e.preventDefault(); world.zoomed = Math.max(.6, Math.min(1.25, world.zoomed * Math.exp(e.deltaY * .0008))); }, { passive: false });
+  addEventListener('keydown', e => {
+    if (anyDialog() || e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement || document.body.dataset.screen !== 'game') return;
+    if (!sheet.hidden) { const m: Record<string, [number, number]> = { ArrowLeft: [-.06, 0], ArrowRight: [.06, 0], ArrowUp: [0, .06], ArrowDown: [0, -.06] }; if (m[e.key]) { e.preventDefault(); setTip(game.tip.x + m[e.key][0], game.tip.y + m[e.key][1]); } if (e.key === 'Escape' || e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); sheet.hidden = true; } return; }
+    if (e.code === 'Escape') { e.preventDefault(); if (game.phase === 'charging') { held = false; game.cancelCharge(); slider.show(0, false); } else $('pause').click(); return; }
+    if (e.code === 'Space' && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (pendingEnd && over) { const f = pendingEnd; clearTimers(); f(); return; } if (!e.repeat && !held && grab()) { held = true; heldFor = 0; } }
+    if (e.code === 'KeyV' && !e.repeat) { eye = !eye; refresh(); } if (e.code === 'KeyR' && !e.repeat) $('again').click();
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); turn((e.code === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? .00035 : .006)); }
+  });
+  addEventListener('keyup', e => { if (e.code === 'Space' && held) { held = false; letGo(); slider.show(0, false); } });
+  addEventListener('blur', () => { touch.clear(); if (held) { held = false; game.cancelCharge(); slider.show(0, false); } }); document.addEventListener('visibilitychange', () => { last = performance.now(); if (document.hidden) { touch.clear(); slider.drop(); held = false; game.cancelCharge(); } });
+  addEventListener('resize', layout); new ResizeObserver(() => layout()).observe($('plate'));
 }
-function installQA():void{
- if(!new URLSearchParams(location.search).has('qa'))return;const w=window as unknown as Record<string,unknown>;
- Object.defineProperty(w,'__THREE_GAME_DIAGNOSTICS__',{get:()=>({...scene.diagnostics(),renderer:scene.diagnostics(),gameState:game.phase,frameCount,frameMs:frameTimes.reduce((a,b)=>a+b,0)/Math.max(1,frameTimes.length),physics:{engine:'dedicated-billiards',timestep:1/240,balls:game.engine.balls.length,settled:game.engine.settled,energy:game.engine.energy(),time:game.engine.time,safetyStops:game.engine.safetyStops},cameraPosition:{x:scene.camera.position.x,y:scene.camera.position.y,z:scene.camera.position.z},poolGuide:game.match.config.discipline==='eight-ball'?getPoolGuide(game.match.config,game.match.state,game.engine.balls):null,simulationState:game.engine.snapshot(),match:structuredClone(game.match.state),config:game.match.config,shotCount:game.shotCount,contacts:game.lastShot?.events??[],lastOutcome:game.lastOutcome,paused:game.paused,angle:game.angle,power:game.power,tip:{...game.tip},predictionWorker:!!prediction,aiWorker:!!ai,aiPending,lastAI})});
- w.__THREE_GAME_TEST_HOOKS__={
-  async setState(name:string){
-   if(!['active-play','cue-view','spin-view','pause','title','pool-play','pool-cue','charging','finished','easy-pool','eight-choice'].includes(name))throw new Error(`Unknown test state:${name}`);
-   screenshotPaused=false;qaFreezeAI=true;for(const id of dialogs)if($<HTMLDialogElement>(id).open)closeDialog(id);
-   newGame({discipline:name.startsWith('pool')?'eight-ball':'four-ball',mode:'practice'});
-   if(game.phase==='placing')game.placeCue({x:-.85,z:0});
-   if(name==='title')game.toMenu();if(name==='spin-view'){game.reset('spin');game.tip={x:.3,y:-.5};}
-   if(name==='charging'){game.pressShot();game.update(.6);}
-   if(name==='active-play'||name==='pool-play'){game.shoot({ballId:'white',angle:0,power:.65,tip:{x:0,y:0}});for(let i=0;i<360;i++)game.update(1/240);}
-   if(name==='easy-pool')newGame({discipline:'eight-ball',mode:'local',profile:'casual',callShots:false});
-   if(name==='eight-choice'){const response=await fetch(new URL('./artifacts/bot-matches/eight-ball.json',location.href));if(!response.ok)throw new Error('Missing pool match fixture');const data=await response.json();newGame({...data.config,profile:'casual',callShots:false});game.match.state=data.finalTurnState;game.engine.reset(data.finalShot.before.balls);game.cueBall='white';game.angle=data.finalShot.input.angle;game.power=data.finalShot.input.power;game.phase='aiming';}
-   if(name==='finished'){const response=await fetch(new URL('./artifacts/bot-matches/four-ball.json',location.href));if(!response.ok)throw new Error('Missing physical match fixture');const data=await response.json();game.newMatch(data.config);game.match.state=data.finalTurnState;game.engine.reset(data.finalShot.before.balls);game.cueBall=game.match.cueBall;game.phase='aiming';game.shoot(data.finalShot.input);for(let i=0;i<240*60&&game.busy;i++)game.update(1/240);if((game.phase as string)!=='finished')throw new Error('Physical result fixture failed');}
-   setCamera(name.includes('cue')?'cue':'top');refresh();resize();for(let i=0;i<100;i++)scene.update(1/60);if(name==='pause')openDialog('pause-dialog');if(name==='finished')await new Promise(resolve=>setTimeout(resolve,200));return{state:name};
-  },
-  setPausedForScreenshot(value:boolean){screenshotPaused=value;scene.setPaused(value);},setReducedMotion(value:boolean){scene.setReducedMotion(value);},hideDebugUi(){},
-  projectBall(id:string){return scene.projectBall(id);},projectPocket(id:string){return scene.projectPocket(id);},
-  newMatch(config:Partial<MatchConfig>){qaFreezeAI=false;newGame(config);},
-  fixture(balls:BallState[],input?:ShotInput){invalidateAI();game.engine.reset(balls);game.match.confirmPlacement();game.phase='aiming';placement=null;if(input){game.angle=input.angle;game.power=input.power;game.tip={...input.tip};game.calledBall=input.calledBall;game.calledPocket=input.calledPocket;}refresh();},
-  setMatch(state:Partial<typeof game.match.state>){Object.assign(game.match.state,state);game.cueBall=game.match.cueBall;refresh();},
-  freezeAI(value:boolean){qaFreezeAI=value;},shot(input:ShotInput){return game.shoot(input);},game
- };
+
+// ---- the loop ------------------------------------------------------------------------------
+function step(dt: number) {
+  if (held && game.phase === 'charging') { heldFor += dt; const p = Math.min(1, heldFor / 1.35); pullTo(p); slider.show(p, true, pullToPower(p)); }
+  if (slider.held) $('pct').textContent = String(Math.round(game.power * 100));
+  const t = game.engine.time - shotStart, beat = game.phase === 'moving' ? tempo(plan, t, save.calm) : { rate: 1, focus: 0 }; slowRate = beat.rate; const pace = game.replaying ? Math.min(1.6, beat.rate) * .72 : beat.rate;
+  game.update(dt * pace); runAI(dt); if (game.phase === 'moving' && plan) { while (plan.bounces[bounceNext] && plan.bounces[bounceNext].time <= game.engine.time - shotStart + (game.replaying ? 0 : 0)) { const b = plan.bounces[bounceNext++]; if (game.replaying && bounceNext < 6) angleLabel(b.at, b.into, b.out); } }
+  const cueState = game.engine.balls.find(b => b.id === game.cueBall);
+  if (game.phase === 'moving' && cueState && !cueState.pocketed) { const p = cueState.position, q = trail.at(-1); if (!q || Math.hypot(p.x - q.x, p.z - q.z) > .009) { trail.push({ ...p }); world.trail.setPath(trail); } world.trail.alpha = .8; trailAge = 0; }
+  else if (trail.length) { trailAge += dt; world.trail.alpha = .8 * Math.max(0, 1 - Math.max(0, trailAge - .7) / 1.4); }
+  if (lastPhase !== game.phase) { if (game.phase === 'moving') shotMoving(); lastPhase = game.phase; refresh(); aimDirty = true; }
+  const inGame = document.body.dataset.screen === 'game', showCue = inGame && !moving && !over && ['aiming', 'charging', 'ai-aim', 'stroking'].includes(game.phase);
+  world.setAim(game.cueBall, game.angle, game.pull, game.tip, showCue, game.phase === 'stroking' ? (.016 + game.strokeFrom * .34) * (1 - Math.pow(game.strokeProgress, 2)) : null);
+  if (aimDirty) updateAim(); world.sync(game.renderBalls); if (placing && game.phase === 'placing') { const m = world.position('white'); void m; }
+  world.focus(plan?.moment && beat.focus > .01 && !game.replaying ? plan.moment.at : game.replaying && cueState ? { ...cueState.position } : null, beat.focus);
+  world.setView(!inGame ? 'title' : game.replaying && game.phase === 'moving' ? 'chase' : eye && ['aiming', 'charging', 'stroking'].includes(game.phase) && !game.isAITurn ? 'eye' : 'top'); world.update(dt); placeLabels();
+  audio.rolling(game.phase === 'moving' ? game.engine.balls.reduce((v, b) => v + Math.hypot(b.velocity.x, b.velocity.z), 0) * Math.min(1, pace) : 0);
 }
-try{
- scene=new SceneManager(canvas,TABLE);scene.setQuality(settings.quality);scene.setReducedMotion(settings.reducedMotion);scene.sync(game.renderBalls);
- $<HTMLInputElement>('auto-camera').checked=settings.autoCamera;$<HTMLInputElement>('reduce-motion').checked=settings.reducedMotion;$<HTMLSelectElement>('quality').value=settings.quality;$<HTMLSelectElement>('assist').value=settings.assist;soundUI();
- prediction=new Worker(new URL('./game/PredictionWorker.ts',import.meta.url),{type:'module'});prediction.onmessage=({data}:MessageEvent<PredictionResponse>)=>{if(data.requestId!==predictionId||!game.canAim||editing||settings.assist!=='advanced')return;scene.setGuide(data.paths.find(p=>p.id===game.cueBall)?.points??[],data.paths.filter(p=>p.id!==game.cueBall&&p.points.length>1).map(p=>p.points));};prediction.onerror=()=>{prediction?.terminate();prediction=null;if(settings.assist!=='advanced')return;settings.assist='basic';$<HTMLSelectElement>('assist').value='basic';refreshAim();};createAI();
- game.onChange=refresh;game.onEvent=e=>audio.play(e);game.onFinished=()=>{placement=null;if(!game.replaying&&game.lastOutcome?.scored)audio.feedback('score');if(settings.autoCamera)setCamera('top');refresh();};game.onMatchEnd=()=>{saveHistory();audio.feedback('win');resultTimer=window.setTimeout(showResult,150);};
- setupPocketButtons();bindInputs();new ResizeObserver(resize).observe(canvas);window.addEventListener('resize',resize);updateMenu();resize();refresh();installQA();requestAnimationFrame(frame);
-}catch(error){$('error').hidden=false;$('error').textContent='3D 화면을 열지 못했습니다. WebGL 2를 지원하는 최신 브라우저에서 다시 열어 주세요.';console.error(error);}
+let planned: PhysicsPlanKey | null = null; type PhysicsPlanKey = number;
+function shotMoving() { planned = game.shotCount; $('tip-sheet').hidden = true; void planned; }
+const labelSpots: { p: Vec2; e: HTMLElement }[] = [];
+function angleLabel(p: Vec2, a: number, b: number) { const e = el('span', {}, `들어간 각 ${Math.round(a)}°`, el('br'), `나온 각 ${Math.round(b)}°`); $('labels').append(e); labelSpots.push({ p: { ...p }, e }); }
+function placeLabels() { for (let i = labelSpots.length - 1; i >= 0; i--) { const { p, e } = labelSpots[i]; if (!e.isConnected || !game.replaying) { e.remove(); labelSpots.splice(i, 1); continue; } const s = world.toScreen({ x: p.x * .93, z: p.z * .9 }, .1); e.style.left = `${Math.max(56, Math.min(innerWidth - 56, s.x))}px`; e.style.top = `${s.y}px`; } }
+let hold = false;
+function frame(now: number) { if (hold) { last = now; requestAnimationFrame(frame); return; } const ms = now - last; last = now; frames++; world.measure(ms); step(Math.min(ms / 1000, .1)); world.render(); requestAnimationFrame(frame); }
+
+async function boot() {
+  const probe = '당구장3쿠션포켓볼'; await Promise.race([Promise.all([document.fonts.load('40px "Do Hyeon"', probe), document.fonts.load('40px "Do Hyeon"', '0123456789')]), new Promise(r => setTimeout(r, 2500))]).catch(() => undefined);
+  try { world = new World($<HTMLCanvasElement>('world')); } catch { document.body.append(el('p', { style: 'position:fixed;inset:auto 16px 16px;background:#fff;padding:14px;border-radius:10px;z-index:9' }, '이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저로 열어 주세요.')); return; }
+  world.reduced = save.calm = save.calm || matchMedia('(prefers-reduced-motion:reduce)').matches; if (!save.sharp) world.sharp = false;
+  game.onEvent = onEvent; game.onChange = () => { if (game.phase === 'stroking') { if (game.strokeProgress === 0) shotStarts(); } aimDirty = true; refresh(); }; game.onFinished = () => { if (!game.replaying && !replayDone) { shotEnds(); aiShooting = false; } replayDone = false; world.focus(null); refresh(); };
+  const replay = game.replay.bind(game); game.replay = () => { const ok = replay(); replayDone = ok; return ok; };
+  bind(); toMenu(); layout(); if (new URLSearchParams(location.search).has('qa')) qa(); requestAnimationFrame(t => { last = t; frame(t); });
+}
+let replayDone = false;
+function qa() { Object.assign(window, { __B: { game, world: () => world, save, state: () => ({ phase: game.phase, mode, over, tries, lives, runScore, frames, plan: plan && { m: plan.moment, end: plan.end, last: plan.lastEvent }, power: game.power, angle: game.angle, scores: game.match.state.players.map(p => p.score), turn: game.match.state.currentPlayer, status: game.match.state.status, called: [game.calledBall, game.calledPocket], preview: preview && { id: preview.ballId, t: preview.thickness }, info: world.info(), view: world.view }), startMatch, startDrill, startRun, startDuo, startFree, toMenu, DRILLS, RIVALS, step, skip: (s: number) => { for (let i = 0; i < s * 60; i++) step(1 / 60); }, fast: (n: number) => { qaFast = n; }, aim: (a: number) => { game.angle = a; aimDirty = true; }, hold: (v: boolean) => { hold = v; }, draw: (s = 0) => { for (let i = 0; i < s * 60; i++) step(1 / 60); world.render(); } } }); }
+void boot();

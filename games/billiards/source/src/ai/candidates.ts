@@ -37,7 +37,7 @@ export function generateCandidates(request:AIRequest,budget:DifficultyConfig):Ca
   const placements=request.state.ballInHand?placementOptions(request,budget):[undefined];
   const add=(angle:number,power:number,priority:number,rationale:string,placement?:Vec2,calledBall?:string,calledPocket?:string,tip={x:0,y:0},safety=false)=>{
     if(!Number.isFinite(angle))return;
-    const shot:ShotInput={ballId:id,angle,power:clamp(power,.08,1),tip:{...tip},calledBall,calledPocket,safety};
+    const shot:ShotInput={ballId:id,angle,power:clamp(power,.08,1),tip:{...tip},calledBall,calledPocket,safety,...(request.state.breakShot&&request.config.discipline==='eight-ball'?{break:true}:{})};
     generated.push({shot,placement:placement?{...placement}:undefined,priority,rationale});
   };
   for(const placement of placements){

@@ -19,7 +19,7 @@ export function createTable(table: TableConfig, mats: MaterialKit) {
   const cap = ring(w + .43, h + .43, w + .11, h + .11, .065, .115, mats.walnut);
   cap.position.y = .002; root.add(cap);
 
-  const bed = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mats.cloth);
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(w + .1, h + .1), mats.cloth);
   bed.name = 'cloth'; bed.rotation.x = -Math.PI / 2; bed.receiveShadow = true; root.add(bed);
   // The inner nose lies exactly on the physical rail plane. Wedge cloth rises outwards.
   const cushionSection = new THREE.Shape();
