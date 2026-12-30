@@ -205,7 +205,7 @@
       <a href="index.html#skills" style="display:inline-block;margin-bottom:14px;font-size:13px;font-weight:700;color:#17231d">← 미적분Ⅰ 스킬 지도</a>
       <h1>내가 고른 보스전</h1>
       <p class="lead">싸우고 싶은 보스를 <b>${CUSTOM_MIN}개 이상</b> 고르세요. 고른 보스들이 한 판에 뒤섞여 나옵니다.<br>
-        고른 수가 많을수록 체력과 시간이 늘고, 연속으로 맞혀야 하는 관문도 길어집니다.</p>
+        고른 스킬이 번갈아 나오고, 열두 문제를 맞히면 이깁니다.</p>
       ${Object.entries(byGroup).map(([g,items])=>`<section class="cg">
         <h2><i style="background:${groups[g].color}"></i>${groups[g].name}<button type="button" data-all="${g}">이 단원 전부</button></h2>
         <div class="cl">${items.map(x=>{
@@ -227,8 +227,7 @@
       const n=chosen.size, ok=n>=CUSTOM_MIN;
       app.querySelectorAll('[data-pick]').forEach(b=>b.classList.toggle('on',chosen.has(b.dataset.pick)));
       $('[data-count]').textContent=n;
-      const steps=n>=7?5:n>=4?4:3, hp=Math.round(1600+n*330), time=Math.round(34+n*8.5);
-      $('[data-spec]').textContent=ok?`체력 ${hp.toLocaleString('ko-KR')} · 제한시간 ${time}초 · 관문 ${steps}단계`
+      $('[data-spec]').textContent=ok?`${n}개 스킬이 섞여 나옵니다.`
         :`${CUSTOM_MIN}개 이상 골라 주세요.`;
       $('[data-go]').disabled=!ok;
     };
@@ -267,17 +266,8 @@
 
   const bossConfig=BOSS_V2_CONFIGS[skill.id]||null;
   const bossV2=!!bossConfig;
-  /* 난이도를 고르면 그것이 곧 시작 PHASE 다(bossStartPhase 참고).
-     그런데 체력과 제한시간은 난이도와 무관하게 고정이라 두 가지가 어긋났다.
-       ① 무한비의 거신은 공격력이 난이도를 탄다(C 55% · B 100% · A 180%).
-          그래서 심화를 고르면 다섯 문제 만에 끝났다 — 기본의 1.8배 빠르다.
-       ② 나머지 보스는 필요한 정답 수가 난이도와 상관없이 같아서,
-          심화 문제를 기본과 똑같이 5초 안에 풀어야 했다.
-     그래서 공격력이 커지는 보스만 체력을 올린다. 나머지는 체력을
-     건드리지 않는다 — 난이도를 올렸다고 전투를 짧게 만들 이유가 없다.
-     대신 시간을 난이도에 따라 늘려 문제당 생각할 시간을 맞춘다.
-     기본 5.0초 · 응용 6.0초 · 심화 7.3초(중앙값). */
-  const bossIntro=bossV2?bossConfig.intro:'세 번 공격해 보스의 체력을 모두 깎으세요. 클리어마다 문제 제한시간이 0.5초씩 줄어듭니다.';
+  // 설정에 남아 있는 체력·제한시간·봉인 값은 예전 엔진(기하)과 같은 꼴을 지키려고 둔 것이고, 결투는 쓰지 않는다.
+  const bossIntro=bossConfig&&bossConfig.unitOf?`${bossConfig.unitOf.length}개 스킬이 뒤섞여 나옵니다. 맞힌 문제만 보스를 깎습니다.`:'맞힌 문제만 보스를 깎습니다. 빗나가면 날아오는 반격을 막으세요.';
   const levelBar=hasLevels(skill.id)?`<div class="skill-level-bar">
       <span class="skill-level-label">난이도</span>
       <div class="skill-level-seg" role="group" aria-label="난이도 선택">${LEVELS.map(l=>`<button type="button" class="skill-level-btn${l.id===currentLevel?' active':''}" data-level="${l.id}" aria-pressed="${l.id===currentLevel}"><b>${l.name}</b><small>${l.tag}</small></button>`).join('')}</div>
@@ -293,11 +283,11 @@
         <header class="skill-hero"><div><p class="skill-kicker">${skill.code} · ${group.name}</p><h1>${skill.title}</h1><p>${skill.desc}</p></div><div class="mastery-card"><span>MASTERY</span><strong data-stars>☆☆☆</strong><small>5문제 · 러시 · 보스</small></div></header>
         <div class="rule-strip"><span>CORE RULE</span><strong>${skill.formula}</strong><em>${skill.tag}</em></div>
         <div class="concept-layout"><div class="formula-card"><div><div class="formula-orbit"><div class="formula-main">${skill.formula}</div></div><p>식을 외우기 전에 계산 순서를 고정하세요.</p></div></div><aside class="routine-card"><h2>3단계 계산 루틴</h2><div class="routine-list">${skill.routine.map((x,i)=>`<div class="routine-step"><span>${i+1}</span><div><b>${x}</b><small>${i===0?'문제의 형태를 먼저 읽습니다.':i===1?'핵심 변형을 한 줄씩 적용합니다.':'마지막에 값과 조건을 확인합니다.'}</small></div></div>`).join('')}</div><div class="trap-box"><span>COMMON TRAP</span><p>${skill.trap}</p></div><div class="example-box"><div class="example-label">QUICK EXAMPLE</div><div class="example-equation" data-example-equation></div><div class="example-prompt" data-example-prompt></div><div class="example-answer hidden" data-example-answer></div><div class="example-actions"><button data-new-example>새 예시</button><button data-reveal-example>정답 보기</button></div></div></aside></div>
-        <div class="launch-row"><button class="launch-card" data-open="drill"><span>5 QUESTIONS</span><b>정확도 훈련</b><small>다섯 문제로 계산 루틴을 고정합니다.</small></button><button class="launch-card hot" data-open="rush"><span>60 SECOND RUSH</span><b>시간 압박 훈련</b><small>콤보 점수와 2초 페널티가 적용됩니다.</small></button><button class="launch-card dark" data-open="boss"><span>SCALING BOSS</span><b>제한시간 보스전</b><small>클리어할수록 다음 보스의 제한시간이 짧아집니다.</small></button></div>
+        <div class="launch-row"><button class="launch-card" data-open="drill"><span>5 QUESTIONS</span><b>정확도 훈련</b><small>다섯 문제로 계산 루틴을 고정합니다.</small></button><button class="launch-card hot" data-open="rush"><span>60 SECOND RUSH</span><b>시간 압박 훈련</b><small>콤보 점수와 2초 페널티가 적용됩니다.</small></button><button class="launch-card dark" data-open="boss"><span>BOSS DUEL</span><b>보스 결투</b><small>답을 맞혀 쏘고, 날아오는 반격을 막습니다.</small></button></div>
       </section>
       <section class="hidden" data-panel="drill"><header class="mode-header"><div><p class="skill-kicker">ACCURACY DRILL</p><h1>${skill.title} 5문제</h1><p>천천히 계산하고, 틀린 이유까지 확인하세요.</p></div><div class="mode-stat"><span>BEST</span><strong data-drill-best>0 / 5</strong></div></header><div class="question-shell"><div data-drill-start-copy><div class="boss-start-copy"><strong>준비됐나요?</strong><p>보기 중 정답을 고르면 바로 해설이 나옵니다.</p></div><button class="primary-action" data-drill-start>5문제 시작</button></div><div class="hidden" data-drill-play><div class="question-topline"><span data-drill-type>TYPE</span><span data-drill-progress>1 / 5</span></div><div class="question-equation" data-drill-equation></div><div class="question-prompt" data-drill-prompt></div><div class="answer-grid" data-drill-answers></div><div class="answer-feedback hidden" data-drill-feedback></div></div><div class="result-card hidden" data-drill-result></div></div></section>
       <section class="hidden" data-panel="rush"><header class="mode-header"><div><p class="skill-kicker">60 SECOND RUSH</p><h1>${skill.title} 러시</h1><p>빠른 판단과 정확한 계산을 함께 훈련합니다.</p></div><div class="mode-stat"><span>HIGH SCORE</span><strong data-rush-best>0</strong></div></header><div class="rush-stage"><div class="rush-hud"><div><span>TIME</span><strong data-rush-time>60.0</strong></div><div><span>SCORE</span><strong data-rush-score>0</strong></div><div><span>COMBO</span><strong data-rush-combo>×1.0</strong></div></div><div class="rush-track"><div data-rush-bar></div></div><div class="rush-question" data-rush-question><div class="rush-ready">⚡</div><h2>60초 러시</h2><p>오답은 2초가 줄어듭니다.</p></div><div class="answer-grid" data-rush-answers></div><button class="primary-action" data-rush-start>러시 시작</button><div class="result-card hidden" data-rush-result></div><div class="rush-flash" data-rush-flash></div></div></section>
-      <section class="hidden" data-panel="boss"><header class="mode-header"><div><p class="skill-kicker">${bossV2?'BOSS BATTLE 2.2':'TIMED BOSS BATTLE'}</p><h1>${skill.title} 보스전</h1><p>${bossIntro}</p></div><div class="mode-stat"><span>CLEARS</span><strong data-boss-clears>0</strong></div></header><div data-boss-mount></div></section>
+      <section class="hidden" data-panel="boss"><header class="mode-header"><div><p class="skill-kicker">BOSS DUEL</p><h1>${skill.title} 보스전</h1><p>${bossIntro}</p></div><div class="mode-stat"><span>CLEARS</span><strong data-boss-clears>0</strong></div></header><div data-boss-mount></div></section>
     </main></div>`;
 
   const storageKey=`jp-calc-skill-${skill.id}`;
@@ -314,7 +304,7 @@
   const bossSessionId=telemetry?telemetry.makeSessionId():'';
   let bossSessionPlayIndex=0,bossActivePlay=null;
 
-  /* 보스 전투는 공용 엔진이 맡는다(보스전/boss-engine.js).
+  /* 보스 전투는 공용 결투 엔진이 맡는다(보스전/결투/duel.js).
      페이지는 문제를 만들어 주고 조판·선택지 그리기만 넘긴다.
      생성기들이 모듈 스코프의 boss 를 읽어 왔으므로, 엔진이 넘겨주는
      상태를 그 이름으로 받아 둔다. */
@@ -325,7 +315,7 @@
     if(bossConfig.unitOf)return bank.mixed('calculus',bossConfig.unitOf,level,state,names);
     return bank.make('calculus',m==='sniper-lock'?'boss_sniper':m==='product-blades'?'boss_product':skill.id,level,m==='side-switch'?{side:state.nextSide}:state);
   }
-  const engine=bossV2&&window.JPBossEngine?window.JPBossEngine.create({
+  const engine=bossV2&&window.JPDuel?window.JPDuel.create({
     root:app,config:bossConfig,skillId:skill.id,skillTitle:skill.title,
     levels:LEVELS,level:()=>currentLevel,
     makeBossQuestion:makeBossQuestion,
