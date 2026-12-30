@@ -1,0 +1,17 @@
+/* 배우기 게임 탭 안의 단원 게임. 원래 게임은 감추기만 한다 */
+.jp-ug-on>*:not(.jp-ug){display:none!important}
+.jp-ug{--b:#476f73;overflow:hidden;border-radius:18px;background:var(--b);color:#fff;max-width:920px;margin:0 auto}
+.jp-ug.k-ridge{--b:#3a3b62}.jp-ug.k-skewer{--b:#7f5648}
+.jp-ug-view{position:relative;height:clamp(380px,64vh,620px);cursor:pointer}
+.jp-ug-view iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+.jp-ug-bar{display:flex;align-items:center;gap:14px;padding:16px 16px 16px 20px}
+.jp-ug-bar>div{min-width:0;flex:1}
+.jp-ug strong{display:block;font-size:26px;line-height:1.15;color:#fff}
+.jp-ug span{display:block;margin-top:3px;font-size:15px;line-height:1.35;color:#fff}
+.jp-ug em{font-style:normal;font-weight:700;font-size:15px;color:#ffe58f;white-space:nowrap}
+.jp-ug button{flex:none;min-width:104px;min-height:54px;padding:0 24px;border:0;border-radius:13px;background:#fff4da;color:#2b1710;font:inherit;font-weight:800;font-size:19px;cursor:pointer}
+.jp-ug button:hover{background:#fff}
+.jp-ug button:focus-visible{outline:4px solid #ffe58f;outline-offset:2px}
+.jp-ug-over{position:fixed;inset:0;z-index:2147483000;background:#222}
+.jp-ug-over iframe{display:block;width:100%;height:100%;border:0}
+@media(max-width:480px){.jp-ug-bar{flex-wrap:wrap}.jp-ug-bar button{width:100%}}

@@ -143,3 +143,12 @@
   const run=()=>import(new URL('learn-motion/embed.js?v=20261230-2',src).href).catch(()=>{});
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
 })();
+/* 배우기 단원의 게임 탭(unit-games/). 게임이 있는 단원인지는 그 파일이 정한다. */
+(() => {
+  'use strict';
+  const src=document.currentScript?.src;
+  if(!src||window.JPUnitGames||window.JPKinetic?.kind!=='lab')return;
+  window.JPUnitGames=true;
+  const run=()=>import(new URL('unit-games/embed.js?v=20261231-1',src).href).catch(()=>{});
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run,{once:true});else run();
+})();

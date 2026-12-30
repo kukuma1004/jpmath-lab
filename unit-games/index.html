@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>단원 게임 | 매쓰랩</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="home">
+  <div id="games"></div>
+</main>
+<main id="play" hidden>
+  <canvas id="view" tabindex="0" role="img" aria-label="게임 화면"></canvas>
+  <header>
+    <button id="pause" type="button" aria-label="잠깐 멈춤"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div id="gauge" role="status"></div>
+    <div id="points"><b id="score">0</b><small id="combo"></small></div>
+    <button id="sound" type="button" aria-label="소리 끄기"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+  </header>
+  <p id="hint"></p>
+  <section id="menu" class="sheet" hidden><h2>멈춤</h2><p id="what"></p><button id="resume" type="button">계속하기</button><button id="restart" type="button">처음부터</button><button id="quit" type="button">단원 고르기</button></section>
+  <section id="end" class="sheet" hidden><h2></h2><p id="final"></p><dl id="facts"></dl><button id="again" type="button">한 판 더</button><button id="friend" type="button">같은 판으로 친구 차례</button><button id="leave" type="button">단원 고르기</button></section>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
