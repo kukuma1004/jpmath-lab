@@ -1,0 +1,43 @@
+import {make,R,E,lerp,seg,abs,sqrt,clamp,max,min,cos,sin,PI,floor,round} from '../lib.js';
+export const ideas=[['turn','돌려 본다'],['share','둘레를 나눠 쓴다'],['legs','가로세로를 읽는다'],['fold','접어서 맞춘다']];
+const D=PI/180,arm=(T,a,r,o={})=>T.s(0,0,r*cos(a),r*sin(a),{w:'hero',...o}),U1=[-1.35,1.35,-1.35,1.35];
+export default [
+make('turn','trig-general-angle',['감긴 만큼 풀기',R`$-1000^\circ$ 와 같은 자리에 있는 각`,R`$0^\circ$ 이상 $360^\circ$ 미만인 것은?`,'감긴 줄을 풀어 보자',
+  '한 바퀴를 돌아도 같은 자리다. 거꾸로 감긴 줄을 세 바퀴 풀면 양수가 나온다.',R`-1000^\circ+3\times360^\circ=`,R`80^\circ`,
+  [R`$-1000^\circ+1080^\circ=80^\circ$`,R`$0^\circ\le80^\circ<360^\circ$`]],
+  U1,p=>{const a=80*D;const r=.34+.8*1;const t=(-1000+1080*p)*D,k=abs(t)/(1000*D);return[(.28+.72*k)*cos(t),(.28+.72*k)*sin(t)]},(T,p,q)=>{const t=(-1000+1080*p)*D,P=[],n=160,g=E(q);for(let i=0;i<=n;i++){const u=t*i/n,k=abs(u)/(1000*D);P.push([(.28+.72*k)*cos(u),(.28+.72*k)*sin(u)])}T.ax(.4).ay(.4);T.s(0,0,1.25*cos(80*D),1.25*sin(80*D),{w:'hero'});T.poly(P,{c:'hot'});T.arc(0,0,.5,0,80*D*g,{c:'hot',w:'main',al:g}).n('80°',.5*cos(40*D),.5*sin(40*D),{dx:26,dy:-8,size:27,c:'hot',a:g})},{eq:true,secs:3}),
+make('turn','trig-angle-relation',['위아래로 마주 보는 두 각',R`$\theta$와 $5\theta$의 동경이 $x$축에 대하여 대칭 $(0<\theta<\frac\pi2)$`,R`$\theta$는?`,'첫째 막대를 돌려 보자',
+  '하나는 위로, 하나는 돌아서 아래로. 둘을 더하면 딱 한 바퀴다.',R`6\theta=2\pi,\ \ \theta=`,R`\tfrac\pi3`,
+  [R`$\theta+5\theta=2n\pi$ 에서 $\theta=\dfrac{n\pi}3$`,R`$0<\theta<\dfrac\pi2$ 이므로 $\theta=\dfrac\pi3$`]],
+  U1,p=>{const a=lerp(18,60,p)*D;return[1.05*cos(a),1.05*sin(a)]},(T,p,q)=>{const a=lerp(18,60,p)*D,g=E(q);T.ax(.5).circ(0,0,1.05,{w:'aux',al:.35}).arc(0,0,.62,0,5*a,{c:'alt'}).arc(0,0,.34,0,a,{c:'hot'});arm(T,a,1.05,{c:'line'});arm(T,5*a,1.05,{c:'alt'});T.dot(1.05*cos(5*a),1.05*sin(5*a),{c:'alt',s:'hero'}).s(.525,.909,.525,-.909,{w:'aux',dash:[4,5],al:g}).i('θ',.34*cos(a/2),.34*sin(a/2),{dx:14,dy:-4,c:'hot',size:24}).i('5θ',.62*cos(2.5*a),.62*sin(2.5*a),{dx:-16,dy:-12,c:'alt',size:24})},{eq:true}),
+make('turn','trig-sign',['두 조건이 겹치는 곳',R`$\sin\theta\cos\theta<0,\ \ \sin\theta\tan\theta>0$`,'제몇 사분면의 각일까?','막대를 한 바퀴 돌려 보자',
+  '앞 조건은 2와 4, 뒤 조건은 1과 4. 두 번 칠해지는 곳은 하나뿐이다.',R`2,4\ \cap\ 1,4\ \ \to\ \ `,'4',
+  [R`$\sin,\cos$의 부호가 다르면 제2, 4사분면`,R`$\sin,\tan$의 부호가 같으면 제1, 4사분면. 겹치는 것은 제4사분면`]],
+  U1,p=>{const a=lerp(8,352,p)*D;return[cos(a),sin(a)]},(T,p,q)=>{const a=lerp(8,352,p),on=[a>8,a>95,a>185,a>275],c=[[.5,.5],[-.5,.5],[-.5,-.5],[.5,-.5]];for(let i=0;i<4;i++){if(!on[i])continue;const s=i*90*D,e=min(a,(i+1)*90)*D;if(i==1||i==3)T.arc(0,0,1,s,e,{fill:'side',w:null});if(i==0||i==3)T.arc(0,0,.68,s,e,{fill:'fill',w:null})}T.ax(.6).ay(.6).circ(0,0,1,{w:'aux'});arm(T,a*D,1);c.forEach(([x,y],i)=>T.n(String(i+1),x*.66,y*.66,{size:30,a:on[i]?1:.3}));T.w('앞 조건',-.95,1.18,{a:1,size:15,c:'alt'}).w('뒤 조건',.95,1.18,{a:1,size:15,c:'hot'})},{eq:true,secs:2.8,still:[1,0]}),
+make('share','trig-sector',['둘레가 20인 부채꼴','둘레의 길이가 20인 부채꼴','넓이의 최댓값은?','반지름을 늘려 보자',
+  '반지름을 늘리면 호가 줄어든다. 넓이는 $r$과 $10-r$의 곱이라 똑같이 나눌 때 가장 크다.','5\\times5=','25',
+  [R`$2r+l=20$ 이면 $S=\dfrac12r(20-2r)=r(10-r)$`,'$r=5$일 때 최댓값 $25$']],
+  [-6.4,6.4,-4.4,5.8],p=>[SR(p),25-(SR(p)-5)**2],(T,p,q,U)=>{const r=SR(p),th=min(2*PI-.01,(20-2*r)/r),a0=PI/2-th/2;T.arc(0,-.6,r,a0,a0+th,{fill:'fill',c:'hot',w:'hero'}).s(0,-.6,r*cos(a0),-.6+r*sin(a0),{w:'hero'}).s(0,-.6,-r*cos(a0),-.6+r*sin(a0),{w:'hero'});const g=E(q);T.n('5',2.5*cos(a0),-.6+2.5*sin(a0),{dx:10,dy:16,size:24,a:g}).n('10',0,-.6+r,{dy:-18,size:24,a:g,c:'hot'});U.ax().f(r=>25-(r-5)**2).drop(r,25-(r-5)**2,0,{}).tick(5,'5',{a:g}).n('25',5,25,{dy:-18,a:g,c:'hot',size:26}).i('r',9.6,0,{dy:-14,size:21})},{eq:true,v2:[-.4,10.4,-3,31],cut:.6,low:true}),
+make('legs','trig-definition',['점 하나면 다 나온다',R`원점과 $P(-3,4)$를 잇는 동경의 각 $\theta$`,R`$\sin\theta+\cos\theta+\tan\theta$ 는?`,'막대를 P까지 돌려 보자',
+  '가로 −3, 세로 4, 막대 길이 5. 세로를 막대로, 가로를 막대로, 세로를 가로로 나눈다.',R`\tfrac45-\tfrac35-\tfrac43=`,R`-\tfrac{17}{15}`,
+  [R`$r=\sqrt{(-3)^2+4^2}=5$`,R`$\dfrac45+\left(-\dfrac35\right)+\left(-\dfrac43\right)=-\dfrac{17}{15}$`]],
+  [-5.9,5.9,-1.6,6],p=>{const a=PA*p;return[5*cos(a),5*sin(a)]},(T,p,q)=>{const a=PA*p,x=5*cos(a),y=5*sin(a),g=E(q);T.ax(.5).ay(.4).arc(0,0,5,0,a,{c:'hot',dash:[4,6]});T.poly([[0,0],[x,0],[x,y]],{fill:'soft',w:null});arm(T,a,5);T.s(x,0,x,y,{c:'alt'}).s(0,0,x,0,{c:'alt'}).dot(-3,4).n('P',-3,4,{dx:-18,dy:-10,size:22}).n('4',-3,2,{dx:-15,size:27,a:g,c:'alt'}).n('−3',-1.5,0,{dy:20,size:27,a:g,c:'alt'}).n('5',-1.5,2,{dx:15,dy:-8,size:27,a:g})},{eq:true}),
+make('legs','trig-slope',['직선 위의 각',R`$\theta$의 동경은 제2사분면, 직선 $3x+4y=0$ 위`,R`$\sin\theta-\cos\theta$ 는?`,'점을 직선 따라 밀어 보자',
+  '칸에 딱 맞는 점이 나올 때까지 밀면 가로 −4, 세로 3. 막대는 5다.',R`\tfrac35-\left(-\tfrac45\right)=`,R`\tfrac75`,
+  ['점 $(-4,3)$ 을 잡으면 $r=5$',R`$\sin\theta=\dfrac35,\ \cos\theta=-\dfrac45$ 이므로 $\dfrac75$`]],
+  [-5.4,2.2,-1.6,4.4],p=>[-1.2-2.8*p,.9+2.1*p],(T,p,q)=>{const x=-1.2-2.8*p,y=-.75*x,g=E(q);for(let i=-5;i<=2;i++)T.s(i,-1.6,i,4.6,{w:'hair',al:.22});for(let i=-1;i<=4;i++)T.s(-5.6,i,2.4,i,{w:'hair',al:.22});T.ax(.6).ay(.6).ln(-.75,0,{w:'aux',c:'line',al:.7});T.poly([[0,0],[x,0],[x,y]],{fill:'soft',w:null}).s(0,0,x,y,{w:'hero'}).s(x,0,x,y,{c:'alt'}).s(0,0,x,0,{c:'alt'}).n('3',-4,1.5,{dx:-15,size:27,a:g,c:'alt'}).n('−4',-2,0,{dy:20,size:27,a:g,c:'alt'}).n('5',-2,1.5,{dx:12,dy:-13,size:27,a:g})},{eq:true}),
+make('legs','trig-pythag',['합만 알 때',R`$\sin\theta+\cos\theta=\dfrac12$`,R`$\sin^3\theta+\cos^3\theta$ 는?`,'점을 비스듬한 선까지 돌려 보자',
+  '합을 제곱하면 $1$에 곱의 두 배가 붙는다. 거기서 곱을 꺼내면 세제곱까지 간다.',R`\left(\tfrac12\right)^3-3\cdot\left(-\tfrac38\right)\cdot\tfrac12=`,R`\tfrac{11}{16}`,
+  [R`$\dfrac14=1+2\sin\theta\cos\theta$ 에서 $\sin\theta\cos\theta=-\dfrac38$`,R`$\dfrac18+\dfrac9{16}=\dfrac{11}{16}$`]],
+  [-1.35,1.6,-1.35,1.5],p=>{const a=lerp(45,TP,p)*D;return[cos(a),sin(a)]},(T,p,q)=>{const a=lerp(45,TP,p)*D,x=cos(a),y=sin(a),g=E(q);T.ax(.5).ay(.4).circ(0,0,1,{w:'main'}).ln(-1,.5,{w:'aux',c:'hot'}).ln(-1,x+y,{w:'aux',c:'line',al:.5});arm(T,a,1);T.s(x,0,x,y,{c:'alt'}).s(0,0,x,0,{c:'alt'}).tick(.5,'1/2',{c:'hot',dy:20,size:21}).w('sin',x,y/2,{dx:x>0?22:-22,c:'alt',size:16}).w('cos',x/2,0,{dy:18,c:'alt',size:16,a:clamp(abs(x)*5)}).pulse(cos(TP*D),sin(TP*D),q)},{eq:true}),
+make('fold','trig-reduce',['첫 사분면으로 데려오기',R`$\sin\dfrac76\pi+\cos\left(-\dfrac53\pi\right)+\tan\dfrac34\pi$`,'값은?','30도 점을 반 바퀴 돌려 보자',
+  '크기는 첫 사분면에서 본 그대로다. 부호만 지금 있는 자리에서 다시 읽는다.',R`-\tfrac12+\tfrac12-1=`,'-1',
+  [R`$\sin\dfrac76\pi=-\sin\dfrac\pi6=-\dfrac12$`,R`$\cos\dfrac53\pi=\cos\dfrac\pi3=\dfrac12,\ \tan\dfrac34\pi=-1$. 합은 $-1$`]],
+  U1,p=>{const a=(30+180*p)*D;return[cos(a),sin(a)]},(T,p,q)=>{const a=(30+180*p)*D,g=E(q);T.ax(.5).ay(.5).circ(0,0,1,{w:'aux',al:.6});T.arc(0,0,1,30*D,a,{c:'hot',w:'main'});T.s(0,0,cos(30*D),.5,{w:'aux',al:.5}).s(cos(30*D),0,cos(30*D),.5,{w:'main',c:'alt',al:.6}).dot(cos(30*D),.5,{s:'aux'});arm(T,a,1);T.s(cos(a),0,cos(a),sin(a),{c:'alt',w:'hero',butt:true}).n('1/2',cos(30*D),.25,{dx:20,size:20}).n('−1/2',cos(210*D),-.25,{dx:-26,size:22,c:'hot',a:g}).s(0,0,.5,-.866,{w:'main',al:g}).s(0,0,.5,0,{w:'hero',c:'alt',al:g,butt:true}).dot(.5,-.866,{al:g}).n('1/2',.25,0,{dy:-16,size:20,a:g,c:'hot'}).s(0,0,-.707,.707,{w:'main',al:g}).dot(-.707,.707,{al:g}).n('−1',-.707,.707,{dx:-18,dy:-14,size:22,a:g,c:'hot'})},{eq:true}),
+make('fold','trig-complement',['짝을 만나면 1이 된다',R`$\sin^21^\circ+\sin^22^\circ+\cdots+\sin^289^\circ$`,'값은?','왼쪽 막대들을 접어 오른쪽에 얹자',
+  R`1도와 89도, 2도와 88도. 짝끼리 쌓으면 높이가 꼭 1이다. 가운데 45도만 짝이 없다.`,R`44+\tfrac12=`,R`\tfrac{89}2`,
+  [R`$\sin^2(90^\circ-\theta)=\cos^2\theta$ 이므로 짝의 합은 $1$`,R`$44$쌍과 $\sin^245^\circ=\dfrac12$ 을 더하면 $\dfrac{89}2$`]],
+  [-4,94,-.22,1.32],p=>[lerp(28,62,p),lerp(.11,s2(62)+.11,p)],(T,p,q)=>{const g=E(q);T.ax(.7);for(let k=1;k<=89;k++)if(k>=45)T.rect(k-.42,0,k+.42,s2(k),{c:k==45?'hot':'side'});for(let k=1;k<45;k++){const x=lerp(k,90-k,p),b=p*s2(90-k);T.rect(x-.42,b,x+.42,b+s2(k),{c:'fill'})}T.lev(1,0,90,{al:.9}).n('1',2,1,{dy:-16,size:23}).tick(45,'45°',{dy:20}).tick(1,'1°',{dy:20}).tick(89,'89°',{dy:20}).n('44',68,.5,{size:40,a:g}).n('1/2',45,.5,{dx:-22,dy:-12,size:23,c:'hot',a:g})},{still:[.3,0]}),
+];
+function s2(k){return sin(k*D)**2}function SR(p){return lerp(2.6,5,p)}
+const PA=PI-Math.atan2(4,3),TP=180-Math.asin(.5/Math.SQRT2)/D-45;

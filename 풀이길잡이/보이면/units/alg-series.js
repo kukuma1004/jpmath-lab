@@ -1,0 +1,33 @@
+import {make,R,E,lerp,seg,abs,sqrt,clamp,max,min,floor,round} from '../lib.js';
+export const ideas=[['cut','조각으로 나눈다'],['minus','앞부분을 잘라 낸다'],['ends','이어 붙이면 양 끝만 남는다'],['pair','둘씩 묶는다'],['row','줄을 세운다']];
+export default [
+make('cut','sig-linear',['정사각형을 네 조각으로',R`$\displaystyle\sum_{k=1}^{10}(a_k+1)^2=30,\ \sum_{k=1}^{10}a_k=5$`,R`$\displaystyle\sum_{k=1}^{10}a_k^{\,2}$ 은?`,'곁의 조각을 떼어 보자',
+  '한 변이 $a+1$인 정사각형에는 $a$짜리 둘과 1이 붙어 있다. 열 개를 다 더해 떼면 10과 10이다.',R`30-2\times5-10=`,'10',
+  [R`$\displaystyle\sum a_k^2+2\sum a_k+\sum1=30$`,R`$\displaystyle\sum a_k^2=30-10-10=10$`]],
+  [-.6,5.3,-1.4,5.1],p=>[2.6+.5+1.3*p,1.3],(T,p,q)=>{const a=2.6,d=1.3*p,g=E(q);T.rect(0,0,a,a,{c:'side',line:'line'}).i('a²',a/2,a/2,{size:36});T.rect(a+d,0,a+1+d,a,{c:'fill',line:'line'}).i('a',a+.5+d,a*.75,{size:26});T.rect(0,a+d*.65,a,a+1+d*.65,{c:'fill',line:'line'}).i('a',a/2,a+.5+d*.65,{size:26});T.rect(a+d,a+d*.65,a+1+d,a+1+d*.65,{c:'soft',line:'line'}).n('1',a+.5+d,a+.5+d*.65,{size:26});T.n('10',a/2,-.55,{size:1,a:0}).n('모두 30',a/2,-.7,{size:1,a:0});T.n('5',a+.5+d,.45,{size:24,c:'hot',a:g}).n('5',.5,a+.5+d*.65,{size:24,c:'hot',a:g}).n('10',a+.5+d,a+1+d*.65,{dy:-16,size:24,c:'hot',a:g})},{eq:true}),
+make('cut','sig-power',['정사각형과 계단',R`$\displaystyle\sum_{k=1}^{10}k(k+1)$`,'값은?','오른쪽 한 줄씩을 떼어 보자',
+  '$k$ 곱하기 $k+1$은 정사각형에 한 줄 붙인 것이다. 떼어 낸 줄을 모으면 계단이 된다.','385+55=','440',
+  [R`$\displaystyle\sum k^2=\frac{10\cdot11\cdot21}6=385,\ \sum k=\frac{10\cdot11}2=55$`,'합은 $440$']],
+  [-1,24.4,-2.6,13.4],p=>[10.5+12*p,9.2],(T,p,q)=>{const g=E(q),d=12*p;for(let k=10;k>=1;k--)T.rect(0,0,k,k,{c:k%2?'side':'soft',line:'line',w:'hair'});for(let k=1;k<=10;k++)T.rect(k+d,0,k+1+d,k,{c:'fill',line:'line',w:'hair'});T.n('385',4,11.3,{size:30,a:g}).n('55',6.2+d,11.3,{size:30,c:'hot',a:g})},{eq:true}),
+make('minus','sig-range',['11번부터 더할 때',R`$\displaystyle\sum_{k=11}^{20}k^2$`,'값은?','앞의 열 개를 잘라 내자',
+  '처음부터 스무 개를 다 더한 것에서 앞의 열 개를 뺀다. 공식은 1부터일 때만 바로 쓴다.','2870-385=','2485',
+  [R`$\dfrac{20\cdot21\cdot41}6=2870,\ \dfrac{10\cdot11\cdot21}6=385$`,'$2870-385=2485$']],
+  [0,21.2,-150,455],p=>[8,lerp(32,-108,p)],(T,p,q)=>{const g=E(q),d=-140*p;for(let k=1;k<=20;k++){const o=k<=10?d:0;T.rect(k-.43,o,k+.43,k*k+o,{c:k<=10?'side':'fill',al:k<=10?1-.45*p:1})};T.ax().s(10.5,0,10.5,400*max(.02,p),{c:'hot',w:'aux',dash:[5,5]}).tick(1,'1',{size:19}).tick(11,'11',{size:19}).tick(20,'20',{size:19}).n('385',4,-95,{size:26,a:g}).n('2485',15.7,105,{size:34,a:g})}),
+make('ends','sig-partial',['쪼개면 이어진다',R`$\displaystyle\sum_{k=1}^{10}\frac1{(2k-1)(2k+1)}$`,'값은?','1에서 21분의 1까지 걸어 보자',
+  '조각 하나하나가 이웃한 두 눈금 사이의 절반이다. 다 이으면 처음과 끝만 남는다.',R`\tfrac12\left(1-\tfrac1{21}\right)=`,R`\tfrac{10}{21}`,
+  [R`$\dfrac1{(2k-1)(2k+1)}=\dfrac12\left(\dfrac1{2k-1}-\dfrac1{2k+1}\right)$`,R`$\dfrac12\left(1-\dfrac1{21}\right)=\dfrac{10}{21}$`]],
+  [-.05,1.09,-1.15,1.25],p=>[WK(p),0],(T,p,q)=>{const x=WK(p),g=E(q);T.s(0,0,1.06,0,{w:'aux'});for(let k=1;k<=10;k++){const a=1/(2*k-1),b=1/(2*k+1),u=clamp((a-x)/(a-b));if(u>0){T.rect(a-(a-b)*u,-.16,a,.16,{c:k%2?'fill':'side',line:'line',w:'hair'})}}for(const[n,s]of[[1,'1'],[3,'1/3'],[5,'1/5'],[21,'1/21']])T.s(1/n,-.22,1/n,.22,{w:'aux'}).n(s,1/n,-.22,{dy:n==21?40:18,size:n>5?16:20});T.span(1/21,1,.42,'20/21',g,{ty:-17,size:25}).tick(0,'0',{size:18,dy:40,mark:false})},{secs:2.6}),
+make('ends','sig-root',['근호의 눈금을 잇는다',R`$\displaystyle\sum_{k=1}^{80}\frac1{\sqrt k+\sqrt{k+1}}$`,'값은?','81까지 눈금을 따라가 보자',
+  R`조각 하나가 $\sqrt{k+1}-\sqrt k$, 곧 눈금 한 칸이다. 여든 칸을 이으면 1에서 9까지다.`,R`\sqrt{81}-\sqrt1=9-1=`,'8',
+  [R`$\dfrac1{\sqrt k+\sqrt{k+1}}=\sqrt{k+1}-\sqrt k$`,R`모두 더하면 $\sqrt{81}-\sqrt1=8$`]],
+  [-.4,9.9,-3,3],p=>[1+8*p,0],(T,p,q)=>{const x=1+8*p,g=E(q);T.s(0,0,9.6,0,{w:'aux'});for(let k=1;k<=80;k++){const a=sqrt(k),b=min(sqrt(k+1),x);if(b>a)T.rect(a,-.42,b,.42,{c:k%2?'fill':'side'})}for(let k=1;k<=81;k++)T.s(sqrt(k),-.42,sqrt(k),.42,{w:'hair',al:.55});for(const k of[1,4,9,16,25,36,49,64,81])T.s(sqrt(k),-.55,sqrt(k),.55,{w:'aux'}).n('√'+k,sqrt(k),-.55,{dy:18,size:17});T.span(1,9,1.1,'8',g,{size:32})},{secs:2.4}),
+make('pair','sig-alternate',['이웃한 두 제곱의 차',R`$-1^2+2^2-3^2+\cdots+20^2$`,'값은?','정사각형을 바깥으로 키워 보자',
+  '바로 안쪽을 도려내면 ㄱ자 띠만 남는다. 20 띠의 칸 수는 20과 19의 합이라, 결국 1부터 20까지 더한 것이다.',R`(20+19)+\cdots+(2+1)=`,'210',
+  ['$k^2-(k-1)^2=k+(k-1)$',R`$1+2+\cdots+20=\dfrac{20\cdot21}2=210$`]],
+  [-1.2,21.6,-1.5,21.5],p=>{const n=lerp(2,20,p);return[n,n]},(T,p,q)=>{const n=lerp(2,20,p),g=E(q);for(let k=20;k>=1;k--){if(k>n+.01)continue;T.rect(0,0,k,k,{c:k%2?'bg':'fill',line:'line',w:'hair'})}T.rect(0,0,20,20,{c:null,line:'line',w:'hair'});T.n('19',9.5,19.5,{size:19,a:g,c:'line'}).n('20',19.5,9,{size:19,a:g,c:'line',dx:0})},{eq:true,secs:2.6,still:[1,0]}),
+make('row','sig-group',['줄마다 끝 번호를 센다','$1,\\ \\ 1,2,\\ \\ 1,2,3,\\ \\ 1,2,3,4,\\ \\cdots$','50번째까지의 합은?','50번째까지 채워 보자',
+  '아홉째 줄까지 45개. 다섯 개가 남아 열째 줄은 1부터 5까지만 더한다.','165+15=','180',
+  [R`제9줄까지 $\displaystyle\sum_{m=1}^{9}\frac{m(m+1)}2=165$`,'제10줄에서 $1+2+3+4+5=15$. 합은 $180$']],
+  [-.2,11.4,-10.7,.9],p=>{const n=1+49*p;let r=1,s=0;while(s+r<n-1e-9){s+=r;r++}return[n-s,-r+.5]},(T,p,q)=>{const n=round(1+49*p),g=E(q);let c=0;for(let r=1;r<=10;r++)for(let k=1;k<=r;k++){c++;const on=c<=n;T.cell(k,-r+.5,.92,.92,{c:on?(r==10?'fill':r%2?'side':'soft'):'bg',line:'line',al:on?1:.35,s:String(k),size:17})}T.vspan(10.9,-9,0,'45',g,{dx:-4,tx:-22,size:25,c:'line'})},{eq:true,secs:3}),
+];
+function WK(p){const t=10*p,i=min(9,floor(t)),a=1/(2*i+1),b=1/(2*i+3);return lerp(a,b,t-i)}

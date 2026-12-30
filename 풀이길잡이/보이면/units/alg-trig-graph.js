@@ -1,0 +1,38 @@
+import {make,R,E,lerp,seg,abs,sqrt,clamp,max,min,cos,sin,PI,floor,round} from '../lib.js';
+export const ideas=[['frame','물결을 늘리고 민다'],['fold','접어서 겹친다'],['level','선을 긋고 만나는 곳을 본다'],['shadow','그림자만 남긴다']];
+const TA=(T,L,y=0,o={})=>{for(const[x,s]of L)T.tick(x,s,{y,size:19,...o})};
+export default [
+make('frame','tg-period',['높이와 주기 맞추기','$y=a\\sin bx+c\\ \\ (a,b>0)$','최댓값 5, 최솟값 −1, 주기 $\\pi$이면 $a+b+c$는?','물결의 꼭대기를 끌어 보자',
+  '가운데 높이가 $c$, 거기서 꼭대기까지가 $a$. $2\\pi$ 안에 물결이 두 번 들어가니 $b$는 2다.','3+2+2=','7',
+  [R`$c=\dfrac{5+(-1)}2=2,\ a=\dfrac{5-(-1)}2=3$`,R`$\dfrac{2\pi}b=\pi$ 에서 $b=2$. 합은 $7$`]],
+  [-.5,2*PI+.25,-1.9,6],p=>{const b=1+p,a=1+2*p;return[PI/2/b,2+a]},(T,p,q)=>{const b=1+p,a=1+2*p,g=E(q);T.ax(.6).ay(.4).lev(2,-.5,6.6,{al:.8}).lev(5,-.5,6.6,{c:'hot'}).lev(-1,-.5,6.6,{c:'hot'}).f(x=>2+a*sin(b*x));T.n('5',0,5,{dx:-13,size:21,c:'hot'}).n('−1',0,-1,{dx:-15,size:21,c:'hot'}).n('2',0,2,{dx:-13,dy:-12,size:21});TA(T,[[PI,'π'],[2*PI,'2π']]);T.vspan(PI/4+PI,2,5,'3',g,{}).span(PI/4,PI/4+PI,5,'π',g,{dy:-13,ty:-12,size:22})}),
+make('frame','tg-tan',['끊어지며 되풀이되는 곡선',R`$y=3\tan\dfrac{\pi x}4$, 주기 $p$, $0<x<p$에서 점근선 $x=q$`,'$p+q$는?','한 토막을 옆으로 밀어 보자',
+  '한 토막을 4만큼 밀면 다음 토막에 꼭 맞는다. 끊어지는 곳은 그 한가운데다.','4+2=','6',
+  [R`$p=\dfrac{\pi}{\pi/4}=4$`,R`$\dfrac{\pi x}4=\dfrac\pi2$ 에서 $q=2$. 합은 $6$`]],
+  [-2.5,6.6,-9,9],p=>[1+4*p,3],(T,p,q)=>{const f=x=>3*Math.tan(PI*x/4),g=E(q);T.ax().ay(.3);for(const x of[-2,2,6])T.s(x,-9,x,9,{w:'aux',dash:[5,6],c:'alt',al:.8});T.f(f,{a:-1.99,b:1.99,al:p>0?.35:1}).f(f,{a:2.01,b:5.99,al:.35}).f(x=>f(x-4*p),{a:-1.99+4*p,b:1.99+4*p,c:'hot',al:.9});T.tick(2,'2',{dx:0,c:'alt',size:24,dy:22}).tick(4,'4',{size:22}).span(0,4,-5.5,'4',g,{}).dot(0,0,{s:'aux'}).dot(4,0,{s:'aux'})}),
+make('frame','tg-shift',['사인을 밀면 코사인',R`$y=2\sin\left(x+\dfrac\pi3\right)$ 를 $x$축 방향으로 $a$만큼`,R`$y=2\cos x$와 겹치는 가장 작은 양수 $a$는?`,'점을 오른쪽으로 끝까지 밀어 보자',
+  '왼쪽으로는 6분의 π만 가면 된다. 오른쪽으로만 가야 하니 한 바퀴에서 그만큼 모자라게 간다.',R`2\pi-\tfrac\pi6=`,R`\tfrac{11}6\pi`,
+  [R`꼭대기가 $x=\dfrac\pi6$ 에 있다. $\cos$의 꼭대기는 $x=0,\ 2\pi,\ \cdots$`,R`$a=2\pi-\dfrac\pi6=\dfrac{11}6\pi$`]],
+  [-.7,2*PI+.75,-3,3.4],p=>[PI/6+p*11*PI/6,2],(T,p,q)=>{const s=p*11*PI/6,g=E(q);T.ax().ay(.4).f(x=>2*cos(x),{al:.45}).f(x=>2*sin(x-s+PI/3),{c:'hot'}).dot(0,2,{s:'aux'}).dot(2*PI,2,{s:'aux'});TA(T,[[PI,'π'],[2*PI,'2π']]);T.s(PI/6,2.45,PI/6+s,2.45,{c:'alt',w:'main'}).span(PI/6,2*PI,2.45,'11π/6',g,{c:'alt',size:24}).pulse(2*PI,2,q)}),
+make('fold','tg-root-sum',['짝을 이루는 두 해',R`$\cos x=-\dfrac14\ \ (0\le x\le2\pi)$`,'두 해의 합은?','왼쪽 해를 접어 오른쪽에 겹쳐 보자',
+  '해는 몰라도 된다. 두 해는 π에서 똑같이 떨어져 있으니 평균이 π다.',R`2\times\pi=`,R`2\pi`,
+  [R`곡선은 $x=\pi$에 대하여 대칭이다`,R`$\dfrac{\alpha+\beta}2=\pi$ 이므로 $\alpha+\beta=2\pi$`]],
+  [-.25,2*PI+.25,-1.55,1.45],p=>[PI-CA*cos(PI*p),-.25],(T,p,q)=>{const c=cos(PI*p),P=[],g=E(q);for(let i=0;i<=60;i++){const u=PI*i/60;P.push([PI-u*c,cos(PI+u)])}T.ax().s(-.25,-.25,6.6,-.25,{c:'hot',w:'aux'}).s(PI,-1.5,PI,1.4,{w:'aux',dash:[5,6],al:.6}).f(cos,{a:0,b:2*PI,al:.4}).poly(P,{w:'hero',c:'alt'}).f(cos,{a:PI,b:2*PI}).dot(PI-CA,-.25).dot(PI+CA,-.25);TA(T,[[PI,'π'],[2*PI,'2π']]);T.span(PI-CA,PI,-.62,'',g,{}).span(PI,PI+CA,-.62,'',g,{})},{still:[.8,0]}),
+make('fold','tg-root-count',['접으면 언덕이 넷',R`$|\sin2x|=\dfrac12\ \ (0\le x<2\pi)$`,'서로 다른 근은 몇 개?','아래 골짜기를 접어 올려 보자',
+  '접으면 똑같은 언덕이 네 개 선다. 언덕 하나에 두 번씩 만난다.','2\\times4=','8',
+  [R`$\sin2x=\dfrac12$ 인 해 $4$개, $\sin2x=-\dfrac12$ 인 해 $4$개`,'모두 $8$개']],
+  [-.25,2*PI+.25,-1.5,1.6],p=>[3*PI/4,-1+2*p],(T,p,q)=>{const s=1-2*p,f=x=>sin(2*x),F=x=>f(x)<0?f(x)*s:f(x),g=E(q);T.ax().f(f,{a:0,b:2*PI,w:'aux',dash:[4,6],al:.5*p}).f(F,{a:0,b:2*PI}).f(F,{a:PI/2,b:PI,c:'alt'}).f(F,{a:1.5*PI,b:2*PI,c:'alt'});TA(T,[[PI,'π'],[2*PI,'2π']]);T.s(-.25,.5,-.25+7*max(p,.0)*.97,.5,{c:'hot',w:'aux'});if(p>=1)for(let i=0;i<4;i++)for(const u of[PI/12,5*PI/12])T.dot(i*PI/2+u,.5,{c:'hot',al:seg(q,.1*i,.1*i+.35)});T.n('1/2',.02,.5,{dx:0,dy:-14,size:1,a:0})},{still:[1,1]}),
+make('level','tg-inequality',['물에 잠긴 구간',R`$2\cos x+1<0\ \ (0\le x<2\pi)$`,R`해가 $\alpha<x<\beta$이면 $\beta-\alpha$는?`,'수평선을 −1/2까지 내려 보자',
+  '곡선이 수평선보다 아래로 잠긴 폭만 재면 된다.',R`\tfrac43\pi-\tfrac23\pi=`,R`\tfrac23\pi`,
+  [R`$\cos x<-\dfrac12$`,R`경계는 $x=\dfrac23\pi,\ \dfrac43\pi$ 이므로 폭은 $\dfrac23\pi$`]],
+  [-.25,2*PI+.25,-1.75,1.4],p=>[6.05,lerp(.55,-.5,p)],(T,p,q)=>{const k=lerp(.55,-.5,p),a=Math.acos(k),b=2*PI-a,g=E(q);T.area(a,b,cos,k,{n:9*(b-a)+1}).ax().f(cos,{a:0,b:2*PI}).s(-.25,k,6.55,k,{c:'hot'}).dot(a,k,{c:'hot'}).dot(b,k,{c:'hot'});TA(T,[[PI,'π'],[2*PI,'2π']],0,{dy:-18});T.drop(a,k,0,{al:g}).drop(b,k,0,{al:g}).span(a,b,-1.25,'2π/3',g,{ty:18,size:24}).n('−1/2',.35,-.5,{dy:-14,size:20,c:'hot',a:g})}),
+make('level','tg-line',['언제까지 만날까',R`$\sin\pi x=\dfrac x5$`,'서로 다른 근은 몇 개?','점을 직선 따라 끝까지 밀어 보자',
+  '곡선은 1보다 높이 못 간다. 직선이 1을 넘는 5까지만 세고, 왼쪽도 똑같이 센다.','5+1+5=','11',
+  [R`$x=5$에서 직선의 높이가 $1$이다`,'오른쪽에서 $5$개, 왼쪽에서 $5$개, 원점 $1$개']],
+  [-.45,6.1,-1.6,1.75],p=>[5.6*p,1.12*p],(T,p,q)=>{const x=5.6*p;T.ax().ay(.35).lev(1,-.45,6.1,{}).n('1',0,1,{dx:-12,dy:-12,size:20}).f(x=>sin(PI*x),{a:-.45,b:6.1}).ln(.2,0);T.drop(5,1).tick(5,'5',{size:22,dy:-18});TR.forEach((r,i)=>T.dot(r,r/5,{c:x>=r-.01?'hot':'line',s:x>=r-.01?'main':'aux'}));TR.forEach((r,i)=>{if(i&&x>=r)T.n(String(i),r,r/5,{dy:-18,dx:i%2?6:-4,size:19,c:'hot'})})},{secs:2.6}),
+make('shadow','tg-quadratic',['cos만 남긴다',R`$y=\sin^2x+\cos x+1$`,'최댓값과 최솟값을 더하면?','위의 점을 돌려 보자',
+  R`$\cos x$를 $t$라 하면 포물선 하나다. $t$는 원 위 점의 그림자라 −1과 1 사이에서만 움직인다.`,R`\tfrac94+0=`,R`\tfrac94`,
+  [R`$y=-t^2+t+2=-\left(t-\dfrac12\right)^2+\dfrac94$`,R`$t=\dfrac12$에서 최댓값 $\dfrac94$, $t=-1$에서 최솟값 $0$`]],
+  [-1.9,1.9,-.15,1.25],p=>{const a=PI*(1-p*2/3);return[cos(a),sin(a)]},(T,p,q,U)=>{const a=PI*(1-p*2/3),t=cos(a),h=t=>-t*t+t+2,g=E(q);T.arc(0,0,1,0,PI,{w:'main'}).s(-1.9,0,1.9,0,{w:'aux',al:.5}).s(0,0,t,sin(a),{w:'hero'}).s(t,sin(a),t,0,{w:'hair',dash:[4,5]}).s(0,0,t,0,{c:'hot',w:'hero',butt:true});const u=T.M.u/U.M.u;U.ax(.6).f(h,{w:'aux',al:.35}).f(h,{a:-1,b:1}).dot(-1,0).dot(1,2).dot(t,h(t),{c:'hot',s:'hero'}).drop(t,h(t),0,{c:'hot'}).tick(-1,'−1',{dy:-18}).tick(1,'1',{dy:20}).n('9/4',.5,2.25,{dy:-19,size:25,c:'hot',a:g}).n('0',-1,0,{dx:-18,dy:14,size:25,c:'hot',a:g})},{eq:true,v2:[-1.9,1.9,-.75,2.95],cut:.42}),
+];
+const CA=PI-Math.acos(-.25),TR=(()=>{const f=x=>sin(PI*x)-x/5,r=[0];for(let i=1;i<5300;i++){let a=i/1000,b=(i+1)/1000;if(f(a)*f(b)<0){for(let j=0;j<30;j++){const m=(a+b)/2;f(m)*f(a)>0?a=m:b=m}r.push(a)}else if(abs(f(a))<1e-9)r.push(a)}return r})();

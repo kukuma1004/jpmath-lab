@@ -1,0 +1,43 @@
+import {make,R,E,lerp,seg,abs,sqrt,clamp,max,min,floor,round} from '../lib.js';
+export const ideas=[['meet','지수끼리 만나게 한다'],['swap','곱을 합으로 바꾼다'],['gate','들어갈 수 있는지 본다'],['square','정사각형을 만든다'],['half','반씩 접는다']];
+const t2=t=>t*t-4*t+1;
+export default [
+make('meet','apply-same-base',['밑이 같으면',R`$\left(\dfrac19\right)^x=27^{x-5}$`,'$x$는?','두 직선이 만날 때까지 밀자',
+  '전부 3으로 쓰면 지수만 남는다. 두 지수가 만나는 곳이 답이다.',R`-2x=3x-15,\ \ x=`,'3',
+  ['$3^{-2x}=3^{3x-15}$','$-2x=3x-15$ 에서 $x=3$']],
+  [-.7,4.6,-17,4],p=>[.4+2.6*p,-2*(.4+2.6*p)],(T,p,q)=>{const x=.4+2.6*p;T.ax().ln(-2,0,{c:'line',w:'hero'}).ln(3,-15,{w:'hero'}).s(x,-2*x,x,3*x-15,{c:'hot'}).dot(x,3*x-15,{c:'alt'}).i('−2x',1.55,-3.1,{dx:-14,dy:20,size:23}).i('3x−15',.45,-14,{dx:34,dy:10,size:23,c:'alt'}).drop(3,-6,0,{al:E(q),c:'hot'}).tick(3,'3',{dy:-18,c:'hot',size:28,a:E(q)}).pulse(3,-6,q)}),
+make('meet','apply-ineq-flip',['밑이 1보다 작으면',R`$\left(\dfrac12\right)^{x^2}>\left(\dfrac12\right)^{2x+3}$`,'정수 $x$는 몇 개?','점을 오른쪽으로 밀어 보자',
+  '반씩 줄어드는 수라서 지수가 작은 쪽이 더 크다. 포물선이 직선 아래에 있는 곳만 센다.',R`0,\,1,\,2\ \ \to\ \ `,'3',
+  ['밑이 1보다 작아 부등호가 뒤집히므로 $x^2<2x+3$','$(x+1)(x-3)<0$, $-1<x<3$. 정수는 $0,\\,1,\\,2$']],
+  [-2.3,3.9,-1.8,12],p=>[lerp(-1.6,3.4,p),lerp(-1.6,3.4,p)**2],(T,p,q)=>{const x=lerp(-1.6,3.4,p);if(x>-1)T.area(-1,min(3,x),x=>x*x,x=>2*x+3,{n:7*(min(3,x)+1)+1});T.ax().f(x=>x*x).ln(2,3);for(const i of[-1,0,1,2,3]){const ok=i>-1&&i<3;T.dot(i,0,{c:ok&&x>=i?'hot':'line',s:ok?'main':'aux'}).n(String(i).replace('-','−'),i,0,{dy:20,size:20})}T.dot(-1,1,{s:'aux'}).dot(3,9,{s:'aux'})}),
+make('swap','apply-substitute',['t를 다시 x로',R`$4^x-5\cdot2^{x+1}+16=0$`,'두 근의 합은?','점을 2에서 8까지 옮겨 보자',
+  '$2^x=t$라 하면 $t$는 2와 8이다. $t$를 곱하는 일이 $x$에서는 더하는 일이 된다.',R`2^{x_1+x_2}=2\times8=16\ \ \to`,'4',
+  ['$t^2-10t+16=0$ 의 두 근은 $2,\\ 8$','$2^{x_1}\\cdot2^{x_2}=2^{x_1+x_2}=16$ 이므로 합은 $4$']],
+  [-.7,3.7,-1.1,10.2],p=>[1+2*p,2**(1+2*p)],(T,p,q)=>{const g=E(q);T.ax().ay(.4).f(x=>2**x);for(const[x,y]of[[1,2],[3,8]]){const on=x==1||p>.98;T.lev(y,0,x,{al:on?.9:.25}).drop(x,y,0,{al:on?.9:.25}).dot(x,y).n(String(y),0,y,{dx:-15,size:26,a:on?1:.3}).tick(x,String(x),{a:g,c:'hot',size:28,dy:22})}T.i('t',0,9.9,{dx:-14,size:24})}),
+make('swap','apply-log-substitute',['합이 4면 곱은',R`$(\log_3x)^2-4\log_3x+1=0$`,'두 근의 곱은?','왼쪽 근을 접어 오른쪽에 겹쳐 보자',
+  R`$\log_3x=t$의 두 근은 2에서 똑같이 떨어져 있다. 더하면 4, $x$끼리는 3을 네 번 곱한 것이 된다.`,'3^{4}=','81',
+  ['$t^2-4t+1=0$ 에서 $t_1+t_2=4$',R`$\log_3(x_1x_2)=4$ 이므로 $x_1x_2=3^4=81$`]],
+  [-.9,4.9,-4,3.4],p=>[2-S3*Math.cos(Math.PI*p),0],(T,p,q)=>{const g=E(q),c=Math.cos(Math.PI*p),P=[];for(let i=0;i<=50;i++){const u=2.42*i/50;P.push([2-u*c,t2(2+u)])}T.ax().s(2,-4,2,3.4,{w:'aux',dash:[5,6],al:.6}).f(t2,{al:.35}).poly(P,{w:'hero',c:'alt'}).f(t2,{a:2}).dot(2-S3,0).dot(2+S3,0).tick(2,'2',{dy:-18,dx:0}).span(2-S3,2,0,'',g,{dy:20}).span(2,2+S3,0,'',g,{dy:20}).i('t',4.7,0,{dy:18,size:23})},{still:[.8,0]}),
+make('swap','apply-take-log',['지수에도 밑에도 x',R`$x^{\log_2x}=16x^3$`,'두 근의 곱은?','점을 다른 교점까지 옮겨 보자',
+  '양변에 로그를 씌우면 지수가 내려와 $t^2=3t+4$. $t$의 합이 3이면 $x$의 곱은 2의 세제곱이다.','2^{-1}\\times2^{4}=2^3=','8',
+  [R`$t=\log_2x$ 이면 $t^2=4+3t$`,'두 근의 합이 $3$이므로 $x_1x_2=2^3=8$']],
+  [-2.4,4.9,-3,19],p=>[lerp(-1,4,p),3*lerp(-1,4,p)+4],(T,p,q)=>{const g=E(q);T.ax().f(t=>t*t).ln(3,4).dot(-1,1).dot(4,16).drop(-1,1).drop(4,16).tick(-1,'−1').tick(4,'4').i('t',4.65,0,{dy:-14,size:23}).n('(−1)+4=3',1.5,0,{dy:40,size:1,a:0}).pulse(4,16,q)}),
+make('gate','apply-log-eq',['로그 안에 들어갈 수 있나',R`$\log_2(x-1)+\log_2(x+1)=3$`,'$x$는?','점을 높이 8까지 올려 보자',
+  '−3도 높이는 8이지만 1보다 커야 로그 안에 들어간다. 남는 것은 하나다.',R`x^2-1=8,\ \ x>1,\ \ x=`,'3',
+  ['진수 조건에서 $x>1$','$(x-1)(x+1)=2^3$, $x=\\pm3$ 중에서 $x=3$']],
+  [-3.9,3.9,-2.7,11],p=>[lerp(1.15,3,p),lerp(1.15,3,p)**2-1],(T,p,q)=>{const g=E(q);T.rect(1,-2.7,4.2,11.6,{c:'soft'}).ax().f(x=>x*x-1,{b:1,w:'main',al:.35}).f(x=>x*x-1,{a:1}).lev(8,-3.9,3.9,{c:'hot'}).n('8',0,8,{dy:-16,c:'hot',size:25}).hole(-3,8,{s:'aux'}).tick(-3,'−3',{a:.6}).hole(1,0).tick(1,'1',{dx:0}).drop(3,8,0,{al:g,c:'hot'}).tick(3,'3',{a:g,c:'hot',size:27,dy:22}).pulse(3,8,q)}),
+make('gate','apply-log-ineq',['문을 통과한 것만',R`$\log_{\frac12}(x-2)>\log_{\frac12}(8-x)$`,'정수 $x$는 몇 개?','세로줄을 오른쪽으로 밀어 보자',
+  '밑이 2분의 1이라 뒤집힌다. 올라가는 직선이 아래에 있고, 둘 다 축 위에 있는 곳만 남는다.',R`3,\,4\ \ \to\ \ `,'2',
+  ['진수 조건에서 $2<x<8$','$x-2<8-x$ 에서 $x<5$. 함께 만족하는 $2<x<5$ 의 정수는 $3,\\,4$']],
+  [.5,9.4,-2,7.2],p=>[lerp(1.3,7,p),lerp(1.3,7,p)-2],(T,p,q)=>{const x=lerp(1.3,7,p);if(x>2)T.area(2,min(5,x),x=>x-2,x=>8-x,{n:5*(min(5,x)-2)+1});T.ax().ln(1,-2,{c:'line',w:'hero'}).ln(-1,8,{w:'hero'}).s(x,x-2,x,8-x,{c:'hot',w:'aux'}).hole(2,0).hole(8,0);for(let i=2;i<=8;i++)T.n(String(i),i,0,{dy:20,dx:i==2||i==8?0:0,size:20,c:i==3||i==4?'hot':'line'});for(const i of[3,4])if(x>=i)T.dot(i,0,{c:'hot'}).pulse(i,0,q);T.dot(5,3,{s:'aux'})}),
+make('square','apply-amgm',['곱이 정해진 두 수',R`$f(x)=2^{x+1}+2^{3-x}$`,'최솟값은?','정사각형으로 만들어 보자',
+  '두 수를 곱하면 늘 16이다. 넓이가 16인 직사각형 중에 가로 세로의 합이 제일 작은 것은 정사각형.','4+4=','8',
+  ['$2^{x+1}\\cdot2^{3-x}=2^4=16$',R`$f(x)\ge2\sqrt{16}=8$, 등호는 $x+1=3-x$, 곧 $x=1$`]],
+  [-.5,10.3,-2.7,6.4],p=>{const w=8*2**-p;return[w,16/w]},(T,p,q)=>{const w=8*2**-p,h=16/w,g=E(q);T.f(x=>16/x,{a:1.5,w:'aux',dash:[4,5],al:.6}).rect(0,0,w,h,{c:'fill',line:'line',w:'main'}).n('16',w/2,h/2,{size:32}).rect(0,-1.9,w,-1.15,{c:'side',line:'line'}).rect(w,-1.9,w+h,-1.15,{c:'soft',line:'line'}).n('4',w/2,-1.52,{size:20,a:g}).n('4',w+h/2,-1.52,{size:20,a:g}).s(10,-2.2,10,-.9,{w:'aux',al:0})},{eq:true}),
+make('half','apply-half-life',['언제 1칸도 안 남을까',R`반감기는 1시간, $\log2=0.3010$`,'처음의 $1\\%$ 이하가 되는 것은 몇 시간 뒤?','반씩 접어 보자',
+  '처음 양이 100칸이다. 여섯 번 접으면 한 칸이 조금 넘고, 한 번 더 접어야 한 칸 아래로 내려간다.',R`2\div0.3010=6.6\cdots\ \to\ `,'7',
+  [R`$\left(\dfrac12\right)^n\le\dfrac1{100}$ 에서 $n\log2\ge2$`,R`$n\ge\dfrac2{0.3010}=6.64\cdots$ 이므로 $7$시간`]],
+  [-.6,10.6,-1.9,10.4],p=>HL(p),(T,p,q)=>{const[w,h]=HL(p),t=round(7*p);T.rect(0,0,10,10,{c:'bg'}).rect(0,0,w,h,{c:'fill'});for(let i=0;i<=10;i++)T.s(i,0,i,10,{w:'hair',al:.3}).s(0,i,10,i,{w:'hair',al:.3});T.rect(0,0,10,10,{c:null,line:'line'}).rect(0,0,w,h,{c:null,line:'line',w:'main'}).rect(0,0,1,1,{c:null,line:'alt',w:'main'});for(let i=1;i<=7;i++)T.n(String(i),.7+i*1.2,-1.1,{size:26,c:i==t?'hot':'line',a:i<=t?1:.15})},{eq:true,secs:3}),
+];
+const S3=sqrt(3);
+function HL(p){const t=7*p;let w=10,h=10;for(let i=0;i<7;i++){const f=.5**clamp(t-i);i%2?h*=f:w*=f}return[w,h]}

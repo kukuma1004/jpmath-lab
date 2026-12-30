@@ -1,0 +1,38 @@
+import {make,R,E,lerp,seg,abs,sqrt,clamp,max,cos,PI} from '../lib.js';
+export const ideas=[['walk','뚫는지 닿는지 본다'],['down','도함수로 내려간다'],['turn','반 바퀴 돌린다'],['fold','접어 본다']];
+const m1=x=>(x+2)**2*(x-1)*(x-4)/4,cs=x=>(x**3-3*x*x-9*x)/3+2.6,sm=x=>x**3+3*x*x-9*x+2;
+export default [
+make('walk','root-multiplicity',['닿기만 하는 근','$f(x)=(x+2)^2(x-1)(x-4)$','$f(x)\\le0$인 정수 $x$는 몇 개?','오른쪽 끝에서 왼쪽으로 걸어 보자',
+  '한 번 곱한 근은 뚫고, 두 번 곱한 근은 닿았다 돌아선다. 닿은 곳도 0이니까 센다.','4+1=','5',
+  ['$1\\le x\\le4$ 와 $x=-2$','정수는 $-2,\\,1,\\,2,\\,3,\\,4$ 의 $5$개']],
+  [-3.2,4.75,-14,9],p=>[lerp(4.2,-2.8,p),m1(lerp(4.2,-2.8,p))],(T,p,q)=>{const x=lerp(4.2,-2.8,p);T.f(m1,{al:.25,w:'main'});if(x<4)T.area(max(1,x),4,m1,0,{n:(4-max(1,x))*8+1});T.ax().f(m1,{a:x});for(let i=-2;i<=4;i++){const in_=i>=1||i==-2,on=in_&&x<=i+.01;T.dot(i,0,{c:on?'hot':'line',s:on?'main':'aux',al:in_?1:.45}).n(String(i).replace('-','−'),i,0,{dy:i==-2?20:-19,size:19,a:in_?1:0})}},{secs:2.8}),
+make('walk','coefficient-signs',['그림에서 부호 읽기','$f(x)=ax^3+bx^2+cx+d\\ (a>0)$, 극대 $-1$, 극소 $3$, $y$절편은 양수','$b,\\ c,\\ d$ 중 음수는 몇 개?','꼭대기에서 내려가 보자',
+  '$y$축을 지날 때 높이가 $d$, 기울기가 $c$다. 가운데가 오른쪽에 있으니 $b$는 음수다.',R`d>0,\ \ c<0,\ \ b<0\ \to\ `,'2',
+  [R`$f'(0)=c<0$, $f(0)=d>0$`,R`대칭의 중심 $-\dfrac b{3a}=1>0$ 이므로 $b<0$`]],
+  [-3,5.2,-8,6.6],p=>[lerp(-1,1,p),cs(lerp(-1,1,p))],(T,p,q)=>{const x=lerp(-1,1,p),g=E(q);T.ax().s(0,-8,0,6.6,{w:'aux',al:.8}).f(cs).tan(x,cs(x),x*x-2*x-3,52).dot(0,2.6,{al:clamp((x+.1)*6),c:'hot'}).vspan(0,0,2.6,'',clamp((x+.1)*4),{dx:-14}).i('d',0,1.3,{dx:-32,c:'hot',a:clamp((x+.1)*4),size:25}).drop(1,cs(1),0,{al:p}).tick(1,'1',{dy:-18,a:p}).tick(-1,'−1').tick(3,'3',{dy:-18}).tan(0,2.6,-3,40,{al:g,c:'hot'}).i('c',0,2.6,{dx:26,dy:2,c:'hot',a:g,size:25})}),
+make('down','cubic-shapes',['두 봉우리가 하나로','$y=x^3+ax^2+ax$','$x$축과 평행한 접선이 하나뿐이면 $a$의 합은?','왼쪽 근을 오른쪽 근에 붙여 보자',
+  '위의 두 봉우리가 합쳐지는 순간, 아래 포물선은 바닥에 딱 닿는다.','a^2-3a=0,\\quad 0+3=','3',
+  [R`$f'(x)=3x^2+2ax+a$ 가 중근을 가지려면 $\dfrac D4=a^2-3a=0$`,'$a=0,\\,3$ 이고 합은 $3$']],
+  [-4,.9,-2.4,7.6],p=>{const a=lerp(5,3,p);return[(-a-sqrt(max(0,a*a-3*a)))/3,0]},(T,p,q,U)=>{const a=lerp(5,3,p),f=x=>x**3+a*x*x+a*x,s=sqrt(max(0,a*a-3*a)),l=(-a-s)/3,r=(-a+s)/3;T.ax(.3).f(f).tan(l,f(l),0,34).tan(r,f(r),0,34);U.ax();if(s>.02)U.area(l,r,x=>3*x*x+2*a*x+a,0,{n:(r-l)*10+1});U.f(x=>3*x*x+2*a*x+a).dot(r,0);for(const x of[l,r]){T.s(x,f(x),x,T.M.bottom,{w:'hair',dash:[4,5],al:.7});U.s(x,U.M.top,x,0,{w:'hair',dash:[4,5],al:.7})}U.pulse(-1,0,q)},{v2:[-4,.9,-4.4,6],low:true,cut:.58}),
+make('down','min-slope',['가장 가파른 내리막','$y=x^3-6x^2+9x+1$','접선의 기울기 중 가장 작은 값은?','제일 가파른 곳까지 밀어 보자',
+  '아래 포물선의 바닥이 제일 가파른 내리막이다. 바닥은 두 봉우리의 한가운데 있다.',R`3\cdot4-12\cdot2+9=`,'-3',
+  [R`$f'(x)=3x^2-12x+9=3(x-2)^2-3$`,'$x=2$에서 최솟값 $-3$']],
+  [-.3,4.3,-1.2,6.6],p=>[lerp(.35,2,p),S(lerp(.35,2,p))],(T,p,q,U)=>{const x=lerp(.35,2,p),m=3*x*x-12*x+9;T.f(S).tan(x,S(x),m,60).s(x,S(x),x,T.M.bottom,{w:'hair',dash:[4,5],al:.7});U.ax().f(x=>3*x*x-12*x+9).s(x,U.M.top,x,m,{w:'hair',dash:[4,5],al:.7}).dot(x,m,{c:'hot'}).vspan(2,0,-3,'−3',E(q),{tx:22}).tick(1,'1',{dy:-17}).tick(3,'3',{dy:-17})},{v2:[-.3,4.3,-4.6,9]}),
+make('down','extremum-in-interval',['구간 안에 가둔다','$f(x)=x^3-3x^2+ax$','0과 1 사이에서 극대인 정수 $a$는 몇 개?','왼쪽 근을 0과 1 사이에 넣어 보자',
+  '도함수가 0과 1 사이에서 한 번 뚫고 내려가면 된다. 왼쪽 끝은 위에, 오른쪽 끝은 아래에.',R`0<a<3\ \to\ a=1,\,2\ \to\ `,'2',
+  [R`$f'(x)=3x^2-6x+a$ 에서 $f'(0)=a>0,\ f'(1)=a-3<0$`,'$0<a<3$ 이므로 정수는 $2$개']],
+  [-.75,2.6,-2.6,1.7],p=>{const a=lerp(-1.9,1.5,p);return[1-sqrt(1-a/3),0]},(T,p,q,U)=>{const a=lerp(-1.9,1.5,p),f=x=>x**3-3*x*x+a*x,r=1-sqrt(1-a/3),g=E(q);T.rect(0,-2.6,1,1.7,{c:'soft'}).ax(.3).f(f).dot(r,f(r),{c:'hot'}).tan(r,f(r),0,34);U.rect(0,U.M.bottom,1,U.M.top,{c:'soft'}).ax().f(x=>3*x*x-6*x+a).tick(0,'0',{dx:0,dy:20}).tick(1,'1',{dy:-18}).dot(0,a).dot(1,a-3);U.n('+',0,a,{dx:-18,size:30,c:'hot',a:g}).n('−',1,a-3,{dy:20,size:30,c:'alt',a:g})},{v2:[-.75,2.6,-5.2,4.4],low:true}),
+make('down','quartic-shapes',['사차함수의 가운데 봉우리','$f(x)=x^4-4x^3+ax^2$','극댓값이 생기는 자연수 $a$는 몇 개?','아래 그래프를 끌어 내려 보자',
+  '봉우리가 있으려면 도함수가 축을 세 번 뚫어야 한다. 넉넉히 내려야 세 번이 된다.',R`36-8a>0,\ \ a<4.5\ \to\ `,'4',
+  [R`$f'(x)=2x(2x^2-6x+a)$ 에서 $2x^2-6x+a=0$ 이 0이 아닌 두 실근을 가져야 한다`,R`$36-8a>0$ 에서 $a=1,\,2,\,3,\,4$`]],
+  [-.95,3.2,-1.7,4.8],p=>{const a=lerp(6.4,3.8,p);return[1.5,3*(a-4.5)]},(T,p,q,U)=>{const a=lerp(6.4,3.8,p),f=x=>x**4-4*x**3+a*x*x,d=x=>2*x*(2*x*x-6*x+a),D=9-2*a;T.ax(.3).f(f);U.ax().f(d).dot(0,0,{c:'alt'});T.dot(0,0,{c:'alt'});if(D>0){const s=sqrt(D),l=(3-s)/2,r=(3+s)/2;U.area(l,r,d,0,{n:(r-l)*8+1}).dot(l,0,{c:'hot'}).dot(r,0,{c:'alt'});T.dot(l,f(l),{c:'hot'}).tan(l,f(l),0,32,{c:'hot'}).dot(r,f(r),{c:'alt'})}},{v2:[-.95,3.2,-5,9],low:true}),
+make('turn','sum-of-extrema',['극대와 극소의 한가운데','$f(x)=x^3+3x^2-9x+2$','극댓값과 극솟값을 더하면?','극대를 잡고 돌려 보자',
+  '반 바퀴 돌리면 극대가 극소 자리에 앉는다. 가운데 높이를 두 배 하면 된다.',R`2f(-1)=2\times13=`,'26',
+  [R`$f'(x)=3(x+3)(x-1)$ 이므로 가운데는 $x=-1$, $f(-1)=13$`,'$f(-3)+f(1)=29+(-3)=26$']],
+  [-6.2,4.2,-8,36],()=>[-3,29],(T,p,q)=>{const g=E(q),M=T.M,Rr=T.spin(-1,13,p),P=[];for(let i=0;i<=140;i++){const x=-5.6+9.2*i/140,y=sm(x);if(y>-12&&y<38)P.push(Rr(x,y))}T.ax(.4).f(sm);T.K.line(P,'main','hot',{a:.8});T.dot(1,-3).dot(-3,29).dot(-1,13).lev(13,-6.2,-1,{c:'hot',al:g}).n('13',-5.4,13,{dy:-17,c:'hot',a:g,size:28})},{spin:[-1,13],still:[.35,0]}),
+make('fold','even-symmetric',['좌우가 같은 사차함수','$x^4$의 계수가 1, $y$축에 대칭, $x=1$에서 극솟값 $-2$','극댓값은?','골짜기를 왼쪽으로 접어 보자',
+  '접어서 겹치면 $x$와 $x^3$은 없다. 남는 식은 $x^4+ax^2+b$뿐이다.',R`a=-2,\ \ f(0)=b=`,'-1',
+  [R`$f'(1)=4+2a=0$ 에서 $a=-2$, $f(1)=1-2+b=-2$ 에서 $b=-1$`,'$f(0)=-1$']],
+  [-1.85,1.85,-2.5,1.5],p=>[cos(PI*p),-2],(T,p,q)=>{const f=x=>x**4-2*x*x-1,s=cos(PI*p),P=[],n=[];for(let i=0;i<=80;i++){const x=1.72*i/80;if(f(x)<1.6)P.push([s*x,f(x)]),n.push([s*x,f(x)])}T.ax().s(0,-2.5,0,1.6,{w:'aux',al:.7}).f(f,{a:0}).poly([[0,-1],...P],{w:'hero',c:'hot'}).f(f,{b:0,al:E(q)}).dot(1,-2).dot(0,-1).n('−1',0,-1,{dx:22,dy:-16,a:0}).pulse(0,-1,q)},{still:[.75,0]}),
+];
+function S(x){return x**3-6*x*x+9*x+1}

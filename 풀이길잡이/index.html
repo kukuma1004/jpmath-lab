@@ -1,49 +1,28 @@
 <!doctype html>
 <html lang="ko">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="대수, 미적분Ⅰ, 확률과 통계에서 막혔을 때 펼치는 풀이 300개.">
-  <title>수학 풀이 지침서 · JP Math Lab</title>
-  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="guide.css?v=3">
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>보이면 풀린다 · 매쓰랩</title>
+<meta name="description" content="문제 그림을 손으로 끌면 풀이의 발상이 보인다. 대수, 미적분Ⅰ, 확률과 통계 30단원 238문제.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Noto+Serif+KR:wght@700;900&display=swap">
+<link rel="stylesheet" href="../vendor/katex/katex.min.css"><link rel="stylesheet" href="보이면/style.css">
 </head>
-<body class="guide-hub">
-  <header class="masthead">
-    <div class="wrap">
-      <p class="series"><a href="../">제이피매쓰랩</a></p>
-      <h1>막혔을 때 펼치는<br>수학 풀이 지침서</h1>
-      <p class="intro">문제에서 막힌 조건을 골라, 풀이의 다음 한 줄을 써 보세요.</p>
-    </div>
-  </header>
-  <main class="wrap">
-    <nav class="hub-list" aria-label="지침서 과목 목록">
-      <a class="hub-card hub-new" href="책/">
-        <span class="hub-tag">새 판 · 2028 수능 대비</span>
-        <strong>보이면 풀린다</strong>
-        <span class="hub-question">대수 · 미적분Ⅰ · 확률과 통계 30단원. 성질마다 그림과 이유, 직접 풀어 볼 문제, 교과서 밖 지름길까지 담았습니다. 책 모양으로 인쇄할 수 있습니다.</span>
-        <span class="hub-count">새 판 열기 <span aria-hidden="true">→</span></span>
-      </a>
-      <a class="hub-card algebra" href="algebra.html">
-        <span class="hub-tag">지수·로그 · 삼각함수 · 수열</span>
-        <strong>대수</strong>
-        <span class="hub-question">같은 밑으로 바꿀까, 항 사이의 차를 볼까?</span>
-        <span class="hub-count">풀이 100개 <span aria-hidden="true">→</span></span>
-      </a>
-      <a class="hub-card calculus-1" href="calculus-1.html">
-        <span class="hub-tag">극한·연속 · 미분 · 적분</span>
-        <strong>미적분Ⅰ</strong>
-        <span class="hub-question">지금 필요한 건 교점, 기울기, 넓이 중 무엇일까?</span>
-        <span class="hub-count">풀이 100개 <span aria-hidden="true">→</span></span>
-      </a>
-      <a class="hub-card probability" href="probability.html">
-        <span class="hub-tag">경우의 수 · 확률 · 통계</span>
-        <strong>확률과 통계</strong>
-        <span class="hub-question">어떤 결과를 하나로 셀까? 무엇을 분모로 잡을까?</span>
-        <span class="hub-count">풀이 100개 <span aria-hidden="true">→</span></span>
-      </a>
-    </nav>
-  </main>
+<body>
+<main id="home">
+  <div class="top"><a href="../">매쓰랩</a></div>
+  <section class="lead"><h1>보이면 풀린다</h1><div class="hold"></div><button type="button" class="next">이렇게 푸는 문제 열세 개 이어서<svg viewBox="0 0 26 18" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M1 9h23M16 1l8 8-8 8"/></svg></button></section>
+  <div class="wall"></div>
+  <nav class="note" aria-label="글로 보는 책"><b>글로 읽고 싶을 때</b><a href="책/">이유까지 정리한 책</a><a href="algebra.html">대수 풀이 100개</a><a href="calculus-1.html">미적분Ⅰ 풀이 100개</a><a href="probability.html">확률과 통계 풀이 100개</a></nav>
+</main>
+<main id="unit" hidden>
+  <nav class="rail" aria-label="문제 넘기기"><button type="button" class="back" aria-label="첫 화면으로"><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M14 3l-8 8 8 8"/></svg></button><span class="idea" aria-live="polite"></span><div class="ticks"></div></nav>
+  <div class="flow"></div>
+  <section id="all"><h2></h2><div class="ideas"></div>
+  <footer><a class="more" href="#">다음 단원, <span></span></a><a class="paperbook">글로 정리한 책 보기</a></footer></section>
+</main>
+<script src="../vendor/katex/katex.min.js"></script>
+<script type="module" src="보이면/app.js"></script>
 </body>
 </html>
