@@ -1,45 +1,6 @@
 (function(){
   'use strict';
   const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
-  const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
-  const pick=a=>a[ri(0,a.length-1)];
-  const nonzero=(a,b)=>{let n=0;while(n===0)n=ri(a,b);return n};
-  const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
-  const gcd=(a,b)=>{a=Math.abs(a);b=Math.abs(b);while(b){const t=a%b;a=b;b=t}return a||1};
-  const frac=(n,d=1)=>{if(d<0){n=-n;d=-d}const g=gcd(n,d);n/=g;d/=g;return d===1?String(n):`${n}/${d}`};
-  const sign=n=>n<0?`−${Math.abs(n)}`:`+${n}`;
-  const factor=a=>a===0?'x':a>0?`(x−${a})`:`(x+${Math.abs(a)})`;
-  const pow=(x,n)=>n===0?'1':n===1?x:`${x}${['','¹','²','³','⁴','⁵','⁶'][n]||`^${n}`}`;
-  // √4 는 2 다. 근호 안이 완전제곱이면 풀어서 적는다 — 학교 시험지에
-  // √4 라고 적힌 문제는 없다. a+c 가 4나 9가 되는 경우가 다섯에 하나였다.
-  const rad=n=>{const r=Math.sqrt(n);return Number.isInteger(r)?String(r):`√${n}`};
-  const twoRad=n=>{const r=Math.sqrt(n);return Number.isInteger(r)?String(2*r):`2√${n}`};
-  const invTwoRad=n=>{const r=Math.sqrt(n);return Number.isInteger(r)?frac(1,2*r):`1/(2√${n})`};
-  const poly2=(A,B,C)=>{let out=A===1?'x²':A===-1?'−x²':`${A}x²`;if(B)out+=B>0?`+${B===1?'':B}x`:`−${Math.abs(B)===1?'':Math.abs(B)}x`;if(C)out+=sign(C);return out};
-  // 기울기도 num() 을 거친다. 안 그러면 y=-22x−22 처럼 한 식 안에서
-  // 빼기 기호가 ASCII 와 유니코드로 갈린다.
-  const lineEq=(m,c)=>`y=${m===1?'':m===-1?'−':num(m)}x${c?sign(c):''}`;
-  // 보기를 네 개로 채운다.
-  // 예전에는 Number(정답)이 NaN이면 '다른 값 1'이라는 글자를 그대로 버튼에
-  // 올렸다. 정답이 1/32 같은 분수면 Number()는 늘 NaN이라, 켤레의 연금술사
-  // 심화에서는 열 문제 중 여섯 문제에 그 글자가 답안으로 나왔다.
-  // 이제는 정답을 분수로 읽어 그 언저리 값을 만들어 채운다.
-  const sameKey=v=>String(v).replace(/−/g,'-');   // −1 과 -1 은 화면에서 같은 글자다
-  const asRatio=v=>{const t=sameKey(v);const m=/^(-?\d+)\/(\d+)$/.exec(t);
-    if(m)return[Number(m[1]),Number(m[2])];
-    return /^-?\d+$/.test(t)?[Number(t),1]:null};
-  const nearbyValues=correct=>{const r=asRatio(correct),out=[];
-    if(r){const[n,d]=r;
-      for(const[p,q]of[[n+1,d],[n-1,d],[n,d+1],[n,d===1?2:d-1],[-n,d],[d,n||1],[n*2,d],[n,d*2]])
-        if(q)out.push(frac(p,q))}
-    return out.concat(['0','1','-1','2','-2'])};
-  const choices=(correct,wrong)=>{
-    const out=[],seen=[];
-    const add=v=>{v=String(v);const k=sameKey(v);if(seen.includes(k))return;seen.push(k);out.push(v)};
-    [correct,...wrong].forEach(add);
-    for(const v of nearbyValues(correct)){if(out.length>=4)break;add(v)}
-    return shuffle(out.slice(0,4))};
-  const Q=(type,equation,prompt,correct,wrong,explanation,meta={})=>({type,equation,prompt,correct:String(correct),choices:choices(correct,wrong),explanation,...meta});
 
   const groups={
     limit:{name:'극한·연속 계산',color:'#C1442D',dark:'#71301F'},
@@ -89,74 +50,6 @@
   const skills=Object.fromEntries(skillList.map(s=>[s.id,s]));
 
 
-  // ── 다항식 도구 ──────────────────────────────────────────────────────
-  // 계수 배열 [a0,a1,a2,…] 하나에서 표시 문자열과 값을 함께 만든다.
-  // 식과 답이 따로 놀아서 생기는 오류를 원천적으로 막기 위한 것이다.
-  const P={
-    // 변수 이름을 받는다. 시간을 다루는 문제는 s(t)=… 라고 써 놓고
-    // 식은 x 로 나오면 안 된다. 기본값은 x 라 나머지 호출은 그대로다.
-    text(c,name='x'){
-      let out='';
-      for(let i=c.length-1;i>=0;i--){
-        const v=c[i]; if(!v) continue;
-        const body=i===0?String(Math.abs(v)):(Math.abs(v)===1?pow(name,i):Math.abs(v)+pow(name,i));
-        out+= out? (v>0?'+':'−')+body : (v>0?body:'−'+body);
-      }
-      return out||'0';
-    },
-    at(c,x){return c.reduce((s,v,i)=>s+v*Math.pow(x,i),0)},
-    d(c){return c.length<2?[0]:c.slice(1).map((v,i)=>v*(i+1))},
-    i(c){return [0].concat(c.map((v,i)=>v/(i+1)))},
-    // 구간 [a,b] 의 정적분
-    def(c,a,b){const F=P.i(c);return P.at(F,b)-P.at(F,a)},
-    // 근이 r 인 일차식들의 곱을 계수 배열로 (선행계수 p)
-    fromRoots(p,roots){
-      let c=[p];
-      roots.forEach(r=>{
-        const n=new Array(c.length+1).fill(0);
-        c.forEach((v,i)=>{n[i+1]+=v;n[i]-=v*r});
-        c=n;
-      });
-      return c;
-    }
-  };
-
-  // 정적분 보기는 부호만 보고 찍을 수 없게 만든다. 예전에는 정답과 -정답을
-  // 늘 한 쌍으로 넣어, 피적분함수의 계수 부호만 확인해도 두 보기로 줄었다.
-  // 이제 F(b)를 그대로 쓰기, F(a)를 빼지 않고 더하기, f의 끝값을 쓰기 같은
-  // 실제 계산 실수에서 후보를 만들되 정답과 같은 부호만 남긴다. 따라서 부호를
-  // 알아도 네 보기가 모두 남고, F(b)-F(a)를 끝까지 계산해야 한다.
-  const numericValue=v=>{const r=asRatio(v);return r?r[0]/r[1]:Number(v)};
-  const integralDistractors=(c,a,b,correct)=>{
-    const target=Number(correct),targetSign=Math.sign(target),F=P.i(c);
-    if(!targetSign)throw new Error('정적분 선지 생성에는 0이 아닌 정답이 필요합니다.');
-    const mistakes=shuffle([
-      P.at(F,b),                         // 아래끝 F(a)를 빼지 않음
-      P.at(F,a),                         // 아래끝값만 계산
-      P.at(F,b)+P.at(F,a),               // F(b)-F(a)를 F(b)+F(a)로 계산
-      P.at(c,b)-P.at(c,a),               // 원시함수 대신 피적분함수의 끝값을 뺌
-      (b-a)*P.at(c,a),                   // 왼쪽 끝값×구간 길이
-      (b-a)*P.at(c,b)                    // 오른쪽 끝값×구간 길이
-    ]);
-    const span=Math.max(1,Math.abs(b-a));
-    // 실제 실수 후보가 겹치는 작은 수에서도 네 보기를 안정적으로 채운다.
-    // 분수 후보는 새 지수로 나누는 계수를 한 번 더/덜 적용한 오답에 해당한다.
-    mistakes.push(
-      target-targetSign*span,target+targetSign*span,
-      target+targetSign*(span+1),2*target,3*target,
-      frac(target,2),frac(3*target,2),frac(2*target,3)
-    );
-    const out=[];
-    for(const value of mistakes){
-      const n=numericValue(value);
-      if(!Number.isFinite(n)||Math.sign(n)!==targetSign||Math.abs(n-target)<1e-10)continue;
-      if(out.some(v=>Math.abs(numericValue(v)-n)<1e-10))continue;
-      out.push(value);
-      if(out.length===3)break;
-    }
-    return out;
-  };
-
   // ── 난이도 ────────────────────────────────────────────────────────────
   // 기본은 지금까지의 문제를 그대로 둔다. 응용·심화는 "계수와 차수가 늘 같아서
   // 답이 그대로 나오는" 문제를 깨는 데 목적이 있다.
@@ -167,601 +60,14 @@
   ];
   let currentLevel='basic';
 
-  // 최고차항 계수가 1이 아닌 이차식 p(x−r)(x−s) 를 전개해 문자열로 만든다
-  const quadFrom=(p,r,s)=>poly2(p,-p*(r+s),p*r*s);
-  // 표기 다듬기: 1x, +0x, x−-4, √(x+0) 같은 어색한 식이 나오지 않게 한다
-  const num=n=>String(n).replace('-','−');                       // -4 → −4
-  const lin=a=>a===0?'x':a>0?`x−${a}`:`x+${Math.abs(a)}`;         // 괄호 없는 일차식
-  const lead=(c,v)=>c===1?v:c===-1?`−${v}`:`${c}${v}`;            // 최고차항
-  const tail=(c,v)=>c===0?'':v===''?(c>0?`+${c}`:`−${Math.abs(c)}`):c===1?`+${v}`:c===-1?`−${v}`:c>0?`+${c}${v}`:`−${Math.abs(c)}${v}`;
-  const sqrtShift=c=>c===0?'√x':`√(${lin(-c)})`;                  // √(x+5) / √x
-  const coefText=p=>p===1?'':p===-1?'−':String(p);
-  const inf='∞';
-
-  const levelMakers={
-    // 0/0 인수분해 · 최고차항 계수와 분모의 차수를 바꾼다
-    limit_factor:{
-      applied(){
-        const p=pick([2,3,-2,-3]);
-        const a=nonzero(-4,4);let b=nonzero(-4,4);while(b===a)b=nonzero(-4,4);
-        const correct=p*(a-b);
-        return Q('FACTOR 0/0 · 계수',`lim x→${a}  (${quadFrom(p,a,b)})/${factor(a)}`,'극한값은?',correct,[a-b,p*(b-a),p],
-          `분자는 ${coefText(p)}${factor(a)}${factor(b)}이므로 약분하면 ${coefText(p)}(${lin(b)})입니다. x=${num(a)}를 대입하면 ${correct}입니다.`);
-      },
-      deep(){
-        const a=nonzero(-4,4);let b=nonzero(-4,4),c=nonzero(-4,4);
-        while(b===a)b=nonzero(-4,4);
-        while(c===a||c===b)c=nonzero(-4,4);
-        const correct=frac(a-b,a-c);
-        return Q('FACTOR 0/0 · 분모도 인수분해',`lim x→${a}  (${quadFrom(1,a,b)})/(${quadFrom(1,a,c)})`,'극한값은?',correct,[frac(a-c,a-b),String(a-b),'1'],
-          `분자와 분모 모두 ${factor(a)}를 인수로 가지므로 약분하면 (${lin(b)})/(${lin(c)})입니다. x=${num(a)}를 대입하면 ${correct}입니다.`);
-      }
-    },
-    // 유리화 · 근호의 위치와 분모의 차수를 바꾼다
-    limit_rationalize:{
-      applied(){
-        const q=ri(2,5),a=ri(1,5),c=q*q-a,correct=2*q;
-        return Q('RATIONALIZE · 분모에 근호',`lim x→${a}  (x−${a})/(${sqrtShift(c)}−${q})`,'극한값은?',correct,[frac(1,2*q),String(q),frac(-1,2*q)],
-          `분자와 분모에 (${sqrtShift(c)}+${q})를 곱하면 ${sqrtShift(c)}+${q}가 남습니다. x=${a}에서 ${correct}입니다.`);
-      },
-      deep(){
-        const q=ri(2,5),a=ri(1,4),c=q*q-a,correct=frac(1,4*a*q);
-        return Q('RATIONALIZE · 분모가 이차',`lim x→${a}  (${sqrtShift(c)}−${q})/(x²−${a*a})`,'극한값은?',correct,[frac(1,2*q),frac(1,2*a),frac(1,a*q)],
-          `유리화하면 1/((x+${a})(${sqrtShift(c)}+${q}))이고, x=${a}에서 1/(${2*a}×${2*q})=${correct}입니다.`);
-      }
-    },
-    // ∞/∞ · 차수가 늘 같지 않도록 세 경우를 섞는다
-    limit_infinity_ratio:{
-      applied(){
-        const A=ri(2,7),B=ri(2,6),mode=pick(['same','low','high']);
-        if(mode==='same'){
-          const correct=frac(A,B);
-          return Q('∞/∞ · 차수 판별',`lim x→∞  (${A}x²${tail(nonzero(-5,5),'x')})/(${B}x²${tail(nonzero(-5,5),'')})`,'극한값은?',correct,['0',inf,frac(B,A)],
-            `분자와 분모가 모두 이차이므로 최고차항 계수의 비 ${correct}입니다.`);
-        }
-        if(mode==='low'){
-          return Q('∞/∞ · 차수 판별',`lim x→∞  (${A}x${tail(nonzero(-5,5),'')})/(${B}x²${tail(nonzero(-5,5),'x')})`,'극한값은?','0',[frac(A,B),inf,frac(B,A)],
-            `분모의 차수가 더 높습니다. x²으로 나누면 분자가 0으로 가므로 극한값은 0이고, 계수의 비 ${frac(A,B)}가 아닙니다.`);
-        }
-        return Q('∞/∞ · 차수 판별',`lim x→∞  (${A}x²${tail(nonzero(-5,5),'')})/(${B}x${tail(nonzero(-5,5),'')})`,'극한값은?',inf,[frac(A,B),'0','−∞'],
-          `분자의 차수가 더 높으므로 발산합니다. 계수의 비 ${frac(A,B)}로 답하지 않도록 주의하세요.`);
-      },
-      deep(){
-        const sq=pick([[4,2],[9,3],[16,4],[25,5]]),A=sq[0],rootA=sq[1],B=ri(2,6);
-        const toMinus=pick([true,false]);
-        const correct=toMinus?frac(-rootA,B):frac(rootA,B);
-        return Q('∞/∞ · 근호와 부호',`lim x→${toMinus?'−∞':'∞'}  √(${A}x²${tail(nonzero(-6,6),'x')})/(${B}x${tail(nonzero(-4,4),'')})`,'극한값은?',correct,
-          [toMinus?frac(rootA,B):frac(-rootA,B),frac(A,B),'0'],
-          toMinus
-            ? `x→−∞에서는 √(x²)=|x|=−x이므로 분자를 −${rootA}x로 보아야 합니다. 따라서 ${correct}입니다.`
-            : `x→∞에서 √(${A}x²…)는 ${rootA}x와 같은 속도로 커지므로 ${correct}입니다.`);
-      }
-    },
-    // ∞−∞ · 유리화 뒤 남는 값이 늘 k/2가 되지 않게 한다
-    limit_infinity_diff:{
-      applied(){
-        const k=2*ri(1,5);let m=2*ri(1,5);while(m===k)m=2*ri(1,5);
-        const correct=(k-m)/2;
-        return Q('∞−∞ · 두 근호',`lim x→∞  {√(x²${sign(k)}x)−√(x²${sign(m)}x)}`,'극한값은?',correct,[k-m,(k+m)/2,0],
-          `유리화하면 (${k}x−${m}x)/(√(x²${sign(k)}x)+√(x²${sign(m)}x))이고 분모는 2x와 같은 속도로 커지므로 ${correct}입니다.`);
-      },
-      deep(){
-        const k=2*ri(1,5),c=ri(1,9),correct=-k/2;
-        return Q('∞−∞ · x→−∞',`lim x→−∞  {√(x²${sign(k)}x${sign(c)})+x}`,'극한값은?',correct,[k/2,0,-k],
-          `x→−∞에서 √(x²${sign(k)}x${sign(c)})는 −x−${k/2}에 가까워지므로 x를 더하면 ${correct}입니다. 상수항 ${c}는 결과에 영향을 주지 않습니다.`);
-      }
-    },
-    // 좌·우극한 · 기준점과 분자의 차수를 바꾼다
-    limit_one_sided:{
-      applied(forcedSide){
-        const a=nonzero(-4,4),side=forcedSide?(forcedSide==='right'?'+':'−'):pick(['+','−']),correct=side==='+'?1:-1;
-        return Q('ONE-SIDED · 기준점 이동',`lim x→${num(a)}${side}  |${lin(a)}|/(${lin(a)})`,'극한값은?',correct,[-correct,0,'존재하지 않음'],
-          `x→${num(a)}${side}에서 ${lin(a)}는 ${side==='+'?'양수':'음수'}이므로 |${lin(a)}|=${side==='+'?lin(a):`−(${lin(a)})`}입니다. 따라서 ${correct}입니다.`,{side:side==='+'?'right':'left'});
-      },
-      deep(forcedSide){
-        const a=ri(1,5),side=forcedSide?(forcedSide==='right'?'+':'−'):pick(['+','−']),correct=side==='+'?2*a:-2*a;
-        return Q('ONE-SIDED · 이차식과 절댓값',`lim x→${a}${side}  (x²−${a*a})/|x−${a}|`,'극한값은?',correct,[-correct,0,'존재하지 않음'],
-          `분자는 ${factor(a)}(x+${a})이고 |x−${a}|=${side==='+'?`x−${a}`:`−(x−${a})`}이므로 ${side==='+'?'':'−'}(x+${a})가 남습니다. x=${a}에서 ${correct}입니다.`,{side:side==='+'?'right':'left'});
-      }
-    },
-    // 연속 조건 · 유형서의 "미정계수의 결정"을 거꾸로 묻는다
-    continuity_parameter:{
-      applied(){
-        const a=ri(1,6);let m=nonzero(-5,5);while(m===a)m=nonzero(-5,5);
-        const correct=a-m;
-        return Q('CONTINUITY · 일반 인수',`f(x)=(${quadFrom(1,a,m)})/${factor(a)} (x≠${a}),  f(${a})=k`,`x=${a}에서 연속이 되게 하는 k는?`,correct,[a+m,a*m,-correct],
-          `x≠${a}에서 f(x)=${lin(m)}이므로 극한값은 ${correct}입니다. 함숫값이 이 값과 같아야 연속입니다.`);
-      },
-      deep(){
-        const a=ri(1,5);let L=nonzero(-6,6);while(a-L===0)L=nonzero(-6,6);
-        const b=a-L,correct=-(a+b);
-        return Q('미정계수 결정',`lim x→${a}  (x²${tail(correct,'x')}${tail(a*b,'')}) / ${factor(a)} = ${num(L)}`,'일차항의 계수 p의 값은?',correct,[L,-correct,a+L],
-          `분모가 0으로 가고 극한값이 존재하므로 분자도 x=${a}에서 0이어야 합니다. 분자를 ${factor(a)}(${lin(b)})로 두면 극한값은 ${a}−(${num(b)})=${num(L)}이 되고, 일차항 계수 p는 ${num(correct)}입니다.`);
-      }
-    },
-    // 샌드위치 · 유계 조건의 형태를 바꾼다
-    squeeze_limit:{
-      applied(){
-        /* 예전에는 양 끝의 상수항을 늘 1로 두어 답이 언제나 1이었다.
-           아이들이 식을 읽지 않고 1만 눌러도 통과했다. 끼인 값 L 과
-           다가가는 자리 p 를 함께 굴린다.
-
-           두 끝은 a(x−p)+L 과 (x−p)²+a(x−p)+L 이다. 화면에는 P.text 로 펼쳐
-           적는다 — 4(x+1) 처럼 곱셈 기호를 생략하면 검산기가 못 읽는다. */
-        const a=ri(1,4),L=ri(-4,5),p=pick([0,0,1,-1,2]);
-        const lo=P.text([L-a*p,a],'x');
-        const hi=P.text([p*p-a*p+L,a-2*p,1],'x');
-        return Q('SQUEEZE · 두 함수 사이',`${lo} ≤ f(x) ≤ ${hi},  x→${num(p)}`,
-          'lim f(x)의 값은?',L,[L+a,0,'판정 불가'],
-          `x→${num(p)}에서 두 끝이 모두 ${num(L)}이 됩니다. 사이에 낀 f(x)의 극한도 ${num(L)}입니다.`);
-      },
-      deep(){
-        const A=ri(1,5),B=ri(1,5),c=ri(2,6),correct=A-B,limit=2*correct+A;
-        return Q('SQUEEZE · 역조건',`2k+${A}−${c}/x ≤ f(x) ≤ 3k+${B}+${c}/x  (x>0)`,'x→∞에서 샌드위치 정리로 극한을 하나로 결정할 수 있게 하는 k는?',correct,
-          [B-A,limit,0],`양 끝의 극한 2k+${A}와 3k+${B}가 같아야 합니다. 2k+${A}=3k+${B}에서 k=${correct}이고, 이때 f(x)의 극한은 ${limit}입니다.`);
-      }
-    },
-    // 로피탈 검산 · 분모도 다항식으로 만들고 0/0 판정을 먼저 하게 한다
-    lhopital:{
-      applied(){
-        const a=nonzero(-3,3);const n=pick([2,3]);let m=pick([2,3]);while(m===n)m=pick([2,3]);
-        const An=Math.pow(a,n),Am=Math.pow(a,m);
-        const correct=frac(n*Math.pow(a,n-1),m*Math.pow(a,m-1));
-        return Q('L’HÔPITAL · 분모도 다항식',`lim x→${a}  (${pow('x',n)}${sign(-An)})/(${pow('x',m)}${sign(-Am)})`,'로피탈 정리로 검산한 극한값은?',correct,
-          [frac(m*Math.pow(a,m-1),n*Math.pow(a,n-1)),String(n*Math.pow(a,n-1)),'1'],
-          `0/0꼴이므로 분자와 분모를 각각 미분하면 ${n}${pow('x',n-1)}/(${m}${pow('x',m-1)})입니다. x=${a}를 대입하면 ${correct}입니다.`);
-      },
-      deep(){
-        const a=ri(2,5),mode=pick(['reciprocal','mixed']);
-        if(mode==='reciprocal'){
-          const correct=frac(-1,a*a);
-          return Q('L’HÔPITAL · 방법과 값 연결',`lim x→${a}  (1/x−1/${a})/(x−${a})`,'교육과정 안의 첫 변형과 극한값을 바르게 연결한 것은?',`통분 → ${correct}`,
-            [`인수분해 → ${correct}`,`통분 → ${frac(1,a*a)}`,'로피탈 정리 → 검산만'],`분자를 통분하면 (${a}−x)/(${a}x)입니다. x−${a}와 약분하면 −1/(${a}x)가 남으므로 극한값은 ${correct}입니다.`);
-        }
-        const p=nonzero(-4,4),q=nonzero(-4,4),correct=frac(p,q);
-        return Q('L’HÔPITAL · 지배항 판별',`lim x→0  (${ri(2,6)}x²${tail(p,'x')})/(${ri(2,6)}x²${tail(q,'x')})`,'약분 뒤 극한을 결정하는 항과 극한값의 짝은?',`일차항 → ${correct}`,
-          [`이차항 → ${correct}`,`일차항 → ${frac(q,p)}`,'로피탈 정리 → 검산만'],`분자와 분모에서 x를 약분하면 x→0에서 일차항 계수 p와 q가 남습니다. 따라서 극한값은 ${correct}입니다.`);
-      }
-    }
-  };
-
-  // ── 미분 ─────────────────────────────────────────────────────────────
-  levelMakers.derivative_definition={
-    applied(){
-      const c=[0,nonzero(-4,4),nonzero(-3,3),pick([1,2,-1,-2])],t=nonzero(-2,2);
-      const d=P.d(c),correct=P.at(d,t);
-      const q=Q('DEFINITION · 삼차함수',`f(x)=${P.text(c)}`,`f′(${num(t)})의 값은?`,correct,[P.at(c,t),correct+t,-correct],
-        `f′(x)=${P.text(d)}이므로 x=${num(t)}를 넣으면 ${correct}입니다.`);
-      q.check={k:'deriv',c:c,at:t};return q;
-    },
-    deep(){
-      const c=[0,nonzero(-4,4),nonzero(-3,3),pick([1,2,-1])],a=nonzero(-2,2);
-      const mode=pick(['scale','sym']),d=P.d(c),fa=P.at(d,a);
-      if(mode==='scale'){
-        const k=ri(2,4),correct=k*fa;
-        const q=Q('DEFINITION · 계수가 붙은 h',`f(x)=${P.text(c)}`,`lim h→0 (f(${num(a)}+${k}h)−f(${num(a)}))/h 의 값은?`,correct,[fa,correct+k,-correct],
-          `분자와 분모에 ${k}를 맞추면 ${k}f′(${num(a)})입니다. f′(x)=${P.text(d)}이므로 ${k}×${fa}=${correct}입니다.`);
-        q.check={k:'deriv',c:c,at:a,mul:k};return q;
-      }
-      const correct=2*fa;
-      const q=Q('DEFINITION · 양쪽에서 다가가기',`f(x)=${P.text(c)}`,`lim h→0 (f(${num(a)}+h)−f(${num(a)}−h))/h 의 값은?`,correct,[fa,0,-correct],
-        `f(${num(a)}+h)−f(${num(a)}−h)를 f(${num(a)})를 더하고 빼서 두 조각으로 나누면 2f′(${num(a)})입니다. f′(${num(a)})=${fa}이므로 ${correct}입니다.`);
-      q.check={k:'deriv',c:c,at:a,mul:2};return q;
-    }
-  };
-
-  levelMakers.differentiate_polynomial={
-    applied(){
-      const c=[nonzero(-5,5),nonzero(-4,4),nonzero(-3,3),pick([1,2,3,-1,-2])],t=nonzero(-2,2);
-      const d=P.d(c),correct=P.at(d,t);
-      const q=Q('POWER RULE · 여러 항',`f(x)=${P.text(c)}`,`f′(${num(t)})의 값은?`,correct,[P.at(c,t),correct-t,2*correct],
-        `각 항을 따로 미분하면 f′(x)=${P.text(d)}입니다. x=${num(t)}에서 ${correct}입니다.`);
-      q.check={k:'deriv',c:c,at:t};return q;
-    },
-    deep(){
-      // f′(t)=0 이 되도록 미지의 계수를 되묻는다
-      const t=nonzero(-3,3),b=nonzero(-5,5),correct=-(3*t*t+b)/(2*t);
-      if(!Number.isInteger(correct))return levelMakers.differentiate_polynomial.deep();
-      const c=[0,b,correct,1];
-      const q=Q('POWER RULE · 계수 되묻기',`f(x)=x³+ax²${tail(b,'x')}`,`f′(${num(t)})=0 이 되게 하는 상수 a는?`,correct,[-correct,b,t],
-        `f′(x)=3x²+2ax${tail(b,'')}이고 f′(${num(t)})=${3*t*t}${tail(2*t,'a')}${tail(b,'')}=0이므로 a=${correct}입니다.`);
-      q.check={k:'deriv',c:c,at:t,expect:0};return q;
-    }
-  };
-
-  levelMakers.product_rule={
-    applied(){
-      const p=pick([2,3,-2]),q0=nonzero(-4,4),r=nonzero(-4,4),t=nonzero(-2,2);
-      // f(x)=(px+q)(x²+r)
-      const c=[q0*r,p*r,q0,p];
-      const d=P.d(c),correct=P.at(d,t);
-      const q=Q('PRODUCT RULE · 계수가 있는 곱',`f(x)=(${lead(p,'x')}${tail(q0,'')})(x²${tail(r,'')})`,`f′(${num(t)})의 값은?`,correct,[P.at(c,t),correct-t,-correct],
-        `곱의 미분법으로 f′(x)=${p}(x²${tail(r,'')})+(${lead(p,'x')}${tail(q0,'')})·2x = ${P.text(d)}입니다. x=${num(t)}에서 ${correct}입니다.`);
-      q.check={k:'deriv',c:c,at:t};return q;
-    },
-    deep(){
-      const a=nonzero(-3,3);let b=nonzero(-3,3);while(b===a)b=nonzero(-3,3);
-      const c=P.fromRoots(1,[a,a,b]),d=P.d(c);
-      const t=pick([a,b]),correct=P.at(d,t);
-      const q=Q('PRODUCT RULE · 중근이 있는 곱',`f(x)=(${lin(a)})²(${lin(b)})`,`f′(${num(t)})의 값은?`,correct,[-correct,0===correct?1:0,P.at(c,t)],
-        t===a?`중근 x=${num(a)}에서는 f와 f′이 모두 0이 되므로 ${correct}입니다.`
-             :`f′(x)=2(${lin(a)})(${lin(b)})+(${lin(a)})²이고 x=${num(b)}에서 (${num(b-a)})²=${correct}입니다.`);
-      q.check={k:'deriv',c:c,at:t};return q;
-    }
-  };
-
-  levelMakers.tangent_equation={
-    applied(){
-      const c=[nonzero(-4,4),nonzero(-3,3),0,1],a=nonzero(-2,2);
-      const d=P.d(c),m=P.at(d,a),y=P.at(c,a),k=y-m*a;
-      const correct=lineEq(m,k);
-      const q=Q('TANGENT · 삼차함수',`f(x)=${P.text(c)},  x=${num(a)}`,'접선의 방정식은?',correct,[lineEq(m,y),lineEq(-m,k),lineEq(a,k)],
-        `접점은 (${num(a)}, ${y}), 기울기는 f′(${num(a)})=${m}이므로 ${correct}입니다.`);
-      q.check={k:'tangent',c:c,at:a};return q;
-    },
-    deep(){
-      // 기울기가 주어진 접선의 접점을 찾는다
-      const s=nonzero(-3,3),cc=[nonzero(-4,4),0,-3*s,1];   // f′(x)=3x²−6sx 이므로 접점은 중근
-      const d=P.d(cc),m=P.at(d,s),correct=s;
-      const q=Q('TANGENT · 기울기로 접점 찾기',`f(x)=${P.text(cc)}`,`기울기가 ${num(m)}인 접선의 접점 x좌표는?`,correct,[-s,m,0],
-        `f′(x)=${P.text(d)}이고 f′(x)=${num(m)}을 정리하면 3(${lin(s)})²=0이므로 접점은 x=${num(s)} 하나뿐입니다.`);
-      q.check={k:'derivEq',c:cc,at:s,value:m};return q;
-    }
-  };
-
-  // ── 도함수·그래프 ────────────────────────────────────────────────────
-  levelMakers.monotonic_interval={
-    applied(){
-      const a=ri(-4,-1);let b=ri(1,4);
-      const d=P.fromRoots(6,[a,b]);                 // 6으로 두면 적분해도 계수가 정수로 떨어진다
-      const c=P.i(d);
-      const correct=`(−∞,${num(a)}) ∪ (${num(b)},∞)`;
-      const q=Q('SIGN CHART · 함수에서 출발',`f(x)=${P.text(c)}`,'f가 증가하는 구간은?',correct,
-        [`(${num(a)},${num(b)})`,`(−∞,${num(b)})`,`(${num(a)},∞)`],
-        `f′(x)=${P.text(d)}=6(${lin(a)})(${lin(b)})이고, 위로 열린 이차식은 두 근의 바깥에서 양수입니다.`);
-      q.check={k:'increase',d:d,roots:[a,b]};return q;
-    },
-    deep(){
-      // f(x)=x³+ax²+bx 가 항상 증가할 조건 → 판별식
-      const a=pick([3,6,-3,-6]),correct=`b ≥ ${a*a/3}`;
-      const q=Q('SIGN CHART · 항상 증가할 조건',`f(x)=x³${tail(a,'x²')}+bx`,'모든 실수에서 f가 증가하기 위한 b의 조건은?',correct,
-        [`b > ${a*a/3}`,`b ≤ ${a*a/3}`,`b ≥ ${a}`],
-        `f′(x)=3x²${tail(2*a,'x')}+b가 항상 0 이상이어야 하므로 판별식 ${4*a*a}−12b ≤ 0, 즉 b ≥ ${a*a/3}입니다.`);
-      q.check={k:'discriminant',A:3,B:2*a,bound:a*a/3,want:'none'};return q;
-    }
-  };
-
-  levelMakers.extrema_sign={
-    applied(){
-      const p=nonzero(-3,3);let r=nonzero(-3,3);while(r===p)r=nonzero(-3,3);
-      const lo=Math.min(p,r),hi=Math.max(p,r);
-      const d=P.fromRoots(6,[lo,hi]),c=P.i(d);
-      const correct=P.at(c,lo);                     // 위로 열린 f′ → 작은 근에서 극대
-      const q=Q('SIGN CHANGE · 극댓값 구하기',`f(x)=${P.text(c)}`,'f의 극댓값은?',correct,[P.at(c,hi),lo,hi],
-        `f′(x)=${P.text(d)}=6(${lin(lo)})(${lin(hi)})이므로 x=${num(lo)}에서 극대입니다. f(${num(lo)})=${correct}입니다.`);
-      q.check={k:'polyval',c:c,at:lo};return q;
-    },
-    deep(){
-      const p=ri(1,4),correct=`k < ${3*p*p}`;
-      const q=Q('SIGN CHANGE · 극값을 가질 조건',`f(x)=x³${tail(-3*p,'x²')}+kx`,'f가 극댓값과 극솟값을 모두 갖기 위한 k의 조건은?',correct,
-        [`k > ${3*p*p}`,`k < ${p*p}`,`k ≥ ${3*p*p}`],
-        `f′(x)=3x²${tail(-6*p,'x')}+k가 서로 다른 두 실근을 가져야 합니다. 판별식 ${36*p*p}−12k > 0이므로 k < ${3*p*p}입니다.`);
-      q.check={k:'discriminant',A:3,B:-6*p,bound:3*p*p,want:'two'};return q;
-    }
-  };
-
-  levelMakers.cubic_extrema={
-    applied(){
-      const a=ri(1,4),correct=4*a*a*a;              // f=x³−3a²x 의 극댓값−극솟값 = 4a³
-      const q=Q('CUBIC EXTREMA · 극값의 차',`f(x)=x³−${3*a*a}x`,'극댓값과 극솟값의 차는?',correct,[2*a*a*a,a*a*a,2*a],
-        `f′(x)=3(x²−${a*a})이므로 x=±${a}에서 극값입니다. f(−${a})=${2*a*a*a}, f(${a})=${-2*a*a*a}이므로 차는 ${correct}입니다.`);
-      q.check={k:'extremaGap',c:[0,-3*a*a,0,1]};return q;
-    },
-    deep(){
-      // x=p 에서 극값을 가지려면 f′(p)=0 이고, f′ 의 다른 근이 p 와 달라야 한다.
-      // a=−3p 를 고르면 f′=3(x−p)² 라서 0 에 닿기만 하고 부호가 안 바뀐다.
-      // 그건 극값이 아니라 접선만 수평인 자리이므로 그 a 는 뺀다.
-      const p=nonzero(-3,3);
-      let a=nonzero(-4,4); while(a===-3*p)a=nonzero(-4,4);
-      const b=-3*p*p-2*a*p;                          // f′(p)=3p²+2ap+b=0
-      const other=-2*a/3-p;                          // f′ 의 다른 근 — p 와 다르다
-      const q=Q('CUBIC EXTREMA · 계수 되묻기',`f(x)=x³${tail(a,'x²')}+bx`,`f가 x=${num(p)}에서 극값을 갖게 하는 b는?`,b,[-b,p,3*p],
-        `f′(x)=3x²${tail(2*a,'x')}+b이고 f′(${num(p)})=${3*p*p}${tail(2*a*p,'')}+b=0이므로 b=${num(b)}입니다. `+
-        `이때 f′ 의 다른 근은 ${num(Math.round(other*1000)/1000)}이라 ${num(p)}에서 부호가 바뀌어 실제로 극값입니다.`);
-      q.check={k:'deriv',c:[0,b,a,1],at:p,expect:0};return q;
-    }
-  };
-
-  levelMakers.quartic_shape={
-    applied(){
-      // 선행계수와 근 배치에 따라 가운데 임계점이 극대도 극소도 된다
-      const up=pick([true,false]),r=pick([[-2,0,2],[-3,-1,2],[-1,1,3],[-3,0,1]]);
-      const correct=up?'극대':'극소';
-      const q=Q('QUARTIC SHAPE · 부호까지 판단',`f′(x)=${up?'4':'−4'}(${lin(r[0])})(${lin(r[1])})(${lin(r[2])})`,
-        `가운데 임계점 x=${num(r[1])}에서 f는?`,correct,[up?'극소':'극대','변곡점','판정 불가'],
-        up?`가운데 근의 왼쪽에서는 (+)(−)(−)로 양수, 오른쪽에서는 (+)(+)(−)로 음수입니다. +에서 −로 바뀌므로 극대입니다.`
-          :`선행계수가 음수라 부호가 모두 뒤집힙니다. 가운데 근에서 −에서 +로 바뀌므로 극소입니다.`);
-      q.check={k:'quartic',up:up,roots:r};return q;
-    },
-    deep(){
-      const mode=pick(['three','one']);
-      const correct=mode==='three'?'3개':'1개';
-      const q=Q('QUARTIC SHAPE · 극값의 개수',
-        mode==='three'?`f′(x)=4x(x−${ri(1,3)})(x+${ri(1,3)})`:`f′(x)=4x(x²+${ri(1,4)})`,
-        'f의 극값은 모두 몇 개인가요?',correct,[mode==='three'?'1개':'3개','2개','0개'],
-        mode==='three'?`f′의 서로 다른 실근이 3개이고 각각에서 부호가 바뀌므로 극값은 3개입니다.`
-                      :`x²+양수는 항상 0보다 크므로 f′의 실근은 x=0 하나뿐이고 극값도 1개입니다.`);
-      q.check={k:'skip'};return q;
-    }
-  };
-
-  levelMakers.real_roots={
-    applied(){
-      const p=ri(1,3),peak=2*p*p*p;                 // y=x³−3p²x 의 극댓값 2p³, 극솟값 −2p³
-      const k=pick([-peak-1,-peak,0,peak,peak+1]);
-      const correct=Math.abs(k)<peak?'3개':Math.abs(k)===peak?'2개':'1개';
-      const q=Q('REAL ROOTS · 일반 삼차',`x³−${3*p*p}x = ${num(k)}`,'서로 다른 실근의 개수는?',correct,
-        ['1개','2개','3개'].filter(x=>x!==correct).concat(['0개']),
-        `y=x³−${3*p*p}x의 극댓값은 ${peak}, 극솟값은 ${-peak}입니다. 수평선 y=${num(k)}와의 교점을 셉니다.`);
-      q.check={k:'roots',c:[-k,-3*p*p,0,1],expect:correct};return q;
-    },
-    deep(){
-      const p=ri(1,3),peak=2*p*p*p;
-      const correct=`−${peak} < k < ${peak}`;
-      const q=Q('REAL ROOTS · 조건에서 범위로',`x³−${3*p*p}x = k`,'서로 다른 실근이 3개가 되게 하는 k의 범위는?',correct,
-        [`k > ${peak}`,`−${peak} ≤ k ≤ ${peak}`,`k < −${peak}`],
-        `극댓값 ${peak}와 극솟값 ${-peak} 사이에 수평선이 있어야 교점이 3개가 됩니다. 등호면 접하여 2개가 됩니다.`);
-      q.check={k:'cubicRange',c:[0,-3*p*p,0,1],peak:peak};return q;
-    }
-  };
-
-  levelMakers.mean_value={
-    applied(){
-      const a=ri(0,2),b=a+2*ri(1,3),A=pick([1,2,3]),B=nonzero(-4,4);
-      const c=[0,B,A],correct=(a+b)/2;             // f=Ax²+Bx 는 c=(a+b)/2
-      const q=Q('MEAN VALUE · 계수가 있는 이차',`f(x)=${P.text(c)},  [${a},${b}]`,'평균값 정리를 만족하는 c는?',correct,[a+b,b-a,2*correct],
-        `평균변화율은 ${A}(${a}+${b})${tail(B,'')}이고 f′(c)=${2*A}c${tail(B,'')}이므로 c=${correct}입니다.`);
-      q.check={k:'mvt',c:c,a:a,b:b};return q;
-    },
-    deep(){
-      const a=nonzero(-3,3);let b=nonzero(-3,3);while(b===a)b=nonzero(-3,3);
-      const lo=Math.min(a,b),hi=Math.max(a,b),correct=(lo+hi)/2;
-      const c=P.fromRoots(1,[lo,hi]);
-      const q=Q('ROLLE · 양 끝 함숫값이 같을 때',`f(x)=${P.text(c)},  [${lo},${hi}]`,`f(${lo})=f(${hi})=0일 때 f′(c)=0인 c는?`,correct,[lo,hi,0],
-        `롤의 정리에 따라 구간 안에 f′(c)=0인 c가 있습니다. f′(x)=${P.text(P.d(c))}이므로 c=${correct}입니다.`);
-      q.check={k:'deriv',c:c,at:correct,expect:0};return q;
-    }
-  };
-
-  levelMakers.motion_rate={
-    applied(){
-      const A=ri(1,2),B=nonzero(-6,-2),t=ri(1,3);
-      const s=[0,0,B,A],v=P.d(s),acc=P.d(v);
-      const correct=P.at(acc,t);
-      const q=Q('VELOCITY · 가속도',`s(t)=${P.text(s,'t')}`,`t=${t}에서 가속도는?`,correct,[P.at(v,t),correct+t,-correct],
-        `v(t)=${P.text(v,'t')}, a(t)=${P.text(acc,'t')}이므로 t=${t}에서 ${correct}입니다.`);
-      q.check={k:'deriv2',c:s,at:t};return q;
-    },
-    deep(){
-      const r=ri(1,4);                              // v(t)=3(t−r)(t+r) 형태를 피하고 정수 해를 보장
-      const v=P.fromRoots(3,[r,-r]),s=P.i(v).map(x=>Math.round(x*6)/6);
-      const correct=r;
-      const q=Q('VELOCITY · 운동 방향이 바뀌는 시각',`s(t)=${P.text(s,'t')}  (t ≥ 0)`,'물체의 운동 방향이 바뀌는 시각 t는?',correct,[2*r,0,r*r],
-        `v(t)=${P.text(v,'t')}=3(t−${r})(t+${r})이고 t ≥ 0에서 부호가 바뀌는 것은 t=${r}뿐입니다.`);
-      q.check={k:'signChange',c:v,at:r};return q;
-    }
-  };
-
-  levelMakers.horizontal_tangent={
-    applied(){
-      const c=[nonzero(-4,4),3*pick([-3,-1,1,3]),0,1];   // f′(x)=3x²+b
-      const b=c[1],correct=b<0?'2개':'0개';
-      const q=Q('HORIZONTAL TANGENT · 일반 삼차',`f(x)=${P.text(c)}`,'수평접선의 개수는?',correct,
-        ['0개','1개','2개'].filter(x=>x!==correct).concat(['3개']),
-        `f′(x)=3x²${tail(b,'')}=0의 서로 다른 실근 수가 수평접선의 개수입니다. ${b<0?`x²=${-b/3}이므로 2개`:'실근이 없으므로 0개'}입니다.`);
-      q.check={k:'hTangent',c:c};return q;
-    },
-    deep(){
-      const p=ri(1,3),correct=`k > ${3*p*p}`;
-      const q=Q('HORIZONTAL TANGENT · 조건에서 범위로',`f(x)=x³${tail(-3*p,'x²')}+kx`,'수평접선이 하나도 없게 하는 k의 조건은?',correct,
-        [`k < ${3*p*p}`,`k > ${p*p}`,`k ≥ 0`],
-        `f′(x)=3x²${tail(-6*p,'x')}+k가 실근을 갖지 않아야 합니다. 판별식 ${36*p*p}−12k < 0이므로 k > ${3*p*p}입니다.`);
-      q.check={k:'discriminant',A:3,B:-6*p,bound:3*p*p,want:'none'};return q;
-    }
-  };
-
-  // ── 적분 ─────────────────────────────────────────────────────────────
-  levelMakers.antiderivative={
-    applied(){
-      const d=[nonzero(-5,5),nonzero(-4,4)*2,3*pick([1,2,-1])];
-      const F=P.i(d),correct=P.text(F)+'+C';
-      const q=Q('ANTIDERIVATIVE · 다항식',`∫ (${P.text(d)}) dx`,'부정적분은?',correct,[P.text(d)+'+C',P.text(P.d(d))+'+C',P.text(F)],
-        `각 항의 지수를 하나 올리고 새 지수로 나누면 ${correct}입니다.`);
-      q.check={k:'antider',d:d};return q;
-    },
-    deep(){
-      const c=[nonzero(-4,4),nonzero(-3,3),pick([1,2,-1])];
-      const d=P.d(c),correct=P.text(c)+'+C';
-      const q=Q('ANTIDERIVATIVE · 미분을 거꾸로',`f′(x)=${P.text(d)}`,'f(x)로 가능한 식은?',correct,[P.text(d)+'+C',P.text(P.d(d))+'+C',P.text(P.i(d))],
-        `f′(x)를 적분하면 ${P.text(P.i(d))}+C이고, 상수항까지 포함해 ${correct} 꼴입니다.`);
-      q.check={k:'antider',d:d};return q;
-    }
-  };
-
-  levelMakers.initial_antiderivative={
-    applied(){
-      const d=[nonzero(-4,4),2*nonzero(-3,3),3*pick([1,2,-1])];
-      const F0=nonzero(-5,5),t=nonzero(-2,2);
-      const F=P.i(d);F[0]=F0;
-      const correct=P.at(F,t);
-      const q=Q('INITIAL VALUE · 이차 도함수',`F′(x)=${P.text(d)},  F(0)=${F0}`,`F(${num(t)})의 값은?`,correct,[correct-F0,F0,-correct],
-        `F(x)=${P.text(F)}이고 x=${num(t)}를 넣으면 ${correct}입니다.`);
-      q.check={k:'polyval',c:F,at:t};return q;
-    },
-    deep(){
-      // 부정적분과 미분계수: lim x→a (F(x)−F(a))/(x−a) = F′(a) = f(a)
-      const c=[nonzero(-4,4),nonzero(-3,3),pick([1,2,-1,-2])],a=nonzero(-2,2);
-      const correct=P.at(c,a);
-      // 식 자리에는 함수만 두고 조건은 발문으로 뺀다 (390px에서 넘치지 않게)
-      const q=Q('부정적분과 미분계수',`f(x)=${P.text(c)}`,
-        `F가 f의 부정적분일 때, lim x→${num(a)} (F(x)−F(${num(a)}))/(${lin(a)}) 의 값은?`,correct,[P.at(c,-a),P.at(P.d(c),a),0],
-        `이 극한은 F′(${num(a)})의 정의이고 F′=f이므로 f(${num(a)})=${correct}입니다.`);
-      q.check={k:'polyval',c:c,at:a};return q;
-    }
-  };
-
-  levelMakers.definite_integral={
-    applied(){
-      let c,a,b,correct;
-      do{
-        c=[nonzero(-4,4),2*nonzero(-3,3),3*pick([1,2,-1])];a=ri(0,2);b=a+ri(1,3);
-        correct=P.def(c,a,b);
-      }while(correct===0);
-      const q=Q('DEFINITE INTEGRAL · 이차 피적분',`∫[${a}→${b}] (${P.text(c)}) dx`,'정적분의 값은?',correct,integralDistractors(c,a,b,correct),
-        `원시함수 ${P.text(P.i(c))}에 ${b}와 ${a}를 대입해 빼면 ${correct}입니다.`);
-      q.check={k:'defint',c:c,a:a,b:b};return q;
-    },
-    deep(){
-      let c,a,b,correct;
-      do{
-        c=[nonzero(-3,3),0,3*pick([1,-1]),4*pick([1,-1])];a=-ri(1,2);b=ri(1,2);
-        correct=P.def(c,a,b);
-      }while(correct===0);
-      const q=Q('DEFINITE INTEGRAL · 음수 구간 포함',`∫[${num(a)}→${b}] (${P.text(c)}) dx`,'정적분의 값은?',correct,integralDistractors(c,a,b,correct),
-        `원시함수 ${P.text(P.i(c))}에 위끝 ${b}와 아래끝 ${num(a)}를 대입해 빼면 ${correct}입니다.`);
-      q.check={k:'defint',c:c,a:a,b:b};return q;
-    }
-  };
-
-  levelMakers.integral_symmetry={
-    applied(){
-      const a=ri(1,3),even=pick([true,false]);
-      const c=even?[0,0,3*pick([1,2])]:[0,0,0,4*pick([1,2])];
-      const correct=P.def(c,-a,a);
-      const q=Q('SYMMETRY · 홀함수인지 먼저 판정',`∫[−${a}→${a}] (${P.text(c)}) dx`,'정적분의 값은?',correct,[0===correct?a:0,-correct,2*a],
-        even?`${P.text(c)}는 짝함수이므로 0이 아니라 0부터 ${a}까지의 두 배인 ${correct}입니다.`
-            :`${P.text(c)}는 홀함수이고 구간이 원점 대칭이므로 ${correct}입니다.`);
-      q.check={k:'defint',c:c,a:-a,b:a};return q;
-    },
-    deep(){
-      const a=ri(1,3);
-      const c=[0,nonzero(-3,3),3*pick([1,2]),4*pick([1,-1])];  // 홀·짝이 섞인 식
-      const correct=P.def(c,-a,a);
-      const q=Q('SYMMETRY · 홀·짝이 섞인 식',`∫[−${a}→${a}] (${P.text(c)}) dx`,'정적분의 값은?',correct,[0,-correct,2*correct],
-        `홀수 차수 항은 0이 되고 짝수 차수 항만 남습니다. 남은 부분을 계산하면 ${correct}입니다.`);
-      q.check={k:'defint',c:c,a:-a,b:a};return q;
-    }
-  };
-
-  levelMakers.area_axis={
-    applied(){
-      const a=ri(1,3),k=pick([1,2,3]);
-      const c=P.fromRoots(-k,[0,a]);               // 위로 볼록, [0,a]에서 f ≥ 0
-      const correct=frac(k*a*a*a,6);
-      const q=Q('AREA · 포물선과 x축',`y=${P.text(c)},  0≤x≤${a}`,'그래프와 x축 사이 넓이는?',correct,[frac(k*a*a*a,3),frac(k*a*a,2),String(k*a)],
-        `구간 안에서 y ≥ 0이므로 그대로 적분하면 ${correct}입니다.`);
-      q.check={k:'absint',c:c,a:0,b:a};return q;
-    },
-    deep(){
-      const a=ri(1,3),k=pick([1,2]);
-      const c=P.fromRoots(k,[0,a]);                // [0,a]에서 음수 → 정적분값과 넓이가 다르다
-      const correct=frac(k*a*a*a,6);
-      const q=Q('AREA · 정적분값과 넓이가 다를 때',`y=${P.text(c)},  0≤x≤${a}`,'그래프와 x축 사이 넓이는?',correct,
-        [frac(-k*a*a*a,6),'0',frac(k*a*a*a,3)],
-        `이 구간에서 y ≤ 0이라 정적분값은 음수 ${frac(-k*a*a*a,6)}입니다. 넓이는 절댓값이므로 ${correct}입니다.`);
-      q.check={k:'absint',c:c,a:0,b:a};return q;
-    }
-  };
-
-  levelMakers.area_between={
-    applied(){
-      const m=ri(1,4);                              // y=x² 와 y=mx 의 교점 0, m
-      const correct=frac(m*m*m,6);
-      const q=Q('BETWEEN CURVES · 교점을 먼저',`y=x²,  y=${lead(m,'x')}`,'두 곡선으로 둘러싸인 부분의 넓이는?',correct,[frac(m*m*m,3),frac(m*m,2),String(m)],
-        `교점은 x=0과 x=${m}입니다. 이 구간에서 직선이 위이므로 ∫(${lead(m,'x')}−x²)dx=${correct}입니다.`);
-      q.check={k:'areaBetween',f:[0,m],g:[0,0,1],a:0,b:m};return q;
-    },
-    deep(){
-      const d=ri(1,3);                              // y=x² 와 y=−x²+2d² 의 교점 ±d
-      const correct=frac(8*d*d*d,3);
-      const q=Q('BETWEEN CURVES · 두 포물선',`y=x²,  y=−x²+${2*d*d}`,'두 곡선으로 둘러싸인 부분의 넓이는?',correct,[frac(4*d*d*d,3),frac(2*d*d*d,3),String(2*d)],
-        `교점은 x=±${d}입니다. 위 곡선에서 아래 곡선을 빼면 ${2*d*d}−2x²이고, −${d}부터 ${d}까지 적분하면 ${correct}입니다.`);
-      q.check={k:'areaBetween',f:[2*d*d,0,-1],g:[0,0,1],a:-d,b:d};return q;
-    }
-  };
-
-  levelMakers.distance_velocity={
-    applied(){
-      const r=ri(2,4);                              // v(t)=t²−r² , 0≤t≤r+1 은 계산이 지저분해 [0,r] 로 둔다
-      const v=[-r*r,0,1],T=r;
-      const correct=frac(2*r*r*r,3);
-      const q=Q('TOTAL DISTANCE · 이차 속도',`v(t)=${P.text(v,'t')},  0≤t≤${T}`,'이동거리는?',correct,[frac(-2*r*r*r,3),'0',frac(r*r*r,3)],
-        `구간 내내 v ≤ 0이므로 이동거리는 −∫v dt = ${correct}입니다.`);
-      q.check={k:'absint',c:v,a:0,b:T};return q;
-    },
-    deep(){
-      /* 예전에는 구간을 늘 [0,2k] 로 잡아 변위가 언제나 0이었다.
-         t=k 에서 방향이 바뀌는 것은 그대로 두되, 끝을 굴려 답이 달라지게 한다.
-           변위    = (T−k)² − k²
-           이동거리 = (T−k)² + k²                  */
-      const k=ri(1,3),T=k*pick([1,2,3]);            // v(t)=2t−2k : t=k 에서 부호가 바뀐다
-      const v=[-2*k,2];
-      const gap=(T-k)*(T-k);
-      const displacement=gap-k*k, distance=gap+k*k;
-      const askDistance=pick([true,false]);
-      const correct=askDistance?distance:displacement;
-      const q=Q('DISPLACEMENT vs DISTANCE',`v(t)=${P.text(v,'t')},  0≤t≤${T}`,
-        askDistance?'이동거리는?':'위치의 변화량(변위)은?',correct,
-        [askDistance?displacement:distance,-correct,k*k],
-        `t=${k}에서 방향이 바뀝니다. 변위는 ${num(displacement)}, 이동거리는 ${num(distance)}입니다. ${askDistance?'이동거리는 되돌아온 만큼도 더합니다.':'변위는 되돌아온 만큼이 상쇄됩니다.'}`);
-      q.check={k:askDistance?'absint':'defint',c:v,a:0,b:T};return q;
-    }
-  };
-
-  levelMakers.fundamental_theorem={
-    applied(){
-      const c=[nonzero(-3,3),nonzero(-3,3),pick([1,2,-1])],t=nonzero(-2,2);
-      const correct=P.at(c,t);
-      const q=Q('FTC · 위끝이 x인 누적함수',`F(x)=∫[0→x] (${P.text(c).replace(/x/g,'t')}) dt`,`F′(${num(t)})의 값은?`,correct,[P.at(c,-t),P.at(P.d(c),t),0],
-        `미적분의 기본정리에 따라 F′(x)=${P.text(c)}이므로 ${correct}입니다.`);
-      q.check={k:'polyval',c:c,at:t};return q;
-    },
-    deep(){
-      const a=nonzero(-3,3),b=nonzero(-4,4);
-      // ∫[a→x] f(t)dt = x²+bx−(a²+ab) 가 되도록 f(t)=2t+b
-      const c=[b,2],correct=P.at(c,a);
-      const q=Q('FTC · 양변을 미분하기',`∫[${num(a)}→x] f(t) dt = x²${tail(b,'x')}${tail(-(a*a+b*a),'')}`,`f(${num(a)})의 값은?`,correct,[a*a+b*a,2*a,b],
-        `양변을 x로 미분하면 f(x)=2x${tail(b,'')}입니다. x=${num(a)}를 넣으면 ${correct}입니다.`);
-      q.check={k:'polyval',c:c,at:a};return q;
-    }
-  };
-
-  const levelIds=Object.keys(levelMakers);
-  /* 대단원 보스도 난이도를 고를 수 있다.
-     levelMakers 는 위에서 리터럴로 여덟 개를 선언한 뒤 아래에서 스무 개를
-     더 붙인다(levelMakers.xxx = ...). 그래서 대단원 멤버 스물여덟 개가
-     전부 레벨을 갖는다 — 난이도를 올리면 문제 자체가 달라진다.
-     battle 쪽 문구는 레벨 없는 멤버가 섞인 대단원이 나중에 생길 때를 위한
-     대비다. 문제가 안 바뀌는데 "역조건까지 묻는다"고 적으면 거짓말이 된다. */
-  const hasLevels=id=>levelIds.includes(id)||!!UNIT_MEMBERS[id];
-  const unitQuestionLevels=id=>!!UNIT_MEMBERS[id]&&UNIT_MEMBERS[id].every(m=>levelIds.includes(m));
+  /* 스물여덟 스킬이 모두 기본·응용·심화를 갖는다. 대단원도 멤버를 따라 문제가 달라진다. */
+  const hasLevels=id=>!!UNIT_MEMBERS[id]||!!window.JPBank.banks.calculus[id];
   const UNIT_LEVEL_DESC={
-    real:{
-      basic:'전 범위가 기본형으로 섞여 나옵니다. 관문 4단계.',
-      applied:'같은 범위가 2단계 변형으로 나옵니다. 체력 1.3배 · 관문 4단계.',
-      deep:'역조건과 부호, 풀이 선택까지 묻습니다. 체력 1.7배 · 관문 5단계.'
-    },
-    battle:{
-      basic:'전 범위가 섞여 나옵니다. 관문 4단계.',
-      applied:'문제는 같고 체력이 1.3배가 됩니다. 관문 4단계.',
-      deep:'문제는 같고 체력 1.7배 · 관문 5단계입니다. 다섯을 연속으로 맞혀야 마무리가 나갑니다.'
-    }
+    basic:'전 범위가 기본형으로 섞여 나옵니다. 관문 4단계.',
+    applied:'같은 범위가 2단계 변형으로 나옵니다. 체력 1.25배 · 관문 4단계.',
+    deep:'역조건과 부호, 풀이 선택까지 묻습니다. 체력 1.5배 · 관문 5단계.'
   };
-  const levelDesc=(skillId,levelId)=>{
-    const base=LEVELS.find(l=>l.id===levelId);
-    if(!UNIT_MEMBERS[skillId])return base.desc;
-    return UNIT_LEVEL_DESC[unitQuestionLevels(skillId)?'real':'battle'][levelId]||base.desc;
-  };
+  const levelDesc=(skillId,levelId)=>(UNIT_MEMBERS[skillId]&&UNIT_LEVEL_DESC[levelId])||LEVELS.find(l=>l.id===levelId).desc;
   /* 대단원 보스가 어느 스킬에서 문제를 뽑는지. 보스 설정보다 앞에 둔다 —
      설정은 파일 아래쪽에 있어서, 문제를 만드는 쪽에서 그것을 바로 보면
      아직 만들어지기 전이라 터진다. 설정 쪽이 이 명단을 가져다 쓴다. */
@@ -771,162 +77,13 @@
     unit_integral:['antiderivative','initial_antiderivative','definite_integral','integral_symmetry','area_axis','area_between','distance_velocity','fundamental_theorem'],
   };
 
-  function makeQuestion(id,level=currentLevel,forcedSide=null){
-    /* 대단원 보스는 제 문제가 없다. 그 단원의 스킬에서 하나 골라 낸다.
-       보스뿐 아니라 예제·드릴·러시도 이 길로 오므로 여기서 갈라 준다 —
-       여기서 안 갈라 주면 그 탭들이 빈 기본 문제를 내놓는다. */
-    const members=UNIT_MEMBERS[id];
-    if(members)return makeQuestion(pick(members),level,forcedSide);
-    const targetLevel=LEVELS.some(x=>x.id===level)?level:'basic';
-    let question;
-    if(targetLevel!=='basic'){
-      const set=levelMakers[id];
-      if(set&&set[targetLevel])question=set[targetLevel](forcedSide);
-    }
-    if(!question)question=baseQuestion(id,forcedSide);
-    question.level=targetLevel;
-    return question;
-  }
-
-  function baseQuestion(id,forcedSide=null){
-    let a,b,c,n,k,q,t,A,B,roots,mode,correct,m,p;
-    switch(id){
-      case'limit_factor':
-        a=nonzero(-4,4);do{b=nonzero(-4,4)}while(b===a);correct=a-b;
-        return Q('FACTOR 0/0',`lim x→${a}  (${poly2(1,-(a+b),a*b)})/${factor(a)}`,'극한값은?',correct,[a+b,b-a,a*b],`분자는 ${factor(a)}${factor(b)}이므로 약분 후 ${lin(b)}에 x=${num(a)}를 대입합니다.`);
-      case'limit_rationalize':
-        q=ri(2,5);a=ri(1,5);c=q*q-a;correct=frac(1,2*q);
-        return Q('RATIONALIZE',`lim x→${a}  (${sqrtShift(c)}−${q})/(x−${a})`,'극한값은?',correct,[frac(1,q),String(2*q),frac(-1,2*q)],`켤레식을 곱하면 1/(${sqrtShift(c)}+${q})가 되어 ${correct}입니다.`);
-      case'limit_infinity_ratio':
-        A=ri(1,7);B=ri(1,6);correct=frac(A,B);
-        return Q('∞/∞',`lim x→∞  (${lead(A,'x²')}${tail(nonzero(-5,5),'')})/(${lead(B,'x²')}${tail(nonzero(-5,5),'x')}+1)`,'극한값은?',correct,[frac(B,A),String(A),String(B)],`분자와 분모를 x²으로 나누면 최고차항 계수의 비 ${correct}만 남습니다.`);
-      case'limit_infinity_diff':
-        k=2*ri(1,5);correct=k/2;
-        return Q('∞−∞',`lim x→∞  {√(x²+${k}x)−x}`,'극한값은?',correct,[k,0,-correct],`켤레식으로 유리화하면 ${k}x/(√(x²+${k}x)+x)이므로 ${correct}입니다.`);
-      case'limit_one_sided':
-        mode=forcedSide?(forcedSide==='right'?'0+':'0−'):pick(['0−','0+']);correct=mode==='0−'?-1:1;
-        return Q('ONE-SIDED',`lim x→${mode}  |x|/x`,'극한값은?',correct,[-correct,0,'존재하지 않음'],`${mode==='0−'?'x<0에서 |x|=−x':'x>0에서 |x|=x'}이므로 ${correct}입니다.`,{side:mode==='0−'?'left':'right'});
-      case'continuity_parameter':
-        a=ri(1,6);correct=2*a;
-        return Q('CONTINUITY',`f(x)=(x²−${a*a})/${factor(a)} (x≠${a}),  f(${a})=k`,'x='+a+'에서 연속이 되게 하는 k는?',correct,[a,a*a,-correct],`x≠${a}에서 f(x)=x+${a}이므로 극한값은 ${correct}입니다.`);
-      case'squeeze_limit':{
-        /* x^n·g(x) 만 물으면 답이 언제나 0이라, 아이들이 식을 안 보고 0을 눌렀다.
-           끼우는 자리를 0이 아닌 값으로도 두어 양 끝을 실제로 읽게 한다. */
-        const sup=['','','²','³','⁴','⁵','⁶'];
-        n=pick([2,3,4]);A=ri(2,5);k=ri(-4,5);
-        if(pick([0,1])){
-          // |f(x) − L| ≤ A·xⁿ 꼴 — 끼인 값이 그대로 답이 된다
-          // k=0 이면 |f(x)−0| 이 되어 보기 흉하다
-          const head=k===0?'|f(x)|':`|f(x)${tail(-k,'')}|`;
-          return Q('SQUEEZE',`${head} ≤ ${A}x${sup[n]},  x→0`,'lim f(x)의 값은?',k,[k+A,k===0?1:-k,'판정 불가'],
-            `${A}x${sup[n]}→0이므로 f(x)−${num(k)}→0, 곧 lim f(x)=${num(k)}입니다.`);
-        }
-        // xⁿ·g(x)→0 에 상수를 얹어 둔다. 0으로 가는 것은 뒤 항뿐이다.
-        return Q('SQUEEZE',`|g(x)|≤${A},  lim x→0  [${num(k)} + x${sup[n]}g(x)]`,'주어진 유계 조건에서 극한값은?',k,[0,k+A,'판정 불가'],
-          `|x${sup[n]}g(x)|≤${A}|x${sup[n]}|→0이므로 남는 것은 상수 ${num(k)}입니다.`);
-      }
-      case'lhopital':
-        a=nonzero(-4,4);n=pick([2,3,4]);A=Math.pow(a,n);correct=n*Math.pow(a,n-1);
-        return Q('L’HÔPITAL CHECK',`lim x→${a}  (${pow('x',n)}${A>=0?`−${A}`:`+${Math.abs(A)}`})/${factor(a)}`,'로피탈 정리로 검산한 극한값은?',correct,[Math.pow(a,n-1),n*a,A],`0/0꼴이므로 분자와 분모를 각각 미분하면 ${n}${pow('x',n-1)}/1입니다. x=${a}를 대입하면 ${correct}입니다.`);
-      case'derivative_definition':
-        a=ri(-3,3);b=ri(-4,4);correct=2*a+b;
-        return Q('DEFINITION',`f(x)=x²${tail(b,'x')},  f′(${num(a)})=?`,'미분계수는?',correct,[a+b,2*a-b,a*a+b*a],`f′(x)=2x${tail(b,'')}이므로 f′(${num(a)})=${num(correct)}입니다.`);
-      case'differentiate_polynomial':
-        A=ri(1,6);n=ri(2,5);correct=A*n;
-        return Q('POWER RULE',`f(x)=${lead(A,pow('x',n))}`,'f′(1)의 값은?',correct,[A+n,A*(n-1),n],`f′(x)=${lead(A*n,pow('x',n-1))}이므로 x=1에서 ${correct}입니다.`);
-      case'product_rule':
-        a=nonzero(-4,4);b=nonzero(-4,4);t=ri(-2,2);correct=2*t+a+b;
-        return Q('PRODUCT RULE',`f(x)=${factor(-a)}${factor(-b)}`,`f′(${num(t)})의 값은?`,correct,[t+a+b,2*t-a-b,a*b],`전개하거나 곱의 미분법을 쓰면 f′(x)=2x${tail(a+b,'')}입니다.`);
-      case'tangent_equation':
-        a=nonzero(-3,3);b=ri(-4,4);m=2*a;c=b-a*a;correct=lineEq(m,c);
-        return Q('TANGENT',`f(x)=x²${b?sign(b):''},  x=${a}`,'접선의 방정식은?',correct,[lineEq(a,c),lineEq(m,b+a*a),lineEq(-m,c)],`접점은 (${a},${a*a+b}), 기울기는 ${m}이므로 ${correct}입니다.`);
-      case'monotonic_interval':
-        a=ri(-4,-1);b=ri(1,4);correct=`(−∞,${a}) ∪ (${b},∞)`;
-        return Q('SIGN CHART',`f′(x)=${factor(a)}${factor(b)}`,'f가 증가하는 구간은?',correct,[`(${a},${b})`,`(−∞,${b})`,`(${a},∞)`],`위로 열린 이차식은 두 근의 바깥에서 양수이므로 ${correct}입니다.`);
-      case'extrema_sign':
-        a=ri(-3,3);mode=pick(['max','min']);correct=mode==='max'?'극대':'극소';
-        return Q('SIGN CHANGE',`x=${a}:  f′(x)  ${mode==='max'?'+ → −':'− → +'}`,'x='+a+'에서 f의 상태는?',correct,[mode==='max'?'극소':'극대','변곡점','판정 불가'],`${mode==='max'?'증가에서 감소로':'감소에서 증가로'} 바뀌므로 ${correct}입니다.`);
-      case'cubic_extrema':{
-        /* 예전에는 문제가 한 가지뿐이라 답이 늘 'm>0' 이었다.
-           부호와 묻는 방향을 굴린다 — 조건식을 세우는 힘은 그대로 쓰인다. */
-        const minus=pick([true,false]),wantBoth=pick([true,false]);
-        k=ri(1,5);
-        // f′=0 이 서로 다른 두 실근을 가질 조건 : − 는 m>0, + 는 m<0
-        const both=minus?'m>0':'m<0', none=minus?'m≤0':'m≥0';
-        const ans=wantBoth?both:none;
-        return Q('CUBIC EXTREMA',`f(x)=x³${minus?'−':'+'}3mx+${k}`,
-          wantBoth?'f가 극대와 극소를 모두 갖기 위한 m의 조건은?':'f가 극값을 갖지 않기 위한 m의 조건은?',
-          ans,['m>0','m<0','m≥0','m≤0'].filter(x=>x!==ans),
-          `f′(x)=3(x²${minus?'−':'+'}m)입니다. 서로 다른 두 실근을 가지면 극대·극소가 모두 생기고(${both}), 아니면 극값이 없습니다(${none}).`);
-      }
-      case'quartic_shape':{
-        /* 예전에는 늘 가운데 임계점을 물었다. 세 근짜리 f′ 에서 가운데는
-           언제나 극대라 답이 고정이었다. 어느 임계점을 묻는지 굴린다. */
-        roots=pick([[-2,0,2],[-3,-1,2],[-1,1,3],[-2,1,3]]);
-        const i=ri(0,2);
-        // f′=4(x−r₀)(x−r₁)(x−r₂) 의 부호는 왼쪽부터 −,+,−,+ 이다
-        correct=i===1?'극대':'극소';
-        return Q('QUARTIC SHAPE',`f′(x)=4${factor(roots[0])}${factor(roots[1])}${factor(roots[2])}`,
-          `x=${num(roots[i])}에서 f는?`,correct,[correct==='극대'?'극소':'극대','변곡점','판정 불가'],
-          `f′의 부호가 왼쪽부터 −, +, −, + 로 바뀝니다. x=${num(roots[i])}에서는 ${correct==='극대'?'+에서 −로 바뀌어 극대':'−에서 +로 바뀌어 극소'}입니다.`);
-      }
-      case'real_roots':
-        k=pick([-3,-2,-1,0,1,2,3]);correct=Math.abs(k)<2?'3개':Math.abs(k)===2?'2개':'1개';
-        return Q('REAL ROOTS',`x³−3x=${k}`,'서로 다른 실근의 개수는?',correct,['1개','2개','3개'].filter(x=>x!==correct).concat(['0개']),`y=x³−3x의 극댓값은 2, 극솟값은 −2이므로 수평선 y=${k}와의 교점을 셉니다.`);
-      case'mean_value':
-        a=ri(0,3);b=a+2*ri(1,3);correct=(a+b)/2;
-        return Q('MEAN VALUE',`f(x)=x²,  [${a},${b}]`,'평균값 정리의 조건을 만족하는 c는?',correct,[a+b,b-a,2*correct],`평균변화율은 ${a+b}이고 f′(c)=2c이므로 c=${correct}입니다.`);
-      case'motion_rate':
-        A=ri(1,3);B=ri(1,4);t=ri(1,3);correct=3*A*t*t+2*B*t;
-        return Q('VELOCITY',`s(t)=${A}t³+${B}t²`,'t='+t+'에서 속도는?',correct,[A*t*t+B*t,6*A*t+2*B,3*A*t+2*B],`v(t)=3·${A}t²+2·${B}t이므로 ${correct}입니다.`);
-      case'horizontal_tangent':
-        k=ri(-2,2);correct=k>0?'2개':k===0?'1개':'0개';
-        return Q('HORIZONTAL TANGENT',`f(x)=x³${tail(-3*k,'x')}`,'수평접선의 개수는?',correct,['0개','1개','2개'].filter(x=>x!==correct).concat(['3개']),`f′(x)=3(x²${tail(-k,'')})의 서로 다른 실근 수가 수평접선의 개수입니다.`);
-      case'antiderivative':
-        n=ri(1,4);m=ri(1,4);A=m*(n+1);correct=`${m===1?'':m}${pow('x',n+1)}+C`;
-        return Q('ANTIDERIVATIVE',`∫ ${A}${pow('x',n)} dx`,'부정적분은?',correct,[`${A}${pow('x',n+1)}+C`,`${m}${pow('x',n)}+C`,`${A*n}${pow('x',Math.max(1,n-1))}+C`],`지수를 ${n+1}로 올리고 ${n+1}로 나누면 ${correct}입니다.`);
-      case'initial_antiderivative':
-        A=2*ri(1,5);c=ri(-4,4);correct=A/2+c;
-        return Q('INITIAL VALUE',`F′(x)=${A}x,  F(0)=${c}`,'F(1)의 값은?',correct,[A+c,A/2,c],`F(x)=${A/2}x²+C이고 F(0)=${c}이므로 C=${c}, F(1)=${correct}입니다.`);
-      case'definite_integral':
-        A=2*ri(1,4);b=ri(1,5);correct=A*b*b/2;
-        c=[0,A];
-        return Q('DEFINITE INTEGRAL',`∫[0→${b}] ${A}x dx`,'정적분의 값은?',correct,integralDistractors(c,0,b,correct),`원시함수 ${A/2}x²에 ${b}와 0을 대입하면 ${correct}입니다.`);
-      case'integral_symmetry':{
-        /* 예전에는 홀함수만 물어 답이 언제나 0이었다. 아이들이 적분을 하지 않고
-           0을 눌렀다. 홀함수에 상수를 얹거나 짝함수를 섞는다. */
-        a=ri(1,4);
-        const shape=ri(0,2);
-        if(shape===0){
-          n=pick([1,3,5]);
-          return Q('SYMMETRY',`∫[−${a}→${a}] ${pow('x',n)} dx`,'정적분의 값은?',0,[a,2*a,frac(2*Math.pow(a,n+1),n+1)],
-            `${pow('x',n)}은 홀함수이고 구간이 원점 대칭이므로 0입니다.`);
-        }
-        if(shape===1){
-          // 홀함수 + 상수 : 홀함수 쪽만 사라지고 상수의 넓이가 남는다
-          n=pick([1,3]);k=nonzero(-4,4);correct=2*a*k;
-          return Q('SYMMETRY',`∫[−${a}→${a}] (${pow('x',n)}${tail(k,'')}) dx`,'정적분의 값은?',correct,[0,a*k,4*a*k],
-            `${pow('x',n)}은 홀함수라 0이 되고, 상수 ${num(k)}의 적분 ${num(k)}×${2*a}=${num(correct)}만 남습니다.`);
-        }
-        // 짝함수 : 반쪽의 두 배
-        n=pick([2,4]);correct=frac(2*Math.pow(a,n+1),n+1);
-        return Q('SYMMETRY',`∫[−${a}→${a}] ${pow('x',n)} dx`,'정적분의 값은?',correct,[0,frac(Math.pow(a,n+1),n+1),frac(4*Math.pow(a,n+1),n+1)],
-          `${pow('x',n)}은 짝함수이므로 2∫[0→${a}]=${correct}입니다.`);
-      }
-      case'area_axis':
-        k=ri(1,4);a=ri(1,4);correct=k*a*a;
-        return Q('AREA & SIGN',`y=${k}(x−${a}),  0≤x≤${2*a}`,'그래프와 x축 사이 넓이는?',correct,[2*correct,frac(correct,2),0],`x=${a}에서 나누면 합동인 두 삼각형의 넓이 합은 ${correct}입니다.`);
-      case'area_between':
-        A=ri(2,6);B=ri(1,A-1);c=ri(1,4);correct=frac((A-B)*c*c,2);
-        return Q('BETWEEN CURVES',`y=${lead(A,'x')}, y=${lead(B,'x')},  0≤x≤${c}`,'두 직선 사이 넓이는?',correct,[frac((A+B)*c*c,2),(A-B)*c,frac((A-B)*c,2)],`차이는 ${lead(A-B,'x')}이므로 0부터 ${c}까지 적분하면 ${correct}입니다.`);
-      case'distance_velocity':
-        k=ri(1,4);correct=2*k*k;
-        return Q('TOTAL DISTANCE',`v(t)=2t−${2*k},  0≤t≤${2*k}`,'이동거리는?',correct,[0,4*k*k,k*k],`t=${k}에서 속도 부호가 바뀝니다. 두 삼각형 넓이의 합은 ${correct}입니다.`);
-      case'fundamental_theorem':
-        A=ri(1,4);B=ri(-3,3);c=ri(1,4);correct=A*c*c+B;
-        return Q('FTC',`F(x)=∫[0→x] (${A}t²${B?sign(B):''}) dt`,'F′('+c+')의 값은?',correct,[frac(A*c*c*c+3*B*c,3),A*c+B,2*A*c+B],`미적분의 기본정리에 따라 F′(x)=${A}x²${B?sign(B):''}이므로 ${correct}입니다.`);
-      default:return Q('BASIC','1+1','값은?',2,[0,1,3],'기본 계산입니다.');
-    }
+  /* 문제는 보스전/문제은행/calculus.js 가 만든다. 예제·5문제·60초·보스가 같은 문제를 쓴다.
+     대단원 총력전은 제 문제가 없고 멤버 스킬에서 하나씩 골라 낸다. */
+  const bank=window.JPBank;
+  const names=Object.fromEntries(skillList.map(s=>[s.id,`${s.code} ${s.title}`]));
+  function makeQuestion(id,level=currentLevel,state={}){
+    const lv=LEVELS.some(x=>x.id===level)?level:'basic',members=UNIT_MEMBERS[id];
+    return members?bank.mixed('calculus',members,lv,state,names):bank.make('calculus',id,lv,state);
   }
 
   const excluded={
@@ -961,17 +118,19 @@
   const app=$('#calcSkillApp');
   if(!skill){const moved=excluded[requestedId];app.innerHTML=`<div class="not-found"><h1>${moved?'미적분Ⅰ에서 분리했어요.':'계산 스킬을 찾을 수 없어요.'}</h1><p>${moved?`${moved} 내용이어서 2022 개정 미적분Ⅰ 계산 지도에서는 제외했습니다.`:'미적분 스킬 지도에서 다시 선택해 주세요.'}</p><a href="index.html#skills">미적분Ⅰ 스킬 지도로 돌아가기</a></div>`;return}
   const group=groups[skill.group];
+  /* par: 그 보스를 깨는 데 드는 문제 수 [기본,응용,심화]. 적지 않으면 아홉이다.
+     엔진이 여기에 문제당 시간을 곱해 제한시간을 정한다(baseTime 은 쓰지 않는다). */
   const BOSS_V2_CONFIGS={
-    unit_limit:{name:'무한의 관문지기',theme:'unit',art:'../assets/bosses/infinity-gatekeeper.jpg',alt:'무한으로 뻗은 탑과 여덟 개의 극한 구슬을 두른 무한의 관문지기',accent:'#8d5aa8',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'관문',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'여덟 관문 관통!',breakText:'관문 재봉인 · 처음부터',moodStart:'관문 4단계 · 0/4',defeatText:'여덟 관문 관통',unitOf:UNIT_MEMBERS.unit_limit,gameId:'calculus-unit-boss-limit',intro:'극한과 연속 8개 스킬이 뒤섞여 나옵니다. 관문을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 관문이 처음으로 돌아가고 시간 3초를 잃습니다.'},
-    unit_differentiate:{name:'도함수의 대군주',theme:'unit',art:'../assets/bosses/derivative-overlord.jpg',alt:'손끝에 접선과 곡선을 띄운 도함수의 대군주',accent:'#1f8f82',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'봉인',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'열두 봉인 절단!',breakText:'봉인 복원 · 처음부터',moodStart:'봉인 4단계 · 0/4',defeatText:'열두 봉인 절단',unitOf:UNIT_MEMBERS.unit_differentiate,gameId:'calculus-unit-boss-differentiate',intro:'미분 12개 스킬이 뒤섞여 나옵니다. 봉인을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 봉인이 처음으로 돌아가고 시간 3초를 잃습니다.'},
-    unit_integral:{name:'누적의 대제',theme:'unit',art:'../assets/bosses/accumulation-emperor.jpg',alt:'겹겹이 쌓인 적분 계단 위에 앉은 누적의 대제',accent:'#76598f',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'누적',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'여덟 겹 누적 붕괴!',breakText:'누적 재시작 · 처음부터',moodStart:'누적 4단계 · 0/4',defeatText:'여덟 겹 누적 붕괴',unitOf:UNIT_MEMBERS.unit_integral,gameId:'calculus-unit-boss-integral',intro:'적분 8개 스킬이 뒤섞여 나옵니다. 누적을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 누적이 처음으로 돌아가고 시간 3초를 잃습니다.'},
-    limit_factor:{name:'인수분해의 문지기',theme:'factor',art:'../assets/bosses/factor-gate-guardian.jpg',alt:'공통인수 코어와 석문 갑옷을 지닌 인수분해의 문지기',hp:2100,baseTime:42,minTime:28,baseDamage:190,mechanic:'factor-shield',gameId:'calculus-skill-boss-limit-factor',intro:'공통인수를 찾아 석문 보호막을 먼저 깨세요. 페이즈가 바뀌면 보호막이 다시 닫히며, 오답은 보호막 한 칸을 복구합니다.',start:'정답으로 보호막 3칸을 깨면 공통인수 코어가 열립니다. 열린 동안 콤보 공격으로 큰 피해를 주세요.'},
+    unit_limit:{name:'무한의 관문지기',par:[17,21,25],theme:'unit',art:'../assets/bosses/infinity-gatekeeper.jpg',alt:'무한으로 뻗은 탑과 여덟 개의 극한 구슬을 두른 무한의 관문지기',accent:'#8d5aa8',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'관문',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'여덟 관문 관통!',breakText:'관문 재봉인 · 처음부터',moodStart:'관문 4단계 · 0/4',defeatText:'여덟 관문 관통',unitOf:UNIT_MEMBERS.unit_limit,gameId:'calculus-unit-boss-limit',intro:'극한과 연속 8개 스킬이 뒤섞여 나옵니다. 관문을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 관문이 처음으로 돌아가고 시간 3초를 잃습니다.'},
+    unit_differentiate:{name:'도함수의 대군주',par:[17,21,25],theme:'unit',art:'../assets/bosses/derivative-overlord.jpg',alt:'손끝에 접선과 곡선을 띄운 도함수의 대군주',accent:'#1f8f82',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'봉인',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'열두 봉인 절단!',breakText:'봉인 복원 · 처음부터',moodStart:'봉인 4단계 · 0/4',defeatText:'열두 봉인 절단',unitOf:UNIT_MEMBERS.unit_differentiate,gameId:'calculus-unit-boss-differentiate',intro:'미분 12개 스킬이 뒤섞여 나옵니다. 봉인을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 봉인이 처음으로 돌아가고 시간 3초를 잃습니다.'},
+    unit_integral:{name:'누적의 대제',par:[17,21,25],theme:'unit',art:'../assets/bosses/accumulation-emperor.jpg',alt:'겹겹이 쌓인 적분 계단 위에 앉은 누적의 대제',accent:'#76598f',hp:4200,baseTime:100,minTime:70,baseDamage:230,mechanic:'step-lock',lockLabel:'누적',lockSteps:4,tapDamage:110,finishMultiplier:3,finishText:'여덟 겹 누적 붕괴!',breakText:'누적 재시작 · 처음부터',moodStart:'누적 4단계 · 0/4',defeatText:'여덟 겹 누적 붕괴',unitOf:UNIT_MEMBERS.unit_integral,gameId:'calculus-unit-boss-integral',intro:'적분 8개 스킬이 뒤섞여 나옵니다. 누적을 4단계까지 끊지 않고 통과해야 본체에 닿습니다.',start:'4문제를 연속으로 맞히면 마지막 한 방이 마무리 공격이 됩니다. 한 묶음 안에서 같은 스킬은 두 번 나오지 않으므로 약한 갈래가 있으면 반드시 걸립니다. 한 번이라도 틀리면 누적이 처음으로 돌아가고 시간 3초를 잃습니다.'},
+    limit_factor:{name:'인수분해의 문지기',par:[14,13,12],theme:'factor',art:'../assets/bosses/factor-gate-guardian.jpg',alt:'공통인수 코어와 석문 갑옷을 지닌 인수분해의 문지기',hp:2100,baseTime:42,minTime:28,baseDamage:190,mechanic:'factor-shield',gameId:'calculus-skill-boss-limit-factor',intro:'공통인수를 찾아 석문 보호막을 먼저 깨세요. 페이즈가 바뀌면 보호막이 다시 닫히며, 오답은 보호막 한 칸을 복구합니다.',start:'정답으로 보호막 3칸을 깨면 공통인수 코어가 열립니다. 열린 동안 콤보 공격으로 큰 피해를 주세요.'},
     limit_rationalize:{name:'켤레의 연금술사',theme:'conjugate',art:'../assets/bosses/conjugate-alchemist.jpg',alt:'은빛과 금빛 켤레 수정을 든 네 팔의 켤레의 연금술사',hp:2300,baseTime:40,minTime:26,baseDamage:185,mechanic:'conjugate-reflect',gameId:'calculus-skill-boss-limit-rationalize',intro:'정답으로 은빛·금빛 거울을 차례로 충전하세요. 두 거울이 모두 켜지면 켤레 반사가 발동해 큰 피해가 들어가고, 오답이면 충전이 사라지며 시간 3초를 빼앗깁니다.',start:'첫 정답은 거울을 충전하고 두 번째 연속 정답은 켤레 반사 공격이 됩니다. 두 문제씩 정확하게 연결하는 것이 핵심입니다.'},
-    limit_infinity_ratio:{name:'무한비의 거신',theme:'ratio',art:'../assets/bosses/infinite-ratio-colossus.jpg',alt:'끝없이 높아지는 탑 왕관과 비율 코어를 지닌 무한비의 거신',hp:1900,baseTime:45,minTime:29,baseDamage:210,mechanic:'degree-grade',gameId:'calculus-skill-boss-limit-infinity-ratio',intro:'기본 문제는 거신의 하위 차수 갑옷에 막혀 피해가 줄어듭니다. 페이즈가 올라가 응용·심화 문제를 해결하면 B·A등급 최고차항 관통 공격이 들어갑니다.',start:'C등급 공격은 55%, B등급은 100%, A등급은 180% 피해입니다. 강해지는 문제를 정확히 해결해 공격 등급을 올리세요.'},
-    limit_infinity_diff:{name:'미정형의 혼돈수',theme:'chaos',art:'../assets/bosses/indeterminate-chaos-beast.jpg',alt:'붉은 무한과 푸른 무한으로 갈라지는 미정형의 혼돈수',hp:2200,baseTime:42,minTime:27,baseDamage:178,mechanic:'chaos-split',gameId:'calculus-skill-boss-limit-infinity-diff',intro:'문제를 오래 붙잡으면 혼돈수가 분열하며 남은 시간을 빼앗습니다. 빠르게 정리해 맞히면 분신을 다시 합치고 시간을 되찾을 수 있습니다.',start:'한 몸으로 시작합니다. 페이즈별 예고 시간 안에 맞히면 융합 공격과 시간 +1초, 늦거나 틀리면 최대 네 몸까지 분열하며 더 많은 시간을 빼앗습니다.'},
+    limit_infinity_ratio:{name:'무한비의 거신',par:[14,10,8],theme:'ratio',art:'../assets/bosses/infinite-ratio-colossus.jpg',alt:'끝없이 높아지는 탑 왕관과 비율 코어를 지닌 무한비의 거신',hp:1900,baseTime:45,minTime:29,baseDamage:210,mechanic:'degree-grade',gameId:'calculus-skill-boss-limit-infinity-ratio',intro:'기본 문제는 거신의 하위 차수 갑옷에 막혀 피해가 줄어듭니다. 페이즈가 올라가 응용·심화 문제를 해결하면 B·A등급 최고차항 관통 공격이 들어갑니다.',start:'C등급 공격은 55%, B등급은 100%, A등급은 180% 피해입니다. 강해지는 문제를 정확히 해결해 공격 등급을 올리세요.'},
+    limit_infinity_diff:{name:'미정형의 혼돈수',par:[15,15,15],theme:'chaos',art:'../assets/bosses/indeterminate-chaos-beast.jpg',alt:'붉은 무한과 푸른 무한으로 갈라지는 미정형의 혼돈수',hp:2200,baseTime:42,minTime:27,baseDamage:178,mechanic:'chaos-split',gameId:'calculus-skill-boss-limit-infinity-diff',intro:'문제를 오래 붙잡으면 혼돈수가 분열하며 남은 시간을 빼앗습니다. 빠르게 정리해 맞히면 분신을 다시 합치고 시간을 되찾을 수 있습니다.',start:'한 몸으로 시작합니다. 페이즈별 예고 시간 안에 맞히면 융합 공격과 시간 +1초, 늦거나 틀리면 최대 네 몸까지 분열하며 더 많은 시간을 빼앗습니다.'},
     limit_one_sided:{name:'양면의 경계자',theme:'boundary',art:'../assets/bosses/two-faced-boundary-warden.jpg',alt:'인디고 좌측 가면과 금빛 우측 가면을 지닌 양면의 경계자',hp:2250,baseTime:41,minTime:27,baseDamage:165,mechanic:'side-switch',gameId:'calculus-skill-boss-limit-one-sided',intro:'문제의 접근 방향에 따라 경계자가 왼쪽 또는 오른쪽 가면을 내밉니다. 좌극한과 우극한을 번갈아 정확히 읽으면 경계 관통 공격이 발동합니다.',start:'첫 가면은 왼쪽입니다. 화면의 ← 좌극한과 우극한 → 표시를 확인하세요. 오답이면 같은 가면이 다시 봉인되고 시간 3초를 빼앗깁니다.'},
     continuity_parameter:{name:'연속의 봉합사',theme:'stitch',art:'../assets/bosses/continuity-stitcher.jpg',alt:'끊어진 청록 곡선을 금실로 꿰매는 네 팔의 연속의 봉합사',hp:2300,baseTime:42,minTime:28,baseDamage:200,regenRate:10,mechanic:'continuity-stitch',gameId:'calculus-skill-boss-continuity-parameter',intro:'상처가 열려 있는 동안 봉합사는 매초 체력을 회복합니다. 연속 조건을 세 번 연속으로 맞혀 금실 3칸을 모두 잇고 재생축을 멈추세요.',start:'정답마다 봉합 1칸, 세 번째 정답은 재생 차단과 큰 피해를 줍니다. 오답이면 봉합이 전부 뜯기고 체력이 즉시 회복됩니다.'},
-    squeeze_limit:{name:'압착의 쌍벽',theme:'squeeze',art:'../assets/bosses/squeeze-twin-walls.jpg',mobileArt:'../assets/bosses/squeeze-twin-walls-mobile-v3.jpg',alt:'냉청색 상한 수호자와 황동색 하한 수호자가 중앙의 극한핵을 압착하는 쌍벽',hp:2350,baseTime:43,minTime:29,baseDamage:195,safeWindows:[5.5,4.7,4],mechanic:'squeeze-walls',gameId:'calculus-skill-boss-squeeze-limit',intro:'상한과 하한의 쌍벽이 문제마다 중앙으로 좁혀 옵니다. 두 경계가 같은 값으로 모이는 것을 시간 창 안에 읽어 벽을 밀어내세요.',start:'벽 간격은 100%에서 시작합니다. 충돌 전에 맞히면 압착 회피와 시간 +1.2초, 늦으면 쌍벽 충돌로 시간 2초를 잃고 공격력이 약해집니다.'},
+    squeeze_limit:{name:'압착의 쌍벽',par:[14,15,17],theme:'squeeze',art:'../assets/bosses/squeeze-twin-walls.jpg',mobileArt:'../assets/bosses/squeeze-twin-walls-mobile-v3.jpg',alt:'냉청색 상한 수호자와 황동색 하한 수호자가 중앙의 극한핵을 압착하는 쌍벽',hp:2350,baseTime:43,minTime:29,baseDamage:195,safeWindows:[5.5,4.7,4],mechanic:'squeeze-walls',gameId:'calculus-skill-boss-squeeze-limit',intro:'상한과 하한의 쌍벽이 문제마다 중앙으로 좁혀 옵니다. 두 경계가 같은 값으로 모이는 것을 시간 창 안에 읽어 벽을 밀어내세요.',start:'벽 간격은 100%에서 시작합니다. 충돌 전에 맞히면 압착 회피와 시간 +1.2초, 늦으면 쌍벽 충돌로 시간 2초를 잃고 공격력이 약해집니다.'},
     lhopital:{name:'금단의 미분술사',theme:'forbidden',art:'../assets/bosses/forbidden-differentiation-warlock.jpg',mobileArt:'../assets/bosses/forbidden-differentiation-warlock-mobile.jpg',alt:'검붉은 두루마리와 황금 봉인 사슬로 극한핵을 가둔 금단의 미분술사',hp:2450,baseTime:44,minTime:30,baseDamage:190,sealSize:3,mechanic:'forbidden-seal',gameId:'calculus-skill-boss-lhopital',intro:'0/0꼴을 보자마자 교육과정 밖의 로피탈 지름길을 고르면 술사가 회복합니다. 인수분해·유리화·통분을 읽어 세 겹의 정석 봉인을 해제하세요.',start:'정석 방법을 세 번 연속으로 선택하면 봉인이 깨지며 큰 피해가 들어갑니다. 로피탈 정리를 고르면 금단 마력과 체력이 함께 회복됩니다.'},
     derivative_definition:{name:'차분몫의 원형',theme:'difference',art:'../assets/bosses/difference-quotient-origin.jpg',mobileArt:'../assets/bosses/difference-quotient-origin-mobile.jpg',alt:'세 겹의 할선 고리가 작은 청록색 접선 코어를 감싼 차분몫의 원형',hp:2500,baseTime:45,minTime:30,baseDamage:185,mechanic:'h-collapse',gameId:'calculus-skill-boss-derivative-definition',intro:'차분몫을 정확히 계산할 때마다 두 점 사이의 h 거리가 1에서 0.1, 0.01로 수축합니다. 세 번째 정답으로 h가 0에 가까워지면 접선 코어가 드러나 큰 피해를 줄 수 있습니다.',start:'정답 세 개를 연속으로 연결해 h→0을 완성하세요. 오답이면 할선 고리가 다시 벌어지고 한 단계 전의 거리로 밀려납니다.'},
     product_rule:{name:'쌍날 곱셈귀',theme:'product',art:'../assets/bosses/twin-blade-product-fiend.jpg',mobileArt:'../assets/bosses/twin-blade-product-fiend-mobile.jpg',alt:'청록 왼날과 금빛 오른날을 교차해 초록 곱 코어를 지키는 쌍날 곱셈귀',hp:2700,baseTime:44,minTime:29,baseDamage:205,mechanic:'product-blades',gameId:'calculus-skill-boss-product-rule',intro:'곱의 미분법 u′v+uv′의 두 항은 서로 다른 칼날입니다. 먼저 청록 왼날 u′v를 맞히고 이어서 금빛 오른날 uv′를 맞혀야 교차 베기가 완성됩니다.',start:'왼날→오른날 순서로 두 문제를 연결하세요. 오답이면 두 칼날의 충전이 모두 사라지고 다시 왼날부터 시작합니다.'},
@@ -992,7 +151,7 @@
     area_between:{name:'교차영역의 포식자',theme:'step',art:'../assets/bosses/crossing-region-devourer.jpg',alt:'위아래 함수가 뒤바뀌는 교점에서 공격 순서를 뒤집는 교차영역의 포식자',accent:'#7b4f83',hp:2550,baseTime:45,minTime:29,baseDamage:197,mechanic:'step-lock',lockLabel:'교차',lockSteps:3,tapDamage:88,finishMultiplier:2.85,finishText:'교차영역 절단!',breakText:'위아래 뒤집힘 · 처음부터',moodStart:'교차 추적 · 0/3',defeatText:'교차영역 소멸',gameId:'calculus-skill-boss-area-between',intro:'두 곡선이 만나는 자리에서 위아래가 뒤바뀝니다. 포식자는 그 순간을 노립니다. 어느 쪽이 위인지를 세 번 연속으로 지켜 내야 합니다.',start:'세 문제를 연속으로 맞히면 세 번째 공격이 교차영역을 절단합니다. 오답이면 위아래가 뒤집히고 시간 3초를 잃습니다.'},
     distance_velocity:{name:'속도누적의 질주귀',theme:'step',art:'../assets/bosses/velocity-accumulation-runner.jpg',alt:'방향 전환점을 놓치면 이동거리를 흡수해 가속하는 속도누적의 질주귀',accent:'#a34e69',hp:2400,baseTime:43,minTime:28,baseDamage:189,mechanic:'step-lock',lockLabel:'전환',lockSteps:2,tapDamage:97,finishMultiplier:2.35,finishText:'전환점 포착 · 질주 차단!',breakText:'이동거리 흡수 · 처음부터',moodStart:'전환점 감시 · 0/2',defeatText:'질주선 절단',gameId:'calculus-skill-boss-distance-velocity',intro:'질주귀는 방향이 바뀌는 지점을 놓치면 그만큼의 이동거리를 흡수해 더 빨라집니다. 위치 변화와 이동거리를 구분해 이어서 읽어야 합니다.',start:'두 문제를 연속으로 맞히면 두 번째 공격이 질주를 끊습니다. 오답이면 이동거리를 흡수하고 시간 3초를 빼앗습니다.'},
     fundamental_theorem:{name:'미적분의 문지기',theme:'step',art:'../assets/bosses/calculus-gatekeeper.jpg',alt:'미분과 적분을 번갈아 써야 열리는 최종 관문을 지키는 미적분의 문지기',accent:'#674d8e',hp:2700,baseTime:46,minTime:30,baseDamage:204,mechanic:'step-lock',lockLabel:'관문',lockSteps:3,tapDamage:86,finishMultiplier:2.95,finishText:'최종 관문 개방 · 관통!',breakText:'관문 폐쇄 · 처음부터',moodStart:'관문 세 겹 · 0/3',defeatText:'최종 관문 붕괴',gameId:'calculus-skill-boss-fundamental-theorem',intro:'적분한 것을 미분하면 원래로 돌아옵니다. 문지기의 관문은 그 왕복을 세 번 이어서 보여야 열립니다.',start:'세 문제를 연속으로 맞히면 세 번째 공격이 최종 관문을 관통합니다. 오답이면 관문이 다시 닫히고 시간 3초를 잃습니다.'},
-    differentiate_polynomial:{name:'미분의 철갑수',theme:'iron',art:'../assets/bosses/derivative-iron-beast.webp',alt:'곡선 갑옷과 빛나는 미분 코어를 지닌 미분의 철갑수',hp:2600,baseTime:38,minTime:24,baseDamage:170,mechanic:'iron-armor',gameId:'calculus-skill-boss-differentiate-polynomial',intro:'기본 → 응용 → 심화로 문제가 강해집니다. 클리어할수록 문제는 더 어려워지는 대신 다음 전투의 시간만 2초씩 줄어듭니다.',start:'정답은 수식 공격으로 바뀝니다. 3단계까지 문제 난도가 올라가며 오답은 콤보 초기화와 시간 −2초입니다.'}
+    differentiate_polynomial:{name:'미분의 철갑수',par:[14,14,14],theme:'iron',art:'../assets/bosses/derivative-iron-beast.webp',alt:'곡선 갑옷과 빛나는 미분 코어를 지닌 미분의 철갑수',hp:2600,baseTime:38,minTime:24,baseDamage:170,mechanic:'iron-armor',gameId:'calculus-skill-boss-differentiate-polynomial',intro:'기본 → 응용 → 심화로 문제가 강해집니다. 클리어할수록 문제는 더 어려워지는 대신 다음 전투의 시간만 2초씩 줄어듭니다.',start:'정답은 수식 공격으로 바뀝니다. 3단계까지 문제 난도가 올라가며 오답은 콤보 초기화와 시간 −2초입니다.'}
   };
   const fallbackBossNames={limit:'극한의 파수꾼',differentiate:'미분의 철갑수',graph:'그래프의 심연왕',integral:'적분의 수문장'};
   /* 고른 수에 따라 판을 키운다. 셋만 고르면 짧게, 열둘을 고르면 총력전만큼.
@@ -1004,7 +163,7 @@
     return {name:'내가 고른 보스전',theme:'unit',
       art:lead.art||'../assets/bosses/infinity-gatekeeper.jpg',
       alt:`고른 보스 ${n}종이 겹쳐진 합체 보스`,accent:lead.accent||'#8A5A2B',
-      hp,baseTime:time,minTime:Math.round(time*.7),baseDamage:230,
+      hp,baseTime:time,minTime:Math.round(time*.7),baseDamage:230,par:[1,1.25,1.6].map(k=>Math.round((6+n*.8)*k)),
       mechanic:'step-lock',lockLabel:'관문',lockSteps:steps,
       tapDamage:Math.max(70,Math.round(hp/24)),finishMultiplier:3,
       finishText:`${n}종 관통!`,breakText:'관문 재봉인 · 처음부터',
@@ -1159,45 +318,18 @@
      페이지는 문제를 만들어 주고 조판·선택지 그리기만 넘긴다.
      생성기들이 모듈 스코프의 boss 를 읽어 왔으므로, 엔진이 넘겨주는
      상태를 그 이름으로 받아 둔다. */
-  // 문제 생성기들이 이 이름으로 전투 상태를 읽는다. 실제 상태는 엔진이 갖고,
-  // 문제를 만들 때마다 엔진이 넘겨주는 것을 여기에 받아 둔다.
-  let boss={};
-  /* 대단원 보스는 한 묶음 안에서 같은 스킬을 두 번 내지 않는다.
-     한 갈래만 파고든 학생이 통과하지 못하게 하려는 것이다. */
-  let unitSeen=[];
-  function pickUnitSkill(list,state){
-    if((state.lockStep||0)===0)unitSeen=[];
-    const left=list.filter(x=>!unitSeen.includes(x));
-    const from=left.length?left:list;
-    const chosen=from[Math.floor(Math.random()*from.length)];
-    unitSeen.push(chosen);
-    return chosen;
-  }
-
+  /* 세 문제가 이어지는 접선의 저격수와, 두 날이 짝을 이루는 쌍날 곱셈귀는 전용 문제를 쓴다.
+     state 는 엔진이 가진 전투 상태다. 조준 단계·다음 날·다음 방향을 문제은행이 여기서 읽는다. */
   function makeBossQuestion(level,state){
-    boss=state;
-    if(bossConfig&&bossConfig.unitOf){
-      const id=pickUnitSkill(bossConfig.unitOf,state);
-      const q=makeQuestion(id,level);
-      /* 어느 갈래에서 나온 문제인지 물음 앞에 달아 준다. 무대의 머리글은
-         엔진이 만들므로 q.type 을 고쳐도 화면에 안 나온다. 물음은 페이지
-         것이라 여기서 붙일 수 있다. 틀린 뒤 어디를 다시 볼지 알게 된다. */
-      const from=skills[id];
-      if(from)q.prompt=`[${from.code} ${from.title}] ${q.prompt}`;
-      return q;
-    }                                   // 생성기들이 이 이름으로 읽는다
     const m=bossConfig.mechanic;
-    if(m==='sniper-lock')return makeSniperQuestion(level);
-    if(m==='forbidden-seal')return makeForbiddenQuestion(level);
-    if(m==='h-collapse')return makeDifferenceQuestion(level);
-    if(m==='product-blades')return makeProductBossQuestion(level,state.nextBlade);
-    return makeQuestion(skill.id,level,m==='side-switch'?state.nextSide:null);
+    if(bossConfig.unitOf)return bank.mixed('calculus',bossConfig.unitOf,level,state,names);
+    return bank.make('calculus',m==='sniper-lock'?'boss_sniper':m==='product-blades'?'boss_product':skill.id,level,m==='side-switch'?{side:state.nextSide}:state);
   }
   const engine=bossV2&&window.JPBossEngine?window.JPBossEngine.create({
     root:app,config:bossConfig,skillId:skill.id,skillTitle:skill.title,
     levels:LEVELS,level:()=>currentLevel,
     makeBossQuestion:makeBossQuestion,
-    setMath:(el,v)=>setMath(el,v),
+    setMath:(el,v,q)=>q?bank.show(el,q):bank.put(el,v),write:(el,text)=>bank.put(el,text),pace:bank.pace,
     fillAnswers:(box,q,h)=>fillAnswers(box,q,h),
     markAnswers:(box,q,v,b)=>markAnswers(box,q,v,b),
     rec:()=>rec(),save:()=>save(),updateStats:()=>updateStats(),telemetry:telemetry
@@ -1214,8 +346,8 @@
   }
   let rush={running:false,raf:0};
   function showPanel(name){
-    if(name!=='rush'&&rush.running){rush.running=false;cancelAnimationFrame(rush.raf)}
-    if(name!=='boss'&&engine)engine.stop();
+    if(name!=='rush'&&rush.running)readyRush();
+    if(engine)name==='boss'?engine.resume():engine.pause();
     $$('[data-panel]').forEach(p=>p.classList.toggle('hidden',p.dataset.panel!==name));
     $$('.skill-tab').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
     window.scrollTo({top:0,behavior:'smooth'});
@@ -1223,25 +355,26 @@
   $$('.skill-tab').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.tab)));
   $$('[data-open]').forEach(b=>b.addEventListener('click',()=>showPanel(b.dataset.open)));
 
-  const setMath=(el,value)=>{el.textContent=String(value);if(window.JPMath)window.JPMath.render(el)};
   let example;
-  function newExample(){example=makeQuestion(skill.id);setMath($('[data-example-equation]'),example.equation);$('[data-example-prompt]').textContent=example.prompt;$('[data-example-answer]').textContent=`정답: ${example.correct} · ${example.explanation}`;$('[data-example-answer]').classList.add('hidden')}
+  function newExample(){example=makeQuestion(skill.id);bank.show($('[data-example-equation]'),example);bank.put($('[data-example-prompt]'),example.prompt);bank.put($('[data-example-answer]'),`정답: ${example.correct} · ${example.explanation}`);$('[data-example-answer]').classList.add('hidden')}
   $('[data-new-example]').addEventListener('click',newExample);
   $('[data-reveal-example]').addEventListener('click',()=>$('[data-example-answer]').classList.remove('hidden'));
   newExample();
-  function fillAnswers(box,q,handler){box.innerHTML='';q.choices.forEach(v=>{const b=document.createElement('button');b.className='answer-btn';b.dataset.value=String(v);setMath(b,v);b.addEventListener('click',()=>handler(v,b));box.appendChild(b)})}
+  function fillAnswers(box,q,handler){box.innerHTML='';q.choices.forEach(v=>{const b=document.createElement('button');b.className='answer-btn';b.dataset.value=String(v);b.addEventListener('click',()=>handler(v,b));box.appendChild(b);bank.put(b,v)})}
   function markAnswers(box,q,selected,btn){$$('.answer-btn',box).forEach(x=>{x.disabled=true;if(x.dataset.value===q.correct)x.classList.add('correct')});if(String(selected)!==q.correct&&btn)btn.classList.add('wrong')}
 
   let drill={index:0,correct:0,q:null};
   function startDrill(){drill={index:0,correct:0,q:null};$('[data-drill-start-copy]').classList.add('hidden');$('[data-drill-result]').classList.add('hidden');$('[data-drill-play]').classList.remove('hidden');nextDrill()}
-  function nextDrill(){if(drill.index>=5){finishDrill();return}drill.q=makeQuestion(skill.id);$('[data-drill-type]').textContent=drill.q.type;$('[data-drill-progress]').textContent=`${drill.index+1} / 5`;setMath($('[data-drill-equation]'),drill.q.equation);$('[data-drill-prompt]').textContent=drill.q.prompt;$('[data-drill-feedback]').className='answer-feedback hidden';const box=$('[data-drill-answers]');fillAnswers(box,drill.q,(v,b)=>{const ok=String(v)===drill.q.correct;markAnswers(box,drill.q,v,b);if(ok)drill.correct++;const f=$('[data-drill-feedback]');f.textContent=(ok?'정답! ':'다시 기억하기: ')+drill.q.explanation;f.className=`answer-feedback ${ok?'good':'bad'}`;drill.index++;setTimeout(nextDrill,650)})}
+  function nextDrill(){if(drill.index>=5){finishDrill();return}drill.q=makeQuestion(skill.id);$('[data-drill-type]').textContent=drill.q.type;$('[data-drill-progress]').textContent=`${drill.index+1} / 5`;bank.show($('[data-drill-equation]'),drill.q);bank.put($('[data-drill-prompt]'),drill.q.prompt);$('[data-drill-feedback]').className='answer-feedback hidden';const box=$('[data-drill-answers]');fillAnswers(box,drill.q,(v,b)=>{const ok=String(v)===drill.q.correct;markAnswers(box,drill.q,v,b);if(ok)drill.correct++;drill.index++;const mine=drill;showWhy($('[data-drill-feedback]'),drill.q,String(v),ok,()=>{if(drill===mine)nextDrill()})})}
+  // 맞으면 곧 넘어가고, 틀리면 왜 틀렸는지 읽고 나서 눌러 넘어간다
+  function showWhy(f,q,value,ok,next){f.className=`answer-feedback ${ok?'good':'bad'}`;f.innerHTML='<b></b> <span></span> <span></span>';const say=f.children;say[0].textContent=ok?'정답!':'다시 확인:';if(!ok&&q.why[value])bank.put(say[1],q.why[value]);bank.put(say[2],q.explanation);if(ok){setTimeout(next,1100);return}const b=document.createElement('button');b.type='button';b.className='why-next';b.textContent='다음 문제';b.addEventListener('click',next);f.appendChild(b);b.focus({preventScroll:true})}
   function finishDrill(){rec().drillBest=Math.max(rec().drillBest,drill.correct);save();updateStats();$('[data-drill-play]').classList.add('hidden');const b=$('[data-drill-result]');b.innerHTML=`<strong>${drill.correct} / 5</strong><p>${drill.correct===5?'정확도 훈련 완료! 이제 시간 압박에 도전하세요.':drill.correct>=3?'좋습니다. 한 번 더 풀어 완성도를 높여보세요.':'원리 탭에서 계산 순서를 다시 확인하세요.'}</p><button data-retry>다시 훈련</button>`;b.classList.remove('hidden');if(window.jpMotionFeedback)window.jpMotionFeedback('success',`5문제 훈련 완료 · ${drill.correct}문제 정답`);$('[data-retry]',b).addEventListener('click',startDrill)}
   $('[data-drill-start]').addEventListener('click',startDrill);
 
   function startRush(){rush={running:true,time:60,score:0,combo:0,correct:0,q:null,last:performance.now(),raf:0};$('[data-rush-start]').classList.add('hidden');$('[data-rush-result]').classList.add('hidden');nextRush();rush.raf=requestAnimationFrame(tickRush)}
   function tickRush(now){if(!rush.running)return;const elapsed=Math.min(.25,Math.max(0,(now-rush.last)/1000));rush.time=Math.max(0,rush.time-elapsed);rush.last=now;renderRush();if(rush.time<=0){finishRush();return}rush.raf=requestAnimationFrame(tickRush)}
   function renderRush(){$('[data-rush-time]').textContent=rush.time.toFixed(1);$('[data-rush-score]').textContent=rush.score;$('[data-rush-combo]').textContent=`×${(1+Math.floor(rush.combo/3)*.5).toFixed(1)}`;$('[data-rush-bar]').style.width=`${rush.time/60*100}%`}
-  function nextRush(){if(!rush.running)return;rush.q=makeQuestion(skill.id);$('[data-rush-question]').innerHTML=`<div class="rush-eq"></div><div class="rush-prompt"></div>`;setMath($('.rush-eq'),rush.q.equation);$('.rush-prompt').textContent=rush.q.prompt;fillAnswers($('[data-rush-answers]'),rush.q,v=>{if(!rush.running)return;const ok=String(v)===rush.q.correct;if(ok){rush.combo++;rush.correct++;rush.score+=100+Math.min(300,rush.combo*20)}else{rush.combo=0;rush.time=Math.max(0,rush.time-2)}flashRush(ok);renderRush();nextRush()})}
+  function nextRush(){if(!rush.running)return;rush.q=makeQuestion(skill.id);$('[data-rush-question]').innerHTML=`<div class="rush-eq"></div><div class="rush-prompt"></div>`;bank.show($('.rush-eq'),rush.q);bank.put($('.rush-prompt'),rush.q.prompt);fillAnswers($('[data-rush-answers]'),rush.q,v=>{if(!rush.running)return;const ok=String(v)===rush.q.correct;if(ok){rush.combo++;rush.correct++;rush.score+=100+Math.min(300,rush.combo*20)}else{rush.combo=0;rush.time=Math.max(0,rush.time-2)}flashRush(ok);renderRush();nextRush()})}
   function flashRush(ok){const f=$('[data-rush-flash]');f.textContent=ok?'+ SCORE':'− 2 SEC';f.className=`rush-flash show ${ok?'good':'bad'}`;setTimeout(()=>f.className='rush-flash',330)}
   function finishRush(){if(!rush.running)return;rush.running=false;cancelAnimationFrame(rush.raf);rec().rushBest=Math.max(rec().rushBest,rush.score);save();updateStats();$('[data-rush-answers]').innerHTML='';$('[data-rush-question]').innerHTML='<div class="rush-ready">🏁</div><h2>러시 종료!</h2>';const b=$('[data-rush-result]');b.innerHTML=`<strong>${rush.score}점</strong><p>${rush.correct}문제 성공 · 최고 기록 ${rec().rushBest}점</p><button data-retry>다시 도전</button>`;b.classList.remove('hidden');if(window.jpMotionFeedback)window.jpMotionFeedback('success',`60초 러시 종료 · ${rush.score}점`);$('[data-retry]',b).addEventListener('click',startRush)}
   $('[data-rush-start]').addEventListener('click',startRush);
@@ -1249,117 +382,20 @@
   // 전투 PHASE와 학생이 고른 문제 난이도를 분리한다.
   // 미분의 철갑수만 "갑옷이 깨질수록 문제도 강해지는" 고유 능력을 유지한다.
   // 공통 단계잠금. 몇 단계짜리인지는 보스 설정에 적혀 있다.
-  /* ── 보스 전용 문제 생성기 시작 ──────────────────────────────
-     보스마다 고유한 문제를 만드는 곳이다. 전투 자체는 공용 엔진이
-     맡고(보스전/boss-engine.js), 여기서는 문제만 만든다.
-     검산 테스트가 이 표식 사이를 잘라 내어 돌리므로, 새 보스의
-     생성기는 반드시 이 안에 둔다. */
-  function buildSniperTarget(level){
-    for(let guard=0;guard<80;guard+=1){
-      let c,a;
-      if(level==='deep'){c=[nonzero(-5,5),nonzero(-4,4),nonzero(-3,3),pick([1,2,-1])];a=nonzero(-2,2)}
-      else if(level==='applied'){c=[nonzero(-4,4),nonzero(-3,3),0,1];a=nonzero(-2,2)}
-      else{c=[0,nonzero(-4,4),1];a=nonzero(-3,3)}
-      const d=P.d(c),y=P.at(c,a),m=P.at(d,a);
-      // 기울기가 0이면 y=0x 라는 이상한 식이 되고, 기울기가 접점의
-      // x좌표와 같으면 "a를 기울기로 착각" 오답이 정답과 겹친다.
-      if(m===0||m===a)continue;
-      return{c:c,d:d,a:a,y:y,m:m,k:y-m*a,level:level};
-    }
-    const c=[0,1,1],d=P.d(c);                       // f(x)=x²+x, a=1
-    return{c:c,d:d,a:1,y:2,m:3,k:-1,level:level};
-  }
-  function makeSniperQuestion(level){
-    const keep=boss.sniperLock>0&&boss.sniperTarget&&boss.sniperTarget.level===level;
-    const t=keep?boss.sniperTarget:buildSniperTarget(level);
-    boss.sniperTarget=t;
-    let q;
-    if(boss.sniperLock===0){
-      q=Q('조준 1 · 접점',`f(x)=${P.text(t.c)},  x=${num(t.a)}`,`접점의 y좌표 f(${num(t.a)})의 값은?`,t.y,
-        [t.m,t.a,-t.y],`f(${num(t.a)})=${num(t.y)}입니다. 기울기 f′(${num(t.a)})=${num(t.m)}과 헷갈리지 않게 합니다.`);
-      q.sniperStep='접점';return q
-    }
-    if(boss.sniperLock===1){
-      q=Q('조준 2 · 기울기',`f(x)=${P.text(t.c)},  x=${num(t.a)}`,`접선의 기울기 f′(${num(t.a)})의 값은?`,t.m,
-        [t.y,t.a,-t.m],`f′(x)=${P.text(t.d)}이므로 f′(${num(t.a)})=${num(t.m)}입니다. 접점의 x좌표 ${num(t.a)}를 기울기로 쓰지 않습니다.`);
-      q.sniperStep='기울기';return q
-    }
-    q=Q('발사 · 접선의 방정식',`접점 (${num(t.a)}, ${num(t.y)}),  기울기 ${num(t.m)}`,'접선의 방정식은?',lineEq(t.m,t.k),
-      [lineEq(t.m,t.y),lineEq(t.a,t.k),lineEq(-t.m,t.k)],
-      `y−(${num(t.y)})=${num(t.m)}(x−(${num(t.a)}))를 정리하면 ${lineEq(t.m,t.k)}입니다.`);
-    q.sniperStep='발사';return q
-  }
-  function makeDifferenceQuestion(level){
-    let q,a,b,c,d,correct,k,mode;
-    if(level==='deep'){
-      c=[0,nonzero(-4,4),nonzero(-3,3),pick([1,2,-1])];a=nonzero(-2,2);d=P.d(c);mode=pick(['scale','symmetric']);
-      if(mode==='scale'){
-        k=ri(2,4);correct=k*P.at(d,a);q=Q('h 수축 · 배율 차분몫',`lim h→0  (f(${num(a)}+${k}h)−f(${num(a)}))/h`,`f(x)=${P.text(c)}일 때 극한값은?`,correct,[P.at(d,a),correct+k,-correct],`분모를 ${k}h로 맞추면 ${k}f′(${num(a)})입니다. f′(x)=${P.text(d)}이므로 ${correct}입니다.`);q.hMode='배율';return q
-      }
-      correct=2*P.at(d,a);q=Q('h 수축 · 대칭 차분몫',`lim h→0  (f(${num(a)}+h)−f(${num(a)}−h))/h`,`f(x)=${P.text(c)}일 때 극한값은?`,correct,[P.at(d,a),0,-correct],`가운데 f(${num(a)})를 더하고 빼면 좌우 두 차분몫의 합이 되어 2f′(${num(a)})=${correct}입니다.`);q.hMode='대칭';return q
-    }
-    if(level==='applied'){
-      c=[nonzero(-4,4),nonzero(-3,3),nonzero(-2,2),pick([1,2,-1])];a=nonzero(-2,2);d=P.d(c);correct=P.at(d,a);q=Q('h 수축 · 삼차함수',`lim h→0  (f(${num(a)}+h)−f(${num(a)}))/h`,`f(x)=${P.text(c)}일 때 차분몫의 극한값은?`,correct,[P.at(c,a),correct+a,-correct],`f(${num(a)}+h)−f(${num(a)})를 전개해 h로 묶고 약분하면 f′(${num(a)})입니다. f′(x)=${P.text(d)}이므로 ${correct}입니다.`);q.hMode='삼차';return q
-    }
-    a=nonzero(-3,3);b=nonzero(-4,4);correct=2*a+b;q=Q('h 수축 · 이차함수',`lim h→0  (f(${num(a)}+h)−f(${num(a)}))/h`,`f(x)=x²${tail(b,'x')}일 때 차분몫의 극한값은?`,correct,[a+b,2*a-b,a*a+b*a],`분자를 전개하면 h(${2*a+b}+h)이고 h를 약분한 뒤 h→0을 적용하면 ${correct}입니다.`);q.hMode='이차';return q
-  }
-  function buildProductPair(level){
-    let uText,vText,t,p,a,b,r,s,uValue,vValue,uPrime,vPrime;
-    if(level==='deep'){
-      p=nonzero(-3,3);a=nonzero(-4,4);r=nonzero(-3,3);s=nonzero(-4,4);t=nonzero(-2,2);uText=`x²${tail(p,'x')}${tail(a,'')}`;vText=`x³${tail(r,'x')}${tail(s,'')}`;uValue=t*t+p*t+a;vValue=t*t*t+r*t+s;uPrime=2*t+p;vPrime=3*t*t+r
-    }else if(level==='applied'){
-      p=pick([2,3,-2]);a=nonzero(-4,4);r=nonzero(-4,4);t=nonzero(-2,2);uText=`${lead(p,'x')}${tail(a,'')}`;vText=`x²${tail(r,'')}`;uValue=p*t+a;vValue=t*t+r;uPrime=p;vPrime=2*t
-    }else{
-      a=nonzero(-4,4);do{b=nonzero(-4,4)}while(b===a);t=nonzero(-2,2);uText=lin(a);vText=lin(b);uValue=t-a;vValue=t-b;uPrime=1;vPrime=1
-    }
-    const leftTerm=uPrime*vValue,rightTerm=uValue*vPrime;
-    return{level,uText,vText,t,uValue,vValue,uPrime,vPrime,leftTerm,rightTerm,total:leftTerm+rightTerm}
-  }
-  function makeProductBossQuestion(level,blade){
-    const pair=blade==='right'&&boss.productPair?.level===level?boss.productPair:buildProductPair(level);
-    if(blade==='left')boss.productPair=pair;
-    const {uText,vText,t,uValue,vValue,uPrime,vPrime,leftTerm,rightTerm,total}=pair,isLeft=blade==='left';let q;
-    if(level==='deep'&&!isLeft){
-      q=Q('RIGHT BLADE · 역으로 항 복원',`w(x)=u(x)v(x),  w′(${num(t)})=${total}`,`청록 왼날 u′v=${leftTerm}일 때 금빛 오른날 uv′의 값은?`,rightTerm,
-        [leftTerm,total,-rightTerm],`곱의 미분법 w′=u′v+uv′에서 오른날은 ${total}−(${leftTerm})=${rightTerm}입니다.`)
-    }else{
-      const correct=isLeft?leftTerm:rightTerm,other=isLeft?rightTerm:leftTerm,bladeName=isLeft?'청록 왼날 u′(x)v(x)':'금빛 오른날 u(x)v′(x)';
-      q=Q(`${isLeft?'LEFT':'RIGHT'} BLADE · ${level==='deep'?'두 다항식 분해':level==='applied'?'일차×이차':'두 일차식'}`,`u(x)=${uText},  v(x)=${vText}`,`x=${num(t)}에서 ${bladeName}의 값은?`,correct,
-        [other,total,-correct],`${isLeft?`u′(${num(t)})=${uPrime}, v(${num(t)})=${vValue}`:`u(${num(t)})=${uValue}, v′(${num(t)})=${vPrime}`}이므로 ${bladeName}=${correct}입니다.`)
-    }
-    q.blade=blade;q.leftTerm=leftTerm;q.rightTerm=rightTerm;q.productPair=pair;return q
-  }
-  function makeForbiddenQuestion(level){
-    let q,a,n,c;
-    if(level==='deep'){
-      a=ri(2,5);const mode=pick(['reciprocal','cube']);
-      if(mode==='reciprocal'){
-        const value=frac(-1,a*a),correct=`통분 → ${value}`;
-        q=Q('정석 봉인 · 방법과 값',`lim x→${a}  (1/x−1/${a})/(x−${a})`,'첫 변형과 극한값을 바르게 연결한 것은?',correct,
-          [`인수분해 → ${value}`,`통분 → ${frac(1,a*a)}`,'로피탈 정리 → 검산만'],`분자를 통분하면 (${a}−x)/(${a}x)입니다. x−${a}를 약분하면 −1/(${a}x)가 남아 극한값은 ${value}입니다.`);q.sealMethod='통분+값';return q
-      }
-      n=pick([3,4]);const value=n*Math.pow(a,n-1),correct=`인수분해 → ${value}`;
-      q=Q('정석 봉인 · 구조와 값',`lim x→${a}  (${pow('x',n)}−${Math.pow(a,n)})/(x−${a})`,'교육과정 안의 첫 변형과 극한값을 바르게 연결한 것은?',correct,
-        [`유리화 → ${value}`,`인수분해 → ${Math.pow(a,n-1)}`,'로피탈 정리 → 검산만'],`${pow('x',n)}−${Math.pow(a,n)}을 인수분해해 x−${a}를 약분합니다. 남은 항의 합은 ${n}·${a}${n>2?`^${n-1}`:''}=${value}입니다.`);q.sealMethod='인수분해+값';return q
-    }
-    if(level==='applied'){
-      a=ri(1,4);c=ri(1,5);const root=a+c,correct=`유리화 → ${invTwoRad(root)}`;q=Q('정석 봉인 · 변형 연결',`lim x→${a}  (√(x+${c})−${rad(root)})/(x−${a})`,'첫 변형과 약분 뒤 남는 값을 바르게 연결한 것은?',correct,
-        [`인수분해 → ${invTwoRad(root)}`,`유리화 → ${twoRad(root)}`,'로피탈 정리 → 바로 답'],`켤레식 √(x+${c})+${rad(root)}을 곱하면 x−${a}가 생겨 약분되고, x=${a}에서 ${invTwoRad(root)}이 남습니다.`);q.sealMethod='유리화+값';return q
-    }
-    a=ri(1,4);n=pick([2,3,4]);q=Q('정석 봉인 · 인수분해',`lim x→${a}  (${pow('x',n)}−${Math.pow(a,n)})/(x−${a})`,'학교 시험 풀이에서 가장 먼저 사용할 방법은?','인수분해',['로피탈 정리','분자·분모 따로 대입','최고차항 비교'],`${pow('x',n)}−${Math.pow(a,n)}에서 x−${a}를 인수로 꺼내 약분합니다. 교육과정 안의 인수분해 풀이가 먼저입니다.`);q.sealMethod='인수분해';return q
-  }
-
-  /* ── 보스 전용 문제 생성기 끝 ── */
   function resetModes(){
-    if(rush.running){rush.running=false;cancelAnimationFrame(rush.raf)}
+    drill={index:0,correct:0,q:null};
     $('[data-drill-play]').classList.add('hidden');
     $('[data-drill-result]').classList.add('hidden');
     $('[data-drill-start-copy]').classList.remove('hidden');
+    readyRush();
+    if(engine)engine.reset();
+  }
+  function readyRush(){
+    rush.running=false;cancelAnimationFrame(rush.raf);
     $('[data-rush-answers]').innerHTML='';
     $('[data-rush-result]').classList.add('hidden');
     $('[data-rush-start]').classList.remove('hidden');
     $('[data-rush-question]').innerHTML='<div class="rush-ready">⚡</div><h2>60초 러시</h2><p>오답은 2초가 줄어듭니다.</p>';
-    if(engine)engine.reset();
   }
   // 난이도를 바꾸면 진행 중이던 훈련을 접고, 기록도 난이도별로 따로 본다
   function setLevel(id){
