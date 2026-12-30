@@ -43,33 +43,8 @@ function loadToTex() {
   return ctx.toTex;
 }
 
-// ── 문제 생성기를 떼어낸다 (boss-question-sanity 와 같은 방식) ──────
-function loadGenerators() {
-  const src = path.join(ROOT, '미적분1/미적분1_계산스킬.js');
-  const lines = fs.readFileSync(src, 'utf8').split(/\r?\n/);
-  const at = (p) => {
-    const i = lines.findIndex((l) => l.startsWith(p));
-    if (i < 0) throw new Error('못 찾음: ' + p);
-    return i;
-  };
-  const code = [
-    'const boss = { phase: 1, hStep: 0, productPair: null, sniperLock: 0, sniperTarget: null };',
-    lines.slice(2, at('  const excluded={')).join('\n'),
-    lines.slice(at('  /* ── 보스 전용 문제 생성기 시작'),
-      at('  /* ── 보스 전용 문제 생성기 끝')).join('\n'),
-    'globalThis.API = { makeQuestion, makeDifferenceQuestion, makeForbiddenQuestion, boss,'
-    + ' makeSniperQuestion: typeof makeSniperQuestion === "function" ? makeSniperQuestion : null,'
-    + ' makeProductBossQuestion: typeof makeProductBossQuestion === "function" ? makeProductBossQuestion : null };'
-  ].join('\n');
-  const ctx = { console };
-  ctx.globalThis = ctx;
-  vm.createContext(ctx);
-  vm.runInContext(code, ctx, { filename: src });
-  return ctx.API;
-}
-
 const toTex = loadToTex();
-const API = loadGenerators();
+const bank = require('./boss-bank-load.js');
 
 // 조판된 LaTeX 안에 분수가 되지 못한 / 가 남았는지 본다.
 // 이미 \dfrac 이 된 부분은 지우고 나서 확인한다.
@@ -79,43 +54,17 @@ function leftoverSlash(tex) {
   return /\//.test(t);
 }
 
+/* 새 문제은행은 처음부터 LaTeX 로 적는다. 어림 조판을 거치지 않으므로
+   여기서는 \dfrac 으로 쓰지 않은 / 가 수식 안에 남았는지만 본다. */
 const bad = new Map();
-function look(tag, q) {
-  for (const text of [q.equation, ...q.choices.map(String)]) {
-    let tex;
-    try { tex = toTex(text) } catch (e) { continue }
-    if (leftoverSlash(tex)) {
-      const key = `${tag} · "${text}"`;
-      if (!bad.has(key)) bad.set(key, tex);
-    }
+for (const subject of Object.keys(bank.banks)) for (const id of Object.keys(bank.banks[subject]))
+  for (const lv of ['basic', 'applied', 'deep']) for (let i = 0; i < N; i += 1) {
+    const q = bank.make(subject, id, lv, {});
+    const why = Object.values(q.why || {});
+    for (const tex of [q.equation, ...[q.prompt, q.explanation, ...q.choices.map(String), ...why].flatMap(t => [...t.matchAll(/\$([^$]+)\$/g)].map(m => m[1]))])
+      // 분수 안의 σ/√n 만은 한 줄로 적는다. 분수를 겹치면 휴대폰에서 읽을 수 없다.
+      if (tex && leftoverSlash(tex.replace(/[\w.]+\/\\sqrt\{n\}/g, ''))) bad.set(`${id}(${lv}) · "${tex}"`, tex);
   }
-}
-
-const SKILLS = ['limit_factor', 'limit_rationalize', 'limit_infinity_ratio', 'limit_infinity_diff',
-  'limit_one_sided', 'continuity_parameter', 'squeeze_limit', 'differentiate_polynomial', 'tangent_equation',
-  'monotonic_interval', 'extrema_sign', 'cubic_extrema', 'quartic_shape',
-  'real_roots', 'mean_value', 'motion_rate', 'horizontal_tangent', 'antiderivative', 'initial_antiderivative', 'definite_integral', 'integral_symmetry', 'area_axis', 'area_between', 'distance_velocity', 'fundamental_theorem'];
-const LEVELS = ['basic', 'applied', 'deep'];
-
-for (const id of SKILLS) for (const lv of LEVELS) {
-  for (let i = 0; i < N; i += 1) look(`${id}(${lv})`, API.makeQuestion(id, lv));
-}
-for (const lv of LEVELS) for (let i = 0; i < N; i += 1) {
-  look(`lhopital(${lv})`, API.makeForbiddenQuestion(lv));
-  look(`derivative_definition(${lv})`, API.makeDifferenceQuestion(lv));
-}
-if (API.makeSniperQuestion) {
-  for (const lv of LEVELS) for (let s = 0; s < 3; s += 1) for (let i = 0; i < N; i += 1) {
-    API.boss.sniperLock = s;
-    if (!s) API.boss.sniperTarget = null;
-    look(`tangent_equation(${lv}·조준${s})`, API.makeSniperQuestion(lv));
-  }
-}
-if (API.makeProductBossQuestion) {
-  for (const lv of LEVELS) for (const blade of ['left', 'right']) for (let i = 0; i < N; i += 1) {
-    look(`product_rule(${lv}·${blade})`, API.makeProductBossQuestion(lv, blade));
-  }
-}
 
 // 한번 고친 네 가지가 다시 깨지지 않는지 못박아 둔다.
 const MUST_BE_FRACTION = [

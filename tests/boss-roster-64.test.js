@@ -196,7 +196,15 @@ assert.ok(fs.existsSync('assets/bosses/tangent-sniper-mobile.jpg'),'접선의 �
 
   /* 한 묶음 안에서 같은 스킬을 두 번 내지 않는 것이 대단원의 핵심이다.
      이것이 빠지면 한 갈래만 판 학생도 통과한다. */
-  assert.match(calcJs, /pickUnitSkill/, '미적분 대단원이 같은 갈래를 두 번 내면 안 된다.');
+  assert.match(calcJs, /bank\.mixed\('calculus',bossConfig\.unitOf/, '미적분 대단원이 같은 갈래를 두 번 내면 안 된다.');
+  {
+    const bank = require('./boss-bank-load.js'), ids = Object.keys(bank.banks.calculus).slice(0, 8);
+    for (let k = 0; k < 40; k++) {
+      const st = {}, got = [];
+      for (let i = 0; i < 4; i++) { st.lockStep = i; got.push(bank.mixed('calculus', ids, 'basic', st).from); }
+      assert.equal(new Set(got).size, 4, '한 묶음 안에서 같은 갈래가 두 번 나왔다: ' + got.join(', '));
+    }
+  }
   assert.match(geoJs, /makeUnitAwareQuestion/, '기하 대단원이 같은 갈래를 두 번 내면 안 된다.');
   assert.match(engineJs, /cfg\.theme==='unit'&&cfg\.art/, '대단원은 제 초상을 먼저 써야 한다.');
 }

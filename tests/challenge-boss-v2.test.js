@@ -58,8 +58,8 @@ assert.match(bossHall, /data-boss-grid/, '명단은 카탈로그에서 만들어
 }
 
 assert.match(skillHtml, /jp-game-telemetry\.js\?v=2/);
-assert.match(skillHtml, /boss-engine\.js\?v=10/);
-assert.match(skillHtml, /미적분1_계산스킬\.js\?v=31/);
+assert.match(skillHtml, /boss-engine\.js\?v=11/);
+assert.match(skillHtml, /미적분1_계산스킬\.js\?v=32/);
 assert.match(skillHtml, /미적분1_계산스킬\.css\?v=26/);
 assert.match(skillJs, /differentiate_polynomial:\{name:'미분의 철갑수'/);
 assert.match(skillJs, /limit_factor:\{name:'인수분해의 문지기'/);
@@ -71,15 +71,26 @@ assert.match(engine, /bossQuestionLevel/);
 assert.match(engine, /function bossStartPhase\(\)\{return api\.level\(\)==='deep'\?3:api\.level\(\)==='applied'\?2:1\}/,'선택한 응용·심화 난도가 보스 시작 페이즈에 연결되어야 한다.');
 assert.match(engine, /nextPhase=Math\.max\(bossStartPhase\(\),/,'보스 진행 중에도 사용자가 선택한 난도 아래로 내려가면 안 된다.');
 assert.match(engine, /mechanic==='degree-grade'.*boss\.phase===3\?'deep'.*:api\.level\(\)/,'철갑수 외 보스는 전투 페이즈와 선택 난이도가 분리되어야 한다.');
-for(const signature of [
-  /FACTOR 0\/0 · 분모도 인수분해/,
-  /RATIONALIZE · 분모가 이차/,
-  /∞\/∞ · 근호와 부호/,
-  /∞−∞ · x→−∞/,
-  /ONE-SIDED · 이차식과 절댓값/,
-  /미정계수 결정/,
-  /SQUEEZE · 역조건/
-]) assert.match(skillJs,signature,'기존 극한 보스의 심화 문제는 기본과 다른 구조를 가져야 한다.');
+{
+  /* 문제는 공용 문제은행에서 나온다. 난이도를 올리면 문제의 뼈대가 달라져야 하고,
+     보스의 고유 규칙(방향, 조준, 쌍날)이 문제에 이어져야 한다. */
+  const bank=require('./boss-bank-load.js'),make=(id,lv,st={})=>bank.make('calculus',id,lv,st);
+  const kinds=(id,lv)=>{const s=new Set();for(let i=0;i<150;i++)s.add(make(id,lv).kind);return s};
+  for(const id of Object.keys(bank.banks.calculus)){
+    if(id.startsWith('boss_'))continue;
+    const b=kinds(id,'basic'),d=kinds(id,'deep');
+    assert.ok([...d].some(k=>!b.has(k)),`${id}의 심화 문제는 기본과 다른 구조를 가져야 한다.`);
+  }
+  for(const side of ['left','right'])for(let i=0;i<60;i++)assert.equal(make('limit_one_sided','basic',{side}).side,side,'양면의 경계자가 부르는 방향의 문제가 나와야 한다.');
+  for(const lv of ['basic','applied','deep'])for(let i=0;i<40;i++){
+    const st={sniperLock:0},qs=[];
+    for(let k=0;k<3;k++){st.sniperLock=k;qs.push(make('boss_sniper',lv,st))}
+    assert.equal(qs[0].equation,qs[1].equation,'조준 중에는 목표 곡선이 바뀌면 안 된다.');
+    assert.ok(qs[2].equation.includes('='+qs[1].correct.replace(/\$/g,'')),'세 번째 문제는 앞에서 구한 기울기를 써야 한다.');
+    const pr={nextBlade:'left'},l=make('boss_product',lv,pr);pr.nextBlade='right';const r=make('boss_product',lv,pr);
+    if(lv!=='deep')assert.equal(l.equation,r.equation,'같은 함수 쌍을 왼날과 오른날 문제가 공유해야 한다.');
+  }
+}
 assert.match(engine, /launchBossFx/);
 assert.match(skillJs, /derivative-iron-beast\.webp/);
 assert.match(skillJs, /factor-gate-guardian\.jpg/);
@@ -99,7 +110,6 @@ assert.match(skillJs, /limit_one_sided:\{name:'양면의 경계자'/);
 assert.match(skillJs, /two-faced-boundary-warden\.jpg/);
 assert.match(skillJs, /side-switch/);
 assert.match(engine, /경계 관통!/);
-assert.match(skillJs, /forcedSide/);
 assert.match(skillJs, /continuity_parameter:\{name:'연속의 봉합사'/);
 assert.match(skillJs, /continuity-stitcher\.jpg/);
 assert.match(skillJs, /continuity-stitch/);
@@ -116,7 +126,6 @@ assert.match(engine, /boss\.wallGap=Math\.max\(0,100-questionElapsed\/windowLimi
 assert.match(skillJs, /lhopital:\{name:'금단의 미분술사'/);
 assert.match(skillJs, /forbidden-differentiation-warlock\.jpg/);
 assert.match(skillJs, /forbidden-seal/);
-assert.match(skillJs, /makeForbiddenQuestion/);
 assert.match(engine, /정석 봉인 해제!/);
 assert.match(engine, /로피탈 지름길 사용/);
 assert.match(engine, /String\(value\)\.includes\('로피탈'\)/,'로피탈 정리가 포함된 선택지를 실제로 골랐을 때만 금단 마력이 강화되어야 한다.');
@@ -124,19 +133,12 @@ assert.match(engine, /forbiddenBattle&&!breakingForbiddenSeal/,'금단의 미분
 assert.match(skillJs, /derivative_definition:\{name:'차분몫의 원형'/);
 assert.match(skillJs, /difference-quotient-origin\.jpg/);
 assert.match(skillJs, /h-collapse/);
-assert.match(skillJs, /makeDifferenceQuestion/);
-assert.match(skillJs, /h 수축 · 이차함수/,'기본 문제는 이차함수 차분몫이어야 한다.');
-assert.match(skillJs, /h 수축 · 삼차함수/,'응용 문제는 삼차함수 차분몫이어야 한다.');
-assert.match(skillJs, /h 수축 · 배율 차분몫/,'심화 문제에는 kh 배율 차분몫이 있어야 한다.');
-assert.match(skillJs, /h 수축 · 대칭 차분몫/,'심화 문제에는 대칭 차분몫이 있어야 한다.');
 assert.match(engine, /h→0 완성! 접선 코어 노출/);
 assert.match(engine, /boss\.hStep=Math\.max\(0,boss\.hStep-1\)/,'오답이면 h 고리가 한 단계 다시 벌어져야 한다.');
 assert.match(engine, /differenceBattle&&!exposingHCore/,'접선 코어 노출 공격으로만 차분몫의 원형을 끝낼 수 있어야 한다.');
 assert.match(skillJs, /product_rule:\{name:'쌍날 곱셈귀'/);
 assert.match(skillJs, /twin-blade-product-fiend\.jpg/);
 assert.match(skillJs, /product-blades/);
-assert.match(skillJs, /function buildProductPair/,'같은 함수 쌍을 왼날과 오른날 문제가 공유해야 한다.');
-assert.match(skillJs, /RIGHT BLADE · 역으로 항 복원/,'심화 오른날은 전체 도함수에서 빠진 항을 역으로 복원해야 한다.');
 assert.match(engine, /쌍날 교차 베기!/);
 assert.match(engine, /쌍날 연계 파괴 · 왼날부터 재시작/);
 assert.match(engine, /productBattle&&!completingProduct/,'교차 베기 공격으로만 쌍날 곱셈귀를 끝낼 수 있어야 한다.');
@@ -145,11 +147,6 @@ assert.match(engine, /productBattle&&!completingProduct/,'교차 베기 공격�
 // 조준한 뒤 합쳐야 레이저가 나가는 것이 이 보스의 규칙이다.
 assert.match(skillJs, /tangent_equation:\{name:'접선의 저격수'/);
 assert.match(skillJs, /sniper-lock/);
-assert.match(skillJs, /function buildSniperTarget/,'세 문제가 같은 곡선과 같은 a 를 공유해야 한다.');
-assert.match(skillJs, /keep=boss\.sniperLock>0&&boss\.sniperTarget/,'조준 중에는 목표 곡선이 바뀌면 안 된다.');
-assert.match(skillJs, /if\(m===0\|\|m===a\)continue/,'기울기 0과 기울기=접점x 는 걸러야 한다.');
-assert.match(skillJs, /접점의 y좌표 f\(/);
-assert.match(skillJs, /접선의 기울기 f′\(/);
 assert.match(engine, /조준 완료 · 접선 레이저 발사!/);
 assert.match(engine, /sniperBattle&&!firingSniper/,'조준을 끝낸 발사로만 접선의 저격수를 쓰러뜨릴 수 있어야 한다.');
 assert.match(engine, /boss\.sniperLock=0;boss\.sniperTarget=null;boss\.sniperResetOnNext=false;\$\('\[data-boss-stage\]'\)\.classList\.add\('boss-sniper-miss'\)/,'오답이면 조준이 통째로 풀려야 한다.');
@@ -184,7 +181,6 @@ assert.match(skillJs, /quartic_shape:\{name:'사차의 봉우리왕'/);
 assert.match(skillCss, /\.boss-v2\.boss-step /,'단계잠금 보스의 겉모습이 있어야 한다.');
 assert.match(engine, /--boss-accent:\$\{cfg\.accent\}/,'보스마다 다른 강조색을 무대에 실어야 한다.');
 
-assert.match(skillJs, /function makeQuestion\(id,level=currentLevel,forcedSide=null\)/,'보스 페이즈 난도와 접근 방향이 실제 문제 생성기에 전달되어야 한다.');
 assert.match(engine, /currentBossV2Limit/);
 assert.match(engine, /바로 다시 도전/);
 assert.match(skillJs, /params\.get\('mode'\)==='boss'/);

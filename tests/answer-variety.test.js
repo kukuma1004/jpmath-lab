@@ -4,7 +4,7 @@
    검산 테스트는 "답이 맞는가" 만 보았지 "답이 늘 같은가" 는 보지 않았다.
    늘 같은 답은 이해 없이 찍을 수 있으므로 문제가 아니다.
 
-   미적분과 기하를 함께 훑는다. */
+   대수·확률과 통계·미적분은 공용 문제은행에서, 기하는 제 생성기에서 뽑는다. */
 const fs = require('fs');
 const path = require('path');
 const vm = require('vm');
@@ -13,23 +13,7 @@ const assert = require('node:assert/strict');
 const N = Number(process.env.JP_VARIETY_N || 400);
 const ROOT = path.join(__dirname, '..');
 
-function loadCalc() {
-  const lines = fs.readFileSync(path.join(ROOT, '미적분1/미적분1_계산스킬.js'), 'utf8').split(/\r?\n/);
-  const at = (p) => {
-    const i = lines.findIndex((l) => l.startsWith(p));
-    if (i < 0) throw new Error('못 찾음: ' + p);
-    return i;
-  };
-  const code = [
-    'const boss = { phase:1, hStep:0, productPair:null, sniperLock:0, sniperTarget:null };',
-    lines.slice(2, at('  const excluded={')).join('\n'),
-    lines.slice(at('  /* ── 보스 전용 문제 생성기 시작'), at('  /* ── 보스 전용 문제 생성기 끝')).join('\n'),
-    'globalThis.API = { makeQuestion, skills };'
-  ].join('\n');
-  const ctx = { console }; ctx.globalThis = ctx;
-  vm.createContext(ctx); vm.runInContext(code, ctx);
-  return ctx.API;
-}
+const bank = require('./boss-bank-load.js');
 
 function loadGeo() {
   const src = path.join(ROOT, '기하/기하_내신스킬.js');
@@ -57,10 +41,6 @@ function loadGeo() {
    예전에는 이 정규식이 스킬 묶음 이름(limit, differentiate…)까지 잡아 와서
    있지도 않은 문제를 보고 있었다. 보스 설정에는 mechanic 이 반드시 있으므로
    그것으로 가른다. */
-function calcIds() {
-  const js = fs.readFileSync(path.join(ROOT, '미적분1/미적분1_계산스킬.js'), 'utf8');
-  return [...js.matchAll(/^ {4}([a-z_]+):\{name:'[^']+',[^\r\n]*mechanic:/gm)].map((m) => m[1]);
-}
 function geoIds() {
   const js = fs.readFileSync(path.join(ROOT, '기하/기하_내신스킬.js'), 'utf8').replace(/\r\n/g, '\n');
   const s = js.indexOf('  const BOSS_V2_CONFIGS={');
@@ -74,7 +54,7 @@ function geoIds() {
   return Object.keys(ctx.CONFIGS);
 }
 
-const calc = loadCalc(), geo = loadGeo();
+const geo = loadGeo();
 const rows = [];
 
 function survey(label, make, ids) {
@@ -83,10 +63,10 @@ function survey(label, make, ids) {
       const answers = new Map(), shapes = new Set();
       for (let i = 0; i < N; i += 1) {
         let q;
-        try { q = make(id, lv); } catch (e) { break; }
+        try { q = make(id, lv); } catch (e) { if (label === '기하') break; throw e; }
         const a = String(q.correct);
         answers.set(a, (answers.get(a) || 0) + 1);
-        shapes.add(q.equation);
+        shapes.add(q.equation + q.prompt);
       }
       if (!answers.size) continue;
       const top = [...answers].sort((a, b) => b[1] - a[1])[0];
@@ -101,7 +81,8 @@ function survey(label, make, ids) {
   }
 }
 
-survey('미적분', (id, lv) => calc.makeQuestion(id, lv), calcIds());
+for (const [subject, label] of [['algebra', '대수'], ['statistics', '확통'], ['calculus', '미적분']])
+  survey(label, (id, lv) => bank.make(subject, id, lv, {}), Object.keys(bank.banks[subject]));
 survey('기하', (id, lv) => geo.makeQuestion(id, lv), geoIds());
 
 /* 아이들이 압착의 쌍벽 응용에서 "답이 계속 1" 인 것을 찾아냈다. 늘 같은 답은
