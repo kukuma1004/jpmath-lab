@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -43,21 +46,10 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; color:var(--ink); margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; color:var(--ink); line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 
 /* 선생님의 실제 질문에서 출발하는 개념 장면 */
 .secant-question{ margin:0 0 20px; padding:18px; border-radius:20px; color:#F7F2E8; background:linear-gradient(145deg,#1D2D25 0%,#263E32 62%,#365443 100%); box-shadow:0 18px 42px rgba(34,48,39,.16); overflow:hidden; }
-.secant-kicker{ font-family:var(--font-mono); font-size:10px; font-weight:700; letter-spacing:1.35px; color:#E8C76E; margin-bottom:7px; }
 .secant-question h2{ margin:0; font-family:var(--font-display); font-size:24px; line-height:1.28; }
 .secant-lead{ margin:7px 0 15px; color:rgba(247,242,232,.78); font-size:13px; line-height:1.65; }
 .secant-stage{ border:1px solid rgba(255,255,255,.15); border-radius:16px; padding:9px; background:rgba(8,16,12,.22); }
@@ -72,14 +64,10 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .secant-metric span{ display:block; margin-bottom:4px; color:rgba(247,242,232,.64); font-size:10.5px; }
 .secant-metric b{ display:block; overflow-x:auto; color:#fff; font-family:var(--font-mono); font-size:12.5px; font-weight:600; line-height:1.6; white-space:nowrap; }
 .secant-answer{ margin:11px 0 0; min-height:44px; padding:11px 12px; border-left:3px solid #E8C76E; border-radius:0 10px 10px 0; background:rgba(232,199,110,.1); color:#F7F2E8; font-size:12.5px; line-height:1.65; }
-.secant-definition{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-top:10px; }
-.secant-definition div{ padding:10px 11px; border:1px solid rgba(255,255,255,.12); border-radius:12px; color:rgba(247,242,232,.76); font-size:11.5px; line-height:1.55; }
-.secant-definition strong{ color:#fff; }
 @media(max-width:430px){
   .secant-question{ padding:15px; }
   .secant-question h2{ font-size:21px; }
   .secant-readout{ grid-template-columns:1fr; }
-  .secant-definition{ grid-template-columns:1fr; }
 }
 
 /* fraction / math formatting */
@@ -134,10 +122,8 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 /* ---------- KaTeX 통합 (기존 서식 보존용) ---------- */
 .katex{ font-size:1.05em; }
 .katex .base{ white-space:nowrap; }
-.theorem-formula .katex{ font-size:1.02em; }
 .step-line .katex{ font-size:1em; }
 .final-box .val .katex{ font-size:1em; }
-.misconception-body .katex{ font-size:1em; }
 .q-setup .katex{ font-size:1em; }
 .game-feedback-box .katex{ font-size:1em; }
 .chip .katex, .a-chip .katex{ font-size:0.95em; }
@@ -169,16 +155,9 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분 · 미분계수 계산 스위트</div>
-  <h1 class="title">미분계수, 정의로 직접 구해보자</h1>
-  <p class="desc">"미분 가능한지"는 판정해봤으니, 이제 f'(a) 값 자체를 정의로부터 계산하는 연습을 해요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 미분가능성 학습 스위트에서 f'(a) = lim[f(a+h)−f(a)]/h 의 극한값이 존재하는지를 다뤘다면, 이제 그 극한을 실제로 계산해서 숫자로 뽑아내는 게 목표예요.</div>
-
   <section class="secant-question" aria-labelledby="secantQuestionTitle">
-    <div class="secant-kicker">선생님의 진짜 질문 · 먼저 움직여 보기</div>
-    <h2 id="secantQuestionTitle">“할선이 뭐지?”</h2>
-    <p class="secant-lead">공식부터 외우지 말고, 곡선 위 두 점을 잇는 선을 직접 움직여 보세요. 노란 점 B가 초록 점 A에 가까워질수록 무슨 일이 생길까요?</p>
+    <h2 id="secantQuestionTitle">직접 움직여 봐요</h2>
+    <p class="secant-lead">노란 점 B를 초록 점 A 쪽으로 옮겨요. B가 왼쪽에서 다가가도 기울기가 같은 값으로 모일까요?</p>
     <div class="secant-stage">
       <svg id="secantSvg" viewBox="0 0 520 260" role="img" aria-label="함수 y=x제곱 위 두 점 A와 B를 잇는 할선이 접선으로 가까워지는 그래프">
         <g opacity=".18" stroke="#F7F2E8" stroke-width="1">
@@ -206,46 +185,17 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
       <div class="secant-metric"><span>두 점을 잇는 선의 기울기</span><b id="secantSlope"></b></div>
     </div>
     <p class="secant-answer" id="secantAnswer" aria-live="polite"></p>
-    <div class="secant-definition">
-      <div><strong>할선</strong><br>곡선 위의 서로 다른 두 점을 지나는 직선</div>
-      <div><strong>접선</strong><br>두 번째 점이 첫 점으로 다가갈 때 할선이 가까워지는 직선</div>
-    </div>
   </section>
 
-  <div class="theory-section">
-    <div class="theory-h2">1. 두 가지 표현, 같은 뜻</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">정의 · 미분계수 f'(a)</div>
-      <div class="theorem-formula" id="theoryDef1"></div>
-      <div class="theorem-formula" style="margin-top:6px;" id="theoryDef2"></div>
-    </div>
-    <p class="theory-p">두 식은 완전히 같은 값이에요. h→0 버전은 "a에서 조금(h) 이동한 만큼"으로, x→a 버전은 "x가 a로 다가가는 것"으로 표현한 차이일 뿐이에요. 문제에 따라 편한 걸 골라 쓰면 돼요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 계산의 핵심 흐름</div>
-    <p class="theory-p">거의 모든 문제가 같은 패턴이에요: <b>① 정의에 대입 → ② 전개해서 정리 → ③ h(또는 x−a)로 약분 → ④ h→0 대입</b>. 실험실에서 대표 유형을 한 줄씩 눌러가며 직접 확인해보세요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ h에 그냥 0을 대입하면 안 되나요?</div>
-      <div class="misconception-body">바로 대입하면 분모가 0이 되어 0/0 꼴이 나와요(정의가 안 됨). 그래서 먼저 전개해서 분모의 h를 없앤 다음에 h→0을 대입해야 해요. 이 순서를 건너뛰는 게 가장 흔한 실수예요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ f'(a)와 f'(x)는 같은 거 아닌가요?</div>
-      <div class="misconception-body">\(f'(x)\)는 x에 대한 함수(도함수)이고, \(f'(a)\)는 그중 \(x=a\)에서의 값 하나(숫자)예요. \(f'(x)=2x\)라면 \(f'(3)=6\)처럼, \(f'(a)\)는 \(f'(x)\)에 a를 대입한 특정 숫자예요.</div>
-    </div>
-  </div>
-
   <div class="cta-row">
-    <button class="btn-primary" id="ctaToLab">🧪 실험실에서 풀이 과정 보기</button>
+    <button class="btn-primary" id="ctaToLab">실험실에서 풀이 과정 보기</button>
   </div>
   <div class="cta-row">
-    <button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 다음 단계 맞히기</button>
+    <button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 다음 단계 맞히기</button>
   </div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','secant','미적분Ⅰ · 미분계수 계산')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -799,15 +749,12 @@ function initSecantQuestion(){
 // ============================================================
 // THEORY (small setup)
 // ============================================================
-document.getElementById('theoryDef1').innerHTML = KX("\\displaystyle f'(a) = \\lim_{h \\to 0} \\frac{f(a+h) - f(a)}{h}");
-document.getElementById('theoryDef2').innerHTML = KX("\\displaystyle f'(a) = \\lim_{x \\to a} \\frac{f(x) - f(a)}{x - a}");
 document.getElementById('ctaToLab').addEventListener('click', () => showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click', () => showTab('game'));
 
 LabApp.init();
 GameApp.init();
 initSecantQuestion();
-renderStaticMath(document.getElementById('page-theory'));   // 이론 탭의 \(...\) 일괄 렌더
 showTab('theory');
 </script>
 </body>

@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 
@@ -44,17 +47,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -63,8 +56,6 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .chip{ font-size:12.5px; font-weight:600; padding:9px 12px; border-radius:999px; border:1.5px solid var(--border); background:var(--panel); color:var(--ink); cursor:pointer; }
 .chip.active{ border-color:var(--ink); background:var(--ink); color:var(--paper); }
 
-.svg-wrap{ background:#fff; border:1px solid var(--border); border-radius:16px; padding:6px; margin-bottom:12px; }
-.svg-wrap svg{ width:100%; height:auto; display:block; }
 .svg-caption{ font-size:11.5px; color:var(--inkSoft); text-align:center; margin:2px 0 10px; }
 .fn-tex{ text-align:center; font-size:14px; margin:0 0 10px; }
 
@@ -228,59 +219,13 @@ input[type=range]{ width:100%; accent-color:var(--right); }
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 롤러코스터 설계</div>
-  <h1 class="title">레일이 이어져만 있으면 될까요</h1>
-  <p class="desc">끊기지 않았는데도 사고가 나는 자리가 있어요. <b>이어짐(연속)</b>과 <b>매끄러움(미분가능)</b>은 다른 이야기거든요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 미분가능성에서 \(\lim\limits_{h\to 0}\dfrac{f(a+h)-f(a)}{h}\) 가 존재하는지를 따졌죠. 이번엔 그 조건이 <b>탈 수 있는 레일인지</b>를 정합니다.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 레일에 필요한 두 가지</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Condition</div>
-      <div class="theorem-formula">
-        이음새 \(x=a\) 에서<br>
-        \(\lim\limits_{x\to a^-}f(x)=\lim\limits_{x\to a^+}f(x)=f(a)\) → <b>이어짐(연속)</b><br>
-        \(f'(a^-)=f'(a^+)\) → <b>매끄러움(미분가능)</b>
-      </div>
-    </div>
-    <p class="theory-p">높이가 어긋나면 레일이 <b>끊깁니다</b>. 카트는 허공으로 나갑니다. 그건 누구나 압니다.</p>
-    <p class="theory-p">그런데 높이는 맞는데 <b>기울기가 다르면</b> 어떨까요. 레일은 분명히 이어져 있습니다. 손으로 만져 보면 끊긴 데가 없어요. 하지만 그 지점에서 카트의 진행 방향이 <b>순식간에 꺾입니다</b>. 속도는 그대로인데 방향만 확 바뀌니, 그 충격이 전부 승객에게 갑니다.</p>
-    <div class="misconception">
-      <div class="misconception-title">✕ 연속이면 미분가능한 것 아닌가요?</div>
-      <div class="misconception-body">반대입니다. <b>미분가능하면 연속</b>이지만, 연속이라고 미분가능한 건 아닙니다. \(y=|x|\) 가 대표적이죠. 원점에서 끊기지 않았지만 <b>뾰족합니다</b>. 롤러코스터로 치면 이어져 있는데 꺾인 레일이에요.</div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 두 개의 도함수를 구별하기</div>
-    <p class="theory-p">이 단원에서 학생들이 가장 많이 헷갈리는 지점입니다. 롤러코스터에는 도함수가 <b>두 개</b> 나오는데, 서로 다른 것입니다.</p>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Careful</div>
-      <div class="theorem-formula">
-        \(f'(x)\) : <b>레일의 기울기</b> — 위치 \(x\) 에서 트랙이 얼마나 가파른가<br>
-        \(\dfrac{ds}{dt}\) : <b>카트의 속도</b> — 시간이 흐를 때 얼마나 빨리 가는가
-      </div>
-    </div>
-    <p class="theory-p">앞의 것은 <b>모양</b>에 대한 이야기이고, 뒤의 것은 <b>운동</b>에 대한 이야기입니다. 미분하는 변수가 \(x\) 냐 \(t\) 냐가 다릅니다. 실험실 계기판에서 두 값을 따로 색을 나눠 보여 주니, 같은 순간에 둘이 어떻게 다른지 확인해 보세요.</p>
-    <p class="theory-p">가파른 내리막(\(f'\) 가 크게 음수)에서는 속도가 <b>빨라지고</b>, 오르막에서는 <b>느려집니다</b>. 하지만 평평한 곳(\(f'=0\))에서도 카트는 계속 달립니다. 기울기가 0이라고 속도가 0인 게 아니에요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 속도는 높이가 정한다</div>
-    <p class="theory-p">마찰이 없다면 카트의 속도는 <b>지금 높이</b>만으로 정해집니다. 출발 높이 \(H\) 에서 가만히 놓으면</p>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Energy</div>
-      <div class="theorem-formula">\(v = \sqrt{2g\left(H - y\right)}\)</div>
-    </div>
-    <p class="theory-p">낮게 내려갈수록 빨라지고, 출발 높이까지 올라가면 속도가 0이 됩니다. <b>출발보다 높은 언덕은 절대 넘지 못합니다.</b> 실험실에서 이음새를 너무 높이 올려 보면 카트가 도중에 멈추는 걸 볼 수 있어요.</p>
-  </div>
-
   <div class="cta-row">
-    <button class="btn btn-primary" id="ctaToLab">🎢 실험실에서 설계하기</button>
-    <button class="btn btn-danger" id="ctaToGame" style="margin-bottom:0;">⚡ 아레나에서 실전 연습</button>
+    <button class="btn btn-primary" id="ctaToLab">실험실에서 설계하기</button>
+    <button class="btn btn-danger" id="ctaToGame" style="margin-bottom:0;">아레나에서 실전 연습</button>
   </div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','coaster','미적분Ⅰ · 롤러코스터 설계')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -1026,7 +971,6 @@ buildControls();
 stopRun();
 drawLab();
 updateReadouts();
-renderStaticMath(document.getElementById('page-theory'));
 renderStaticMath(document.getElementById('page-lab'));
 renderStaticMath(document.getElementById('modeSelect'));
 showGameMode('select');

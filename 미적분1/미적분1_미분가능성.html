@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -43,27 +46,10 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; color:var(--ink); margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:1.85; }
 .rel-box{ background:#EAF3EA; border:1.5px solid var(--success); border-radius:14px; padding:14px 16px; margin-bottom:10px; text-align:center; }
 .rel-box .yes{ color:var(--success); font-weight:800; }
 .rel-box .no{ color:var(--left); font-weight:800; }
-.case-grid{ display:grid; grid-template-columns:1fr; gap:12px; }
-.case-card{ background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:12px; }
-.case-card-title{ font-weight:700; font-size:14px; margin:8px 0 4px; }
-.case-card-desc{ font-size:12.5px; color:var(--inkSoft); line-height:1.55; margin:0 0 10px; }
-.case-svg-wrap{ position:relative; width:100%; padding-bottom:62.5%; background:var(--paper); border-radius:10px; overflow:hidden; }
-.case-svg-wrap svg{ position:absolute; inset:0; width:100%; height:100%; }
-.case-link{ width:100%; padding:9px; border-radius:10px; border:1.5px solid var(--ink); background:#fff; color:var(--ink); font-weight:600; font-size:12.5px; cursor:pointer; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; color:var(--ink); line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 
 .lab-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
 .chip{ font-family:var(--font-body); font-size:13px; font-weight:600; padding:9px 13px; border-radius:999px; border:1.5px solid var(--border); background:var(--panel); color:var(--ink); cursor:pointer; }
@@ -127,7 +113,6 @@ input[type=range]{ width:100%; accent-color:var(--ink); margin:10px 0; }
 /* 방침: 수식 표기만 KaTeX. 실시간 기울기 readout(.live-slope, .cond-value)은 mono 유지. */
 .katex{ font-size:1.05em; }
 .katex .base{ white-space:nowrap; }
-.theorem-formula .katex{ font-size:1.02em; }
 .rel-box .katex{ font-size:1em; }
 .misconception-body .katex, .theory-p .katex{ font-size:1em; }
 .verdict .katex{ font-size:1em; }
@@ -155,70 +140,15 @@ input[type=range]{ width:100%; accent-color:var(--ink); margin:10px 0; }
 <div class="wrap">
 
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분 · 미분가능성 학습 스위트</div>
-  <h1 class="title">미분가능, 연속보다 한 단계 더 까다롭다</h1>
-  <p class="desc">연속 위에 쌓는 개념이에요. 개념을 읽고, 실험실에서 할선의 기울기가 수렴/발산하는 걸 직접 관찰하고, 게임으로 감을 다져보세요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 연속 학습 스위트에서 3조건을 다졌다면 이해가 쉬워요. "연속인데 매끄러워 보이면 미분도 될까?" — 바로 이 질문의 답을 다룹니다.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 미분계수란?</div>
-    <p class="theory-p">\(x=a\)에서의 <b>미분계수</b> \(f'(a)\)는 그 점에서의 순간변화율, 즉 접선의 기울기예요. 근처의 점 \((a+h,\, f(a+h))\)와 \((a,\, f(a))\)를 잇는 <b>할선(secant line)</b>의 기울기를 \(h \to 0\)으로 보내면서 정의해요.</p>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">정의</div>
-      <div class="theorem-formula">\(\displaystyle f'(a) = \lim_{h \to 0} \frac{f(a+h) - f(a)}{h}\)</div>
-    </div>
-    <p class="theory-p">극한과 똑같이, 이것도 <b style="color:#C1442D">왼쪽에서(\(h \to 0^{-}\))</b> 다가갈 때와 <b style="color:#2B6CA3">오른쪽에서(\(h \to 0^{+}\))</b> 다가갈 때를 각각 <b>좌미분계수·우미분계수</b>라고 불러요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 미분가능 조건</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">정의 · f가 x=a에서 미분가능하려면</div>
-      <div class="theorem-formula">
-        ① f가 \(x=a\)에서 연속이다<br>
-        ② 좌미분계수 = 우미분계수 (둘 다 유한한 값)
-      </div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 핵심 관계: 미분가능 ⟹ 연속, 그런데 역은?</div>
-    <div class="rel-box">
-      <div class="theorem-formula">미분가능 \(\Longrightarrow\) 연속 <span class="yes">(항상 참)</span></div>
-      <div class="theorem-formula" style="margin-top:6px;">연속 \(\Longrightarrow\) 미분가능 <span class="no">(거짓! 반례 있음)</span></div>
-    </div>
-    <p class="theory-p">그래프가 안 끊어져 있어도(연속) 뾰족하게 꺾이거나 접선이 수직이면 기울기 자체가 안 정해져서 미분은 안 돼요. 아래 세 반례를 실험실에서 직접 확인해보세요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 연속이지만 미분 불가능한 경우</div>
-    <div class="case-grid" id="caseGrid"></div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">5. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 연속이면 매끄럽게 이어지니까 미분도 될 것이다?</div>
-      <div class="misconception-body">아니에요. "안 끊어짐(연속)"과 "안 꺾임(미분가능)"은 다른 조건이에요. 좌우 기울기가 다르면 연속이어도 미분은 안 돼요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 미분 불가능하면 불연속이다?</div>
-      <div class="misconception-body">거꾸로도 틀려요. 꺾인 점(코너)은 연속이면서 미분 불가능한 대표적인 예시예요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 그래프가 부드러워 보이면 미분 가능하다?</div>
-      <div class="misconception-body">수직접선 함정이에요. 꺾이지 않고 매끈해 보여도 그 점의 접선이 수직이면 기울기(값)가 존재하지 않아서 미분 불가능해요.</div>
-    </div>
-  </div>
-
   <div class="cta-row">
-    <button class="btn-primary" id="ctaToLab">🧪 실험실에서 할선 움직여보기</button>
+    <button class="btn-primary" id="ctaToLab">실험실에서 할선 움직여보기</button>
   </div>
   <div class="cta-row">
-    <button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 감 잡기</button>
+    <button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 감 잡기</button>
   </div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','differentiable','미적분Ⅰ · 미분가능성')</script>
 
 <div id="page-lab" class="hidden">
   <div class="eyebrow">석산고 미적분 · Interactive Lab</div>
@@ -1035,33 +965,7 @@ const TangentApp = (function(){
 })();
 
 const TheoryApp = (function(){
-  function renderCaseGrid(){
-    const grid = document.getElementById('caseGrid');
-    grid.innerHTML = '';
-    LAB_PRESETS.forEach((preset) => {
-      const card = document.createElement('div');
-      card.className = 'case-card';
-      const svgWrap = document.createElement('div');
-      svgWrap.className = 'case-svg-wrap';
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svgWrap.appendChild(svg);
-      card.appendChild(svgWrap);
-      const titleEl = document.createElement('div');
-      titleEl.className = 'case-card-title'; titleEl.textContent = preset.label;
-      card.appendChild(titleEl);
-      const descEl = document.createElement('div');
-      descEl.className = 'case-card-desc'; descEl.textContent = preset.subtitle;
-      card.appendChild(descEl);
-      const btn = document.createElement('button');
-      btn.className = 'case-link'; btn.textContent = '🧪 실험실에서 보기';
-      btn.onclick = () => { showTab('lab'); LabApp.selectPreset(preset.id); };
-      card.appendChild(btn);
-      grid.appendChild(card);
-      drawStaticGraph(svg, preset, preset.aValue, { W: 300, H: 190, compact: true });
-    });
-  }
   function init(){
-    renderCaseGrid();
     document.getElementById('ctaToLab').addEventListener('click', () => showTab('lab'));
     document.getElementById('ctaToGame').addEventListener('click', () => showTab('game'));
   }
@@ -1072,7 +976,6 @@ LabApp.init();
 MemoryApp.init();
 TangentApp.init();
 TheoryApp.init();
-renderStaticMath(document.getElementById('page-theory'));   // 이론 탭의 \(...\) 일괄 렌더
 document.getElementById('btnModeMemory').addEventListener('click', () => showGameMode('memory'));
 document.getElementById('btnModeTangent').addEventListener('click', () => showGameMode('tangent'));
 document.getElementById('gameLinkToTheory').addEventListener('click', (e) => { e.preventDefault(); showTab('theory'); });

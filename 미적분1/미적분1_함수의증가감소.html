@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -42,17 +45,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -147,71 +140,11 @@ input[type=range]{ width:100%; accent-color:var(--right); }
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 함수의 증가와 감소</div>
-  <h1 class="title">기울기의 부호가 오르내림을 결정한다</h1>
-  <p class="desc">\(f'(x)\)의 부호만 조사하면 그래프가 올라가는지 내려가는지 알 수 있어요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 미분법으로 \(f'(x)\)를 구할 수 있게 되었으니, 이제 그 <b>부호</b>가 그래프에 대해 무엇을 말해주는지 알아봐요. 다음 단원(극대·극소, 그래프 개형)의 출발점이에요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 증가와 감소의 정의</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Definition</div>
-      <div class="theorem-formula">
-        구간에서 \(x_{1} &lt; x_{2}\) 일 때<br>
-        항상 \(f(x_{1}) &lt; f(x_{2})\) → 그 구간에서 <b>증가</b><br>
-        항상 \(f(x_{1}) &gt; f(x_{2})\) → 그 구간에서 <b>감소</b>
-      </div>
-    </div>
-    <p class="theory-p">"왼쪽보다 오른쪽이 항상 더 높다"가 증가예요. 중요한 건 <b>구간을 정해서</b> 말한다는 점이에요. 한 점만 보고 증가·감소를 말할 수는 없어요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 도함수의 부호로 판정하기</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">판정법</div>
-      <div class="theorem-formula">
-        어떤 구간에서 \(f'(x) &gt; 0\) → 그 구간에서 <b>증가</b><br>
-        어떤 구간에서 \(f'(x) &lt; 0\) → 그 구간에서 <b>감소</b>
-      </div>
-    </div>
-    <p class="theory-p">\(f'(x)\)는 그 점에서의 <b>접선의 기울기</b>였죠. 기울기가 양수면 오르막, 음수면 내리막이에요. 그래서 증가·감소 문제는 결국 <b>\(f'(x)=0\)인 점을 찾아 부호를 조사하는 것</b>으로 끝나요.</p>
-    <div class="svg-wrap"><svg id="theorySvg" viewBox="0 0 640 520" preserveAspectRatio="xMidYMid meet"></svg></div>
-    <p class="svg-caption">위 \(y=f(x)\), 아래 \(y=f'(x)\) — 아래가 \(x\)축 위면 위는 오르막, 아래면 내리막.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 삼차함수가 항상 증가할 조건</div>
-    <p class="theory-p">시험 단골 유형이에요. \(f(x)=x^{3}+ax^{2}+bx+c\)가 <b>실수 전체에서 증가</b>하려면 모든 \(x\)에 대해 \(f'(x) \ge 0\)이어야 해요.</p>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">조건</div>
-      <div class="theorem-formula">
-        \(f'(x) = 3x^{2}+2ax+b \ge 0\) (항상)<br>
-        \(\Longleftrightarrow\ \dfrac{D}{4} = a^{2}-3b \le 0\)
-      </div>
-    </div>
-    <p class="theory-p">여기서 등호가 붙는 이유가 중요해요. \(f'(x)\)가 <b>한 점에서만 0</b>이 되고 나머지에서 양수라면, 그 점에서 잠깐 기울기가 0이 될 뿐 계속 올라가거든요. 그래서 \(&gt;0\)이 아니라 \(\ge 0\)이에요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ \(f'(a)=0\)이면 거기서 증가가 멈추는 것 아닌가요?</div>
-      <div class="misconception-body">아니에요. \(f(x)=x^{3}\)은 \(f'(0)=0\)이지만 실수 전체에서 <b>증가</b>해요. 한 점에서 기울기가 0이어도 앞뒤가 모두 오르막이면 증가는 계속돼요. 실험실 ②번 칩에서 직접 확인해봐요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 증가하면 반드시 \(f'(x)&gt;0\)인가요?</div>
-      <div class="misconception-body">역은 성립하지 않아요. 증가하는 함수도 어떤 점에서 \(f'(x)=0\)일 수 있어요. 정확히 말하면 <b>증가 \(\Rightarrow f'(x) \ge 0\)</b> 까지만 성립해요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 증가구간을 \((-\infty,\,-1) \cup (1,\,\infty)\)로 쓰면 되나요?</div>
-      <div class="misconception-body">구간을 <b>따로따로</b> 써야 정확해요. 합집합으로 묶으면 "\(x_{1}=-2,\ x_{2}=2\)일 때도 증가"라는 뜻이 되는데 실제로는 그렇지 않을 수 있거든요. 시험 답안에는 <b>\((-\infty,\,-1)\)과 \((1,\,\infty)\)에서 증가</b>처럼 쓰는 게 안전해요.</div>
-    </div>
-  </div>
-
-  <div class="cta-row"><button class="btn-primary" id="ctaToLab">🧪 실험실에서 부호와 오르내림 맞춰보기</button></div>
-  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 연습하기</button></div>
+  <div class="cta-row"><button class="btn-primary" id="ctaToLab">실험실에서 부호와 오르내림 맞춰보기</button></div>
+  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 연습하기</button></div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','monotone','미적분Ⅰ · 함수의 증가와 감소')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -546,10 +479,6 @@ const LabApp = (function(){
   }
   return { init };
 })();
-(function drawTheoryPair(){
-  document.getElementById('theorySvg').innerHTML = drawPair(LAB_CASES[0], -1.7);
-})();
-
 // ============================================================
 // 게임 모드 전환
 // ============================================================
@@ -830,7 +759,6 @@ document.getElementById('btnModeAlways').addEventListener('click',()=>showGameMo
 document.getElementById('ctaToLab').addEventListener('click',()=>showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click',()=>showTab('game'));
 document.getElementById('toTheory').addEventListener('click',e=>{ e.preventDefault(); showTab('theory'); });
-renderStaticMath(document.getElementById('page-theory'));
 renderStaticMath(document.getElementById('page-lab'));
 renderStaticMath(document.getElementById('modeSelect'));
 showGameMode('select');

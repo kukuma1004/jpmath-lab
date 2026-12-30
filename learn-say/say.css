@@ -6,6 +6,7 @@
   --say-text:17px;--say-eq:21px;--say-radius:18px;--say-button:999px;
 }
 .say-page{display:flex;flex-direction:column;container-type:inline-size;color:var(--say-ink);font:400 var(--say-text)/1.75 var(--say-font);word-break:keep-all}
+.say-page.hidden,.say-page[hidden]{display:none}
 .say-page,.say-page *{box-sizing:border-box;min-width:0}
 /* 질문이 맨 앞, 그다음이 그림 */
 .say-page>.say-head{order:-3}

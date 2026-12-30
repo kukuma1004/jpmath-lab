@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -42,17 +45,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -106,7 +99,6 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 /* ---------- KaTeX 통합 (기존 서식 보존용) ---------- */
 .katex{ font-size:1.05em; }
 .katex .base{ white-space:nowrap; }
-.theorem-formula .katex{ font-size:1em; }
 .step-line .katex{ font-size:1em; }
 .q-expr .katex{ font-size:1em; }
 .q-cand .katex{ font-size:1em; }
@@ -143,62 +135,11 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 함수의 극한값 구하기</div>
-  <h1 class="title">그냥 대입하면 안 되는 경우들</h1>
-  <p class="desc">대입했더니 0/0 같은 이상한 꼴이 나왔다면? 식을 바꿔서 다시 대입하면 돼요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 좌극한·우극한으로 극한의 존재를 판정했다면, 이제 실제 극한값을 계산하는 방법을 배워요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 부정형(不定形)이란?</div>
-    <p class="theory-p">극한값은 보통 <b>그냥 대입</b>하면 구해져요. 하지만 대입했을 때 아래 같은 꼴이 나오면 값을 바로 알 수 없어요. 이런 걸 <b>부정형</b>이라고 해요.</p>
-    <div class="form-card">
-      <div class="form-card-tag">\(\dfrac{0}{0}\) 꼴</div>
-      <div class="form-card-body">분자와 분모가 동시에 0이 되는 경우. <b>인수분해해서 약분</b>하면 풀려요.</div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-tag">\(\dfrac{\infty}{\infty}\) 꼴</div>
-      <div class="form-card-body">\(x \to \infty\)일 때 분자·분모가 모두 무한대로 가는 경우. <b>분모의 최고차항으로 나누면</b> 풀려요.</div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-tag">\(\infty - \infty\) 꼴</div>
-      <div class="form-card-body">무한대끼리 빼는 경우. 루트가 있으면 <b>유리화</b>, 다항식이면 <b>최고차항으로 묶어서</b> 풀어요.</div>
-    </div>
-    <p class="theory-p">중요한 건 <b>0/0은 "0"이 아니라는 것</b>이에요. 값이 정해지지 않았다는 신호일 뿐이라, 식을 정리하면 어떤 값이든 나올 수 있어요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 유형별 해결 도구</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">정리</div>
-      <div class="theorem-formula">
-        \(\frac{0}{0}\) 꼴 → 인수분해 후 약분<br>
-        \(\frac{\infty}{\infty}\) 꼴 → 분모 최고차항으로 나누기<br>
-        \(\infty-\infty\) 꼴 → 유리화 또는 최고차항 묶기
-      </div>
-    </div>
-    <p class="theory-p">\(\frac{\infty}{\infty}\) 꼴에서는 결국 <b>최고차항끼리의 비</b>가 답이 돼요. 분자·분모의 차수가 같으면 최고차항 계수의 비, 분자 차수가 낮으면 0, 분자 차수가 높으면 발산해요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 0/0이니까 답은 0 아닌가요?</div>
-      <div class="misconception-body">아니에요! 0/0은 "아직 모른다"는 뜻이에요. 식을 정리하면 2가 될 수도, −5가 될 수도, 발산할 수도 있어요. 그래서 부정형(값이 정해지지 않은 꼴)이라고 불러요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ ∞/∞니까 답은 1 아닌가요?</div>
-      <div class="misconception-body">무한대는 숫자가 아니라서 약분되지 않아요. 분모의 최고차항으로 나눠봐야 실제 값이 나와요 — \(\frac{3x^{2}}{2x^{2}}\)이면 \(\frac{3}{2}\)가 되는 것처럼요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ ∞−∞는 0 아닌가요?</div>
-      <div class="misconception-body">이것도 아니에요. \(\sqrt{x^{2}+4x}-x\) 처럼 생긴 식은 계산해보면 2로 수렴해요. 무한대끼리 빼도 그 "속도 차이"에 따라 결과가 달라져요.</div>
-    </div>
-  </div>
-
-  <div class="cta-row"><button class="btn-primary" id="ctaToLab">🧪 실험실에서 풀이 과정 보기</button></div>
-  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 연습하기</button></div>
+  <div class="cta-row"><button class="btn-primary" id="ctaToLab">실험실에서 풀이 과정 보기</button></div>
+  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 연습하기</button></div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','ratio0','미적분Ⅰ · 함수의 극한값')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -705,7 +646,6 @@ document.getElementById('btnModeForm').addEventListener('click',()=>showGameMode
 document.getElementById('ctaToLab').addEventListener('click',()=>showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click',()=>showTab('game'));
 document.getElementById('toTheory').addEventListener('click',e=>{ e.preventDefault(); showTab('theory'); });
-renderStaticMath(document.getElementById('page-theory'));   // 이론 탭의 \(...\) 일괄 렌더
 showGameMode('select');
 showTab('theory');
 </script>

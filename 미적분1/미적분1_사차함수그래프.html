@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -43,17 +46,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -64,11 +57,6 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .fn-tex{ text-align:center; font-size:15px; margin:0 0 10px; }
 
 /* 개형 4종 */
-.shape-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
-.shape-cell{ background:var(--panel); border:1.5px solid var(--border); border-radius:14px; padding:8px 6px; text-align:center; }
-.shape-cell svg{ width:100%; height:auto; display:block; }
-.shape-cell .cap{ font-family:var(--font-mono); font-size:11.5px; font-weight:800; margin-top:4px; }
-.shape-cell .sub{ font-size:10.5px; color:var(--inkSoft); line-height:1.35; }
 .shape-cell.w{ border-color:var(--success); } .shape-cell.w .cap{ color:var(--success); }
 .shape-cell.u{ border-color:var(--right); } .shape-cell.u .cap{ color:var(--right); }
 .shape-cell.m{ border-color:var(--left); } .shape-cell.m .cap{ color:var(--left); }
@@ -208,74 +196,11 @@ input[type=range]{ width:100%; accent-color:var(--right); margin-bottom:7px; }
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 사차함수의 그래프</div>
-  <h1 class="title">극값은 1개 아니면 3개</h1>
-  <p class="desc">사차함수의 \(f'\)은 <b>삼차함수</b>. 그래서 삼차함수와는 다른 규칙이 생겨요.</p>
-
-  <div class="prereq-note">🔗 이전 단원과 비교: 삼차함수는 \(f'\)이 이차라 극값이 <b>0개 또는 2개</b>였죠. 사차함수는 \(f'\)이 삼차라서 <b>1개 또는 3개</b>가 돼요. 짝수·홀수가 뒤바뀌는 게 포인트예요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 왜 1개 아니면 3개일까?</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Setup</div>
-      <div class="theorem-formula">
-        \(f(x)=ax^{4}+bx^{3}+cx^{2}+dx+e\ (a \ne 0)\)<br>
-        \(f'(x)=4ax^{3}+3bx^{2}+2cx+d\) &nbsp;← <b>삼차함수</b>
-      </div>
-    </div>
-    <p class="theory-p">삼차함수는 \(x \to \infty\)와 \(x \to -\infty\)에서 부호가 <b>반드시 달라져요</b>. 그래서 \(f'\)은 실근을 <b>적어도 하나</b> 갖고, 그 점에서 부호가 바뀌어요 → 극값이 최소 1개는 반드시 있어요.</p>
-    <p class="theory-p">그리고 부호 변화는 <b>홀수 번</b>만 가능해요(양 끝의 부호가 반대니까요). 삼차함수의 실근은 최대 3개이므로 부호 변화는 <b>1번 또는 3번</b> → 극값은 <b>1개 또는 3개</b>. 2개는 절대 나올 수 없어요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 네 가지 개형</div>
-    <div class="shape-grid" id="shapeGrid"></div>
-    <p class="theory-p">\(a&gt;0\)이면 양 끝이 <b>위로</b>, \(a&lt;0\)이면 양 끝이 <b>아래로</b> 향해요. 여기에 극값이 1개냐 3개냐가 곱해져서 개형은 네 가지가 돼요.</p>
-    <div class="form-card">
-      <div class="form-card-tag">최대·최소</div>
-      <div class="form-card-body">\(a&gt;0\)이면 양 끝이 위로 가므로 <b>최솟값은 있지만 최댓값은 없어요</b>(W자에서는 두 극솟값 중 작은 쪽이 최솟값). \(a&lt;0\)이면 반대예요.</div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 극값이 3개일 조건</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">판정</div>
-      <div class="theorem-formula">
-        극값 3개 \(\Longleftrightarrow\) \(f'(x)=0\)이 <b>서로 다른 세 실근</b>을 가짐<br>
-        그 외(실근 1개, 또는 중근이 섞인 경우) → 극값 <b>1개</b>
-      </div>
-    </div>
-    <p class="theory-p">특히 <b>\(y\)축 대칭인 사차함수</b> \(f(x)=ax^{4}+bx^{2}+c\)는 계산이 아주 쉬워요.</p>
-    <div class="form-card">
-      <div class="form-card-tag">대칭 사차함수</div>
-      <div class="form-card-body">
-        \(f'(x)=4ax^{3}+2bx=2x(2ax^{2}+b)\)<br>
-        \(2ax^{2}+b=0\)이 <b>0이 아닌 두 실근</b>을 가지면 극값 3개 → \(-\dfrac{b}{2a}&gt;0\), 즉 <b>\(a\)와 \(b\)의 부호가 반대</b>일 때예요.<br>
-        예: \(a&gt;0,\ b&lt;0\) → W자 (극소·극대·극소)
-      </div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 사차함수는 극값이 항상 3개 아닌가요?</div>
-      <div class="misconception-body">아니에요. \(y=x^{4}\)처럼 <b>극값이 1개</b>뿐인 사차함수가 아주 많아요. "사차 = W자"라고 외우면 절반은 틀려요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 극값이 2개일 수도 있나요?</div>
-      <div class="misconception-body">없어요. \(f'\)이 삼차라 부호 변화가 <b>홀수 번</b>만 일어나거든요. 사차함수의 극값은 <b>1개 아니면 3개</b>뿐이에요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ \(f'(x)=0\)의 해가 3개면 극값도 3개죠?</div>
-      <div class="misconception-body">해가 3개라도 그중에 <b>중근</b>이 있으면 그 점에서는 부호가 바뀌지 않아 극값이 아니에요. 예를 들어 \(f'(x)=4x(x-1)^{2}\)이면 극값은 \(x=0\) <b>한 개</b>뿐이에요.</div>
-    </div>
-  </div>
-
-  <div class="cta-row"><button class="btn-primary" id="ctaToLab">🧪 계수를 움직여 W ↔ U 바꿔보기</button></div>
-  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">⚡ 스릴 아레나 입장</button></div>
+  <div class="cta-row"><button class="btn-primary" id="ctaToLab">계수를 움직여 W ↔ U 바꿔보기</button></div>
+  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">스릴 아레나 입장</button></div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','quartic','미적분Ⅰ · 사차함수의 그래프')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -464,21 +389,6 @@ function miniSVG(p, opt){
   s+=`</svg>`;
   return s;
 }
-
-// ============================================================
-// THEORY : 네 가지 개형
-// ============================================================
-(function drawShapes(){
-  const cells=[
-    { p:[0,0,-2,0,1],  cls:'w', cap:'W자',  sub:'a > 0 · 극값 3개<br>(극소–극대–극소)' },
-    { p:[0,0,2,0,1],   cls:'u', cap:'U자',  sub:'a > 0 · 극값 1개<br>(극소만)' },
-    { p:[0,0,2,0,-1],  cls:'m', cap:'M자',  sub:'a < 0 · 극값 3개<br>(극대–극소–극대)' },
-    { p:[0,0,-2,0,-1], cls:'n', cap:'∩자',  sub:'a < 0 · 극값 1개<br>(극대만)' },
-  ];
-  document.getElementById('shapeGrid').innerHTML = cells.map(c=>
-    `<div class="shape-cell ${c.cls}">${miniSVG(c.p)}<div class="cap">${c.cap}</div><div class="sub">${c.sub}</div></div>`
-  ).join('');
-})();
 
 // ============================================================
 // LAB
@@ -992,7 +902,6 @@ document.getElementById('btnModeMatch').addEventListener('click',()=>showGameMod
 document.getElementById('ctaToLab').addEventListener('click',()=>showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click',()=>showTab('game'));
 document.getElementById('toTheory').addEventListener('click',e=>{ e.preventDefault(); showTab('theory'); });
-renderStaticMath(document.getElementById('page-theory'));
 renderStaticMath(document.getElementById('page-lab'));
 renderStaticMath(document.getElementById('modeSelect'));
 showGameMode('select');

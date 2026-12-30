@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -43,17 +46,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -68,11 +61,6 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .fn-tex{ text-align:center; font-size:15px; margin:0 0 10px; }
 
 /* 개형 3종 비교 */
-.shape-row{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:10px; }
-.shape-cell{ background:var(--panel); border:1.5px solid var(--border); border-radius:14px; padding:8px 6px; text-align:center; }
-.shape-cell svg{ width:100%; height:auto; display:block; }
-.shape-cell .cap{ font-family:var(--font-mono); font-size:11px; font-weight:800; margin-top:4px; }
-.shape-cell .sub{ font-size:10.5px; color:var(--inkSoft); line-height:1.3; }
 .shape-cell.pos{ border-color:var(--success); } .shape-cell.pos .cap{ color:var(--success); }
 .shape-cell.zero{ border-color:var(--gold); } .shape-cell.zero .cap{ color:#8a6a1a; }
 .shape-cell.neg{ border-color:var(--right); } .shape-cell.neg .cap{ color:var(--right); }
@@ -211,74 +199,11 @@ input[type=range]{ width:100%; accent-color:var(--right); margin-bottom:7px; }
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 삼차함수의 그래프</div>
-  <h1 class="title">개형은 판별식 하나로 결정된다</h1>
-  <p class="desc">삼차함수의 모양은 딱 <b>세 가지</b>뿐이에요. \(f'\)의 판별식이 그걸 정해줘요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 극값은 \(f'\)의 부호가 바뀌는 곳이었죠. 삼차함수의 \(f'\)은 <b>이차함수</b>라서, 판별식만 보면 극값이 몇 개인지 즉시 알 수 있어요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. \(f'\)은 이차함수다</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Setup</div>
-      <div class="theorem-formula">
-        \(f(x)=ax^{3}+bx^{2}+cx+d\ (a \ne 0)\)<br>
-        \(f'(x)=3ax^{2}+2bx+c\) &nbsp;← <b>이차함수</b>
-      </div>
-    </div>
-    <p class="theory-p">극값이 생기려면 \(f'(x)=0\)이 <b>서로 다른 두 실근</b>을 가져야 해요(부호가 두 번 바뀌어야 하니까요). 그래서 이차방정식의 판별식이 개형을 통째로 결정해요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 세 가지 개형</div>
-    <div class="shape-row" id="shapeRow"></div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">판별식</div>
-      <div class="theorem-formula">
-        \(\dfrac{D}{4} = b^{2}-3ac\)<br>
-        \(&gt;0\) → 극대·극소 <b>둘 다</b> 존재 (굽이치는 S자)<br>
-        \(=0\) → 극값 <b>없음</b> (한 점에서만 접선이 수평)<br>
-        \(&lt;0\) → 극값 <b>없음</b> (계속 증가 또는 계속 감소)
-      </div>
-    </div>
-    <p class="theory-p">\(a&gt;0\)이면 왼쪽 아래에서 출발해 오른쪽 위로, \(a&lt;0\)이면 그 반대예요. 그래서 <b>개형은 \(a\)의 부호 × 판별식의 부호</b>, 딱 \(2\times3\)가지입니다.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 극값을 가질 조건</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">시험 핵심</div>
-      <div class="theorem-formula">
-        극값을 <b>갖는다</b> &nbsp;\(\Longleftrightarrow\ b^{2}-3ac &gt; 0\)<br>
-        극값을 <b>갖지 않는다</b> &nbsp;\(\Longleftrightarrow\ b^{2}-3ac \le 0\)
-      </div>
-    </div>
-    <p class="theory-p">등호의 위치를 조심하세요. \(b^{2}-3ac=0\)이면 \(f'(x)\ge 0\)(또는 \(\le 0\))이 되어 <b>극값 없이 계속 증가</b>해요. 그래서 "갖지 않을 조건"에는 <b>등호가 포함</b>되고, "가질 조건"에는 포함되지 않아요.</p>
-    <div class="form-card">
-      <div class="form-card-tag">예시</div>
-      <div class="form-card-body">\(f(x)=x^{3}+3x^{2}+kx+1\)이 극값을 가지려면?<br>\(f'(x)=3x^{2}+6x+k\)에서 \(\frac{D}{4}=3^{2}-3\cdot 1 \cdot k = 9-3k &gt; 0\) → \(k &lt; 3\).</div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 극값이 없으면 직선인가요?</div>
-      <div class="misconception-body">아니에요. 여전히 <b>곡선</b>이에요. 다만 오르내림 없이 <b>계속 증가</b>(또는 계속 감소)할 뿐이에요. \(y=x^{3}\)을 떠올려보세요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 판별식이 0이면 극값이 하나 아닌가요?</div>
-      <div class="misconception-body">\(f'(x)=0\)의 <b>해</b>는 하나(중근)지만 <b>극값은 0개</b>예요. 중근에서는 \(f'\)의 부호가 바뀌지 않으니까요. 해의 개수와 극값의 개수를 혼동하지 마세요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 삼차함수는 극값이 1개일 수도 있나요?</div>
-      <div class="misconception-body">없어요. 삼차함수의 극값은 <b>0개 아니면 2개</b>뿐이에요. \(f'\)이 이차함수라 부호 변화가 0번 또는 2번이거든요.</div>
-    </div>
-  </div>
-
-  <div class="cta-row"><button class="btn-primary" id="ctaToLab">🧪 계수를 움직여 개형 바꿔보기</button></div>
-  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">⚡ 스릴 아레나 입장</button></div>
+  <div class="cta-row"><button class="btn-primary" id="ctaToLab">계수를 움직여 개형 바꿔보기</button></div>
+  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">스릴 아레나 입장</button></div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','cubic','미적분Ⅰ · 삼차함수의 그래프')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -445,20 +370,6 @@ function miniSVG(p, opt){
   s+=`</svg>`;
   return s;
 }
-
-// ============================================================
-// THEORY : 세 가지 개형
-// ============================================================
-(function drawShapes(){
-  const cells=[
-    { p:[0,-3,0,1], cls:'pos',  cap:'D/4 > 0', sub:'극대·극소 존재' },
-    { p:[0,0,0,1],  cls:'zero', cap:'D/4 = 0', sub:'극값 없음<br>(한 점만 수평)' },
-    { p:[0,3,0,1],  cls:'neg',  cap:'D/4 < 0', sub:'극값 없음<br>(계속 증가)' },
-  ];
-  document.getElementById('shapeRow').innerHTML = cells.map(c=>
-    `<div class="shape-cell ${c.cls}">${miniSVG(c.p)}<div class="cap">${c.cap}</div><div class="sub">${c.sub}</div></div>`
-  ).join('');
-})();
 
 // ============================================================
 // LAB : 위 f / 아래 f'
@@ -969,7 +880,6 @@ document.getElementById('btnModeCond').addEventListener('click',()=>showGameMode
 document.getElementById('ctaToLab').addEventListener('click',()=>showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click',()=>showTab('game'));
 document.getElementById('toTheory').addEventListener('click',e=>{ e.preventDefault(); showTab('theory'); });
-renderStaticMath(document.getElementById('page-theory'));
 renderStaticMath(document.getElementById('page-lab'));
 renderStaticMath(document.getElementById('modeSelect'));
 showGameMode('select');

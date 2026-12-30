@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -42,17 +45,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -155,71 +148,11 @@ input[type=range]{ width:100%; accent-color:var(--right); }
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 곱의 미분법</div>
-  <h1 class="title">앞미분 × 뒤 + 앞 × 뒤미분</h1>
-  <p class="desc">곱은 그냥 각각 미분해서 곱하면 안 돼요. 왜 두 항이 생기는지 넓이로 확인해봐요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 도함수와 미분법에서 \((x^{n})' = nx^{n-1}\)을 배웠다면, 이제 두 함수가 <b>곱해져 있을 때</b>를 다뤄요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 왜 \(f'g'\)이 아닐까?</div>
-    <p class="theory-p">가장 흔한 실수부터 막아둘게요. 곱의 미분은 <b>각각 미분해서 곱하는 게 아니에요.</b> 반례 하나면 충분해요.</p>
-    <div class="misconception">
-      <div class="misconception-title">❌ 반례로 확인</div>
-      <div class="misconception-body">\(f(x)=x,\ g(x)=x\)라면 \(f(x)g(x)=x^{2}\)이므로 \((fg)' = 2x\).<br>그런데 \(f'(x)g'(x) = 1 \times 1 = 1\). 완전히 다르죠?</div>
-    </div>
-    <p class="theory-p">곱은 두 값이 <b>동시에</b> 변해요. 가로도 늘고 세로도 늘기 때문에 넓이 증가분이 두 덩어리로 생겨요. 그래서 항이 두 개예요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 곱의 미분법</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Product Rule</div>
-      <div class="theorem-formula">
-        \(\big\{f(x)g(x)\big\}' = f'(x)g(x) + f(x)g'(x)\)<br>
-        <span style="font-size:12.5px; color:#8a6a1a;">앞미분 × 뒤 &nbsp;+&nbsp; 앞 × 뒤미분</span>
-      </div>
-    </div>
-    <p class="theory-p">외울 때는 <b>"앞미분뒤, 앞뒤미분"</b> 리듬으로 외우면 순서를 안 잃어버려요. 두 항 모두 <b>한쪽만 미분</b>한다는 게 핵심이에요.</p>
-    <div class="svg-wrap"><svg id="theorySvg" viewBox="0 0 640 380" preserveAspectRatio="xMidYMid meet"></svg></div>
-    <p class="svg-caption">가로 \(f\), 세로 \(g\)인 직사각형의 넓이 변화 — 빨강 띠 + 파랑 띠가 두 항의 정체예요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 이렇게도 써요</div>
-    <div class="form-card">
-      <div class="form-card-tag">제곱 꼴</div>
-      <div class="form-card-body">\(\big\{f(x)\big\}^{2} = f(x)f(x)\)이므로 \(\big\{f(x)^{2}\big\}' = 2f(x)f'(x)\). 예: \(\big\{(x^{2}+1)^{2}\big\}' = 2(x^{2}+1)(2x)\).</div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-tag">세 함수의 곱</div>
-      <div class="form-card-body">\((fgh)' = f'gh + fg'h + fgh'\) — <b>한 번에 하나씩만</b> 미분해서 전부 더해요. 항이 3개가 되죠.</div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-tag">상수배</div>
-      <div class="form-card-body">\(k\)가 상수면 \((kf)' = k f'\). 상수의 미분은 0이라 \(k'f\) 항이 사라지기 때문이에요.</div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ \((fg)' = f'g'\) 아닌가요?</div>
-      <div class="misconception-body">아니에요. 위 반례처럼 완전히 다른 값이 나와요. 헷갈릴 땐 \(f=g=x\)를 넣어 \(2x\)가 나오는지 확인해보세요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 부호가 \(f'g - fg'\) 아니었나요?</div>
-      <div class="misconception-body">그건 <b>몫의 미분법</b>의 분자예요. 곱은 <b>더하기</b>, 몫은 <b>빼기</b>. 가로와 세로가 함께 늘면 띠 두 개가 <b>더해지니</b> 곱은 더하기예요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 전개해서 미분하면 답이 달라지지 않나요?</div>
-      <div class="misconception-body">똑같아요! \((x+1)(x+2)\)를 전개해 \(x^{2}+3x+2\)를 미분하면 \(2x+3\), 곱의 미분법으로 해도 \(1\cdot(x+2)+(x+1)\cdot 1 = 2x+3\). 실험실에서 직접 검산해봐요.</div>
-    </div>
-  </div>
-
-  <div class="cta-row"><button class="btn-primary" id="ctaToLab">🧪 실험실에서 넓이로 확인하기</button></div>
-  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 연습하기</button></div>
+  <div class="cta-row"><button class="btn-primary" id="ctaToLab">실험실에서 넓이로 확인하기</button></div>
+  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 연습하기</button></div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','product','미적분Ⅰ · 곱의 미분법')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -491,10 +424,6 @@ function drawArea(h, V){
   s+=`<line x1="${ox}" y1="${Y(g0)}" x2="${ox-6}" y2="${Y(g0)}" stroke="${COLORS.ink}" stroke-width="1.4"/>`;
   return s;
 }
-(function drawTheoryArea(){
-  document.getElementById('theorySvg').innerHTML = drawArea(0.7, { w:640, h:380, pl:56, pr:24, pt:22, pb:52 });
-})();
-
 // ============================================================
 // LAB
 // ============================================================
@@ -833,7 +762,6 @@ document.getElementById('btnModeValue').addEventListener('click',()=>showGameMod
 document.getElementById('ctaToLab').addEventListener('click',()=>showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click',()=>showTab('game'));
 document.getElementById('toTheory').addEventListener('click',e=>{ e.preventDefault(); showTab('theory'); });
-renderStaticMath(document.getElementById('page-theory'));
 renderStaticMath(document.getElementById('page-lab'));
 renderStaticMath(document.getElementById('modeSelect'));
 showGameMode('select');

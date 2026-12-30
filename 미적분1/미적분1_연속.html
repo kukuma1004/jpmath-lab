@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -44,24 +47,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
 /* ---------- theory ---------- */
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; color:var(--ink); margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:1.85; }
-.case-grid{ display:grid; grid-template-columns:1fr; gap:12px; }
-.case-card{ background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:12px; }
-.case-card-title{ font-weight:700; font-size:14px; margin:8px 0 4px; }
-.case-card-desc{ font-size:12.5px; color:var(--inkSoft); line-height:1.55; margin:0 0 10px; }
-.case-svg-wrap{ position:relative; width:100%; padding-bottom:62.5%; background:var(--paper); border-radius:10px; overflow:hidden; }
-.case-svg-wrap svg{ position:absolute; inset:0; width:100%; height:100%; }
-.case-link{ width:100%; padding:9px; border-radius:10px; border:1.5px solid var(--ink); background:#fff; color:var(--ink); font-weight:600; font-size:12.5px; cursor:pointer; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; color:var(--ink); line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 
 /* ---------- lab ---------- */
 .lab-chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:6px; }
@@ -120,11 +106,9 @@ input[type=range]{ width:100%; accent-color:var(--ink); margin:10px 0; }
 /* 방침: 수식 표기만 KaTeX. 실시간 숫자 readout(.cond-value, .limit-mini-value)은 mono 유지. */
 .katex{ font-size:1.05em; }
 .katex .base{ white-space:nowrap; }
-.theorem-formula .katex{ font-size:1.02em; }
 .limit-mini-label .katex{ font-size:0.95em; }
 .misconception-body .katex, .theory-p .katex{ font-size:1em; }
 .verdict .katex{ font-size:1em; }
-.theorem-formula{ overflow-x:auto; overflow-y:hidden; }
 
 @media (prefers-reduced-motion: reduce){ .arcade-feedback,.ll-fog,.ll-clear{ transition:none; } }
 </style>
@@ -149,59 +133,15 @@ input[type=range]{ width:100%; accent-color:var(--ink); margin:10px 0; }
 
 <!-- ================= THEORY PAGE ================= -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분 · 연속 학습 스위트</div>
-  <h1 class="title">연속, 세 조건을 모두 통과해야 한다</h1>
-  <p class="desc">극한 위에 쌓는 개념이에요. 개념을 읽고, 실험실에서 3가지 조건을 직접 체크해보고, 게임으로 순발력을 길러보세요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 극한 학습 스위트에서 좌극한·우극한 개념을 먼저 다졌다면 이해가 훨씬 쉬워요. 가물가물하면 그 자료를 먼저 복습해보세요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 연속이란?</div>
-    <p class="theory-p">함수 f(x)가 \(x=a\)에서 <b>연속</b>이라는 건, 그래프가 그 점에서 끊기지 않고 이어진다는 뜻이에요. 뾰족하게 꺾여 있어도 이어져만 있으면 연속이에요. 이걸 엄밀하게 판정하려면 아래 세 가지를 전부 확인해야 해요.</p>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">정의 · f(x)가 x=a에서 연속이려면</div>
-      <div class="theorem-formula">
-        ① \(f(a)\) 가 정의된다 (함숫값이 존재)<br>
-        ② \(\lim\limits_{x \to a} f(x)\) 가 존재한다 (좌극한 = 우극한)<br>
-        ③ \(\lim\limits_{x \to a} f(x) = f(a)\) (극한값 = 함숫값)
-      </div>
-    </div>
-    <p class="theory-p">세 개 중 <b>하나라도</b> 어긋나면 그 점에서 불연속이에요. 셋 다 만족해야만 연속입니다.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 조건이 하나씩 깨지면 어떻게 될까?</div>
-    <p class="theory-p">아래 네 그래프는 실험실에서 그대로 다시 볼 수 있어요. 각각 어떤 조건이 문제인지 눌러서 확인해보세요.</p>
-    <div class="case-grid" id="caseGrid"></div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ f(a)가 정의되어 있으면 연속이다?</div>
-      <div class="misconception-body">아니에요. 함숫값이 있어도 극한이 없거나, 극한값과 \(f(a)\)가 다르면 불연속이에요. 세 조건을 다 봐야 해요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 극한이 존재하면 연속이다?</div>
-      <div class="misconception-body">극한이 있어도 \(f(a)\)가 정의되지 않았거나, 극한값과 \(f(a)\)가 다르면 불연속이에요. "제거가능 불연속"이 바로 이 함정이에요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 그래프가 눈으로 안 끊어져 보이면 연속이다?</div>
-      <div class="misconception-body">교과서 문제는 일부러 한 점만 다른 값으로 "몰래" 재정의해두는 경우가 많아요. 눈대중이 아니라 \(f(a)\) 값을 직접 확인하는 습관이 중요해요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 한 점에서 불연속이면 그 근처도 다 불연속이다?</div>
-      <div class="misconception-body">불연속은 "그 점 하나"의 성질이에요. 바로 옆 점들은 멀쩡히 연속일 수 있어요.</div>
-    </div>
-  </div>
-
   <div class="cta-row">
-    <button class="btn-primary" id="ctaToLab">🧪 실험실에서 조건 체크해보기</button>
+    <button class="btn-primary" id="ctaToLab">실험실에서 조건 체크해보기</button>
   </div>
   <div class="cta-row">
-    <button class="btn-secondary" id="ctaToGame">🎮 아케이드로 순발력 테스트</button>
+    <button class="btn-secondary" id="ctaToGame">아케이드로 순발력 테스트</button>
   </div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','continuity','미적분Ⅰ · 연속')</script>
 
 <!-- ================= LAB PAGE ================= -->
 <div id="page-lab" class="hidden">
@@ -928,33 +868,7 @@ const ArcadeApp = (function(){
 // THEORY APP
 // ============================================================
 const TheoryApp = (function(){
-  function renderCaseGrid(){
-    const grid = document.getElementById('caseGrid');
-    grid.innerHTML = '';
-    LAB_PRESETS.forEach((preset) => {
-      const card = document.createElement('div');
-      card.className = 'case-card';
-      const svgWrap = document.createElement('div');
-      svgWrap.className = 'case-svg-wrap';
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svgWrap.appendChild(svg);
-      card.appendChild(svgWrap);
-      const titleEl = document.createElement('div');
-      titleEl.className = 'case-card-title'; titleEl.textContent = preset.label;
-      card.appendChild(titleEl);
-      const descEl = document.createElement('div');
-      descEl.className = 'case-card-desc'; descEl.textContent = preset.subtitle;
-      card.appendChild(descEl);
-      const btn = document.createElement('button');
-      btn.className = 'case-link'; btn.textContent = '🧪 실험실에서 보기';
-      btn.onclick = () => { showTab('lab'); LabApp.selectPreset(preset.id); };
-      card.appendChild(btn);
-      grid.appendChild(card);
-      drawStaticGraph(svg, preset, preset.aOptions[0], { W: 300, H: 190, compact: true });
-    });
-  }
   function init(){
-    renderCaseGrid();
     document.getElementById('ctaToLab').addEventListener('click', () => showTab('lab'));
     document.getElementById('ctaToGame').addEventListener('click', () => showTab('game'));
   }
@@ -967,7 +881,6 @@ const TheoryApp = (function(){
 LabApp.init();
 ArcadeApp.init();
 TheoryApp.init();
-renderStaticMath(document.getElementById('page-theory'));   // 이론 탭의 \(...\) 일괄 렌더
 showTab('theory');
 </script>
 </body>

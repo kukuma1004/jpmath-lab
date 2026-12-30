@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -43,17 +46,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; color:var(--ink); margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; color:var(--ink); line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 
 .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; }
 .chip{ font-family:var(--font-body); font-size:13px; font-weight:600; padding:9px 13px; border-radius:999px; border:1.5px solid var(--border); background:var(--panel); color:var(--ink); cursor:pointer; }
@@ -102,10 +95,8 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 /* ---------- KaTeX 통합 (기존 서식 보존용) ---------- */
 .katex{ font-size:1.05em; }
 .katex .base{ white-space:nowrap; }
-.theorem-formula .katex{ font-size:1.02em; }
 .step-line .katex{ font-size:1em; }
 .final-box .val .katex{ font-size:1em; }
-.misconception-body .katex{ font-size:1em; }
 .q-formula .katex, .q-eyebrow .katex{ font-size:1em; }
 /* 4지선다 보기 — 수식이 버튼 폭을 넘지 않게 */
 .opt-btn .katex{ font-size:1em; }
@@ -138,54 +129,15 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분 · 접선의 방정식 스위트</div>
-  <h1 class="title">기울기를 알았으니, 이제 직선의 식을 쓰자</h1>
-  <p class="desc">f'(a)를 구하는 법은 배웠으니, 그 값으로 실제 접선의 방정식을 완성해요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 미분계수 계산 스위트에서 f'(a)를 정의로 구하는 연습을 했다면, 이제 그 값을 점-기울기 공식에 넣어서 직선의 식으로 완성해요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 접선의 방정식</div>
-    <p class="theory-p">곡선 y=f(x) 위의 점 (a, f(a))에서의 접선은, 그 점을 지나고 기울기가 f'(a)인 직선이에요. 점-기울기 공식에 그대로 대입하면 돼요.</p>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">공식 · 점 (a, f(a))에서의 접선</div>
-      <div class="theorem-formula">\(y - f(a) = f'(a)(x - a)\)</div>
-    </div>
-    <p class="theory-p">이걸 정리하면 \(y = f'(a)\,x + \bigl[f(a) - f'(a)\cdot a\bigr]\) 형태의 일반적인 직선의 방정식이 돼요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 법선(수직인 직선)도 같은 방식으로</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">공식 · 점 (a, f(a))에서의 법선</div>
-      <div class="theorem-formula">\(y - f(a) = -\dfrac{1}{f'(a)}\,(x - a)\)   <span style="font-size:11px; color:var(--inkSoft);">(\(f'(a) \neq 0\))</span></div>
-    </div>
-    <p class="theory-p">접선과 수직으로 만나는 직선이라 기울기만 \(-\dfrac{1}{f'(a)}\)로 바뀌고, 지나는 점은 똑같이 \((a,\, f(a))\)예요. 실험실에서 접선/법선을 토글로 바꿔가며 비교해보세요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 접선의 기울기가 f(a)인 줄 알았어요</div>
-      <div class="misconception-body">가장 흔한 실수예요! \(f(a)\)는 그 점의 <b>높이(y좌표)</b>이고, 기울기는 \(f'(a)\)예요. 점-기울기 공식 \(y-f(a)=f'(a)(x-a)\)에서 두 값의 자리를 바꿔 쓰지 않도록 주의하세요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 아무 점이나 대입해도 되는 줄 알았어요</div>
-      <div class="misconception-body">접선은 반드시 곡선 위의 그 점 \((a,\, f(a))\)을 지나야 해요. \(f(a)\) 계산을 빼먹고 임의의 값을 쓰면 완전히 다른 직선이 나와요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ f'(a)를 x에 곱하기만 하면 끝인 줄 알았어요</div>
-      <div class="misconception-body">\(y-f(a)=f'(a)(x-a)\)를 정리할 때 \(f'(a)\)를 x뿐 아니라 a에도 똑같이 분배해야 해요. a에는 안 곱하는 실수가 잦아요.</div>
-    </div>
-  </div>
-
   <div class="cta-row">
-    <button class="btn-primary" id="ctaToLab">🧪 실험실에서 접선 식 완성하기</button>
+    <button class="btn-primary" id="ctaToLab">실험실에서 접선 식 완성하기</button>
   </div>
   <div class="cta-row">
-    <button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 대입 연습하기</button>
+    <button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 대입 연습하기</button>
   </div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','tangentline','미적분Ⅰ · 접선의 방정식')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -678,7 +630,6 @@ document.getElementById('ctaToGame').addEventListener('click', () => showTab('ga
 
 LabApp.init();
 GameApp.init();
-renderStaticMath(document.getElementById('page-theory'));   // 이론 탭의 \(...\) 일괄 렌더
 showTab('theory');
 </script>
 </body>

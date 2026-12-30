@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -42,17 +45,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -162,79 +155,11 @@ input#labA{ accent-color:var(--left); } input#labB{ accent-color:var(--right); }
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 평균값 정리 · 롤의 정리</div>
-  <h1 class="title">평균 속도와 같아지는 순간이 있다</h1>
-  <p class="desc">양 끝을 이은 할선과 <b>평행한 접선</b>이 반드시 어딘가에 존재해요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 사잇값 정리가 "함숫값"에 대한 존재 정리였다면, 평균값 정리는 "<b>기울기</b>"에 대한 존재 정리예요. 증가·감소 판정법도 사실 이 정리로 증명돼요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 롤의 정리</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Rolle's Theorem</div>
-      <div class="theorem-formula">
-        \(f(x)\)가 \([a,\,b]\)에서 연속, \((a,\,b)\)에서 미분가능하고<br>
-        \(f(a)=f(b)\) 이면<br>
-        \(f'(c)=0\)인 \(c\)가 \((a,\,b)\)에 <b>적어도 하나</b> 존재한다.
-      </div>
-    </div>
-    <p class="theory-p">출발한 높이로 <b>다시 돌아왔다면</b>, 도중에 반드시 한 번은 <b>기울기가 0인 지점</b>(꼭대기나 골짜기)을 지나야 해요. 올라갔으면 내려와야 하니까요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 평균값 정리</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Mean Value Theorem</div>
-      <div class="theorem-formula">
-        \(f(x)\)가 \([a,\,b]\)에서 연속, \((a,\,b)\)에서 미분가능하면<br>
-        \(\dfrac{f(b)-f(a)}{b-a} = f'(c)\)인 \(c\)가 \((a,\,b)\)에 존재한다.
-      </div>
-    </div>
-    <p class="theory-p">왼쪽은 두 점을 이은 <b>할선의 기울기</b>(평균변화율), 오른쪽은 한 점에서의 <b>접선의 기울기</b>(순간변화율). 즉 <b>"평균과 똑같아지는 순간이 반드시 있다"</b>는 뜻이에요.</p>
-    <div class="svg-wrap"><svg id="theorySvg" viewBox="0 0 640 400" preserveAspectRatio="xMidYMid meet"></svg></div>
-    <p class="svg-caption">파란 할선을 평행이동하면 곡선에 <b>딱 닿는</b> 위치가 생겨요 — 그 접점이 \(c\).</p>
-    <div class="form-card">
-      <div class="form-card-tag">속도로 이해하기</div>
-      <div class="form-card-body">2시간 동안 100km를 갔다면 평균 속력은 50km/h. 평균값 정리는 <b>주행 중 속도계가 정확히 50을 가리킨 순간이 반드시 있었다</b>고 말해줘요.</div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-tag">롤 ⊂ 평균값</div>
-      <div class="form-card-body">평균값 정리에서 \(f(a)=f(b)\)이면 할선의 기울기가 0이니 \(f'(c)=0\). 즉 <b>롤의 정리는 평균값 정리의 특수한 경우</b>예요.</div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 조건이 깨지면</div>
-    <div class="form-card">
-      <div class="form-card-tag">뾰족점 (미분불가능)</div>
-      <div class="form-card-body">\(f(x)=|x|\)처럼 꺾이는 점이 있으면 정리가 무너져요. 기울기가 \(-1\)에서 \(1\)로 <b>건너뛰어</b> 중간 기울기를 갖는 점이 없거든요.</div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-tag">불연속</div>
-      <div class="form-card-body">중간에 그래프가 점프하면 할선만 가팔라지고 접선은 따라오지 못해요. 그래서 <b>연속</b>이 먼저 필요해요.</div>
-    </div>
-    <p class="theory-p">조건을 쓸 때 <b>연속은 닫힌구간 \([a,\,b]\), 미분가능은 열린구간 \((a,\,b)\)</b>인 점에 주의하세요. 끝점에서는 미분가능하지 않아도 괜찮아요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ \(c\)는 하나뿐인가요?</div>
-      <div class="misconception-body">아니에요. <b>적어도 하나</b>예요. 구불구불한 함수라면 할선과 평행한 접점이 2개, 3개일 수도 있어요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 정리가 \(c\)를 구해주나요?</div>
-      <div class="misconception-body">존재만 보장해요. 값은 \(f'(c) = \dfrac{f(b)-f(a)}{b-a}\)라는 <b>방정식을 직접 풀어서</b> 구해야 해요 (게임 ②에서 연습해요).</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ \(c\)는 항상 구간의 중점인가요?</div>
-      <div class="misconception-body">이차함수일 때만 그래요! \(f(x)=ax^{2}+bx+c\)는 언제나 \(c=\dfrac{a+b}{2}\)(구간의 중점)가 나오지만, 삼차함수부터는 중점이 아니에요. 이 성질만 믿고 찍으면 틀려요.</div>
-    </div>
-  </div>
-
-  <div class="cta-row"><button class="btn-primary" id="ctaToLab">🧪 실험실에서 할선 평행이동하기</button></div>
-  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 연습하기</button></div>
+  <div class="cta-row"><button class="btn-primary" id="ctaToLab">실험실에서 할선 평행이동하기</button></div>
+  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 연습하기</button></div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','mvt','미적분Ⅰ · 평균값 정리')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -624,12 +549,6 @@ const LabApp=(function(){
   }
   return { init };
 })();
-(function drawTheory(){
-  const f=LAB_CASES[0].F, a=-1.8, b=2.0;
-  const m=(f.ev(b)-f.ev(a))/(b-a);
-  document.getElementById('theorySvg').innerHTML = plot(f, { view:VL, a, b, cs:findC(f,a,b,m).cs });
-})();
-
 // ============================================================
 // 게임 모드 전환
 // ============================================================
@@ -919,7 +838,6 @@ document.getElementById('btnModeCalc').addEventListener('click',()=>showGameMode
 document.getElementById('ctaToLab').addEventListener('click',()=>showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click',()=>showTab('game'));
 document.getElementById('toTheory').addEventListener('click',e=>{ e.preventDefault(); showTab('theory'); });
-renderStaticMath(document.getElementById('page-theory'));
 renderStaticMath(document.getElementById('page-lab'));
 renderStaticMath(document.getElementById('modeSelect'));
 renderStaticMath(document.getElementById('calcPlay'));

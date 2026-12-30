@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -42,17 +45,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -128,7 +121,6 @@ input[type=range]{ width:100%; accent-color:var(--right); }
 /* ---------- KaTeX 통합 ---------- */
 .katex{ font-size:1.05em; }
 .katex .base{ white-space:nowrap; }
-.theorem-formula .katex{ font-size:1em; }
 .q-expr .katex{ font-size:1em; }
 .fb-box .katex{ font-size:1em; }
 .form-card-body .katex, .misconception-body .katex, .theory-p .katex{ font-size:1em; }
@@ -159,74 +151,11 @@ input[type=range]{ width:100%; accent-color:var(--right); }
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 최대·최소 정리</div>
-  <h1 class="title">닫힌구간에서 연속이면, 반드시 있다</h1>
-  <p class="desc">최댓값과 최솟값이 "있는지 없는지"를 계산 없이 판정하는 정리예요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 연속의 뜻(끊김 없이 이어짐)을 배웠다면, 이제 그 연속이 무엇을 보장해 주는지 알아봐요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 최대·최소 정리</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Extreme Value Theorem</div>
-      <div class="theorem-formula">
-        함수 \(f(x)\)가 닫힌구간 \([a,\,b]\)에서 <b>연속</b>이면<br>
-        \(f(x)\)는 \([a,\,b]\)에서 <b>반드시 최댓값과 최솟값을 갖는다.</b>
-      </div>
-    </div>
-    <p class="theory-p">여기서 중요한 건 조건이 <b>딱 두 개</b>라는 거예요. ① 구간이 <b>닫혀</b> 있을 것(끝점 포함), ② 그 구간에서 <b>연속</b>일 것. 이 둘만 만족하면 식이 아무리 복잡해도 최댓값·최솟값은 존재해요.</p>
-    <div class="svg-wrap"><svg id="theorySvg" viewBox="0 0 640 360" preserveAspectRatio="xMidYMid meet"></svg></div>
-    <p class="svg-caption">닫힌구간 + 연속 → 최댓값과 최솟값이 그래프 위 한 점으로 실제로 찍힌다.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 조건이 깨지면 이렇게 무너져요</div>
-    <div class="form-card">
-      <div class="form-card-tag">열린구간 \((a,\,b)\)</div>
-      <div class="form-card-body">\(x\)가 \(b\)에 가까워질수록 값은 계속 커지는데, 정작 \(x=b\)는 구간에 없어요. <b>다가가기만 하고 도달하지 못하니</b> 최댓값이 없어요.</div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-tag">불연속</div>
-      <div class="form-card-body">가장 높아야 할 자리에 <b>구멍(빈 점)</b>이 있으면, 그 값을 갖는 \(x\)가 존재하지 않아요. 구간이 닫혀 있어도 소용없어요.</div>
-    </div>
-    <div class="form-card">
-      <div class="form-card-tag">반열린구간 \([a,\,b)\)</div>
-      <div class="form-card-body">한쪽만 깨져도 그쪽 값은 못 가져요. 최솟값은 있는데 최댓값은 없는, 반쪽짜리 상황이 생겨요.</div>
-    </div>
-    <p class="theory-p">단, 조건이 깨졌다고 <b>반드시 없는 건 아니에요</b>. 정리는 "조건을 만족하면 있다"만 말해줄 뿐, 조건이 깨졌을 때는 있을 수도 없을 수도 있어요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 최댓값은 어디서 나올까?</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">후보</div>
-      <div class="theorem-formula">
-        ① 구간의 <b>양 끝점</b> \(x=a,\ x=b\)<br>
-        ② 구간 <b>내부의 극값</b>을 갖는 점
-      </div>
-    </div>
-    <p class="theory-p">즉 "끝점의 함숫값"과 "내부 극값"을 모두 구해 <b>그중 가장 큰 것이 최댓값</b>, 가장 작은 것이 최솟값이에요. 나중에 배울 극대·극소와 곧바로 이어지는 계산법이에요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 최댓값은 항상 극댓값이다?</div>
-      <div class="misconception-body">아니에요. 끝점에서 최댓값이 나오는 경우가 아주 많아요. 그런데 끝점은 극값이 아니에요(양옆을 비교할 수 없으니까요). 그래서 끝점을 빼먹으면 답이 틀려요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 열린구간이면 최댓값은 무조건 없다?</div>
-      <div class="misconception-body">아니에요. 최댓값이 <b>구간 내부</b>에서 나오는 경우라면 열린구간에서도 멀쩡히 존재해요. 예를 들어 \((-2,\,2)\)에서 \(f(x)=-x^{2}\)은 \(x=0\)에서 최댓값 0을 가져요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 최댓값과 극댓값은 같은 말이다?</div>
-      <div class="misconception-body">극댓값은 <b>그 주변에서만</b> 제일 큰 값(국소), 최댓값은 <b>구간 전체에서</b> 제일 큰 값(전역)이에요. 극댓값이 여러 개여도 최댓값은 하나의 값이에요.</div>
-    </div>
-  </div>
-
-  <div class="cta-row"><button class="btn-primary" id="ctaToLab">🧪 실험실에서 조건 깨뜨려보기</button></div>
-  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 연습하기</button></div>
+  <div class="cta-row"><button class="btn-primary" id="ctaToLab">실험실에서 조건 깨뜨려보기</button></div>
+  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 연습하기</button></div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','extreme','미적분Ⅰ · 최대·최소 정리')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -554,14 +483,6 @@ function plot(cfg, opts){
   s+=`<text x="${v.X(sh.R)}" y="${y1+20}" text-anchor="middle" font-family="var(--font-mono)" font-size="12.5" font-weight="700" fill="${COLORS.inkSoft}">${fmt(sh.R)}</text>`;
   return s;
 }
-
-// ============================================================
-// THEORY 그림
-// ============================================================
-(function drawTheory(){
-  const cfg={ sh:{kind:'cubic', s:1, L:-2.5, R:3}, left:'closed', right:'closed', hole:null };
-  document.getElementById('theorySvg').innerHTML = plot(cfg, {view:{w:640,h:360,pl:46,pr:22,pt:20,pb:32}, showExtremes:true});
-})();
 
 // ============================================================
 // LAB
@@ -899,7 +820,6 @@ document.getElementById('btnModePeak').addEventListener('click',()=>showGameMode
 document.getElementById('ctaToLab').addEventListener('click',()=>showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click',()=>showTab('game'));
 document.getElementById('toTheory').addEventListener('click',e=>{ e.preventDefault(); showTab('theory'); });
-renderStaticMath(document.getElementById('page-theory'));
 showGameMode('select');
 showTab('theory');
 </script>

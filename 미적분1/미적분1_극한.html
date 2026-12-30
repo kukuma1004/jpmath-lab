@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -46,23 +49,6 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
 /* ---------- theory tab ---------- */
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; color:var(--ink); margin:0 0 10px; }
-.numline-wrap{ background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:10px; margin-bottom:8px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:14px; font-weight:600; line-height:1.8; }
-.case-grid{ display:grid; grid-template-columns:1fr; gap:12px; }
-.case-card{ background:var(--panel); border:1px solid var(--border); border-radius:16px; padding:12px; }
-.case-card-title{ font-weight:700; font-size:14px; margin:8px 0 4px; }
-.case-card-desc{ font-size:12.5px; color:var(--inkSoft); line-height:1.55; margin:0 0 10px; }
-.case-svg-wrap{ position:relative; width:100%; padding-bottom:62.5%; background:var(--paper); border-radius:10px; overflow:hidden; }
-.case-svg-wrap svg{ position:absolute; inset:0; width:100%; height:100%; }
-.case-link{ width:100%; padding:9px; border-radius:10px; border:1.5px solid var(--ink); background:#fff; color:var(--ink); font-weight:600; font-size:12.5px; cursor:pointer; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; color:var(--ink); line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
 
 /* ---------- lab tab ---------- */
@@ -134,11 +120,9 @@ input[type=range]{ width:100%; accent-color:var(--ink); margin:10px 0; }
    60fps로 갱신되는 값이라 KaTeX로 다시 그리면 흔들리고, 디자인 의도상으로도 '계기판'이다. */
 .katex{ font-size:1.05em; }
 .katex .base{ white-space:nowrap; }
-.theorem-formula .katex{ font-size:1.02em; }
 .lb-symbol .katex{ font-size:0.95em; }
 .question-text .katex{ font-size:1em; }
 .misconception-body .katex, .theory-p .katex{ font-size:1em; }
-.theorem-formula{ overflow-x:auto; overflow-y:hidden; }
 .lb-symbol{ overflow:visible; }   /* 기존 ellipsis 규칙이 KaTeX 박스를 자르지 않게 */
 
 @media (prefers-reduced-motion: reduce){ .feedback-overlay,.timerbar-fill,.ll-fog,.ll-clear{ transition:none; } }
@@ -164,69 +148,15 @@ input[type=range]{ width:100%; accent-color:var(--ink); margin:10px 0; }
 
 <!-- ================= THEORY PAGE ================= -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분 · 극한 학습 스위트</div>
-  <h1 class="title">극한, 왜 "다가가는 값"일까?</h1>
-  <p class="desc">개념을 먼저 읽고, 실험실에서 직접 움직여보고, 게임으로 확인해보세요.</p>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 극한이란?</div>
-    <p class="theory-p">함수 f(x)에서 x가 a는 아니지만 a에 <b>한없이 가까워질 때</b>, f(x)의 값이 어떤 한 값 L에 한없이 가까워지면, 그 값 L을 \(x=a\)에서의 극한이라 하고 \(\lim\limits_{x \to a} f(x) = L\) 로 씁니다. 중요한 건 \(x=a\)일 때의 실제 함숫값이 아니라, a로 다가가는 "과정"에서 f(x)가 어디로 향하는지라는 점이에요.</p>
-    <div class="numline-wrap">
-      <svg viewBox="0 0 300 100" style="width:100%; height:auto; display:block;">
-        <line x1="20" y1="55" x2="280" y2="55" stroke="#223027" stroke-width="1.5"/>
-        <circle cx="150" cy="55" r="5" fill="none" stroke="#C99A2E" stroke-width="2"/>
-        <text x="150" y="80" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="700" fill="#C99A2E" text-anchor="middle">a</text>
-        <line x1="45" y1="30" x2="128" y2="30" stroke="#C1442D" stroke-width="2" marker-end="url(#arrLeft)"/>
-        <text x="85" y="20" font-family="IBM Plex Mono, monospace" font-size="11" fill="#C1442D" text-anchor="middle">x → a⁻</text>
-        <line x1="255" y1="30" x2="172" y2="30" stroke="#2B6CA3" stroke-width="2" marker-end="url(#arrRight)"/>
-        <text x="215" y="20" font-family="IBM Plex Mono, monospace" font-size="11" fill="#2B6CA3" text-anchor="middle">x → a⁺</text>
-        <defs>
-          <marker id="arrLeft" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#C1442D"/></marker>
-          <marker id="arrRight" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#2B6CA3"/></marker>
-        </defs>
-      </svg>
-    </div>
-    <p class="theory-p">왼쪽에서 다가가는 것을 <b style="color:#C1442D">좌극한</b>, 오른쪽에서 다가가는 것을 <b style="color:#2B6CA3">우극한</b>이라고 불러요. 방향에 따라 f(x)가 다른 값으로 향할 수도 있기 때문에, 이 둘을 따로 따져보는 게 중요합니다.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 극한이 존재할 조건</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">개념</div>
-      <div class="theorem-formula">
-        \(\displaystyle \lim_{x \to a} f(x) = L\)<br>
-        &nbsp;&nbsp;&nbsp;&nbsp;\(\Longleftrightarrow\)<br>
-        \(\displaystyle \lim_{x \to a^{-}} f(x) = \lim_{x \to a^{+}} f(x) = L\)
-      </div>
-    </div>
-    <p class="theory-p">좌극한과 우극한이 <b>둘 다 존재하고, 그 값이 서로 같을 때만</b> 극한이 존재한다고 말해요. 둘 중 하나라도 없거나, 둘이 다른 값이면 그 지점에서 극한은 존재하지 않습니다.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 네 가지 대표 유형</div>
-    <p class="theory-p">아래 네 그래프는 실험실·게임에서 계속 나오는 기본 패턴이에요. 눌러서 실험실에서 직접 확인해보세요.</p>
-    <div class="case-grid" id="caseGrid"></div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 극한값 = 함숫값이다?</div>
-      <div class="misconception-body">아니에요. 극한은 "다가가는 값"이고 \(f(a)\)는 "실제 \(x=a\)에서의 값"이라 서로 다른 개념이에요. 구멍이 뚫린 그래프처럼, 극한은 존재해도 \(f(a)\)와 다르거나 \(f(a)\)가 아예 정의되지 않을 수 있어요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 그래프가 끊어져 있으면 극한이 무조건 없다?</div>
-      <div class="misconception-body">아니에요. 끊어진 자리에서도 좌극한과 우극한이 <b>같은 값</b>이면 극한은 있어요. 한 점만 비어 있는 그래프가 그래요. 두 값이 서로 다를 때 극한이 없다고 해요.</div>
-    </div>
-  </div>
-
   <div class="cta-row">
-    <button class="btn-primary" id="ctaToLab">🧪 실험실에서 움직여보기</button>
+    <button class="btn-primary" id="ctaToLab">실험실에서 움직여보기</button>
   </div>
   <div class="cta-row">
-    <button class="btn-secondary" id="ctaToGame">🎮 게임으로 테스트하기</button>
+    <button class="btn-secondary" id="ctaToGame">게임으로 테스트하기</button>
   </div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','limit','미적분Ⅰ · 극한')</script>
 
 <!-- ================= LAB PAGE ================= -->
 <div id="page-lab" class="hidden">
@@ -1114,33 +1044,7 @@ const GameApp = (function(){
 // THEORY APP
 // ============================================================
 const TheoryApp = (function(){
-  function renderCaseGrid(){
-    const grid = document.getElementById('caseGrid');
-    grid.innerHTML = '';
-    LAB_PRESETS.forEach((preset) => {
-      const card = document.createElement('div');
-      card.className = 'case-card';
-      const svgWrap = document.createElement('div');
-      svgWrap.className = 'case-svg-wrap';
-      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-      svgWrap.appendChild(svg);
-      card.appendChild(svgWrap);
-      const titleEl = document.createElement('div');
-      titleEl.className = 'case-card-title'; titleEl.textContent = preset.label;
-      card.appendChild(titleEl);
-      const descEl = document.createElement('div');
-      descEl.className = 'case-card-desc'; descEl.textContent = preset.subtitle;
-      card.appendChild(descEl);
-      const btn = document.createElement('button');
-      btn.className = 'case-link'; btn.textContent = '🧪 실험실에서 보기';
-      btn.onclick = () => { showTab('lab'); LabApp.selectPreset(preset.id); };
-      card.appendChild(btn);
-      grid.appendChild(card);
-      drawStaticGraph(svg, preset, preset.aOptions[0], { W: 300, H: 190, compact: true });
-    });
-  }
   function init(){
-    renderCaseGrid();
     document.getElementById('ctaToLab').addEventListener('click', () => showTab('lab'));
     document.getElementById('ctaToGame').addEventListener('click', () => showTab('game'));
   }
@@ -1153,7 +1057,6 @@ const TheoryApp = (function(){
 LabApp.init();
 GameApp.init();
 TheoryApp.init();
-renderStaticMath(document.getElementById('page-theory'));   // 이론 탭의 \(...\) 일괄 렌더
 showTab('theory');
 </script>
 </body>

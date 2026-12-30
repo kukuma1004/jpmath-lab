@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -43,17 +46,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; color:var(--ink); margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; color:var(--ink); line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 
 .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
 .chip{ font-family:var(--font-body); font-size:13px; font-weight:600; padding:9px 13px; border-radius:999px; border:1.5px solid var(--border); background:var(--panel); color:var(--ink); cursor:pointer; }
@@ -103,12 +96,10 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 /* KaTeX 기본 1.21em은 이 페이지의 촘촘한 레이아웃엔 너무 커서 낮춘다. 색은 상속되므로 건드리지 않는다. */
 .katex{ font-size:1.05em; }
 .katex .base{ white-space:nowrap; }              /* 수식 중간에서 줄바꿈되지 않게 */
-.theorem-formula .katex{ font-size:1.02em; }
 .step-line .katex{ font-size:1em; }
 .judge-fn .katex, .judge-cand .katex{ font-size:1em; }
 .final-box .val .katex{ font-size:1em; }
 .rule-box-formula .katex{ font-size:1em; }
-.misconception-body .katex{ font-size:1em; }
 /* 수식이 길어질 때 가로 스크롤 (레이아웃이 밀리는 것보다 낫다) */
 .theorem-formula, .rule-box-formula, .judge-fn, .judge-cand{ overflow-x:auto; overflow-y:hidden; }
 
@@ -135,47 +126,15 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분 · 도함수와 미분법 스위트</div>
-  <h1 class="title">매번 극한으로 계산하지 않아도 되는 이유</h1>
-  <p class="desc">정의로 f'(a)를 구하는 건 배웠으니, 이제 미리 증명된 규칙으로 빠르게 계산하는 법을 배워요.</p>
-
-  <div class="prereq-note">🔗 이전 단원들에서 \(x^{2}\), \(x^{3}\) 같은 함수의 미분계수를 정의로 직접 계산했었죠? 그 결과들을 일반화한 게 바로 이 규칙들이에요 — 매번 극한을 계산할 필요 없이 공식만 적용하면 돼요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 기본 미분법칙</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">공식</div>
-      <div class="theorem-formula">
-        \((c)' = 0\)  <span style="color:var(--inkSoft); font-weight:400;">(c는 상수)</span><br>
-        \((x^n)' = n\,x^{n-1}\)  <span style="color:var(--inkSoft); font-weight:400;">(거듭제곱)</span><br>
-        \(\bigl(c\,f(x)\bigr)' = c\,f'(x)\)  <span style="color:var(--inkSoft); font-weight:400;">(상수배)</span><br>
-        \(\bigl(f(x)\pm g(x)\bigr)' = f'(x)\pm g'(x)\)  <span style="color:var(--inkSoft); font-weight:400;">(합/차)</span>
-      </div>
-    </div>
-    <p class="theory-p">다항식은 이 네 가지만으로 다 처리할 수 있어요. 항끼리 따로 미분해서 더하고 빼면 돼요.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 거듭제곱을 미분할 때 지수를 안 내려도 되나요?</div>
-      <div class="misconception-body">\((x^n)' = n\,x^{n-1}\)에서 지수가 1 줄어드는 걸 빼먹는 실수가 많아요. 계수(n)만 곱하고 지수는 그대로 두면 틀린 답이 돼요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 상수항도 미분하면 뭔가 남지 않나요?</div>
-      <div class="misconception-body">상수함수의 미분은 항상 0이에요. 다항식을 미분할 때 상수항(숫자만 있는 항)은 그냥 사라진다는 걸 기억하세요.</div>
-    </div>
-  </div>
-
-  <div class="prereq-note">📌 두 다항함수가 곱해져 있으면 <b>곱의 미분법</b>을 써요. 바로 다음 단원에서 배웁니다. 몫의 미분법은 미적분Ⅱ에서 나와요.</div>
-
   <div class="cta-row">
-    <button class="btn-primary" id="ctaToLab">🧪 실험실에서 규칙 적용해보기</button>
+    <button class="btn-primary" id="ctaToLab">실험실에서 규칙 적용해보기</button>
   </div>
   <div class="cta-row">
-    <button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">🎮 게임으로 순발력 테스트</button>
+    <button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">게임으로 순발력 테스트</button>
   </div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','derivative','미적분Ⅰ · 도함수와 미분법')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -560,7 +519,6 @@ document.getElementById('ctaToGame').addEventListener('click', () => showTab('ga
 
 LabApp.init();
 GameApp.init();
-renderStaticMath(document.getElementById('page-theory'));   // 이론 탭의 \(...\) 일괄 렌더
 showTab('theory');
 </script>
 </body>

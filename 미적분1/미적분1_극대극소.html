@@ -12,6 +12,9 @@
 <!-- KaTeX (자체 호스팅) — 동기 로드: 하단 인라인 스크립트가 katex 전역을 즉시 쓰기 때문 -->
 <link rel="stylesheet" href="../vendor/katex/katex.min.css">
 <script src="../vendor/katex/katex.min.js"></script>
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/calculus.js?v=1"></script>
 <script src="../vendor/katex/contrib/auto-render.min.js"></script>
 <style>
 :root{
@@ -43,17 +46,7 @@ html,body{ margin:0; padding:0; background:var(--paper); color:var(--ink); font-
 .title{ font-family:var(--font-display); font-weight:900; font-size:22px; margin:0 0 5px; line-height:1.28; }
 .desc{ color:var(--inkSoft); font-size:13px; line-height:1.55; margin:0 0 14px; }
 
-.theory-section{ margin-bottom:18px; }
-.theory-h2{ font-family:var(--font-display); font-weight:900; font-size:18px; margin:0 0 8px; }
-.theory-p{ font-size:13.5px; line-height:1.7; margin:0 0 10px; }
-.theorem-box{ background:#FBF3E0; border:1.5px solid var(--gold); border-radius:14px; padding:14px 16px; margin-bottom:10px; }
-.theorem-eyebrow{ font-family:var(--font-mono); font-size:10.5px; letter-spacing:1px; color:var(--gold); text-transform:none; margin-bottom:6px; font-weight:700; }
-.theorem-formula{ font-family:var(--font-mono); font-size:13.5px; font-weight:600; line-height:2; }
-.misconception{ background:#F7E9E5; border:1.5px solid var(--left); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
-.misconception-title{ font-weight:700; font-size:13px; color:var(--left); margin-bottom:4px; }
-.misconception-body{ font-size:12.5px; line-height:1.6; }
 .cta-row{ display:flex; gap:10px; margin-top:16px; }
-.prereq-note{ background:var(--panel); border:1px dashed var(--border); border-radius:12px; padding:10px 12px; font-size:12px; color:var(--inkSoft); margin-bottom:16px; line-height:1.6; }
 .form-card{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; margin-bottom:10px; }
 .form-card-tag{ display:inline-block; font-family:var(--font-mono); font-size:15px; font-weight:800; color:var(--gold); margin-bottom:5px; }
 .form-card-body{ font-size:12.5px; line-height:1.65; color:var(--ink); }
@@ -199,76 +192,11 @@ input[type=range]{ width:100%; accent-color:var(--right); }
 
 <!-- THEORY -->
 <div id="page-theory">
-  <div class="eyebrow">석산고 미적분Ⅰ · 극대와 극소</div>
-  <h1 class="title">봉우리와 골짜기를 찾아내기</h1>
-  <p class="desc">\(f'(x)\)의 <b>부호가 바뀌는 곳</b>이 극값의 자리예요. 0이 되는 곳이 아니라요.</p>
-
-  <div class="prereq-note">🔗 이전 단원: 증가·감소를 \(f'\)의 부호로 판정했죠. 오르막에서 내리막으로 <b>바뀌는 지점</b>이 바로 이번에 배울 극대예요.</div>
-
-  <div class="theory-section">
-    <div class="theory-h2">1. 극대·극소의 뜻</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">Definition</div>
-      <div class="theorem-formula">
-        \(x=a\) <b>근처에서</b> \(f(a)\)가 가장 크면 → \(f\)는 \(x=a\)에서 <b>극대</b>, \(f(a)\)는 <b>극댓값</b><br>
-        \(x=a\) <b>근처에서</b> \(f(a)\)가 가장 작으면 → <b>극소</b>, \(f(a)\)는 <b>극솟값</b>
-      </div>
-    </div>
-    <p class="theory-p">핵심은 <b>"근처에서"</b>예요. 구간 전체에서 제일 클 필요는 없어요. 산봉우리가 여러 개면 낮은 봉우리도 그 동네에서는 제일 높으니 <b>극대</b>랍니다.</p>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">2. 극값과 \(f'(a)=0\)</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">필요조건</div>
-      <div class="theorem-formula">
-        \(f\)가 \(x=a\)에서 <b>미분가능</b>하고 극값을 가지면 &nbsp;→&nbsp; \(f'(a)=0\)
-      </div>
-    </div>
-    <p class="theory-p">봉우리 꼭대기에서는 접선이 수평이 되니까요. 그런데 <b>이 명제의 역은 성립하지 않아요.</b> \(f'(a)=0\)이라고 해서 반드시 극값인 건 아니에요.</p>
-    <div class="misconception">
-      <div class="misconception-title">❗ 반드시 기억할 반례</div>
-      <div class="misconception-body">\(f(x)=x^{3}\)은 \(f'(0)=0\)이지만 \(x=0\)에서 극값을 갖지 않아요. 계속 증가하기만 하거든요. <b>\(f'(a)=0\)은 후보일 뿐, 부호 변화를 확인해야 확정</b>돼요.</div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">3. 부호 변화로 판정하기</div>
-    <div class="theorem-box">
-      <div class="theorem-eyebrow">판정법</div>
-      <div class="theorem-formula">
-        \(f'\)의 부호가 \(x=a\)의 좌우에서<br>
-        <span style="color:#3F7D4C">\(+\)</span> → <span style="color:#C1442D">\(-\)</span> 로 바뀌면 &nbsp;<b>극대</b><br>
-        <span style="color:#C1442D">\(-\)</span> → <span style="color:#3F7D4C">\(+\)</span> 로 바뀌면 &nbsp;<b>극소</b><br>
-        부호가 <b>그대로</b>면 &nbsp;<b>극값이 아니다</b>
-      </div>
-    </div>
-    <p class="theory-p">그래서 문제 풀이는 언제나 ① \(f'(x)=0\)의 해를 구하고 ② <b>증감표</b>를 그려 부호를 확인하는 순서예요. 실험실에서 증감표가 자동으로 만들어지는 걸 보면서 익혀보세요.</p>
-    <div class="form-card">
-      <div class="form-card-tag">중근 함정</div>
-      <div class="form-card-body">\(f'(x)=(x-1)^{2}(x-3)\)처럼 <b>짝수 제곱</b>이 붙은 인수는 그 점에서 부호를 바꾸지 않아요. 그래서 \(x=1\)은 <b>극값이 아니고</b>, \(x=3\)만 극소예요.</div>
-    </div>
-  </div>
-
-  <div class="theory-section">
-    <div class="theory-h2">4. 자주 하는 오해</div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 극댓값은 최댓값 아닌가요?</div>
-      <div class="misconception-body">달라요. 극댓값은 <b>그 근처에서만</b> 제일 큰 값(국소), 최댓값은 <b>구간 전체에서</b> 제일 큰 값(전역)이에요. 닫힌구간 문제에서는 <b>극값과 끝점의 값을 모두 비교</b>해야 최댓값이 나와요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 극댓값이 극솟값보다 항상 큰가요?</div>
-      <div class="misconception-body">아니에요! 봉우리가 여러 개인 함수라면 <b>어떤 극솟값이 다른 극댓값보다 클 수도</b> 있어요. 각각 자기 동네에서만 최고/최저일 뿐이니까요.</div>
-    </div>
-    <div class="misconception">
-      <div class="misconception-title">❌ 미분가능하지 않으면 극값이 없나요?</div>
-      <div class="misconception-body">\(f(x)=|x|\)는 \(x=0\)에서 미분가능하지 않지만 <b>극솟값 0</b>을 가져요. 극값의 후보는 "\(f'=0\)인 점"과 "<b>미분불가능한 점</b>" 둘 다예요.</div>
-    </div>
-  </div>
-
-  <div class="cta-row"><button class="btn-primary" id="ctaToLab">🧪 증감표 실험실 열기</button></div>
-  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">⚡ 스릴 아레나 입장</button></div>
+  <div class="cta-row"><button class="btn-primary" id="ctaToLab">증감표 실험실 열기</button></div>
+  <div class="cta-row"><button class="btn-secondary" id="ctaToGame" style="margin-bottom:0;">스릴 아레나 입장</button></div>
 </div>
+
+<script>JPSay.mount(document.getElementById('page-theory'),'calculus','local','미적분Ⅰ · 극대와 극소')</script>
 
 <!-- LAB -->
 <div id="page-lab" class="hidden">
@@ -992,7 +920,6 @@ document.getElementById('btnModeSign').addEventListener('click',()=>showGameMode
 document.getElementById('ctaToLab').addEventListener('click',()=>showTab('lab'));
 document.getElementById('ctaToGame').addEventListener('click',()=>showTab('game'));
 document.getElementById('toTheory').addEventListener('click',e=>{ e.preventDefault(); showTab('theory'); });
-renderStaticMath(document.getElementById('page-theory'));
 renderStaticMath(document.getElementById('page-lab'));
 renderStaticMath(document.getElementById('modeSelect'));
 showGameMode('select');
