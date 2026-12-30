@@ -629,11 +629,85 @@ assert.equal(checks.filter((c) => !c.ok).length, 0,
 
 // ── 2) 두 쪽이 짝이 맞는가 ────────────────────────────────────────
 /* 세트마다 문항 번호가 1 부터 다시 시작하므로 세트 번호까지 함께 적는다. */
+/* CALC-101~106 · 발문의 정의대로 다시 세거나 훑어서 답과 유일성을 확인한다. */
+{
+  // 101 · 극한을 실제 분수식의 좌우 값으로 어림해 네 함수가 조건에 맞는지 본다
+  const L = (c, a) => { const f = (x) => x * (x - 3) * (x - c) + x, r = (e) => (f(f(a + e)) - (a + e)) / (f(a + e) - (a + e)); return (r(1e-4) + r(-1e-4)) / 2 };
+  const good = [];
+  for (let i = -40; i <= 48; i++) {
+    const c = i / 4, roots = [...new Set([0, 3, c])], set = [];
+    roots.map((a) => L(c, a)).forEach((v) => { if (!set.some((u) => near(u, v, .01))) set.push(v) });
+    if (set.length === 2 && near(set[0] + set[1], 13, .01)) good.push(c);
+  }
+  say(good.join() === '-3,0,3,6', `CALC-101 · 조건에 맞는 세 번째 근 ${good.join(', ')}`);
+  say(good.reduce((s, c) => s + 10 * (5 - c) + 5, 0) === 160, 'CALC-101 · f(5)의 합 160');
+
+  // 102 · 극점 자리를 격자로 훑어 두 절댓값이 모두 이어지는 경우를 찾는다
+  const ok = [];
+  for (let i = -24; i <= 24; i++) for (let j = i + 1; j <= i + 40; j++) {
+    const p = i / 4, q = j / 4, B = -1.5 * (p + q), C = 3 * p * q, f = (x) => ((x + B) * x + C) * x, e = 1e-9;
+    const at = (t) => cubicRoots(B, C, -t), M = (t) => Math.max(...at(t)), m = (t) => Math.min(...at(t));
+    if (near(Math.abs(M(f(q) + e)), Math.abs(M(f(q) - e)), 1e-3) && near(Math.abs(m(f(p) + e) - 2), Math.abs(m(f(p) - e) - 2), 1e-3)) ok.push([p, q].join());
+  }
+  say(ok.join('|') === '-1,3', `CALC-102 · 극점은 ${ok.join(' | ')} 하나뿐`);
+  { const f = (x) => x ** 3 - 3 * x * x - 9 * x; say(f(6) - f(0) === 54, 'CALC-102 · f(6)-f(0)=54') }
+
+  // 103 · h(t) 를 정의대로 세어 두 후보를 가른다
+  const jumps = (f, df, roots) => {
+    const h = (t) => { const d = df(t), v = f(t), n = roots.filter((r) => r < t - 1e-9).length; return Math.abs(d) < 1e-12 ? (Math.abs(v) < 1e-12 ? Infinity : n) : n + (t - v / d >= t ? 1 : 0) };
+    const out = []; for (let i = -40; i <= 80; i++) { const t = i / 10; if (h(t) === Infinity) out.push('무한' + t); else if (h(t) !== h(t - .01) || h(t) !== h(t + .01)) out.push(t) } return out;
+  };
+  const f3 = (x) => x ** 4 - 8 * x ** 3 + 18 * x * x - 32;
+  let lo = -3, hi = 0; for (let i = 0; i < 80; i++) { const c = (lo + hi) / 2; f3(c) > 0 ? lo = c : hi = c }
+  say(jumps(f3, (x) => 4 * x * (x - 3) ** 2, [lo, 4]).join() === '0,3', 'CALC-103 · h(t)는 0과 3에서만 불연속');
+  say(jumps((x) => x ** 4 - 4 * x ** 3, (x) => 4 * x * x * (x - 3), [0, 4]).includes('무한0'), 'CALC-103 · x^3(x-4)는 t=0에서 실근이 무한하여 탈락');
+  say(f3(4) === 0 && f3(5) === 43, 'CALC-103 · f(4)=0, f(5)=43');
+
+  // 104 · 네 구간의 넓이 부호와 맞는 모든 부호열에서 부호가 바뀌는 최소 횟수
+  const count = (k) => {
+    const S = [4, -2, 5, 1]; let best = 99;
+    for (let w = 0; w < 4096; w++) {
+      const s = Array.from({ length: 12 }, (_, i) => w >> i & 1 ? 1 : -1);
+      if (!S.every((v, i) => { const g = s.slice(3 * i, 3 * i + 3); return v > k ? g.includes(1) : v < k ? g.includes(-1) : g.includes(1) && g.includes(-1) })) continue;
+      best = Math.min(best, s.slice(1).filter((v, i) => v !== s[i]).length);
+    }
+    return best;
+  };
+  const ms = Array.from({ length: 10 }, (_, i) => count(i - 3));
+  say(ms.join() === '0,2,2,2,3,3,3,3,2,0' && ms.reduce((a, b) => a + b) === 20, `CALC-104 · m(k)=${ms.join(',')} 합 20`);
+
+  // 105 · 중근 자리와 나머지 근을 훑어 정적분값이 3가지인 경우를 찾는다
+  const num = (g, a, b) => { const n = 400, h = (b - a) / n; let s = g(a) + g(b); for (let i = 1; i < n; i++) s += (i % 2 ? 4 : 2) * g(a + i * h); return s * h / 3 };
+  const three = [];
+  for (let i = -16; i <= 56; i++) {
+    const c = i / 8; if (c === 0 || c === 4) continue;
+    for (const dbl of [0, 4, c]) {
+      const g = (x) => x * (x - 4) * (x - c) * (x - dbl), I = num(g, 0, 4);
+      const v = dbl > 0 && dbl < 4 ? [0, num(g, 0, dbl), num(g, dbl, 4), I] : [0, I], set = [];
+      v.forEach((x) => { if (!set.some((u) => near(u, x, 1e-6))) set.push(x) });
+      if (set.length === 3) three.push(c + '/' + dbl);
+    }
+  }
+  say(three.join() === '2/2', `CALC-105 · 정적분값이 3가지인 경우는 ${three.join()} 하나뿐`);
+  { const g = (x) => x * (x - 4) * (x - 2) ** 2; say(near(15 * (num(g, -1, 0) - num(g, 0, 4) + num(g, 4, 5)), 634, 1e-4), 'CALC-105 · 15(M-m)=634') }
+
+  // 106 · 가운데 근을 훑어, 1과 6에서 실제로 최소인 경우와 그때의 넓이를 찾는다
+  const area = (f, y) => { let s = 0; for (let i = 0; i < 4000; i++) s += Math.abs(f((i + .5) / 500) - y); return s / 500 };
+  const mids = [];
+  for (let i = 5; i <= 23; i++) {
+    const r = i / 4, f = (x) => (x - 1) * (x - r) * (x - 6), base = area(f, 0);
+    if (area(f, .2) > base && area(f, -.2) > base) mids.push(r);
+  }
+  say(mids.join() === '3', `CALC-106 · 가운데 근은 ${mids.join()} 하나뿐`);
+  say(near(area((x) => (x - 1) * (x - 3) * (x - 6), 0), 84, 1e-3), 'CALC-106 · 최솟값 84');
+}
+
 const VERIFIED = {
   1: { 1: 9, 2: 125, 3: 27, 4: 8, 5: 9 },
   2: { 1: 15, 2: 50, 3: 18, 4: 84 },
   3: { 1: 68, 2: 73 },
-  4: { 1: 6, 2: -9, 3: 3, 4: -4, 5: 86, 6: 20, ...addedAnswers, ...formulaAnswers }
+  4: { 1: 6, 2: -9, 3: 3, 4: -4, 5: 86, 6: 20, ...addedAnswers, ...formulaAnswers },
+  5: { 1: 160, 2: 54, 3: 43, 4: 20, 5: 634, 6: 84 }
 };
 
 function loadSets(files, globalName) {
@@ -643,13 +717,13 @@ function loadSets(files, globalName) {
   assert.ok(Array.isArray(sets) && sets.length, `${globalName} 에 세트가 등록되지 않았다.`);
   return sets.slice().sort((a, b) => a.id - b.id);
 }
-const pubSets = loadSets(['AI킬러문제/문제.js', 'AI킬러문제/문제2.js', 'AI킬러문제/문제3.js', 'AI킬러문제/문제4.js'], 'JPKillerSets');
-const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고/AI킬러문제/풀이2.js', '수업창고/AI킬러문제/풀이3.js', '수업창고/AI킬러문제/풀이4.js'], 'JPKillerSolutionSets');
+const pubSets = loadSets(['AI킬러문제/문제.js', 'AI킬러문제/문제2.js', 'AI킬러문제/문제3.js', 'AI킬러문제/문제4.js', 'AI킬러문제/문제5.js'], 'JPKillerSets');
+const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고/AI킬러문제/풀이2.js', '수업창고/AI킬러문제/풀이3.js', '수업창고/AI킬러문제/풀이4.js', '수업창고/AI킬러문제/풀이5.js'], 'JPKillerSolutionSets');
 
 /* 학생 목록은 내부 세트가 아니라 과목·대단원·난이도로 분류된다. */
 {
   const box = { window: {} };
-  for (const f of ['AI킬러문제/문제.js', 'AI킬러문제/문제2.js', 'AI킬러문제/문제3.js', 'AI킬러문제/문제4.js', 'AI킬러문제/catalog.js']) {
+  for (const f of ['AI킬러문제/문제.js', 'AI킬러문제/문제2.js', 'AI킬러문제/문제3.js', 'AI킬러문제/문제4.js', 'AI킬러문제/문제5.js', 'AI킬러문제/catalog.js']) {
     vm.runInNewContext(read(f), box);
   }
   const catalog = box.window.JPKillerCatalog;
@@ -660,11 +734,11 @@ const teaSets = loadSets(['수업창고/AI킬러문제/풀이.js', '수업창고
   assert.ok(catalog.subjects.some((s) => s.label === '미적분Ⅰ' && s.ready), '미적분Ⅰ 과목 분류가 열려 있어야 한다.');
   assert.ok(catalog.subjects.some((s) => s.label === '대수'), '나중에 대수를 넣을 과목 자리가 있어야 한다.');
   assert.ok(catalog.subjects.some((s) => s.label === '확률과 통계'), '나중에 확률과 통계를 넣을 과목 자리가 있어야 한다.');
-  assert.equal(catalog.problems.length, 36, '현재 AI 킬러문제는 36문항이어야 한다.');
+  assert.equal(catalog.problems.length, 42, '현재 AI 킬러문제는 42문항이어야 한다.');
   assert.equal(new Set(catalog.problems.map((p) => p.code)).size, catalog.problems.length, '문항 코드가 겹친다.');
   assert.deepEqual(
     Object.fromEntries(catalog.domains.map((d) => [d.key, catalog.problems.filter((p) => p.domain === d.key).length])),
-    { limit: 3, derivative: 15, integral: 18 },
+    { limit: 5, derivative: 17, integral: 20 },
     '현재 문항의 대단원별 개수가 예상과 다르다.'
   );
   for (const p of catalog.problems) {
@@ -748,7 +822,7 @@ for (const pub of pubSets) {
         ? new RegExp('<(?!/b>|b>|b |br>)', 'g')
         : new RegExp('<(?!/?b>|b |br>|/?table[ >]|/?tr>|/?th>|/?td>)', 'g');
       for (const one of fields) {
-        if (pub.id === 4 && q.no >= 7) {
+        if (pub.id === 5 || (pub.id === 4 && q.no >= 7)) {
           for (const pattern of [/\\\(([\s\S]+?)\\\)/g, /\\\[([\s\S]+?)\\\]/g]) {
             for (const [, tex] of one.matchAll(pattern)) {
               assert.doesNotThrow(() => katex.renderToString(tex, { throwOnError: true, strict: 'error' }),
@@ -766,7 +840,7 @@ for (const pub of pubSets) {
     assert.ok(q.hint && q.hint.length > 10, `${tag} 힌트가 비었다.`);
     // 교사용에는 풀이와 수업 노트가 있어야 한다
     assert.ok(t.steps.length >= 3, `${tag} 풀이 단계가 ${t.steps.length}줄뿐.`);
-    if (pub.id === 4 && q.no >= 11) {
+    if (pub.id === 5 || (pub.id === 4 && q.no >= 11)) {
       assert.ok(t.steps.some((step) => step.head.startsWith('정석')) && t.steps.some((step) => step.head.startsWith('빠른 풀이')),
         tag + ' 정석과 공식 풀이가 모두 필요하다.');
     }
@@ -810,7 +884,7 @@ for (const pub of pubSets) {
 }
 
 // ── 3) 풀이가 공개 쪽으로 새지 않는가 ─────────────────────────────
-for (const file of ['AI킬러문제/문제.js', 'AI킬러문제/문제2.js', 'AI킬러문제/문제3.js', 'AI킬러문제/문제4.js']) {
+for (const file of ['AI킬러문제/문제.js', 'AI킬러문제/문제2.js', 'AI킬러문제/문제3.js', 'AI킬러문제/문제4.js', 'AI킬러문제/문제5.js']) {
   const js = read(file);
   assert.doesNotMatch(js, /steps\s*:/, `${file} 에 풀이가 들어 있다.`);
   assert.doesNotMatch(js, /\bnote\s*:/, `${file} 에 수업 노트가 들어 있다.`);
@@ -819,7 +893,7 @@ for (const file of ['AI킬러문제/문제.js', 'AI킬러문제/문제2.js', 'AI
 for (const page of ['AI킬러문제/index.html', 'AI킬러문제/문제.html']) {
   const html = read(page);
   assert.doesNotMatch(html, /auth\.js/, `${page} 는 공개여야 한다.`);
-  for (const data of ['문제\\.js', '문제2\\.js', '문제3\\.js', '문제4\\.js', 'catalog\\.js']) {
+  for (const data of ['문제\\.js', '문제2\\.js', '문제3\\.js', '문제4\\.js', '문제5\\.js', 'catalog\\.js']) {
     assert.match(html, new RegExp(data), `${page} 가 ${data.replace('\\', '')} 를 불러와야 한다.`);
   }
 }
@@ -829,6 +903,7 @@ for (const page of ['수업창고/AI킬러문제/index.html', '수업창고/AI�
   assert.match(html, /풀이2\.js/, `${page} 가 SET 02 풀이를 불러와야 한다.`);
   assert.match(html, /풀이3\.js/, `${page} 가 SET 03 풀이를 불러와야 한다.`);
   assert.match(html, /풀이4\.js/, `${page} 가 추가 풀이를 불러와야 한다.`);
+  assert.match(html, /풀이5\.js/, `${page} 가 CALC-101~106 풀이를 불러와야 한다.`);
 }
 
 /* 기출과 섞이지 않아야 한다. 공개 목록은 서로 다른 자리에 있고,

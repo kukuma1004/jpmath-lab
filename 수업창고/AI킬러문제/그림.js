@@ -735,10 +735,165 @@ window.JPKillerFigures = (function () {
     });
   }
 
+  /* ── SET 05 (CALC-101~106) ───────────────────────────────────── */
+  const N2 = (v) => (Math.abs(v) < 5e-7 ? 0 : v).toFixed(2).replace(/\.00$/, '').replace('-', '−');
+
+  /* v01 · 세 번째 근 c 를 밀며 극한값의 집합을 본다 */
+  function v01(host) {
+    const b = board(host, { xmin: -4.2, xmax: 7.2, ymin: -36, ymax: 36, height: 260 });
+    const out = readout(host);
+    function draw(c) {
+      const near0 = Math.abs(c) < 1e-9, near3 = Math.abs(c - 3) < 1e-9;
+      const g = (x) => x * (x - 3) * (x - c);
+      const L = { 0: 3 * c + 2, 3: 11 - 3 * c, c: c * (c - 3) + 2 };
+      const vals = near0 || near3 ? [L[0], L[3]] : [L[0], L[3], L.c];
+      const set = []; vals.forEach((v) => { if (!set.some((u) => Math.abs(u - v) < 1e-9)) set.push(v) });
+      const sum = set.reduce((p, q) => p + q, 0), ok = set.length === 2 && Math.abs(sum - 13) < 1e-9;
+      b.clear(); b.grid(1, 10); b.axes(); b.curve(g);
+      [[0, L[0]], [3, L[3]], [c, L.c]].forEach(([x, v]) => b.through(x, 0, v - 2, 'rgba(14,116,144,.45)', [5, 4], 1.4));
+      b.dot(0, 0, COOL); b.dot(3, 0, COOL); b.dot(c, 0, HOT, 5.5);
+      b.text(c, 5.5, 'c', HOT);
+      out.innerHTML = '극한값의 집합 {' + set.sort((p, q) => p - q).map(N2).join(', ') + '}'
+        + ' &nbsp;·&nbsp; 원소 ' + set.length + '개 &nbsp;·&nbsp; 합 ' + N2(sum)
+        + (ok ? ' &nbsp;→&nbsp; <b>조건을 만족시킨다</b>' : '');
+    }
+    const s = slider(host, { name: 'c', min: -4, max: 7, step: 0.5, value: 1, format: N2 }, draw);
+    return () => { s.show(); draw(s.value) };
+  }
+
+  /* v02 · 수평선을 내리며 가장 큰 실근과 가장 작은 실근을 좇는다. f=x^3-3x^2-9x 로 그린다 */
+  function v02(host) {
+    const f = (x) => x * x * x - 3 * x * x - 9 * x;
+    const b = board(host, { xmin: -5.4, xmax: 7.4, ymin: -52, ymax: 32, height: 280 });
+    const out = readout(host);
+    const solve = (lo, hi, t) => { for (let i = 0; i < 60; i++) { const mid = (lo + hi) / 2; ((f(mid) - t) * (f(hi) - t) <= 0) ? lo = mid : hi = mid } return (lo + hi) / 2 };
+    function draw(t) {
+      const xs = [];
+      if (t <= 5) xs.push(solve(-9, -1, t));
+      if (t < 5 && t > -27) xs.push(solve(-1, 3, t));
+      if (t >= -27) xs.push(solve(3, 9, t));
+      const m = Math.min(...xs), M = Math.max(...xs);
+      b.clear(); b.grid(1, 10); b.axes(); b.curve(f);
+      b.hline(5, '#cbd5e1', [3, 4]); b.hline(-27, '#cbd5e1', [3, 4]);
+      b.hline(t, '#9aa3af');
+      xs.forEach((x) => b.dot(x, t, '#9aa3af', 3.5));
+      b.dot(m, t, COOL, 5.5); b.dot(M, t, HOT, m === M ? 3.5 : 5.5);
+      b.text(-4.9, 9, '극댓값', '#6b7280', 'left'); b.text(5.1, -31, '극솟값', '#6b7280', 'left');
+      out.innerHTML = 'M(t) = ' + N2(M) + ', |M(t)| = <b>' + N2(Math.abs(M)) + '</b>'
+        + '<br>m(t) = ' + N2(m) + ', |m(t)−2| = <b>' + N2(Math.abs(m - 2)) + '</b>';
+    }
+    const s = slider(host, { name: '높이 t', min: -45, max: 25, step: 0.25, value: 0 }, draw);
+    return () => { s.show(); draw(s.value) };
+  }
+
+  /* v03 · t 를 밀면 곡선에서 접선으로 갈아탄다. k 를 밀면 x=3 의 불연속이 숨었다 나타난다 */
+  function v03(host) {
+    const df = (x) => 4 * x * (x - 3) * (x - 3);
+    const b = board(host, { xmin: -2.6, xmax: 6.2, ymin: -70, ymax: 60, height: 290 });
+    const out = readout(host);
+    let t = 1.2, k = -32;
+    function draw() {
+      const f = (x) => x ** 4 - 8 * x ** 3 + 18 * x * x + k;
+      const roots = [];
+      [[-6, 0], [0, 9]].forEach(([lo, hi]) => {
+        if (f(lo) * f(hi) >= 0) return;
+        let p = lo, q = hi; for (let i = 0; i < 60; i++) { const mid = (p + q) / 2; f(mid) * f(q) <= 0 ? p = mid : q = mid }
+        roots.push((p + q) / 2);
+      });
+      if (Math.abs(k) < 1e-9) roots.push(0);
+      const at = (x) => roots.some((r) => Math.abs(r - x) < 1e-7);
+      const left = roots.filter((r) => r < t - 1e-7), ft = at(t) ? 0 : f(t), dt = df(t);
+      const flat = Math.abs(dt) < 1e-9;
+      const cross = !flat && ft * dt <= 0 ? [t - ft / dt] : [];
+      b.clear(); b.grid(1, 20); b.axes();
+      b.curve(f, '#ddd6fe', 2);
+      b.curve((x) => x < t ? f(x) : NaN, CURVE, 3);
+      b.line(t, f(t), 60, f(t) + dt * (60 - t), HOT, [], 3);
+      b.vline(t, '#cbd5e1', [3, 4]);
+      left.forEach((r) => b.dot(r, 0, CURVE, 5)); cross.forEach((r) => b.dot(r, 0, HOT, 5));
+      b.dot(t, f(t), COOL, 5);
+      out.innerHTML = flat && Math.abs(ft) < 1e-9 ? '접선이 x축이다. 실근이 무수히 많다.'
+        : '곡선에서 ' + left.length + '개 + 접선에서 ' + cross.length + '개 &nbsp;→&nbsp; h(' + N2(t) + ') = <b>' + (left.length + cross.length) + '</b>';
+    }
+    const st = slider(host, { name: 't', min: -2, max: 6, step: 0.05, value: 1.2, format: N2 }, (v) => { t = Math.round(v * 100) / 100; draw() });
+    const sk = slider(host, { name: '상수항 k', min: -60, max: 20, step: 1, value: -32, format: N2 }, (v) => { k = v; draw() });
+    return () => { st.show(); sk.show(); draw() };
+  }
+
+  /* v04 · k 마다 근의 개수가 가장 적은 f' 의 예. 꺾은선의 정적분은 네 구간에서 4, −4, 5, 3 이다 */
+  const V04 = {"-3": [[0.0, -2.4], [0.5, 10.4], [1.0, -2.4], [2.0, -1.6], [3.0, -2.4], [3.5, 12.4], [4.0, -2.4], [5.5, 4.4], [7.0, -2.4]], "-2": [[0.0, -1.4], [0.5, 9.4], [1.0, -1.4], [1.25, -1.3], [1.5, -2.0], [2.0, -3.0], [2.5, -2.0], [2.75, -1.3], [3.0, -1.4], [3.5, 11.4], [4.0, -1.4], [5.5, 3.4000000000000004], [7.0, -1.4]], "-1": [[0.0, -0.4], [0.5, 8.4], [1.0, -0.4], [1.25, 0.0], [1.5, -1.0], [2.0, -6.3], [2.5, -1.0], [2.75, 0.0], [3.0, -0.4], [3.5, 10.4], [4.0, -0.4], [5.5, 2.4], [7.0, -0.4]], "0": [[0.0, 0.6], [0.5, 7.4], [1.0, 0.6], [1.25, 1.0], [1.5, 0.0], [2.0, -9.3], [2.5, 0.0], [2.75, 1.0], [3.0, 0.6], [3.5, 9.4], [4.0, 0.6], [5.5, 1.4], [7.0, 0.6]], "1": [[0.0, 1.6], [0.5, 6.4], [1.0, 1.6], [1.5, 2.0], [2.0, 1.0], [2.5, -12.0], [3.0, 0.4], [3.1, 0.0], [3.2, 1.0], [3.6, 11.025000000000002], [4.0, 1.6], [4.5, 3.3], [5.0, 1.0], [6.0, 0.0], [7.0, 0.4]], "2": [[0.0, 2.6], [0.5, 5.4], [1.0, 2.6], [1.5, 3.0], [2.0, 2.0], [2.5, -15.0], [3.0, 1.4], [3.25, 1.0], [3.5, 2.0], [3.75, 15.0], [4.0, 2.6], [4.5, 3.0], [5.0, 2.0], [6.0, -1.35], [7.0, 1.4]], "3": [[0.0, 3.6], [0.5, 4.4], [1.0, 3.6], [1.5, 4.0], [2.0, 3.0], [2.5, -18.0], [3.0, 2.4], [3.25, 2.0], [3.5, 3.0], [3.75, 12.0], [4.0, 3.6], [4.5, 4.0], [5.0, 3.0], [6.0, -3.3499999999999996], [7.0, 2.4]], "4": [[0.0, 4.6], [0.25, 5.0], [0.5, 4.0], [0.75, 3.0], [1.0, 3.4], [2.0, -7.4], [3.0, 3.4], [3.25, 3.0], [3.5, 4.0], [3.75, 9.0], [4.0, 4.6], [4.5, 5.0], [5.0, 4.0], [6.0, -5.35], [7.0, 3.4]], "5": [[0.0, 4.4], [0.5, 3.6], [1.0, 4.4], [2.0, -8.4], [3.0, 4.4], [3.125, 4.0], [3.25, 5.0], [3.5, 6.3], [3.75, 5.0], [3.875, 4.0], [4.0, 4.4], [5.5, -2.4000000000000004], [7.0, 4.4]], "6": [[0.0, 5.4], [0.5, 2.6], [1.0, 5.4], [2.0, -9.4], [3.0, 5.4], [3.5, 4.6], [4.0, 5.4], [5.5, -3.4000000000000004], [7.0, 5.4]]};
+  function v04(host) {
+    const b = board(host, { xmin: -0.25, xmax: 7.25, ymin: -19, ymax: 17, height: 290 });
+    const out = readout(host);
+    const avg = [[0, 1, 4], [1, 3, -2], [3, 4, 5], [4, 7, 1]];
+    function draw(k) {
+      const pts = V04[k], roots = [];
+      for (let i = 0; i < pts.length; i++) {
+        if (i && i < pts.length - 1 && Math.abs(pts[i][1] - k) < 1e-9) roots.push(pts[i][0]);
+        if (i && (pts[i - 1][1] - k) * (pts[i][1] - k) < -1e-12) roots.push(pts[i - 1][0] + (k - pts[i - 1][1]) / (pts[i][1] - pts[i - 1][1]) * (pts[i][0] - pts[i - 1][0]));
+      }
+      b.clear(); b.grid(1, 5); b.axes();
+      avg.forEach(([p, q, v]) => { b.line(p, v, q, v, 'rgba(14,116,144,.85)', [], 3); b.text((p + q) / 2, -16.8, (q - p > 1 ? '평균 ' : '') + N2(v), COOL) });
+      [1, 3, 4].forEach((x) => b.vline(x, '#cbd5e1', [3, 4]));
+      for (let i = 1; i < pts.length; i++) b.line(pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], CURVE, [], 2.2);
+      b.hline(k, HOT, [6, 4]);
+      roots.forEach((x) => b.dot(x, k, HOT, 5));
+      out.innerHTML = 'k = ' + N2(k) + '일 때 가장 적은 근의 개수 m(k) = <b>' + roots.length + '</b>';
+    }
+    const s = slider(host, { name: 'k', min: -3, max: 6, step: 1, value: -2, format: N2 }, draw);
+    return () => { s.show(); draw(s.value) };
+  }
+
+  /* v05 · 접점 α 를 밀며 네 정적분값이 몇 가지인지 본다. 그린 것은 D(x)=p(x)−2x 이다 */
+  function v05(host) {
+    const b = board(host, { xmin: -1.3, xmax: 5.3, ymin: -20, ymax: 26, height: 270 });
+    const out = readout(host);
+    function draw(a) {
+      const g = (x) => x * (x - 4) * (x - a) * (x - a);
+      const G = (x) => x ** 5 / 5 - (2 * a + 4) * x ** 4 / 4 + (a * a + 8 * a) * x ** 3 / 3 - 2 * a * a * x * x;
+      const A = G(a) - G(0), B = G(4) - G(a), inside = a > 1e-9 && a < 4 - 1e-9;
+      const vals = inside ? [16, 16 + A, 16 + B, 16 + A + B] : [16, 16 + G(4) - G(0)];
+      const set = []; vals.forEach((v) => { if (!set.some((u) => Math.abs(u - v) < 1e-6)) set.push(v) });
+      b.clear(); b.grid(1, 5);
+      if (inside) { b.shade(g, 0, a); b.shade(g, a, 4, 'rgba(220,38,38,.20)') }
+      b.axes(); b.curve(g);
+      b.dot(0, 0, COOL); b.dot(4, 0, COOL); b.dot(a, 0, HOT, 5.5); b.text(a, 3.4, 'α', HOT);
+      out.innerHTML = '미분가능한 함수들의 ∫₀⁴ f(x)dx: ' + set.sort((p, q) => p - q).map(N2).join(', ')
+        + ' &nbsp;→&nbsp; <b>' + set.length + '가지</b>';
+    }
+    const s = slider(host, { name: '접점 α', min: -1, max: 5, step: 0.1, value: 1.2, format: N2 }, (v) => draw(Math.round(v * 10) / 10));
+    return () => { s.show(); draw(Math.round(s.value * 10) / 10) };
+  }
+
+  /* v06 · 수평선을 밀며 아래쪽 길이와 넓이를 함께 본다 */
+  function v06(host) {
+    const f = (x) => (x - 1) * (x - 3) * (x - 6);
+    const b = board(host, { xmin: -0.4, xmax: 8.4, ymin: -26, ymax: 42, height: 290 });
+    const out = readout(host);
+    function draw(t) {
+      const y = f(t), n = 4000; let area = 0, low = 0;
+      for (let i = 0; i < n; i++) { const d = f((i + .5) * 8 / n) - y; area += Math.abs(d); if (d < 0) low++ }
+      area *= 8 / n; low *= 8 / n;
+      b.clear(); b.grid(1, 10); b.axes();
+      const c = b.ctx;
+      for (let i = 0; i < 320; i++) {
+        const x = i / 40, d = f(x + .0125) - y;
+        c.fillStyle = d < 0 ? 'rgba(220,38,38,.20)' : FILL;
+        const p = b.py(y), q = b.py(f(x + .0125)); c.fillRect(b.px(x), Math.min(p, q), b.px(x + .025) - b.px(x) + .4, Math.abs(p - q));
+      }
+      b.curve((x) => x >= 0 && x <= 8 ? f(x) : NaN);
+      b.hline(y, HOT, [6, 4]); b.dot(t, y, HOT, 5.5);
+      out.innerHTML = '수평선 아래에 있는 길이 ' + low.toFixed(2) + ' &nbsp;·&nbsp; 넓이 g(' + N2(t) + ') = <b>' + area.toFixed(1) + '</b>';
+    }
+    const s = slider(host, { name: 't', min: 0, max: 8, step: 0.05, value: 4.5, format: N2 }, draw);
+    return () => { s.show(); draw(s.value) };
+  }
+
   const FIGURES = {
     k01, k02, k03, k04, k05, s01, s02, s03, s04, t01, t02,
     u01, u02, u03, u04, u05, u06, u07, u08, u09, u10, u11, u12, u13, u14, u15, u16, u17, u18, u19, u20, u21, u22,
-    u23, u24, u25
+    u23, u24, u25,
+    v01, v02, v03, v04, v05, v06
   };
   const CAPTION = {
     k01: 't 를 밀어 보세요. 현이 회전하면서 평행한 접선이 구간 안팎을 드나듭니다 — 개수가 바뀌는 것은 접점이 끝을 지날 때뿐입니다.',
@@ -776,7 +931,13 @@ window.JPKillerFigures = (function () {
     u22: '보라색 곡선은 [3,10]에 남은 부분입니다. 높이 23에서는 왼쪽 끝점을 포함해 세 곳에서 만나지만, 높이 30에서는 극대점에 닿으면서 교점이 하나 줄어듭니다.',
     u23: '세 점을 지나는 직선을 빼면 가로축과 0, 2, 5에서 만납니다. 두 붉은 점은 부호가 다른 두 적분구간의 가운데입니다.',
     u24: '수평선 y=f(1)을 뺀 그래프입니다. x=5인 점의 접선(붉은 점선)은 x=3에서 곡선과 다시 만납니다.',
-    u25: '직선 y=5x+2를 뺀 차함수의 그래프입니다. x=2에서는 x축에 접하고 x=5에서는 가로지릅니다. 붉은 접선의 기울기 9에 뺀 직선의 기울기 5를 더해야 합니다.'
+    u25: '직선 y=5x+2를 뺀 차함수의 그래프입니다. x=2에서는 x축에 접하고 x=5에서는 가로지릅니다. 붉은 접선의 기울기 9에 뺀 직선의 기울기 5를 더해야 합니다.',
+    v01: 'f(x)−x=x(x−3)(x−c)의 그래프입니다. 점선은 각 근에서의 접선이고, 극한값은 그 기울기에 2를 더한 수입니다. c를 0.5씩 밀어 조건에 맞는 네 자리를 찾아보세요.',
+    v02: '상수항을 0으로 둔 f의 그래프입니다. 높이 t를 천천히 내리면 붉은 점 M은 극솟값의 높이에서, 청록색 점 m은 극댓값의 높이에서 건너뜁니다. 그 순간 절댓값은 그대로입니다.',
+    v03: 't를 밀면 보라색 곡선이 접점에서 붉은 접선으로 바뀝니다. f의 근 4를 지날 때는 개수가 그대로이고, 0과 3에서만 바뀝니다. 상수항 k를 −27보다 크게 하면 3에서의 불연속이 사라집니다.',
+    v04: '청록색은 네 구간의 평균변화율이고, 보라색은 y=k와 가장 적게 만나는 f′의 예입니다. 꺾은선이지만 연속이고, 네 구간의 정적분값도 조건과 같습니다.',
+    v05: 'p(x)−2x의 그래프입니다. 접점 α가 0과 4 사이에 있으면 두 넓이가 생깁니다. 두 넓이가 같아지는 α=2에서만 정적분값이 3가지입니다.',
+    v06: 't를 밀면 붉은 수평선이 오르내립니다. 수평선 아래에 있는 길이가 4가 되는 순간에 넓이가 가장 작습니다. t=1, 3, 6이 모두 그 높이입니다.'
   };
 
   return {
