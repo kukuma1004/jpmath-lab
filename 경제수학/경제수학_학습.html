@@ -6,13 +6,16 @@
 
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="경제용어 설명, 원리, 조작 활동, 확인 문제로 배우는 경제수학 학습실">
+  <meta name="description" content="질문 하나와 움직이는 그림으로 배우는 경제수학 학습실">
   <title>경제수학 학습실 · JP Math Lab</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="경제수학_학습.css?v=6">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600;700&amp;family=IBM+Plex+Sans+KR:wght@400;500;600;700;800&amp;family=Noto+Serif+KR:wght@700;900&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="경제수학_학습.css?v=7">
   <link rel="stylesheet" href="경제수학_연습.css?v=2">
+  <link rel="stylesheet" href="../vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="../learn-say/say.css?v=1">
+  <script src="../vendor/katex/katex.min.js"></script>
   <link rel="stylesheet" href="../jp-polish.css?v=11">
   <script src="../jp-polish.js?v=20261104-2" defer></script>
   <link rel="stylesheet" href="../jp-nav-2.css?v=20261104-2">
@@ -27,28 +30,13 @@
     <a href="게임.html">혼자 플레이</a>
   </nav>
   <main>
-    <section class="lesson-hero" data-hero>
-      <div><p class="lesson-code" data-code></p><h1 data-title>경제수학</h1><p data-lede></p></div>
-      <span class="chapter-badge" data-chapter></span>
-    </section>
-
     <nav class="tabs" aria-label="학습 단계">
-      <button class="active" type="button" data-tab="terms"><b>01</b> 용어부터</button>
-      <button type="button" data-tab="principle"><b>02</b> 원리 보기</button>
-      <button type="button" data-tab="lab"><b>03</b> 직접 조작</button>
-      <button type="button" data-tab="check"><b>04</b> 3단계 연습</button>
+      <button class="active" type="button" data-tab="principle"><b>01</b> 원리</button>
+      <button type="button" data-tab="lab"><b>02</b> 직접 조작</button>
+      <button type="button" data-tab="check"><b>03</b> 3단계 연습</button>
     </nav>
 
-    <section class="panel active" data-panel="terms">
-      <div class="section-title"><span>ECON WORDS</span><h2>수학식 전에, 말부터 이해해요</h2><p>낯선 경제용어를 일상적인 말과 장면으로 바꾸어 봅시다.</p></div>
-      <div class="term-grid" data-terms></div>
-      <button class="next-step" type="button" data-go="principle">원리로 이어가기 →</button>
-    </section>
-
-    <section class="panel" data-panel="principle" hidden>
-      <div class="section-title"><span>MATH PRINCIPLE</span><h2 data-principle-title></h2><p data-principle-copy></p></div>
-      <div class="principle-card"><div class="formula" data-formula></div><div><b>숫자로 보면</b><p data-example></p></div></div>
-      <div class="misconception"><span>헷갈리기 쉬워요</span><p data-warning></p></div>
+    <section class="panel active" data-panel="principle">
       <button class="next-step" type="button" data-go="lab">직접 움직여 보기 →</button>
     </section>
 
@@ -71,6 +59,8 @@
     </section>
   </main>
   <footer><a href="교과서학습.html">← 15개 개념 목록으로</a><span>기록·로그인 없이 바로 학습</span></footer>
-  <script src="경제수학_학습.js?v=7"></script>
+  <script src="../learn-say/say.js?v=1"></script>
+  <script src="../learn-say/economy.js?v=1"></script>
+  <script src="경제수학_학습.js?v=8"></script>
 </body>
 </html>
