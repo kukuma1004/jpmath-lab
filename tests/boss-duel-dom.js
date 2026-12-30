@@ -27,10 +27,10 @@ function load() {
 function roster(bank) {
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8'), box = { window: {}, Math }; vm.runInNewContext(read('subject-expansion-data.js'), box); const D = box.window.JPSubjectExpansion;
   const calc = read('미적분1/미적분1_계산스킬.js').replace(/\r\n/g, '\n'), cut = (a, b) => { const i = calc.indexOf(a), j = calc.indexOf(b, i); if (i < 0 || j < i) throw new Error('못 찾음: ' + a); return calc.slice(i, j + b.length) };
-  const c = {}; vm.runInNewContext(cut('  const UNIT_MEMBERS={', '\n  };') + '\n' + cut('  const BOSS_V2_CONFIGS={', '\n  };').replace('const BOSS_V2_CONFIGS', 'CFG'), c); const list = [];
+  const c = {}; vm.runInNewContext(cut('  const UNIT_MEMBERS={', 'members:UNIT_MEMBERS.final_calculus});') + '\n' + cut('  const BOSS_V2_CONFIGS={', '\n  };').replace('const BOSS_V2_CONFIGS', 'CFG'), c); const list = [];
   for (const s of ['algebra', 'statistics']) for (const t of D.subjects[s].topics) list.push({ subject: s, id: t.id, cfg: D.bossConfig(s, t.id), members: t.members });
   for (const id of Object.keys(c.CFG)) list.push({ subject: 'calculus', id, cfg: c.CFG[id], members: c.CFG[id].unitOf });
-  for (const b of list) b.make = (lv, st) => b.members ? bank.mixed(b.subject, b.members, lv, st) : b.cfg.mechanic === 'sniper-lock' ? bank.make('calculus', 'boss_sniper', lv, st) : b.cfg.mechanic === 'product-blades' ? bank.make('calculus', 'boss_product', lv, st) : bank.make(b.subject, b.id, lv, b.cfg.mechanic === 'side-switch' ? { side: st.nextSide } : st);
+  for (const b of list) b.make = (lv, st) => b.members ? bank.mixed(b.subject, b.cfg.stages ? b.cfg.stages[st.stage].members : b.members, lv, st) : b.cfg.mechanic === 'sniper-lock' ? bank.make('calculus', 'boss_sniper', lv, st) : b.cfg.mechanic === 'product-blades' ? bank.make('calculus', 'boss_product', lv, st) : bank.make(b.subject, b.id, lv, b.cfg.mechanic === 'side-switch' ? { side: st.nextSide } : st);
   return list;
 }
 /* 한 판을 끝까지 싸운다. answer(Q) → {n,d} 또는 카드 번호, wait 는 문제마다 쓰는 시간의 몫, guard 는 막기를 얼마나 잘하는가 */

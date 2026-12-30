@@ -8,15 +8,15 @@ vm.runInNewContext(source,context);
 const catalog=context.window.JPBossCatalog;
 
 assert.ok(catalog,'보스 카탈로그가 전역에 공개되어야 한다.');
-/* 기존 70종에 대수 15종, 확률과 통계 13종을 더했다. */
-assert.equal(catalog.total,98,'네 과목 보스는 모두 98종이어야 한다.');
-assert.equal(catalog.bosses.filter(x=>x.subject==='calculus').length,31);
+/* 기존 70종에 대수 15종, 확률과 통계 13종, 과목 최종 보스 3종을 더했다. */
+assert.equal(catalog.total,101,'네 과목 보스는 모두 101종이어야 한다.');
+assert.equal(catalog.bosses.filter(x=>x.subject==='calculus').length,32);
 assert.equal(catalog.bosses.filter(x=>x.subject==='geometry').length,39);
-assert.equal(catalog.bosses.filter(x=>x.subject==='algebra').length,15);
-assert.equal(catalog.bosses.filter(x=>x.subject==='statistics').length,13);
-assert.equal(new Set(catalog.bosses.map(x=>x.id)).size,98,'보스 ID는 중복되면 안 된다.');
-assert.equal(new Set(catalog.bosses.map(x=>x.name)).size,98,'보스 이름은 모두 달라야 한다.');
-assert.equal(new Set(catalog.bosses.map(x=>`${x.subject}:${x.code}`)).size,98,'한 과목 안에서 보스 코드가 겹치면 안 된다.');
+assert.equal(catalog.bosses.filter(x=>x.subject==='algebra').length,16);
+assert.equal(catalog.bosses.filter(x=>x.subject==='statistics').length,14);
+assert.equal(new Set(catalog.bosses.map(x=>x.id)).size,101,'보스 ID는 중복되면 안 된다.');
+assert.equal(new Set(catalog.bosses.map(x=>x.name)).size,101,'보스 이름은 모두 달라야 한다.');
+assert.equal(new Set(catalog.bosses.map(x=>`${x.subject}:${x.code}`)).size,101,'한 과목 안에서 보스 코드가 겹치면 안 된다.');
 
 for(const boss of catalog.bosses){
   for(const field of ['id','subject','skillId','code','skillTitle','name','mechanic','visual','palette','href']){
@@ -25,7 +25,7 @@ for(const boss of catalog.bosses){
 }
 
 const playable=catalog.bosses.filter(x=>x.status==='playable');
-assert.equal(playable.length, 98, '98종이 모두 실제로 플레이 가능해야 한다.');
+assert.equal(playable.length, 101, '101종이 모두 실제로 플레이 가능해야 한다.');
 // 도전 가능 목록은 카탈로그가 진실이다. 이름을 손으로 옮겨 적으면
 // 보스를 더할 때마다 어긋나므로, 64종 전체와 견준다.
 assert.deepEqual([...playable.map(x=>x.name)].sort(),[...catalog.bosses.map(x=>x.name)].sort(),'64종이 모두 도전 가능해야 한다.');
@@ -57,7 +57,6 @@ let thumbBytes=0;
 for(const boss of catalog.bosses){
   // 얼굴이 없으면 명단에 깨진 그림이 뜬다.
   assert.ok(boss.thumb,`${boss.id}에 작은 그림이 없다.`);
-  if (boss.thumb.startsWith('data:image/svg+xml')) continue;
   const file=boss.thumb.replace('../','');
   assert.ok(fs.existsSync(file),`작은 그림 파일이 없다: ${file}`);
   assert.ok(file.startsWith(thumbDir),`작은 그림은 ${thumbDir} 아래에 있어야 한다: ${file}`);
@@ -78,8 +77,9 @@ for(const boss of catalog.bosses){
   assert.ok(boss.unit,`${boss.id}에 단원이 없다. 홀이 단원으로 명단을 나눈다.`);
 }
 const units=[...new Set(catalog.bosses.map(x=>`${x.subject}/${x.unit}`))];
-assert.equal(units.length,17,'네 과목 단원 묶음은 모두 열일곱이어야 한다.');
+assert.equal(units.length,20,'네 과목 단원 묶음은 모두 스물이어야 한다.');
 for(const [subject,unit,n] of [
+  ['calculus','과목 최종 보스',1],['algebra','과목 최종 보스',1],['statistics','과목 최종 보스',1],
   ['calculus','대단원 총력전',3],
   ['calculus','극한과 연속',8],['calculus','미분법',4],['calculus','도함수의 활용',8],['calculus','적분',8],
   ['geometry','대단원 총력전',3],
@@ -128,7 +128,9 @@ assert.ok(fs.existsSync('assets/bosses/tangent-sniper-mobile.jpg'),'접선의 �
   // 단원 명단과 보스 설정을 함께 실행해 실제 값으로 본다
   const loadConfigs = (js, label) => {
     const um = js.indexOf('  const UNIT_MEMBERS={');
-    const ume = js.indexOf('\n  };', um) + 4;
+    // 미적분은 명단 바로 뒤에서 최종 보스의 관문을 이어 만든다
+    const last = 'members:UNIT_MEMBERS.final_calculus});', tail = js.indexOf(last, um);
+    const ume = tail > 0 ? tail + last.length : js.indexOf('\n  };', um) + 4;
     const cs = js.indexOf('  const BOSS_V2_CONFIGS={');
     const ce = js.indexOf('\n  };', cs) + 4;
     assert.ok(um > 0 && cs > 0, `${label}: 대단원 명단과 보스 설정이 있어야 한다.`);
@@ -196,7 +198,7 @@ assert.ok(fs.existsSync('assets/bosses/tangent-sniper-mobile.jpg'),'접선의 �
 
   /* 한 묶음 안에서 같은 스킬을 두 번 내지 않는 것이 대단원의 핵심이다.
      이것이 빠지면 한 갈래만 판 학생도 통과한다. */
-  assert.match(calcJs, /bank\.mixed\('calculus',bossConfig\.unitOf/, '미적분 대단원이 같은 갈래를 두 번 내면 안 된다.');
+  assert.match(calcJs, /bank\.mixed\('calculus',bossConfig\.stages\?bossConfig\.stages\[state\.stage\|\|0\]\.members:bossConfig\.unitOf/, '미적분 대단원이 같은 갈래를 두 번 내면 안 된다.');
   {
     const bank = require('./boss-bank-load.js'), ids = Object.keys(bank.banks.calculus).slice(0, 8);
     for (let k = 0; k < 40; k++) {
@@ -209,4 +211,4 @@ assert.ok(fs.existsSync('assets/bosses/tangent-sniper-mobile.jpg'),'접선의 �
   assert.match(engineJs, /cfg\.theme==='unit'&&cfg\.art/, '대단원은 제 초상을 먼저 써야 한다.');
 }
 
-console.log('98 boss roster and mobile cockpit tests: ok');
+console.log('101 boss roster and mobile cockpit tests: ok');

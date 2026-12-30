@@ -24,10 +24,11 @@ for (const s in B) { if (only && s !== only) continue; for (const id in B[s]) fo
   }
 } }
 
-// 3. 보스 쉰아홉의 그림과 약점 자리
+// 3. 보스 예순둘의 그림과 약점 자리
 for (const b of roster(g.JPBank)) {
   const r = g.JPDuelRigs[b.id]; assert.ok(r, '그림 자리가 없다: ' + b.id); const f = path.join(ROOT, '보스전/결투', r.src); assert.ok(fs.existsSync(f), '그림이 없다: ' + f); assert.ok(fs.statSync(f).size < 420e3, '그림이 너무 크다: ' + f);
   assert.equal(r.weak.length, 3); for (const [x, y] of [r.eye, r.muzzle, r.chest, ...r.weak]) assert.ok(x >= 0 && x <= r.w && y >= 0 && y <= r.h, '자리가 그림 밖이다: ' + b.id);
+  if (b.cfg.stages) { assert.equal(r.relics.length, 3, '유물은 관문마다 하나: ' + b.id); for (const [x, y] of r.relics) assert.ok(x > r.rr * .5 && x < r.w - r.rr * .5 && y > 0 && y < r.h, '유물이 그림 밖이다: ' + b.id) }
 }
 
 // 4. 페이지
@@ -36,4 +37,4 @@ for (const [f, bank] of [['대수/연산스킬.html', 'algebra'], ['확률과통
   const v = new Set([...h.matchAll(/결투\/[\w-]+\.js\?v=(\d+)/g)].map(m => m[1])); assert.equal(v.size, 1, f + ': 결투 파일의 버전은 함께 올린다.'); assert.doesNotMatch(h, /boss-engine\.js/, f + ': 예전 엔진은 기하만 쓴다.');
 }
 assert.match(read('subject-expansion.js'), /window\.JPDuel\.create\(/); assert.match(read('미적분1/미적분1_계산스킬.js'), /window\.JPDuel\.create\(/); assert.match(read('기하/기하_내신스킬.html'), /boss-engine\.js/);
-console.log(`결투 화면 검사 통과: 문제 ${made}개, 보스 59종`);
+console.log(`결투 화면 검사 통과: 문제 ${made}개, 보스 62종`);

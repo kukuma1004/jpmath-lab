@@ -8,12 +8,13 @@ const data = box.window.JPSubjectExpansion;
 const bank = require('./boss-bank-load.js');
 assert.ok(data, '공용 과목 데이터가 전역에 공개되어야 한다.');
 
-const expected = {algebra:15, statistics:13};
+const expected = {algebra:16, statistics:14};
 for (const [subjectId, total] of Object.entries(expected)) {
   const subject = data.subjects[subjectId];
   assert.ok(subject, `${subjectId} 과목 데이터가 없다.`);
   assert.equal(subject.topics.length, total, `${subjectId}의 개념과 대단원 수가 어긋났다.`);
-  assert.equal(subject.topics.filter(t => t.isUnit).length, 3, '과목마다 대단원 보스는 세 종이어야 한다.');
+  assert.equal(subject.topics.filter(t => t.isUnit && !t.isFinal).length, 3, '과목마다 대단원 보스는 세 종이어야 한다.');
+  assert.equal(subject.topics.filter(t => t.isFinal).length, 1, '과목마다 최종 보스는 하나다.');
   assert.equal(new Set(subject.topics.map(t => t.id)).size, total, '과목 안에서 topic id가 겹치면 안 된다.');
 
   for (const topic of subject.topics) {
@@ -57,7 +58,7 @@ assert.match(nav, /siteHref\('확률과통계\/'\)/);
 const catalogBox = {window:{}};
 vm.runInNewContext(fs.readFileSync('보스전/boss-catalog.js','utf8'), catalogBox);
 const bosses = catalogBox.window.JPBossCatalog.bosses;
-assert.equal(bosses.length, 98);
+assert.equal(bosses.length, 101);
 assert.ok(bosses.filter(b=>b.subject==='algebra').every(b=>b.href.includes('대수/연산스킬.html')));
 assert.ok(bosses.filter(b=>b.subject==='statistics').every(b=>b.href.includes('확률과통계/연산스킬.html')));
 
