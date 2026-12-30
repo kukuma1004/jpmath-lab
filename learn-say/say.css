@@ -1,0 +1,37 @@
+/* 배우기 다섯 과목의 설명. 색, 글꼴, 크기, 버튼은 모두 이 묶음의 값만 쓴다. 디자인을 바꿀 때 여기만 고친다 */
+.say-page{
+  --say-ink:#17231f;--say-soft:#5b6862;--say-line:#dfe2dc;--say-ground:#fff;--say-on:#fff;
+  --say-accent:var(--lm-bg,#17231f);
+  --say-font:'IBM Plex Sans KR',sans-serif;--say-title:'Noto Serif KR',serif;
+  --say-text:17px;--say-eq:21px;--say-radius:18px;--say-button:999px;
+}
+.say-page{display:flex;flex-direction:column;container-type:inline-size;color:var(--say-ink);font:400 var(--say-text)/1.75 var(--say-font);word-break:keep-all}
+.say-page,.say-page *{box-sizing:border-box;min-width:0}
+/* 질문이 맨 앞, 그다음이 그림 */
+.say-page>.say-head{order:-3}
+.say-page>.say-head .say-unit{display:block;margin:0 0 4px;font:600 15px/1.5 var(--say-font);letter-spacing:0;color:var(--say-soft)}
+.say-page>.say-head .say-q{margin:0;padding:0;border:0;background:none;font:900 clamp(27px,5.4cqi,44px)/1.3 var(--say-title);letter-spacing:-.02em;color:var(--say-ink);text-wrap:balance}
+.say-page>.lm-frame.lm-frame{order:-2;margin:18px 0 6px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 8px;align-items:center}
+.say-page .lm-stage{grid-column:1/-1;margin-bottom:8px;border-radius:var(--say-radius)}
+.say-page .lm-row{display:contents}
+.say-page .lm-frame .lm-go{grid-column:1;grid-row:2}
+.say-page .lm-frame .lm-seek{grid-column:2;grid-row:2;width:100%;margin:0}
+.say-page .lm-frame .lm-row h2,.say-page .lm-frame .lm-why,.say-page .lm-frame>p{display:none}
+.say-body{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 52px;align-items:start}
+.say-list{list-style:none;margin:0;padding:0}
+.say-list li{margin:0;padding:0}
+.say-list button{display:block;position:relative;width:100%;min-height:0;margin:0;padding:14px 0 14px 18px;border:0;border-top:1px solid var(--say-line);border-radius:0;background:none;box-shadow:none;color:var(--say-ink);font:400 var(--say-text)/1.75 var(--say-font);letter-spacing:0;text-align:left;word-break:keep-all;white-space:normal;cursor:pointer}
+.say-list li:first-child button{border-top:0}
+.say-list button::before{content:'';position:absolute;left:0;top:21px;bottom:19px;width:5px;border-radius:3px;background:var(--say-line)}
+.say-list button.on::before{background:var(--say-accent)}
+.say-page b{font-weight:700;color:inherit}
+.say-eq{padding-top:10px}
+.say-eq>div{margin:0;padding:4px 0 8px;font-size:var(--say-eq);overflow-x:auto;overflow-y:hidden;scrollbar-width:none}
+.say-eq p,.say-ask p{margin:4px 0 12px;padding:0;font:400 var(--say-text)/1.75 var(--say-font);color:var(--say-ink)}
+.say-ask{margin-top:14px;padding-top:15px;border-top:3px solid var(--say-ink)}
+.say-ask button{min-height:46px;margin:0;padding:0 20px;border:0;border-radius:var(--say-button);background:var(--say-ink);color:var(--say-on);font:600 16px/1 var(--say-font);cursor:pointer;box-shadow:none}
+.say-nb,.say-page .katex{white-space:nowrap}
+.say-page .katex{font-size:1.12em}
+.say-page button:focus-visible{outline:3px solid var(--say-ink);outline-offset:3px}
+.say-next{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+@container (min-width:800px){.say-body{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}.say-page>.lm-frame.lm-frame{margin:22px 0 14px}.say-eq{padding-top:14px}}
