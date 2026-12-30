@@ -126,8 +126,8 @@
     readout.innerHTML='<div class="readout-box"><div class="readout-label">원래 선분</div><div class="readout-value" id="projectionLength"></div></div><div class="readout-box"><div class="readout-label">평면과의 각</div><div class="readout-value" id="projectionAngle"></div></div><div class="readout-box"><div class="readout-label">정사영 길이</div><div class="readout-value" id="projectionShadow"></div></div><div class="readout-box"><div class="readout-label">축소 비율</div><div class="readout-value" id="projectionRatio"></div></div>'+(state.roof?'<div class="readout-box"><div class="readout-label">지붕 넓이와 도면 넓이</div><div class="readout-value" id="projectionRoof"></div></div>':'');
     math('projectionLength','\\(L='+state.length.toFixed(1)+'\\)');
     math('projectionAngle','\\(\\theta='+state.theta.toFixed(0)+'^\\circ\\)');
-    math('projectionShadow','\\(L\\cos\\theta='+values.shadow.toFixed(2)+'\\)');
-    math('projectionRatio','\\(\\cos\\theta='+values.ratio.toFixed(3)+'\\)');
+    math('projectionShadow','\\(L\\cos\\theta\\approx '+values.shadow.toFixed(2)+'\\)');
+    math('projectionRatio','\\(\\cos\\theta\\approx '+values.ratio.toFixed(3)+'\\)');
     if(state.roof){const S=state.length*1.7;
       math('projectionRoof','\\(S='+S.toFixed(1)+'\\; S\\cos\\theta='+(S*values.ratio).toFixed(1)+'\\; \\text{모자라는 양 }'+(S-S*values.ratio).toFixed(1)+'\\)');}
   }

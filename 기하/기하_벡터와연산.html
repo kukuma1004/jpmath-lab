@@ -47,7 +47,8 @@ function resultOf(st){if(st.mode==='add')return[st.a[0]+st.b[0],st.a[1]+st.b[1]]
 function drawVectorScene(svg,st,interactive=true){G.clear(svg);const g=G.cartesian(svg,{xmin:-6,xmax:6,ymin:-5,ymax:5});g.grid();arrowDefs(svg);const O=[0,0],r=resultOf(st);if(st.mode==='add'){addArrow(svg,g,O,st.a,'#C1442D','arrA','a',interactive?'a':null);addArrow(svg,g,st.a,r,'#2B6CA3','arrB','b',null);addArrow(svg,g,O,st.b,'#2B6CA3','arrB','b',interactive?'b':null);svg.appendChild(G.s('line',{x1:g.sx(st.b[0]),y1:g.sy(st.b[1]),x2:g.sx(r[0]),y2:g.sy(r[1]),stroke:'#9FADA6','stroke-width':1.5,'stroke-dasharray':'5 5'}))}else if(st.mode==='sub'){addArrow(svg,g,O,st.a,'#C1442D','arrA','a',interactive?'a':null);addArrow(svg,g,O,st.b,'#2B6CA3','arrB','b',interactive?'b':null);addArrow(svg,g,st.b,st.a,'#2F7D58','arrR','a−b',null)}else{addArrow(svg,g,O,st.a,'#C1442D','arrA','a',interactive?'a':null)}addArrow(svg,g,O,r,'#2F7D58','arrR',st.mode==='scale'?`${st.k}a`:st.mode==='add'?'a+b':'a−b',null);return{g,r}}
 function renderVectorLab(){const r=drawVectorScene(vectorSvg,vectorState,true).r;jpTex('vectorInputs',`\\(\\vec a=(${vectorState.a.join(',\\,')}),\\quad\\vec b=(${vectorState.b.join(',\\,')})\\)`);jpTex('vectorOperation',vectorState.mode==='add'?`\\(\\vec a+\\vec b=(${r.join(',\\,')})\\)`:vectorState.mode==='sub'?`\\(\\vec a-\\vec b=(${r.join(',\\,')})\\)`:`\\(${vectorState.k}\\vec a=(${r.join(',\\,')})\\)`);jpTex('vectorMagnitude',`\\(\\sqrt{${r[0]*r[0]+r[1]*r[1]}}\\approx ${Math.hypot(...r).toFixed(2)}\\)`);document.getElementById('vectorKRow').classList.toggle('hidden',vectorState.mode!=='scale');document.getElementById('vectorKLabel').textContent=vectorState.k.toFixed(1)}
 document.querySelectorAll('[data-vmode]').forEach(b=>b.addEventListener('click',()=>{vectorState.mode=b.dataset.vmode;document.querySelectorAll('[data-vmode]').forEach(x=>x.classList.toggle('active',x===b));renderVectorLab()}));document.getElementById('vectorK').addEventListener('input',e=>{vectorState.k=+e.target.value;renderVectorLab()});document.getElementById('vectorReset').addEventListener('click',()=>{vectorState.a=[3,1];vectorState.b=[1,2];vectorState.k=2;document.getElementById('vectorK').value=2;renderVectorLab()});let dragVec=null;vectorSvg.addEventListener('pointerdown',e=>{if(e.target.dataset.vector){dragVec=e.target.dataset.vector;vectorSvg.setPointerCapture(e.pointerId)}});vectorSvg.addEventListener('pointermove',e=>{if(!dragVec)return;const rect=vectorSvg.getBoundingClientRect(),px=(e.clientX-rect.left)/rect.width*640,py=(e.clientY-rect.top)/rect.height*400,g=G.cartesian(vectorSvg,{xmin:-6,xmax:6,ymin:-5,ymax:5});vectorState[dragVec]=[G.clamp(Math.round(g.xOf(px)),-5,5),G.clamp(Math.round(g.yOf(py)),-4,4)];renderVectorLab()});vectorSvg.addEventListener('pointerup',()=>dragVec=null);vectorSvg.addEventListener('pointercancel',()=>dragVec=null);renderVectorLab();
-function fmtV(v){return`(${v[0]}, ${v[1]})`}function distract(result,kind){const[x,y]=result;if(kind==='mag')return[String(Math.abs(x)+Math.abs(y)),String(Math.abs(x*x+y*y)),String(Math.max(Math.abs(x),Math.abs(y)))];return[fmtV([x+1,y]),fmtV([x,y-1]),fmtV([-x,-y])]}
+function fmtV(v){return`(${v[0]||0}, ${v[1]||0})`}function distract(result,kind){const[x,y]=result;if(kind==='mag')return[String(Math.abs(x)+Math.abs(y)),String(Math.abs(x*x+y*y)),String(Math.max(Math.abs(x),Math.abs(y)))];return x||y?[fmtV([x+1,y]),fmtV([x,y-1]),fmtV([-x,-y])]:[fmtV([1,0]),fmtV([0,-1]),fmtV([1,-1])]}
+function rootText(n){const r=Math.sqrt(n);return Number.isInteger(r)?String(r):`√${n}`}
 function makeVectorRound(rng){
   let a=[Math.floor(rng()*7)-3,Math.floor(rng()*7)-3],b=[Math.floor(rng()*7)-3,Math.floor(rng()*7)-3];
   if(a[0]===0&&a[1]===0)a=[2,1];if(b[0]===0&&b[1]===0)b=[-1,2];
@@ -62,9 +63,11 @@ function makeVectorRound(rng){
     mode='scale';k=[-2,-1,2,3][Math.floor(rng()*4)];result=[k*a[0],k*a[1]];question=`a=${fmtV(a)}일 때 ${k}a는?`;
     correct=fmtV(result);wrong=distract(result);explanation=`두 성분에 모두 ${k}를 곱합니다.`;
   }else{
-    result=a;const n=a[0]*a[0]+a[1]*a[1];question=`a=${fmtV(a)}일 때 |a|는?`;correct=`√${n}`;
-    wrong=[...new Set(distract([Math.abs(a[0]),Math.abs(a[1])],'mag'))];let delta=1;
-    while(wrong.length<3){const candidate=`√${n+delta++}`;if(candidate!==correct&&!wrong.includes(candidate))wrong.push(candidate)}
+    result=a;const n=a[0]*a[0]+a[1]*a[1];question=`a=${fmtV(a)}일 때 |a|는?`;correct=rootText(n);
+    // 근호가 있는 보기가 정답 하나뿐이면 계산하지 않고도 고를 수 있다. 오답도 근호로 낸다.
+    const ax=Math.abs(a[0]),ay=Math.abs(a[1]);
+    wrong=[...new Set([rootText(ax+ay),String(ax+ay),rootText(Math.abs(ax*ax-ay*ay)),String(n),rootText(n+1),rootText(n+2),rootText(n+3),rootText(n+4)])].filter(x=>x!==correct&&x!=='0');
+    if(correct[0]==='√'&&!wrong.slice(0,3).some(x=>x[0]==='√'))wrong.splice(2,0,wrong.find(x=>x[0]==='√'));
     wrong=wrong.slice(0,3);explanation='벡터의 크기는 √(x²+y²)입니다.';
   }
   const choices=G.shuffle([correct,...wrong],rng);

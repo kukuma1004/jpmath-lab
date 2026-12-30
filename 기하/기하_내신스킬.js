@@ -2,6 +2,8 @@
   'use strict';
   const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
   const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[ri(0,a.length-1)];
+  /* 계수 1 은 쓰지 않고 −1 은 부호만 쓴다 */
+  const coefText=k=>k===1?'':k===-1?'−':String(k).replace('-','−');
   const vec=v=>`(${v.join(', ')})`, point=vec;
   const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
   const sqTerm=(x,a)=>a===0?`${x}²`:`(${x}${a<0?'+':'−'}${Math.abs(a)})²`;
@@ -101,7 +103,7 @@
       case'vector_scalar':
         v=[ri(-3,3),ri(-3,3)];k=pick([-3,-2,2,3]);ans=v.map(x=>k*x);return Q('SCALAR MULTIPLE',`a=${vec(v)}, k=${k}`,'ka는?',vec(ans),[vec([ans[0]+1,ans[1]]),vec([ans[0],ans[1]+1]),vec([ans[0]+1,ans[1]-1])],`모든 성분에 ${k}를 곱하면 ${vec(ans)}입니다.`);
       case'vector_linear':
-        v=[ri(-3,3),ri(-3,3)];w=[ri(-3,3),ri(-3,3)];m=pick([-2,-1,1,2]);n=pick([-2,-1,1,2]);ans=v.map((x,i)=>m*x+n*w[i]);return Q('LINEAR COMBINATION',`a=${vec(v)}, b=${vec(w)}`,`${m}a+${n}b는?`,vec(ans),[vec([ans[0]+1,ans[1]]),vec([ans[0],ans[1]+1]),vec([ans[0]+1,ans[1]-1])],`각 벡터를 실수배한 뒤 성분별로 더하면 ${vec(ans)}입니다.`);
+        v=[ri(-3,3),ri(-3,3)];w=[ri(-3,3),ri(-3,3)];m=pick([-2,-1,1,2]);n=pick([-2,-1,1,2]);ans=v.map((x,i)=>m*x+n*w[i]);return Q('LINEAR COMBINATION',`a=${vec(v)}, b=${vec(w)}`,`${coefText(m)}a${n<0?'−':'+'}${coefText(Math.abs(n))}b는?`,vec(ans),[vec([ans[0]+1,ans[1]]),vec([ans[0],ans[1]+1]),vec([ans[0]+1,ans[1]-1])],`각 벡터를 실수배한 뒤 성분별로 더하면 ${vec(ans)}입니다.`);
       case'vector_component':
         A=[ri(-4,3),ri(-4,3)];B=[ri(-3,4),ri(-3,4)];ans=B.map((x,i)=>x-A[i]);return Q('AB COMPONENT',`A${point(A)}, B${point(B)}`,'AB벡터의 성분은?',vec(ans),[vec(A),vec(B),vec(ans.map(x=>-x))],`종점−시점, 즉 B−A=${vec(ans)}입니다.`);
       case'position_point':
@@ -132,7 +134,7 @@
       case'line_parameter':
         P=[ri(-3,3),ri(-3,3)];v=[ri(1,4),ri(-3,3)||1];t=ri(-2,3);ans=P.map((x,i)=>x+t*v[i]);return Q('PARAMETER',`x=${vec(P)}+t${vec(v)}, t=${t}`,'직선 위 점의 좌표는?',point(ans),[point(P),point(v),point(ans.map(x=>x+1))],`기준점에 ${t}배한 방향벡터를 더하면 ${point(ans)}입니다.`);
       case'plane_normal':
-        n=[ri(1,4),ri(-3,3)||1,ri(1,4)];k=ri(-5,5);return Q('NORMAL VECTOR',`${n[0]}x${n[1]>=0?'+':''}${n[1]}y+${n[2]}z=${k}`,'계수로 바로 읽은 법선벡터는?',vec(n),[vec([n[0]+1,n[1],n[2]]),vec([n[0],n[1]+1,n[2]]),vec([n[0],n[1],n[2]+1])],`x,y,z의 계수를 순서대로 읽으면 ${vec(n)}입니다.`);
+        n=[ri(1,4),ri(-3,3)||1,ri(1,4)];k=ri(-5,5);return Q('NORMAL VECTOR',`${coefText(n[0])}x${n[1]<0?'−':'+'}${coefText(Math.abs(n[1]))}y+${coefText(n[2])}z=${k}`,'계수로 바로 읽은 법선벡터는?',vec(n),[vec([n[0]+1,n[1],n[2]]),vec([n[0],n[1]+1,n[2]]),vec([n[0],n[1],n[2]+1])],`x,y,z의 계수를 순서대로 읽으면 ${vec(n)}입니다.`);
       case'sphere_vector':
         A=[ri(-2,2),ri(-2,2),ri(-2,2)];if(A.every(x=>x===0))A[0]=1;r=ri(2,5);type=ri(0,1);return type===0?Q('VECTOR SPHERE',`|x−${vec(A)}|=${r}`,'이 도형의 중심과 반지름은?',`중심 ${point(A)}, 반지름 ${r}`,[`중심 ${point(A.map(x=>-x))}, 반지름 ${r}`,`중심 ${point(A)}, 반지름 ${r*r}`,'하나의 평면'],`중심벡터에서 거리가 ${r}인 점의 집합입니다.`):Q('COORDINATE FORM',`|x−${vec(A)}|=${r}`,'좌표 방정식은?',equationSphere(A,r),[equationSphere(A.map(x=>-x),r),equationSphere(A,r+1),`${sqTerm('x',A[0])}+${sqTerm('y',A[1])}+${sqTerm('z',A[2])}=${r}`],`벡터 거리식을 세 좌표 차의 제곱합으로 바꿉니다.`);
       default:return Q('BASIC','a²=b²+c²','c²은?','a²−b²',['a²+b²','a−b','2a'],'타원에서는 c²=a²−b²입니다.');

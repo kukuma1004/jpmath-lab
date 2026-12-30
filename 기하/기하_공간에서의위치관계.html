@@ -36,7 +36,7 @@ const G=GeoLab;G.tabs();G.renderMath();
 const V={A:[-1,-1,-1],B:[1,-1,-1],C:[1,1,-1],D:[-1,1,-1],E:[-1,-1,1],F:[1,-1,1],G:[1,1,1],H:[-1,1,1]},EDGES=[['A','B'],['B','C'],['C','D'],['D','A'],['E','F'],['F','G'],['G','H'],['H','E'],['A','E'],['B','F'],['C','G'],['D','H']];
 const CASES=[
  {id:'parallel',label:'평행한 두 직선',kind:'line',lines:[['A','B'],['D','C']],relation:'평행',reason:'두 직선은 같은 평면 위에 있고 방향이 같으며 만나지 않습니다.',question:'빨강 직선 AB와 파랑 직선 DC의 위치 관계는?',answers:['평행','수직','꼬인 위치','한 점에서 만남']},
- {id:'skew',label:'꼬인 위치',kind:'line',lines:[['A','B'],['C','G']],relation:'꼬인 위치',reason:'두 직선은 만나지 않고 평행하지도 않으며, 하나의 평면에 함께 놓이지 않습니다.',question:'빨강 직선 AB와 파랑 직선 CG의 위치 관계는?',answers:['꼬인 위치','평행','수직','일치']},
+ {id:'skew',label:'꼬인 위치',kind:'line',lines:[['A','B'],['C','G']],relation:'꼬인 위치',reason:'두 직선은 만나지 않고 평행하지도 않으며, 하나의 평면에 함께 놓이지 않습니다.',question:'빨강 직선 AB와 파랑 직선 CG의 위치 관계는?',answers:['꼬인 위치','평행','한 점에서 만남','일치']},
  {id:'perp',label:'수직인 두 직선',kind:'line',lines:[['A','B'],['A','E']],relation:'수직',reason:'두 직선은 A에서 만나며 방향이 직각을 이룹니다.',question:'빨강 직선 AB와 파랑 직선 AE의 위치 관계는?',answers:['수직','평행','꼬인 위치','일치']},
  {id:'meet',label:'비스듬히 만남',kind:'line',lines:[['A','C'],['B','C']],relation:'한 점에서 만남',reason:'두 직선은 C에서 만나지만 이루는 각은 직각이 아닙니다.',question:'빨강 직선 AC와 파랑 직선 BC의 위치 관계는?',answers:['한 점에서 만남','수직','평행','꼬인 위치']},
  {id:'lineplane',label:'직선⊥평면',kind:'lineplane',line:['A','E'],plane:['A','B','C','D'],relation:'수직',reason:'AE는 평면 ABCD 위에서 만나는 두 직선 AB, AD와 모두 수직입니다.',question:'빨강 직선 AE와 파랑 평면 ABCD의 관계는?',answers:['수직','평행','직선이 평면에 포함','서로 만나지 않음']},
