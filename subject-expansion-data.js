@@ -1,12 +1,5 @@
 (function(){
   'use strict';
-  const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
-  const pick=a=>a[ri(0,a.length-1)];
-  const shuffle=a=>{a=[...a];for(let i=a.length-1;i;i--){const j=ri(0,i);[a[i],a[j]]=[a[j],a[i]]}return a};
-  const frac=(a,b)=>{if(b<0){a=-a;b=-b}const g=(x,y)=>y?g(y,x%y):Math.abs(x);const d=g(a,b);a/=d;b/=d;return b===1?String(a):`${a}/${b}`};
-  const choose=(n,r)=>{r=Math.min(r,n-r);let v=1;for(let i=1;i<=r;i++)v=v*(n-r+i)/i;return Math.round(v)};
-  const perm=(n,r)=>{let v=1;for(let i=0;i<r;i++)v*=n-i;return v};
-  const Q=(type,equation,prompt,correct,wrong,explanation)=>{const c=String(correct),seen=new Set([c]);const list=[c];for(const v of wrong.map(String).concat(['0','1','2','3','4','5','6','8','10','12'])){if(!seen.has(v)){seen.add(v);list.push(v)}if(list.length===4)break}return{type,equation,prompt,correct:c,choices:shuffle(list),explanation}};
   const algebraTopics=[
     {id:'exponent',code:'A01',unit:'지수함수와 로그함수',title:'지수의 확장과 법칙',desc:'같은 밑의 곱셈과 나눗셈을 지수의 덧셈과 뺄셈으로 읽습니다.',formula:'a^m\\cdot a^n=a^{m+n}',lab:'growth',routine:['밑이 같은지 확인','곱셈이면 지수를 더하기','음의 지수는 역수로 바꾸기'],trap:'밑까지 더하거나 곱하지 않습니다.',boss:'지수의 증식체',symbol:'aⁿ',accent:'#b85d43'},
     {id:'logarithm',code:'A02',unit:'지수함수와 로그함수',title:'로그의 뜻과 성질',desc:'로그를 지수에 관한 질문으로 바꾸어 계산합니다.',formula:'\\log_a b=c\\;\\Longleftrightarrow\\;a^c=b',lab:'growth',routine:['밑과 진수 확인','지수식으로 바꾸기','곱은 로그의 합으로 읽기'],trap:'로그의 합을 진수의 합으로 바꾸지 않습니다.',boss:'로그의 역행자',symbol:'log',accent:'#a96c36'},
@@ -40,34 +33,7 @@
     algebra:{id:'algebra',folder:'대수',name:'대수',eyebrow:'ALGEBRA LAB',tagline:'성장과 회전, 규칙을 움직이다',description:'지수·로그의 성장, 삼각함수의 회전, 수열의 규칙을 직접 조작하며 연결합니다.',accent:'#b25a42',topics:[...algebraUnits,...algebraTopics],units:['지수함수와 로그함수','삼각함수','수열']},
     statistics:{id:'statistics',folder:'확률과통계',name:'확률과 통계',eyebrow:'PROBABILITY & STATISTICS',tagline:'불확실성을 실험하고 판단하다',description:'경우를 세고, 확률을 갱신하고, 표본으로 전체를 추정하는 과정을 실험합니다.',accent:'#84578f',topics:[...statsUnits,...statsTopics],units:['경우의 수','확률','통계']}
   };
-  function makeAlgebra(id){
-    if(id==='exponent'){const a=ri(2,5),m=ri(2,5),n=ri(1,4);return Q('지수법칙',`${a}^${m}·${a}^${n}`, '간단히 했을 때 지수는?',m+n,[m*n,m+n+1,m-n],`밑이 같으므로 지수를 더해 ${a}^${m+n}입니다.`)}
-    if(id==='logarithm'){const a=ri(2,5),n=ri(2,4);return Q('로그의 뜻',`log_${a} ${Math.pow(a,n)}`,'값은?',n,[a,n+1,n-1],`${a}^${n}=${Math.pow(a,n)}이므로 로그값은 ${n}입니다.`)}
-    if(id==='exponential'){const a=ri(2,4),x=ri(-2,3),ans=x<0?frac(1,Math.pow(a,-x)):Math.pow(a,x);return Q('지수함수',`f(x)=${a}^x, f(${x})`,'함숫값은?',ans,[Math.pow(a,Math.abs(x)),a*x,x+a],`x=${x}를 지수에 대입합니다.`)}
-    if(id==='log_function'){const a=ri(2,4),n=ri(1,4),x=Math.pow(a,n);return Q('로그함수',`f(x)=log_${a}x, f(${x})`,'함숫값은?',n,[a,x,n+1],`${a}^${n}=${x}이므로 ${n}입니다.`)}
-    if(id==='angle'){const deg=pick([30,45,60,90,120,180,270]);const map={30:'π/6',45:'π/4',60:'π/3',90:'π/2',120:'2π/3',180:'π',270:'3π/2'};return Q('호도법',`${deg}°`,'라디안으로 나타내면?',map[deg],['π/2','π/3','2π','3π/2'],`${deg}/180×π=${map[deg]}입니다.`)}
-    if(id==='trig'){const angles=[['30°','1/2','√3/2'],['45°','√2/2','√2/2'],['60°','√3/2','1/2'],['90°','1','0']],v=pick(angles),ask=Math.random()<.5?'sin':'cos',ans=ask==='sin'?v[1]:v[2];return Q('단위원',`${ask} ${v[0]}`,'값은?',ans,[v[1],v[2],'0','1'],`단위원의 기본각 값에서 ${ask} 값을 읽습니다.`)}
-    if(id==='trig_graph'){const k=ri(1,4);return Q('삼각함수의 주기',`y=sin(${k}x)`,'주기는?',k===1?'2π':`2π/${k}`,['2π',`${k}π`,`π/${k}`],`sin(kx)의 주기는 2π/${k}입니다.`)}
-    if(id==='cosine_law'){const a=ri(2,6),b=ri(2,6),c2=a*a+b*b;return Q('코사인법칙',`a=${a}, b=${b}, C=90°`,'c²의 값은?',c2,[a+b,a*a+b,c2-2*a*b],`cos 90°=0이므로 c²=a²+b²=${c2}입니다.`)}
-    if(id==='arithmetic'){const a=ri(-3,6),d=ri(2,6),n=ri(4,9),ans=a+(n-1)*d;return Q('등차수열',`a₁=${a}, d=${d}` ,`a_${n}은?`,ans,[a+n*d,(n-1)*d,ans-d],`a_${n}=${a}+${n-1}×${d}=${ans}입니다.`)}
-    if(id==='geometric'){const a=ri(1,4),r=ri(2,4),n=ri(3,6),ans=a*Math.pow(r,n-1);return Q('등비수열',`a₁=${a}, r=${r}`,`a_${n}은?`,ans,[a*Math.pow(r,n),Math.pow(a,n-1)*r,ans/r],`a_${n}=${a}×${r}^${n-1}=${ans}입니다.`)}
-    if(id==='series'){const a=ri(1,5),d=ri(1,4),n=ri(5,10),last=a+(n-1)*d,ans=n*(a+last)/2;return Q('등차수열의 합',`a₁=${a}, d=${d}`,`S_${n}은?`,ans,[n*(a+last),ans-last,ans+a],`끝항은 ${last}, 합은 ${n}(${a}+${last})/2=${ans}입니다.`)}
-    const k=ri(2,7);return Q('수학적 귀납법',`P(k): 1+…+k=k(k+1)/2`,'P(k+1)에서 양변에 새로 더할 항은?',k+1,[k,k+2,2*k+1],`k 다음 항인 ${k+1}을 더해야 합니다.`)
-  }
-  function makeStats(id){
-    if(id==='permutation'){const n=ri(5,8),r=ri(2,4),ans=perm(n,r);return Q('순열',`${n}P_${r}`,'값은?',ans,[choose(n,r),n*r,ans/r],`${n}개에서 순서 있게 ${r}개를 고르므로 ${ans}입니다.`)}
-    if(id==='combination'){const n=ri(5,9),r=ri(2,Math.min(4,n-1)),ans=choose(n,r);return Q('조합',`${n}C_${r}`,'값은?',ans,[perm(n,r),n*r,ans*r],`순서를 구별하지 않으므로 ${ans}가지입니다.`)}
-    if(id==='repetition'){const n=ri(3,6),r=ri(2,5),ans=choose(n+r-1,r);return Q('중복조합',`${n}H_${r}`,'값은?',ans,[choose(n,r),perm(n,r),choose(n+r,r)],`${n+r-1}C_${r}=${ans}입니다.`)}
-    if(id==='probability'){const total=pick([6,8,10,12]),good=ri(1,total-1),ans=frac(good,total);return Q('확률',`전체 ${total}개 중 성공 ${good}개`,'성공 확률은?',ans,[frac(total-good,total),frac(good,total+1),String(good)],`성공 경우 ${good}를 전체 ${total}로 나눕니다.`)}
-    if(id==='conditional'){const a=pick([4,6,8,10]),both=ri(1,a-1),ans=frac(both,a);return Q('조건부확률',`n(A)=${a}, n(A∩B)=${both}`,'P(B|A)는?',ans,[frac(both,a+2),frac(a-both,a),frac(a,both)],`조건 A 안에서 B도 일어나는 비율은 ${both}/${a}입니다.`)}
-    if(id==='independence'){const pa=frac(1,ri(2,5)),pb=frac(1,ri(2,5));const [an,ad]=pa.split('/').map(Number),[bn,bd]=pb.split('/').map(Number),ans=frac(an*bn,ad*bd);return Q('독립사건',`P(A)=${pa}, P(B)=${pb}`,'독립일 때 P(A∩B)는?',ans,[frac(an+bn,ad+bd),pa,pb],`독립이면 두 확률을 곱해 ${ans}입니다.`)}
-    if(id==='binomial'){const n=ri(5,12),p=pick([.2,.25,.5,.75,.8]),ans=n*p;return Q('이항분포',`X~B(${n}, ${p})`,'E(X)는?',ans,[n*(1-p),n*p*(1-p),p],`이항분포의 평균은 np=${ans}입니다.`)}
-    if(id==='normal'){const mu=ri(50,80),sd=pick([5,10]),x=mu+pick([-2,-1,1,2])*sd,ans=(x-mu)/sd;return Q('표준화',`μ=${mu}, σ=${sd}, X=${x}`,'표준점수 Z는?',ans,[x-mu,frac(x-mu,sd*sd),-ans],`Z=(X−μ)/σ=(${x}−${mu})/${sd}=${ans}입니다.`)}
-    if(id==='sample_mean'){const sd=pick([6,8,10,12]),n=pick([4,9,16,25]),ans=sd/Math.sqrt(n);return Q('표본평균',`σ=${sd}, n=${n}`,'표본평균의 표준편차는?',ans,[sd/n,sd*Math.sqrt(n),n/sd],`σ/√n=${sd}/${Math.sqrt(n)}=${ans}입니다.`)}
-    const mean=ri(40,80),se=pick([1,2,3]),z=2,margin=z*se;return Q('신뢰구간',`x̄=${mean}, z=2, 표준오차=${se}`,'오차한계는?',margin,[se,mean-margin,mean+margin],`오차한계는 z×표준오차=${z}×${se}=${margin}입니다.`)
-  }
-  function question(subject,id){const s=subjects[subject];let topic=s.topics.find(x=>x.id===id)||s.topics.find(x=>!x.isUnit);if(topic.isUnit)id=pick(topic.members);return subject==='algebra'?makeAlgebra(id):makeStats(id)}
   function art(name,symbol,color){const safe=String(name).replace(/[<>&]/g,'');const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 260"><defs><radialGradient id="g"><stop stop-color="${color}"/><stop offset="1" stop-color="#101b24"/></radialGradient></defs><rect width="320" height="260" rx="28" fill="#10161d"/><circle cx="160" cy="118" r="92" fill="url(#g)" opacity=".42"/><path d="M58 180 92 74l68-42 68 42 34 106-54 42H112Z" fill="none" stroke="${color}" stroke-width="8"/><circle cx="160" cy="116" r="54" fill="#10161d" stroke="${color}" stroke-width="5"/><text x="160" y="132" text-anchor="middle" fill="#fff" font-size="42" font-family="Arial" font-weight="700">${symbol}</text><text x="160" y="246" text-anchor="middle" fill="#fff" font-size="18" font-family="sans-serif">${safe}</text></svg>`;return'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)}
-  function bossConfig(subject,id){const s=subjects[subject],t=s.topics.find(x=>x.id===id)||s.topics[0];return{name:t.boss,skillTitle:t.title,gameId:`${subject}-boss-${id}`,mechanic:'step-lock',theme:'step',accent:t.accent,art:art(t.boss,t.symbol,t.accent),alt:`${t.boss} 보스`,hp:t.isUnit?2100:1350,baseTime:t.isUnit?62:48,minTime:t.isUnit?48:34,baseDamage:t.isUnit?135:180,lockSteps:t.isUnit?4:3,lockLabel:t.isUnit?'관문':'개념 봉인',finishText:t.isUnit?'대단원 관문 완성!':'개념 연결 완성!',defeatText:t.isUnit?'총력전 코어 해제':'개념 코어 해제',moodStart:`${t.symbol} 봉인 0/${t.isUnit?4:3}`,start:`${t.title} 문제를 연속으로 해결해 ${t.boss}의 봉인을 해제하세요.`,unitOf:t.isUnit?t.unit:null}}
-  window.JPSubjectExpansion={version:'1.0',subjects,question,bossConfig,art};
+  function bossConfig(subject,id){const s=subjects[subject],t=s.topics.find(x=>x.id===id)||s.topics[0];return{name:t.boss,skillTitle:t.title,gameId:`${subject}-boss-${id}`,mechanic:'step-lock',theme:'step',accent:t.accent,art:art(t.boss,t.symbol,t.accent),alt:`${t.boss} 보스`,hp:t.isUnit?2500:1900,baseTime:t.isUnit?62:48,minTime:t.isUnit?48:34,baseDamage:t.isUnit?135:180,tapDamage:t.isUnit?66:84,finishMultiplier:t.isUnit?3:2.8,par:t.isUnit?[17,21,25]:[12,12,12],lockSteps:t.isUnit?4:3,lockLabel:t.isUnit?'관문':'개념 봉인',breakText:`${t.isUnit?'관문':'봉인'} 복구 · 처음부터`,finishText:t.isUnit?'대단원 관문 완성!':'개념 연결 완성!',defeatText:t.isUnit?'총력전 코어 해제':'개념 코어 해제',moodStart:`${t.symbol} 봉인 0/${t.isUnit?4:3}`,start:`${t.title} 문제를 연속으로 해결해 ${t.boss}의 봉인을 해제하세요.`,unitOf:t.isUnit?t.unit:null}}
+  window.JPSubjectExpansion={version:'2.0',subjects,bossConfig,art};
 })();
