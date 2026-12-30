@@ -1,0 +1,71 @@
+:root { --cream: #fff4e0; --ink: #3a1a1c; --p0: #e2476d; --p1: #2c7a55; --d0: #a12c50; --d1: #1d5439; --big: 'Gasoek One', 'IBM Plex Sans KR', system-ui, sans-serif; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; background: var(--p1); }
+body { word-break: keep-all; color: var(--cream); font: 700 16px/1.45 'IBM Plex Sans KR', system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+canvas { display: block; } #ground, #view { position: absolute; inset: 0; width: 100%; height: 100%; }
+button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; touch-action: manipulation; }
+button:focus-visible { outline: 4px solid #ffd45e; outline-offset: 3px; }
+[hidden] { display: none !important; }
+
+/* 두 사람 자리. main.js가 --w --h --pad 를 화면에 맞춰 넣는다 */
+.side { z-index: 1; position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--gap, 14px); pointer-events: none; transition: opacity .25s; }
+.tall .side { left: 0; right: 0; height: var(--zone); padding: 0 max(12px, env(safe-area-inset-right)); }
+.tall #side0 { bottom: 0; padding-bottom: env(safe-area-inset-bottom); } .tall #side1 { top: 0; padding-bottom: env(safe-area-inset-top); }
+.tall.face #side1 { transform: rotate(180deg); }
+.tall:not(.face) #side1 { flex-direction: column-reverse; padding: env(safe-area-inset-top) 0 0; }
+.wide .side { top: 0; bottom: 0; width: var(--zone); } .wide #side0 { left: 0; padding-left: env(safe-area-inset-left); } .wide #side1 { right: 0; padding-right: env(safe-area-inset-right); }
+[data-state=title] .side { opacity: 0; }
+
+.pad { flex: none; --c: 0; position: relative; width: var(--pad, 112px); height: var(--pad, 112px); border-radius: 50%; display: grid; place-items: center; background: conic-gradient(#ffd45e calc(var(--c) * 360deg), rgba(255,244,224,.28) 0); transition: transform .12s cubic-bezier(.2,1.6,.4,1); }
+.pad b { width: 84%; height: 84%; border-radius: 50%; display: grid; place-items: center; background: var(--cream); color: var(--deep); font: 400 calc(var(--pad, 112px) * .34)/1 var(--big); box-shadow: 0 calc(var(--pad) * .055) 0 var(--deep); transition: transform .07s, box-shadow .07s; }
+#side0 { --deep: var(--d0); } #side1 { --deep: var(--d1); }
+.pad.down b { transform: translateY(calc(var(--pad) * .055)) scale(.94); box-shadow: 0 0 0 var(--deep); }
+.pad.full { animation: shiver .07s linear infinite alternate; } @keyframes shiver { to { transform: translate(1.5px, 1px); } }
+.skewer { display: flex; align-items: center; position: relative; height: calc(var(--pad) * .36); padding: 0 calc(var(--pad) * .16) 0 calc(var(--pad) * .1); gap: calc(var(--pad) * .05); }
+.skewer::before { content: ''; position: absolute; left: 0; right: calc(var(--pad) * -.1); top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: #e9c48c; }
+.skewer i { flex: none; position: relative; width: calc(var(--pad) * .32); height: calc(var(--pad) * .32); border-radius: 50%; background: rgba(0,0,0,.24); }
+.skewer i.on { background: radial-gradient(circle at 35% 28%, var(--li), var(--bo) 55%, var(--sh)); box-shadow: 0 0 0 2.5px var(--deep); animation: stick .5s cubic-bezier(.2,1.9,.4,1) backwards; }
+#side0 { --li: #ffe3e8; --bo: #ffb0c0; --sh: #f07f9c; } #side1 { --li: #dcebb4; --bo: #a9c878; --sh: #7fa651; }
+@keyframes stick { from { transform: translateX(calc(var(--pad) * .6)) scale(1.5); opacity: 0; } }
+.txt { position: absolute; bottom: calc(100% + var(--gap)); left: 50%; width: min(var(--span), 96vw); transform: translateX(-50%); display: grid; gap: 4px; text-shadow: 2px 0 var(--deep), -2px 0 var(--deep), 0 2px var(--deep), 0 -2px var(--deep), 1.5px 1.5px var(--deep), -1.5px 1.5px var(--deep), 1.5px -1.5px var(--deep), -1.5px -1.5px var(--deep), 0 4px 10px rgba(30,6,14,.45); }
+.tall:not(.face) #side1 .txt { bottom: auto; top: calc(100% + var(--gap)); }
+.pad.full .txt { animation: none; }
+.say { text-align: center; font: 400 calc(var(--pad) * .27)/1.2 var(--big); text-wrap: balance; }
+.sub { text-align: center; text-wrap: balance; font-size: clamp(14px, calc(var(--pad) * .145), 20px); line-height: 1.4; }
+.pop { animation: pop .4s cubic-bezier(.2,1.8,.4,1); } @keyframes pop { from { transform: scale(.4); opacity: 0; } }
+
+/* 첫 화면 */
+#title { position: absolute; inset: 0; display: none; pointer-events: none; }
+[data-state=title] #title { display: block; }
+h1 { position: absolute; font: 400 var(--h1)/.98 var(--big); letter-spacing: -.02em; color: var(--cream); text-align: center; text-shadow: 0 .045em 0 #1a3f2c, 0 .075em 0 #1a3f2c; }
+.tall h1 { left: 0; right: 0; top: calc((50% - var(--plate)) / 2); transform: translateY(-46%); }
+.wide h1 { inset: 0; } .wide h1 span { position: absolute; top: 50%; transform: translateY(-62%); white-space: nowrap; }
+.wide h1 span:first-child { left: max(1.6vw, env(safe-area-inset-left)); text-shadow: 0 .045em 0 #7c1c3c, 0 .075em 0 #7c1c3c; } .wide h1 span:last-child { right: max(1.6vw, env(safe-area-inset-right)); }
+#home { position: absolute; z-index: 2; left: max(12px, env(safe-area-inset-left)); top: max(10px, env(safe-area-inset-top)); display: flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px 0 10px; border-radius: 22px; background: rgba(20,10,12,.32); color: var(--cream); font-size: 15px; text-decoration: none; pointer-events: auto; }
+#home svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; } #home:focus-visible { outline: 4px solid #ffd45e; outline-offset: 3px; }
+.go { position: absolute; display: flex; gap: 12px; pointer-events: auto; }
+.tall .go { left: 24px; right: 24px; top: calc(50% + var(--plate) + (50% - var(--plate)) / 2); transform: translateY(-50%); flex-direction: column; align-items: center; }
+.wide .go { left: 0; right: 0; bottom: max(3.4vh, 12px); justify-content: center; }
+.go button { min-height: 60px; padding: 0 34px; border-radius: 30px; font: 400 26px/1 var(--big); }
+#two { background: var(--cream); color: var(--d0); box-shadow: 0 6px 0 #7c1c3c; } #two:active { transform: translateY(5px); box-shadow: 0 1px 0 #7c1c3c; }
+#solo { min-height: 48px; font: 700 17px/1 'IBM Plex Sans KR', sans-serif; padding: 0 24px; border-radius: 24px; background: rgba(40,8,18,.34); }
+.wide #solo { min-height: 60px; border-radius: 30px; background: #1d5439; }
+
+/* 도구 단추: 겨루는 동안에는 손이 닿는 구석을 피해 접시 옆 빈 곳에 둔다 */
+#tools { z-index: 2; position: absolute; display: flex; gap: 8px; }
+.tall #tools { right: max(8px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); }
+.wide #tools { right: max(14px, env(safe-area-inset-right)); top: max(12px, env(safe-area-inset-top)); }
+#tools button, #menu button { background: rgba(20,10,12,.32); }
+#tools button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; } #tools svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+#stage.tall:not([data-state=title]) #tools { top: calc(var(--zone) - 30px); }
+#stage.wide:not([data-state=title]) #tools { right: calc(var(--zone) - 34px); top: 10px; }
+[data-state=title] #pause { display: none; }
+dialog { position: absolute; inset: 0; margin: auto; width: 260px; height: max-content; border: 0; padding: 20px; border-radius: 28px; background: var(--cream); color: var(--ink); } dialog[open] { display: grid; gap: 10px; }
+dialog::backdrop { background: rgba(30,10,14,.55); }
+#menu button { min-height: 54px; border-radius: 27px; background: #f1dcbc; font: 400 20px/1 var(--big); } #menu #resume { background: var(--p0); color: var(--cream); }
+
+/* 결정타 그림 */
+#card { position: absolute; left: 50%; top: 50%; width: var(--card); height: var(--card); transform: translate(-50%, -50%) scale(.6); opacity: 0; pointer-events: none; transition: transform .45s cubic-bezier(.2,1.5,.4,1), opacity .2s; }
+[data-state=result] #card { opacity: 1; transform: translate(-50%, -50%); } #card canvas { width: 100%; height: 100%; }
+@media (prefers-reduced-motion: reduce) { .pop, .skewer i.on, .pad.full { animation: none; } }
