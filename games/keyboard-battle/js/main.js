@@ -2,7 +2,7 @@ import {chart,Battle,LEVELS} from './battle.js';
 import {createGfx} from './gfx.js';
 import {WORLDS,barAt} from './songs.js';
 const $=i=>document.getElementById(i),mix=(a,b,u)=>a+(b-a)*u;
-const cv=$('cv'),G=createGfx(cv);
+const cv=$('cv');let G;try{G=createGfx(cv)}catch(e){$('title').classList.add('off');$('note').textContent='이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저나 기기로 열어 주세요.';throw e}
 let songs=[],song,W=WORLDS.star,beats=[],SF={},ctx=null,out=null,buf={},ready=null;
 const store={get(k,d){try{return JSON.parse(localStorage.getItem('jp_keybattle_'+k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem('jp_keybattle_'+k,JSON.stringify(v))}catch(e){}}};
 let adj=Math.max(-.12,Math.min(.2,store.get('adj',0)));
