@@ -28,7 +28,11 @@ h1{font-size:clamp(32px,4.6vw,58px)}
 #case{display:flex;gap:14px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 #count{flex:1;min-width:11em;font-weight:700}
 #letter{background:linear-gradient(160deg,#fff,#f3e6c8);color:var(--ink);padding:9px 18px;min-height:46px;border-radius:5px;box-shadow:0 5px 0 #04121c66,inset 0 0 0 1.5px #c9b283;font-family:Gaegu,cursive;font-weight:700;font-size:20px;line-height:1.2;transform:rotate(-1deg)}
-.part{padding-top:20px}
+#jump{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-block:12px 0}
+#jump button{min-height:44px;padding:6px 6px 8px;border-radius:12px;background:var(--k);font:900 17px/1.2 Hahmlet,serif;text-align:center;box-shadow:0 4px 0 #04121c66,inset 0 2px 0 #ffffff55;transition:transform .08s,box-shadow .08s}#jump button:active{transform:translateY(3px);box-shadow:0 1px 0 #04121c66}
+#jump i{display:block;height:5px;border-radius:5px;margin:4px 8% 0;background:#04121c66;overflow:hidden}#jump u{display:block;height:100%;background:#ffe27a}
+.mail2{display:block;background:linear-gradient(160deg,#f6e3b4,#dcbf80);color:#5a2c10;padding:9px 18px;min-height:46px;margin:0 0 18px;border-radius:5px;box-shadow:0 5px 0 #04121c66,inset 0 0 0 1.5px #a8864a;font:700 20px/1.2 Gaegu,cursive;transform:rotate(-.8deg)}
+.part{padding-top:20px;scroll-margin-top:0}
 .part h2{font-size:26px;display:flex;gap:12px;align-items:center}
 .part h2 span{background:var(--k);padding:5px 14px 7px;border-radius:12px;box-shadow:0 4px 0 #04121c66,inset 0 2px 0 #ffffff55;font-size:20px}
 .part .bar{height:12px;border-radius:9px;background:#04121c66;margin:12px 0 16px;overflow:hidden;box-shadow:inset 0 2px 3px #04121c88}.part .bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(#fff2b0,#ffc53a);transition:width .6s}
@@ -80,7 +84,7 @@ h1{font-size:clamp(32px,4.6vw,58px)}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 .tw{animation:tw 3s steps(5) infinite}@keyframes tw{50%{opacity:.25}}.fl{animation:tw 2.6s steps(6) infinite}
 .wv1{animation:w1 7s linear infinite}.wv2{animation:w1 5s linear infinite reverse}.wv3{animation:w1 16s linear infinite}@keyframes w1{to{transform:translateX(200px)}}
-.bob{animation:bob 4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(9px) rotate(2.4deg)}}
+.bob{animation:bob 4s ease-in-out infinite}@keyframes lan{50%{transform:translateY(5px)}}@keyframes bob{50%{transform:translateY(9px) rotate(2.4deg)}}
 .cl{animation:cl 90s linear infinite alternate}@keyframes cl{to{transform:translateX(380px)}}
 .gl{animation:gl 22s linear infinite}@keyframes gl{0%{transform:translate(-300px,330px)}50%{transform:translate(760px,190px) rotate(-6deg)}100%{transform:translate(1900px,280px)}}
 .smk{animation:smk 4s ease-in-out infinite alternate}@keyframes smk{to{transform:translate(6px,-8px)}}

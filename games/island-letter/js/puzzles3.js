@@ -1,11 +1,11 @@
 // 3부 고래가 가는 길
-import * as L from './logic2.js';
-import { P } from './puzzles.js';
-import { fish } from './puzzles2.js';
-import { C, cut, el, ball, shine, dark, mix, WHO } from './art.js';
-import { add, at, hand, key, press, T, W, rr, plate, btn, well, swipe, arrows } from './kit.js';
-import { table } from './tex.js';
-import { sfx } from './sound.js';
+import * as L from './logic2.js?v=2';
+import { P } from './puzzles.js?v=2';
+import { fish } from './puzzles2.js?v=2';
+import { C, cut, el, ball, shine, dark, mix, WHO } from './art.js?v=2';
+import { add, at, hand, key, press, T, W, rr, plate, btn, well, swipe, arrows } from './kit.js?v=2';
+import { table } from './tex.js?v=2';
+import { sfx } from './sound.js?v=2';
 const grid = (n, f) => [...Array(n)].map((_, i) => f(i)), who = (n, s) => `<g transform="scale(${s})">${WHO[n]()}</g>`, put = p => P.push({ part: 3, ...p });
 export const whale = (s = 1, calf = 1) => `<g transform="scale(${s})"><path d="M-52 16Q-52-34 6-36q46 0 58 34 14-2 18-18-15-2-16-15 14-2 21 8 9-7 20-2-2 13-17 15-2 20-24 32-10 20-40 20h-40q-36 0-38-22z" fill="#04121c" opacity=".3" transform="translate(4 9)"/><path d="M-52 16Q-52-34 6-36q46 0 58 34 14-2 18-18-15-2-16-15 14-2 21 8 9-7 20-2-2 13-17 15-2 20-24 32-10 20-40 20h-40q-36 0-38-22z" fill="${calf ? '#5f9ad0' : '#3d6fa3'}" stroke="#17345c" stroke-width="4" stroke-linejoin="round"/><path d="M-50 18q18-12 52-8 34 4 58 10-10 16-34 16h-36q-36 0-40-18z" fill="#e2f0f6"/><path d="M-38-8q14-20 40-22" stroke="#fff" stroke-width="6" stroke-linecap="round" fill="none" opacity=".4"/><circle cx="-26" cy="-2" r="6" fill="#101a2b"/><circle cx="-24" cy="-5" r="2.2" fill="#fff"/><path d="M-44 12q9 7 18 1" stroke="#101a2b" stroke-width="3.6" fill="none" stroke-linecap="round"/><ellipse cx="-14" cy="8" rx="6" ry="3.6" fill="#f0503f" opacity=".45"/></g>`;
 

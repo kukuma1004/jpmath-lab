@@ -1,10 +1,10 @@
 // 2부 바다의 대답
-import * as L from './logic2.js';
-import { P } from './puzzles.js';
-import { C, cut, el, ball, shine, dark, mix, WHO } from './art.js';
-import { add, at, hand, key, press, T, W, rr, plate, btn, well, swipe, arrows, pt } from './kit.js';
-import { table } from './tex.js';
-import { sfx } from './sound.js';
+import * as L from './logic2.js?v=2';
+import { P } from './puzzles.js?v=2';
+import { C, cut, el, ball, shine, dark, mix, WHO } from './art.js?v=2';
+import { add, at, hand, key, press, T, W, rr, plate, btn, well, swipe, arrows, pt } from './kit.js?v=2';
+import { table } from './tex.js?v=2';
+import { sfx } from './sound.js?v=2';
 const grid = (n, f) => [...Array(n)].map((_, i) => f(i)), who = (n, s) => `<g transform="scale(${s})">${WHO[n]()}</g>`;
 export const fish = (f, s = 1) => `<g transform="scale(${s})">${cut('M-34 0q22-24 48-6l18-13q-3 19 0 38l-18-13q-26 18-48-6z', f, 3)}<circle cx="-19" cy="-3" r="3.6" fill="#101a2b"/><path d="M-6-9q6 9 0 18" fill="none" stroke="#101a2b" stroke-width="2.4" opacity=".5"/></g>`;
 const flag = { part: 2 };

@@ -1,9 +1,9 @@
 // 퍼즐 열세 개의 화면. 상태 st는 모두 그대로 저장할 수 있는 자료이고, draw()가 상태를 보고 그린다.
-import * as L from './logic.js';
-import { C, cut, el, ball, shine, dark, mix, WHO } from './art.js';
-import { add, at, pt, hand, key, press, T, W, hhmm } from './kit.js';
-import { table } from './tex.js';
-import { sfx } from './sound.js';
+import * as L from './logic.js?v=2';
+import { C, cut, el, ball, shine, dark, mix, WHO } from './art.js?v=2';
+import { add, at, pt, hand, key, press, T, W, hhmm } from './kit.js?v=2';
+import { table } from './tex.js?v=2';
+import { sfx } from './sound.js?v=2';
 
 export const P = [];
 

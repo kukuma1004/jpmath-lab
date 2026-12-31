@@ -1,5 +1,5 @@
 // 퍼즐 화면에서 함께 쓰는 도구
-import { C } from './art.js';
+import { C } from './art.js?v=2';
 const NS = 'http://www.w3.org/2000/svg';
 export function add(p, html) { const g = document.createElementNS(NS, 'g'); g.innerHTML = html; p.appendChild(g); return g; }
 export const at = (g, x, y, more = '') => { g.style.transform = `translate(${x}px,${y}px)${more}`; };
@@ -20,7 +20,7 @@ export const hhmm = m => `${(m / 60 | 0) || 12}시 ${m % 60 ? m % 60 + '분' : '
 
 // 밝은 글자에 어두운 테두리를 둘러 어떤 재질 위에서도 읽히게 한다
 export const W = (x, y, s, t, f = '#fffaf0', more = '') => T(x, y, s, t, f, `class="ot" ${more}`);
-import { cut, dark, ball, shine } from './art.js';
+import { cut, dark, ball, shine } from './art.js?v=2';
 export const rr = (x, y, w, h, r = 12) => `M${x + r} ${y}h${w - 2 * r}q${r} 0 ${r} ${r}v${h - 2 * r}q0 ${r}-${r} ${r}h${2 * r - w}q-${r} 0-${r}-${r}v${2 * r - h}q0-${r} ${r}-${r}z`;
 export const plate = (x, y, w, h, f = '#fffaf0', r = 12, o = 5) => cut(rr(x, y, w, h, r), f, o, 3);
 export const btn = (w, h, t, f = '#ffd55c') => `${cut(rr(-w / 2, -h / 2, w, h, 12), f, 6, 3)}${T(0, 9, 23, t)}`;

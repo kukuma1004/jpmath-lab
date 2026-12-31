@@ -1,5 +1,5 @@
 // 판의 재질. 한 번 그려 두고 다시 쓴다. 좌표는 퍼즐 판과 같은 600x600.
-import { rgb } from './art.js';
+import { rgb } from './art.js?v=2';
 // 재질 그림은 dev/paint.mjs가 미리 그려 img에 넣어 둔다. 그림이 늦게 와도 판 자리는 바탕색으로 보인다
 export const table = (kind, color, seed = 3) => `<rect x="6" y="14" width="592" height="592" rx="28" fill="#04121c" opacity=".4"/><rect x="3" y="3" width="594" height="594" rx="26" fill="#5a2c18"/><rect x="18" y="18" width="564" height="564" rx="16" fill="${color}"/><image href="img/${kind}-${color.slice(1)}-${seed}.webp" width="600" height="600"/>`;
 // 뒤 배경 무늬
