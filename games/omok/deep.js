@@ -116,6 +116,7 @@ function ab(c, d, al, be, ply) {
 }
 function store(i, k, v, p, d, b, ply) { if (v > WON) v += ply; else if (v < -WON) v -= ply; tk[i] = k; tv[i] = v; td[i] = p | Math.max(0, Math.min(255, Math.floor(d) + 20)) << 10 | b << 18; }
 
+const beside = p => { for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const v = cell[p + y * W + x]; if (v === 1 || v === 2) return true; } return false; };      // 놓인 돌에서 두 칸 안
 // 한 수를 생각하는 일감. run(ms)를 여러 번 나누어 불러도 외워 둔 자리 덕분에 이어서 읽는다
 export function thinker(board, me, { ms = 1800, max = 1e9, depth = 40, slack = 0, loose = 0, read = true, rand = Math.random } = {}) {
   setup(board); const o = 3 - me, info = { depth: 0, score: 0, nodes: 0, why: '' }; let list = null, best = -1, d = 1, spent = 0, done = false, order = [];
@@ -126,7 +127,7 @@ export function thinker(board, me, { ms = 1800, max = 1e9, depth = 40, slack = 0
   else if (CNT[o][T5]) { let e = ON[find(o, T5)]; if (me === 1 && P1[e] === BAN) e = -1; if (e >= 0) finish(e, 'block'); }
   else if (CNT[me][T4O]) finish(ON[find(me, T4O)], 'open4', WIN);
   if (!done) { const Co = CODE[me], Cx = CODE[o], M = new Int32Array(CELLS); let n = 0; if (CNT[o][T4O] && !CNT[o][T5]) n = guards(me, M); if (!n) for (const p of ON) if (!cell[p] && !(me === 1 && P1[p] === BAN)) M[n++] = p;
-    list = Array.from(M.subarray(0, n), p => ({ p, v: ORD[Co[p]] * 5 + ORD[Cx[p]] * 4 + rand() * 4 })).sort((x, y) => y.v - x.v); if (!list.length) finish(-1, 'none'); else { const near = list.filter(m => m.v >= 20); if (near.length) list = near; list.length = Math.min(list.length, 40); best = list[0].p; if (list.length === 1) finish(best, 'only'); } }
+    list = Array.from(M.subarray(0, n), p => ({ p, v: ORD[Co[p]] * 5 + ORD[Cx[p]] * 4 + rand() * 4 })).sort((x, y) => y.v - x.v); if (!list.length) finish(-1, 'none'); else { const near = list.filter(m => beside(m.p)); if (near.length) list = near; list.length = Math.min(list.length, 40); best = list[0].p; if (list.length === 1) finish(best, 'only'); } }
   let early = Math.max(slack, stones < 8 ? 10 : 0), i = 0, al = -WIN, cur = [], bs = -1, tried = false;
   return { info, get best() { return best < 0 ? -1 : back(best); }, get done() { return done; },
     run(slice) { if (done) return true; const t0 = now(); end = t0 + Math.min(slice, ms - spent); nodes = 0; cap = max - info.nodes; 
