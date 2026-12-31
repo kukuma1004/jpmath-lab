@@ -79,9 +79,9 @@ export function shell(game) {
   const soundIcon = () => { const m = au.isMuted(); $('#sound').setAttribute('aria-label', m ? '소리 켜기' : '소리 끄기'); $('#sound').innerHTML = `<svg viewBox="0 0 24 24"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${m ? '<path d="M16 9.500l5 5M21 9.500l-5 5"/>' : '<path d="M15.500 9a4 4 0 0 1 0 6M18.200 6.300a8 8 0 0 1 0 11.400"/>'}</svg>`; };
   $('#sound').onclick = () => { au.wake(); au.setMuted(!au.isMuted()); soundIcon(); };
 
-  // 컴퓨터 상대는 따로 돌려 화면이 멈추지 않게 한다. 안 되면 그 자리에서 짧게 생각한다
+  // 컴퓨터 상대는 따로 돌려 화면이 멈추지 않게 한다. 안 되거나 답이 없으면 그 자리에서 나누어 생각한다
   sh.brain = (url, direct) => { let w = null, id = 0; const wait = new Map(); try { w = new Worker(url, { type: 'module' }); w.onmessage = e => { wait.get(e.data.id)?.(e.data.m); wait.delete(e.data.id); }; w.onerror = () => { w = null; for (const f of wait.values()) f(undefined); wait.clear(); }; } catch { w = null; }
-    return async q => { if (w) { const m = await new Promise(r => { wait.set(++id, r); w.postMessage({ ...q, id }); }); if (m !== undefined) return m; } return (await direct())(q); }; };
+    return async q => { if (w) { const m = await new Promise(r => { const k = ++id, z = setTimeout(() => { w?.terminate(); w = null; wait.delete(k); r(undefined); }, 7000); wait.set(k, v => { clearTimeout(z); r(v); }); w.postMessage({ ...q, id: k }); }); if (m !== undefined) return m; } return (await direct())(q); }; };
 
   function tick(dt) { S.t += dt; const due = []; timers = timers.filter(x => (x.t -= dt) > 0 || (due.push(x.f), false)); due.forEach(f => f()); if (timers.length) sh.busy(.3); game.tick(sh, dt);
     for (const p of parts) { p.t += dt; const f = Math.exp(-dt * (p.k === 'puff' ? 5 : 3)); if (p.vx !== undefined) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= f; p.vy *= f; } } parts = parts.filter(p => p.t < p.T); for (const f of floats) f.t += dt; floats = floats.filter(f => f.t < 1); S.shake *= Math.exp(-dt * 10); }

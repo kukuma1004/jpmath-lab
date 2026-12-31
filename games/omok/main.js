@@ -1,4 +1,4 @@
-import { shell, TAU, LIGHT, canvas, clamp, mix, rnd, calm } from './shell.js';
+import { shell, TAU, LIGHT, canvas, clamp, mix, rnd, calm } from './shell.js?v=2';
 import { SIZE, CELLS, newGame, play, undo, banned, equation } from './rules.js';
 import * as au from './audio.js';
 
@@ -93,8 +93,8 @@ function put(sh, s, quiet = false) {
   turn(sh); if (!quiet && sh.S.solo && me() === 1) robot(sh);
 }
 const ready = {};
-async function robot(sh) { lock = true; turn(sh); const g = G, t0 = performance.now(); ready.f ||= sh.brain(new URL('./think.js', import.meta.url), async () => { const m = await import('./think.js'); return q => m.think(q.b, q.me, Math.min(1, q.level)); }); const s = await ready.f({ b: [...g.b], me: g.turn, level: sh.S.level }); sh.after(Math.max(.05, .55 - (performance.now() - t0) / 1000), () => { if (g !== G) return; lock = false; put(sh, s); }); }
-async function demoStep(sh) { const { think } = await import('./think.js'); const g = G; const go = () => { if (!demo || g !== G || over || sh.S.state !== 'title') return; put(sh, think(g.b, g.turn, 0), true); if (!over) sh.after(.75, go); }; sh.after(.6, go); }
+async function robot(sh) { lock = true; turn(sh); const g = G, t0 = performance.now(); ready.f ||= sh.brain(new URL('./think.js?v=2', import.meta.url), async () => { const m = await import('./think.js?v=2'); return q => m.thinkSoft(q.b, q.me, q.level); }); const s = await ready.f({ b: [...g.b], me: g.turn, level: sh.S.level }); sh.after(Math.max(.05, .55 - (performance.now() - t0) / 1000), () => { if (g !== G) return; lock = false; put(sh, s); }); }
+async function demoStep(sh) { const { think } = await import('./think.js?v=2'); const g = G; const go = () => { if (!demo || g !== G || over || sh.S.state !== 'title') return; put(sh, think(g.b, g.turn, 0), true); if (!over) sh.after(.75, go); }; sh.after(.6, go); }
 
 // 이긴 줄: 가운데를 원점으로 좌표축을 세우고 직선의 식을 붙인다
 function axes(c, f) { const e = (H + .52) * U; c.save(); c.globalAlpha = f; c.strokeStyle = c.fillStyle = '#2f1a08'; c.lineWidth = Math.max(2, U * .1); c.lineCap = 'round'; for (const [dx, dy] of [[1, 0], [0, -1]]) { c.beginPath(); c.moveTo(-dx * e * f, -dy * e * f); c.lineTo(dx * e * f, dy * e * f); c.stroke(); c.save(); c.translate(dx * e * f, dy * e * f); c.rotate(Math.atan2(dy, dx)); c.beginPath(); c.moveTo(U * .2, 0); c.lineTo(-U * .3, -U * .22); c.lineTo(-U * .3, U * .22); c.closePath(); c.fill(); c.restore(); } c.restore(); }
