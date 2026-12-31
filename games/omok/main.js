@@ -1,5 +1,5 @@
 import { shell, TAU, LIGHT, canvas, clamp, mix, rnd, calm } from './shell.js?v=3';
-import { SIZE, CELLS, newGame, play, undo, banned, equation } from './rules.js';
+import { SIZE, CELLS, newGame, play, undo, banned } from './rules.js';
 import * as au from './audio.js';
 
 const H = 7, PAD = .72, SPAN = SIZE - 1 + PAD * 2;                  // 판의 한 변은 14칸 + 양쪽 여백
@@ -63,14 +63,13 @@ const game = {
     const V = sh.V, r = U * .465; c.drawImage(board.cv, -board.w / 2, -board.w / 2, board.w, board.w); const human = !demo && !over && !lock && !(sh.S.solo && me() === 1);
     if (human && G.turn === 1) { c.strokeStyle = RED; c.lineCap = 'round'; c.lineWidth = Math.max(2.2, U * .1); for (const s of bans) { const x = X(s), y = Y(s), k = U * .2; c.beginPath(); c.moveTo(x - k, y - k); c.lineTo(x + k, y + k); c.moveTo(x + k, y - k); c.lineTo(x - k, y + k); c.stroke(); } }
     if (human && ghost >= 0 && !G.b[ghost]) { const x = X(ghost), y = Y(ghost), e = H * U; if (ghostKind !== 'mouse') { c.strokeStyle = 'rgba(216,67,46,.85)'; c.lineWidth = Math.max(1.6, U * .075); c.beginPath(); c.moveTo(-e, y); c.lineTo(e, y); c.moveTo(x, -e); c.lineTo(x, e); c.stroke(); } c.globalAlpha = .62; c.drawImage(spr[G.turn].cv, x - spr[G.turn].w / 2, y - spr[G.turn].w / 2, spr[G.turn].w, spr[G.turn].w); c.globalAlpha = 1; if (ghostKind !== 'mouse') { c.strokeStyle = RED; c.lineWidth = Math.max(2, U * .1); c.beginPath(); c.arc(x, y, r * 1.16, 0, TAU); c.stroke(); } }
-    if (win && win.t > .5) axes(c, clamp((win.t - .5) / .5, 0, 1));
     const a = LIGHT + Math.PI, last = G.log.at(-1);
     const lay = q => { const f = clamp(q.t / .13, 0, 1), out = q.out ? clamp(q.out / .28, 0, 1) : 0; let lift = (1 - f) * 1.1 + out * 1.4, hop = 0; if (win && q.wake !== undefined && q.wake < 0) { const w = -q.wake; hop = w < .42 ? Math.sin(w / .42 * Math.PI) * .75 : Math.abs(Math.sin((w - .42) * 5.2)) * .16; if (calm) hop = 0; } return { f, out, lift: lift + hop }; };
     for (const q of stones.values()) { const o = lay(q), k = r * (.24 + o.lift * .8), R = r * (1.24 + o.lift * .3); c.globalAlpha = (1 - o.out) * (1 - o.lift * .3); c.drawImage(shadow, q.x + Math.cos(a) * k - R, q.y + Math.sin(a) * k - R, R * 2, R * 2); } c.globalAlpha = 1;
     if (win && win.t > .55) line(c, clamp((win.t - .55) / .5, 0, 1));
     for (const [s, q] of stones) { const o = lay(q), up = win ? sh.up(sideOf(win.col)) : sh.up(sideOf(q.col)), sq = q.t > .13 && q.t < .34 ? Math.sin((q.t - .13) / .21 * Math.PI) * .1 : 0, z = 1 + o.lift * .28; c.save(); c.translate(q.x + q.j * q.jx, q.y + q.j * q.jy); c.rotate(up); c.translate(0, -o.lift * r * .55); c.rotate(-up); c.globalAlpha = 1 - o.out; c.scale(z * (1 + sq), z * (1 - sq)); const w = spr[q.col].w; c.drawImage(spr[q.col].cv, -w / 2, -w / 2, w, w);
       if (win && q.wake !== undefined) { if (q.wake < 0) face(c, q.col, 'joy', up); } else if (s === last && !win && q.t > .1) face(c, q.col, 'calm', up, blink < 0 ? .1 : 1); c.restore(); }
-    if (win && win.t > .9) tag(sh, c, clamp((win.t - .9) / .25, 0, 1)); sh.effects();
+    sh.effects();
   },
   test: { get G() { return G; }, get win() { return win; }, get ghost() { return ghost; }, put: (sh, s) => put(sh, s), xy: s => [X(s), Y(s)], get black() { return black; }, get lock() { return lock; }, get bans() { return bans; } },
 };
@@ -85,9 +84,9 @@ function put(sh, s, quiet = false) {
   if (!r) { au.sfx('nope'); sh.say(who, '삼삼 금지', '열린 삼이 두 개 생겨요'); sh.word(X(s), Y(s), '금지', U * .8, '#7a1a10', '#fff4e0', U * .3); return; }
   const q = { col, x: X(s), y: Y(s), t: 0, j: 0, jx: 0, jy: 0 }; stones.set(s, q); ghost = -1; if (!quiet && G.log.length > 1) sh.sayAll();
   sh.after(.12, () => { if (!quiet) { au.sfx('place', sh.pan(who)); navigator.vibrate?.(12); } sh.ring(q.x, q.y, U * 1.05, col === 1 ? 'rgba(50,28,10,.8)' : '#fff8ea', .28, U * .12); sh.puff(q.x, q.y, 5, U * 2.2, U * .22); for (const [k, o] of stones) if (o !== q && !o.out) { const dx = o.x - q.x, dy = o.y - q.y, d = Math.hypot(dx, dy); if (d < U * 1.6) { o.j = U * .09; o.jx = dx / d; o.jy = dy / d; } } });
-  if (r.win) { over = true; win = { ...r.win, col, t: -.35, eq: equation(r.win) }; r.win.cells.forEach((k, i) => { stones.get(k).wake = .75 + i * .11; if (!quiet) sh.after(.75 + i * .11, () => au.sfx('star', i + 2)); }); turn(sh);
+  if (r.win) { over = true; win = { ...r.win, col, t: -.35 }; r.win.cells.forEach((k, i) => { stones.get(k).wake = .75 + i * .11; if (!quiet) sh.after(.75 + i * .11, () => au.sfx('star', i + 2)); }); turn(sh);
     if (quiet) { sh.after(4.6, () => { if (demo) { reset(); demoStep(sh); } }); return; }
-    sh.S.shake = .5; sh.after(1.9, () => { const line = `${win.eq} 위에 ${win.cells.length === 5 ? '다섯' : win.cells.length} 개`, out = []; out[who] = ['이겼다!', line]; out[1 - who] = [sh.S.solo && who ? '아깝다!' : '아깝다!', line]; sh.finish(who, out); }); return; }
+    sh.S.shake = .5; sh.after(1.9, () => { const line = `${win.cells.length === 5 ? '다섯' : win.cells.length} 개를 이었어요`, out = []; out[who] = ['이겼다!', line]; out[1 - who] = [sh.S.solo && who ? '아깝다!' : '아깝다!', '상대가 먼저 이었어요']; sh.finish(who, out); }); return; }
   if (r.full) { over = true; turn(sh); if (quiet) { reset(); demoStep(sh); } else sh.after(.8, () => sh.finish(-1, [['비겼다!', '빈자리가 없어요'], ['비겼다!', '빈자리가 없어요']])); return; }
   if (r.four || r.three) sh.after(.16, () => { if (!quiet) au.sfx(r.four ? 'four' : 'three'); sh.word(q.x, q.y, r.four ? '사!' : '삼!', U * (r.four ? 1.25 : 1), r.four ? '#8d1f12' : '#3a1a1c', r.four ? '#ffd45e' : '#fff4e0', U * .35); });
   turn(sh); if (!quiet && sh.S.solo && me() === 1) robot(sh);
@@ -96,10 +95,7 @@ const ready = {};
 async function robot(sh) { lock = true; turn(sh); const g = G, t0 = performance.now(); ready.f ||= sh.brain(new URL('./think.js?v=3', import.meta.url), async () => { const m = await import('./think.js?v=3'); return q => m.thinkSoft(q.b, q.me, q.level); }); const s = await ready.f({ b: [...g.b], me: g.turn, level: sh.S.level }); sh.after(Math.max(.05, .55 - (performance.now() - t0) / 1000), () => { if (g !== G) return; lock = false; put(sh, s); }); }
 async function demoStep(sh) { const { think } = await import('./think.js?v=3'); const g = G; const go = () => { if (!demo || g !== G || over || sh.S.state !== 'title') return; put(sh, think(g.b, g.turn, 0), true); if (!over) sh.after(.75, go); }; sh.after(.6, go); }
 
-// 이긴 줄: 가운데를 원점으로 좌표축을 세우고 직선의 식을 붙인다
-function axes(c, f) { const e = (H + .52) * U; c.save(); c.globalAlpha = f; c.strokeStyle = c.fillStyle = '#2f1a08'; c.lineWidth = Math.max(2, U * .1); c.lineCap = 'round'; for (const [dx, dy] of [[1, 0], [0, -1]]) { c.beginPath(); c.moveTo(-dx * e * f, -dy * e * f); c.lineTo(dx * e * f, dy * e * f); c.stroke(); c.save(); c.translate(dx * e * f, dy * e * f); c.rotate(Math.atan2(dy, dx)); c.beginPath(); c.moveTo(U * .2, 0); c.lineTo(-U * .3, -U * .22); c.lineTo(-U * .3, U * .22); c.closePath(); c.fill(); c.restore(); } c.restore(); }
-function line(c, f) { const [dx, dy] = win.d, s0 = win.cells[0], x = s0 % SIZE - H, y = (s0 / SIZE | 0) - H, end = sgn => { let k = 0; while (Math.abs(x + dx * (k + sgn)) <= H + .4 && Math.abs(y + dy * (k + sgn)) <= H + .4) k += sgn; return [(x + dx * k) * U, -(y + dy * k) * U]; }, a = end(-1), b = end(1), m = [(X(win.cells[0]) + X(win.cells.at(-1))) / 2, (Y(win.cells[0]) + Y(win.cells.at(-1))) / 2]; c.save(); c.lineCap = 'round'; for (const [w, col] of [[.3, '#fff4e0'], [.16, RED]]) { c.strokeStyle = col; c.lineWidth = U * w; c.beginPath(); c.moveTo(mix(m[0], a[0], f), mix(m[1], a[1], f)); c.lineTo(mix(m[0], b[0], f), mix(m[1], b[1], f)); c.stroke(); } c.restore(); }
-function tag(sh, c, f) { const [dx, dy] = win.d, n = win.cells.length, mx = (X(win.cells[0]) + X(win.cells[n - 1])) / 2, my = (Y(win.cells[0]) + Y(win.cells[n - 1])) / 2, L = Math.hypot(dx, dy); let nx = dy / L, ny = dx / L; const fs = clamp(U * .86, 19, 40); c.font = `700 ${fs}px 'IBM Plex Sans KR',sans-serif`; const off = Math.abs(nx) * (c.measureText(win.eq).width + fs * 1.1) / 2 + Math.abs(ny) * fs * .85 + U * .9; if (mx * nx + my * ny > 0) { nx = -nx; ny = -ny; } const lim = H * U - fs * 1.4, face2 = sh.V.tall && !sh.S.solo && sh.S.state !== 'title', px = clamp(mx + nx * off, -lim, lim), py = clamp(my + ny * off, -lim - fs * .4, lim + fs * .4), up = face2 ? sh.up(sideOf(win.col)) : 0;
-  c.save(); c.translate(px, py); c.rotate(up); c.scale(.6 + .4 * f, .6 + .4 * f); c.globalAlpha = f; c.font = `700 ${fs}px 'IBM Plex Sans KR',sans-serif`; const w = c.measureText(win.eq).width + fs * 1.1; c.fillStyle = RED; c.beginPath(); c.roundRect(-w / 2, -fs * .85, w, fs * 1.7, fs * .85); c.fill(); c.strokeStyle = '#fff4e0'; c.lineWidth = Math.max(2, fs * .1); c.stroke(); c.fillStyle = '#fff4e0'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(win.eq, 0, fs * .04); c.restore(); }
+// 이긴 줄: 이어진 돌들 위로만 붉은 줄을 긋는다
+function line(c, f) { const s0 = win.cells[0], s1 = win.cells.at(-1), a = [X(s0), Y(s0)], b = [X(s1), Y(s1)], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = 1 + U * 1.3 / L; c.save(); c.lineCap = 'round'; for (const [w, col] of [[.3, '#fff4e0'], [.16, RED]]) { c.strokeStyle = col; c.lineWidth = U * w; c.beginPath(); for (const p of [a, b]) c.lineTo(mix(m[0], m[0] + (p[0] - m[0]) * k, f), mix(m[1], m[1] + (p[1] - m[1]) * k, f)); c.stroke(); } c.restore(); }
 
 shell(game).start();
