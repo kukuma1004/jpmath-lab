@@ -257,11 +257,15 @@ export function createGfx(canvas){
       c=pow(c,vec3(1./1.5));c=clamp(c*1.2-.045,0.,1.);c=mix(c,c*c*(3.-2.*c),.35);c+=(h(u+fract(t))-.5)*.018;gl_FragColor=vec4(c,1.);}`});comp.addPass(fin);
 
   // ---------- 화면 크기에 맞춘 시점 ----------
-  let fy=6.5,fs0=1,W=1,H=1,ratio=1,base={y:0,z:0,rx:0,fov:60},halfN=1,hitY=0;
-  function resize(w,h,dpr){W=w;H=h;const asp=w/h;const fov=asp<.75?64:asp<1.3?56:48,tf=Math.tan(fov*Math.PI/360),nyHit=asp<.75?-.56:-.60;
-    halfN=asp<.8?.995:clamp(.80/asp**.72,.40,.95);const dep=2.06/(halfN*tf*asp),th=asp<.75?.60:asp<1.3?.50:.42; // th: 카메라가 치는 선을 내려다보는 각
-    const below=Math.atan(-nyHit*tf),dist=dep/Math.cos(below);base={y:Math.sin(th)*dist,z:Math.cos(th)*dist,rx:-(th-below),fov};cam.fov=fov;cam.aspect=asp;cam.updateProjectionMatrix();
-    U.asp.value=asp;U.hz.value=Math.tan(th-below)/tf;hitY=(1-(nyHit*.5+.5))*h;{const hz=U.hz.value,av=1-hz,c=hz+av*(asp<.75?.46:.44),D=base.z+33;fy=base.y+Math.tan(base.rx+Math.atan(c*tf))*D;fs0=Math.min(1.15,av*(asp<.75?.40:.40)*tf*D/4.3)}setRatio(dpr)}
+  const KEYH=.095;let fy=6.5,fs0=1,W=1,H=1,ratio=1,base={y:0,z:0,rx:0,fov:60},halfN=1,hitY=0;
+  function resize(w,h,dpr,sb=0){W=w;H=h;const asp=w/h;const fov=asp<.75?64:asp<1.3?56:48,tf=Math.tan(fov*Math.PI/360),ny0=asp<.75?-.56:-.60,
+      nyHit=-1+2*(Math.max(h*KEYH,44)+sb*.6)/h; // 건반은 화면 맨 아래에 낮게 붙인다. sb: 아이폰 아래 막대 자리
+    halfN=asp<.8?.995:clamp(.80/asp**.72,.40,.95);const dep=2.06/(halfN*tf*asp),below=Math.atan(-nyHit*tf),th=(asp<.75?.60:asp<1.3?.50:.42)-Math.atan(-ny0*tf)+below; // th: 카메라가 치는 선을 내려다보는 각. 지평선 높이는 그대로 두고 길만 아래로 늘인다
+    const dist=dep/Math.cos(below);base={y:Math.sin(th)*dist,z:Math.cos(th)*dist,rx:-(th-below),fov};cam.fov=fov;cam.aspect=asp;cam.updateProjectionMatrix();
+    U.asp.value=asp;U.hz.value=Math.tan(th-below)/tf;hitY=(1-(nyHit*.5+.5))*h;
+    // 큰북은 별 그린 앞면 윗부분이 치는 선과 화면 끝 사이에 보이게 올리고 카메라 쪽으로 눕힌다
+    {const c=Math.cos(base.rx),n=Math.sin(base.rx),a=-.42-(below-Math.atan(-ny0*tf))*1.6,u=.6*Math.cos(a),dz=2.2+.6*Math.sin(a)-base.z,top=y=>{const dy=y+u-base.y;return(dy*c+dz*n)/((dy*n-dz*c)*tf)};let y=.36;while(y<1.2&&top(y)<mix(nyHit,-1,.4))y+=.02;kick.position.y=y;kick.rotation.x=a}
+    {const hz=U.hz.value,av=1-hz,c=hz+av*(asp<.75?.46:.44),D=base.z+33;fy=base.y+Math.tan(base.rx+Math.atan(c*tf))*D;fs0=Math.min(1.15,av*(asp<.75?.40:.40)*tf*D/4.3)}setRatio(dpr)}
   function setRatio(r){ratio=r;{const n=(devicePixelRatio||1)<1.6?4:0;if(comp.renderTarget1.samples!==n){comp.renderTarget1.samples=comp.renderTarget2.samples=n;comp.renderTarget1.dispose();comp.renderTarget2.dispose()}}R.setPixelRatio(r);R.setSize(W,H,false);comp.setPixelRatio(r);comp.setSize(W,H);bloom.setSize(W*r*.5,H*r*.5);ptsM.material.uniforms.px.value=H*r*.9;fin.uniforms.asp.value=W/H}
 
   // ---------- 움직임 ----------

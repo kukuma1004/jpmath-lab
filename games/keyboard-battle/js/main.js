@@ -1,5 +1,5 @@
 import {chart,Battle,LEVELS} from './battle.js';
-import {createGfx} from './gfx.js';
+import {createGfx} from './gfx.js?v=3';
 import {WORLDS,barAt} from './songs.js';
 const $=i=>document.getElementById(i),mix=(a,b,u)=>a+(b-a)*u;
 const cv=$('cv');let G;try{G=createGfx(cv)}catch(e){$('title').classList.add('off');$('note').textContent='이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저나 기기로 열어 주세요.';throw e}
@@ -141,7 +141,7 @@ function frame(now){requestAnimationFrame(frame);if(window.__hold)return;const d
   // 느린 기기에서는 해상도를 스스로 낮춘다
   if(real<250){acc+=real;if(++frames===45){const f=acc/45;if(f>21&&G.ratio>.8){slow++;if(slow>1){G.setRatio(Math.max(.8,G.ratio*.82));slow=0;store.set('ratio2',G.ratio)}}else slow=0;frames=0;acc=0}}}
 const DPR=()=>Math.min(store.get('ratio2',9)||9,1.7,devicePixelRatio||1);
-const size=()=>{const r=stage.getBoundingClientRect();if(r.width<2)return;G.resize(r.width,r.height,DPR());document.documentElement.style.setProperty('--hit',G.hitY+'px')};
+const size=()=>{const r=stage.getBoundingClientRect();if(r.width<2)return;G.resize(r.width,r.height,DPR(),parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb'))||0);document.documentElement.style.setProperty('--hit',G.hitY+'px')};
 new ResizeObserver(size).observe(stage);
 const bk=l=>'best_'+(song.id==='star'?'':song.id+'_')+l;
 function best(){for(const k in LEVELS){const e=$('b_'+k),v=store.get(bk(k),0);e.textContent=v?'최고 '+v.toLocaleString():''}}
