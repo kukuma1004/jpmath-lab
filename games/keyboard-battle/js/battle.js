@@ -2,9 +2,9 @@
 import {barAt} from './songs.js';
 export const PERFECT=.055,GOOD=.12,MISS=.14;
 export const LEVELS={
-  easy:{name:'쉬움',pow:.62,miss:3,heal:1.4,sudden:false},
-  normal:{name:'보통',pow:.76,miss:4.5,heal:1.2,sudden:false},
-  sudden:{name:'한 번에 끝',pow:.76,miss:100,heal:0,sudden:true}};
+  easy:{name:'쉬움',pow:.62,miss:3,stray:2.5,heal:1.4,sudden:false},
+  normal:{name:'보통',pow:.76,miss:4.5,stray:2.5,heal:1.2,sudden:false},
+  sudden:{name:'한 번에 끝',pow:.76,miss:100,stray:5,heal:0,sudden:true}};
 export function chart(song,level,HAZ){
   const bar=b=>{const i=Math.floor(b);return song.bars[i]+(b-i)*((song.bars[i+1]??song.bars[i]+1.36)-song.bars[i])};
   const haz=HAZ.filter(h=>level!=='easy'||h.type!=='swap').map((h,i)=>({...h,id:i,t0:bar(h.a),t1:bar(h.b),missed:0,total:0,state:0}));
@@ -28,7 +28,7 @@ export function chart(song,level,HAZ){
   return {notes,play,haz,solo:song.sections.find(s=>s[0]==='솔로'),end:song.bars[song.bars.length-1]};
 }
 export class Battle{
-  constructor(c,level){Object.assign(this,{c,L:LEVELS[level],me:100,foe:100,combo:0,best:0,score:0,n:[0,0,0],i:0,over:null,ev:[],t:0,held:[null,null,null,null],off:[]});
+  constructor(c,level){Object.assign(this,{c,L:LEVELS[level],me:100,foe:100,combo:0,best:0,score:0,n:[0,0,0],i:0,over:null,ev:[],t:0,held:[null,null,null,null],off:[],strays:0,by:null,free:-9,last:[null,null,null,null],au:c.notes.filter(n=>n.auto),ai:0});
     this.dmg=100/(this.L.pow*c.play.length);this.floor=12}
   inSolo(t){return t>=this.c.solo[1]-.2}
   hurt(d,t){if(this.ko)return;const lim=t>=this.c.end-.2?(this.foe<=6?-9:0):this.inSolo(t)?1:this.floor+40*Math.max(0,1-(t-1)/(this.c.solo[1]-1));if(t>=this.c.end-.2&&this.foe<=6)d=99;this.foe=Math.max(Math.min(this.foe,lim),this.foe-d);
@@ -38,8 +38,8 @@ export class Battle{
     if(this.over)return null;let best=null,bd=MISS;
     for(let i=this.i;i<this.c.play.length;i++){const n=this.c.play[i];if(n.t>t+MISS)break;
       if(n.done||n.lane!==lane)continue;const d=Math.abs(n.t-t);if(d<bd){bd=d;best=n;break}}
-    if(!best)return null;
-    const g=bd<=PERFECT?2:bd<=GOOD?1:0;best.done=1;this.off.push(t-best.t);
+    if(!best){this.stray(lane,t);return null}
+    const g=bd<=PERFECT?2:bd<=GOOD?1:0;best.done=1;best.pt=t;this.last[lane]=best;this.off.push(t-best.t);
     this.n[g===2?0:1]++;this.combo++;this.best=Math.max(this.best,this.combo);
     const q=g===2?1:g?.7:.45;this.score+=Math.round(100*q*(1+Math.min(this.combo,100)/100));
     this.me=Math.min(100,this.me+this.L.heal*q);
@@ -49,9 +49,20 @@ export class Battle{
     if(this.combo%25===0){this.hurt(3,t);this.score+=1000;this.emit('attack',{combo:this.combo})}
     return best;
   }
+  // 노트가 판정에 없는데 누르면 체력이 준다. 제대로 치다 생기는 손실수는 봐준다
+  stray(lane,t){
+    const P=this.c.play,z=P[P.length-1];if(this.ko||t<this.free||t<P[0].t-MISS||t>z.t+z.hold+.3||this.held[lane])return;
+    const h=this.last[lane];if(h&&!h.re&&(t-h.pt<.1||Math.abs(t-h.t)<=.09||h.hold&&t<h.t+h.hold+.15)){h.re=1;return} // 방금 친 노트에 손가락이 한 번 더 닿음
+    for(let j=Math.min(this.i+3,P.length-1);j>=0&&P[j].t>t-.3;j--)if(P[j].done===2&&!P[j].ex){P[j].ex=1;return} // 늦어서 이미 '놓침'으로 깎인 노트
+    while(this.ai<this.au.length&&this.au[this.ai].t<t-.1)this.ai++;
+    for(let j=this.ai;j<this.au.length&&this.au[j].t<=t+.1;j++)if(!this.au[j].ex){this.au[j].ex=1;return} // 쉬움에서 저절로 울리는 음을 따라 침
+    // 곧 올 노트를 잘못 친 것이면 그 노트를 놓쳐도 합쳐서 한 번 놓친 만큼만 깎는다
+    let b=null,bd=.3;for(let j=Math.max(0,this.i-3);j<P.length&&P[j].t<=t+.3;j++){const n=P[j],d=Math.abs(n.t-t);if(!n.done&&!n.paid&&n.t>t-.2&&d<bd){bd=d;b=n}}if(b)b.paid=this.L.stray;
+    this.strays++;this.me=Math.max(0,this.me-this.L.stray);this.emit('stray',{lane});
+    if(this.me<=0){this.over='lose';this.by='stray';this.emit('fail')}}
   release(lane,t){const n=this.held[lane];if(!n)return;this.held[lane]=null;const ok=t>=n.t+n.hold-.16;
     if(ok){this.score+=200;this.hurt(this.dmg*.6,t)}this.emit('holdEnd',{n,ok})}
-  miss(n,t){n.done=2;this.n[2]++;const had=this.combo;this.combo=0;this.me=Math.max(0,this.me-this.L.miss);if(!this.ko)this.foe=Math.min(100,this.foe+.25);
+  miss(n,t){n.done=2;this.n[2]++;const had=this.combo;this.combo=0;this.me=Math.max(0,this.me-this.L.miss+(n.paid||0));if(!this.ko)this.foe=Math.min(100,this.foe+.25);
     if(n.haz!=null)this.c.haz[n.haz].missed++;this.emit('miss',{n,had});
     if(this.me<=0&&!this.over){this.over='lose';this.emit('fail')}}
   update(t){

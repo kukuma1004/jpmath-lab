@@ -1,4 +1,4 @@
-import {chart,Battle,LEVELS} from './battle.js';
+import {chart,Battle,LEVELS} from './battle.js?v=4';
 import {createGfx} from './gfx.js?v=3';
 import {WORLDS,barAt} from './songs.js';
 const $=i=>document.getElementById(i),mix=(a,b,u)=>a+(b-a)*u;
@@ -38,7 +38,7 @@ function launch(){
 function stopAll(){if(src){try{src.stop()}catch(e){}src=null}for(const n of live){try{n.stop()}catch(e){}}live.clear()}
 function quit(){run++;stopAll();if(ctx&&ctx.state==='suspended')ctx.resume();mode='title';B=null;paused=false;_hat=null;G.reset();demo();show('title');best()}
 function pause(){if(mode!=='play'||paused||!B||B.over)return;paused=true;ctx.suspend();show('pause');$('adjv').textContent=Math.round(adj*1000)+''}
-function resume(){if(!paused)return;let n=3;show('play');const my=run;const tick=()=>{if(my!==run||!paused)return;if(n){say(''+n,'go',.5);n--;setTimeout(tick,480)}else{paused=false;ctx.resume()}};tick()}
+function resume(){if(!paused)return;let n=3;show('play');const my=run;const tick=()=>{if(my!==run||!paused)return;if(n){say(''+n,'go',.5);n--;setTimeout(tick,480)}else{paused=false;B.free=B.t+.8;ctx.resume()}};tick()}
 
 // ---------- 치기 ----------
 function press(l){
@@ -70,6 +70,7 @@ function handle(ev){
   for(const e of ev){
     if(e.type==='hit'){G.hit(e.n.lane,e.g,e.n.kind,e.n.kind&&e.n.lane===3);grade(e.g===2?'딱!':e.g?'좋아':'아슬',e.g===2?'p':e.g?'g':'o');bump($('combo'))}
     else if(e.type==='miss'){G.miss(e.n.lane);grade('놓침','m');if(held[e.n.lane]===e.n)held[e.n.lane]=null}
+    else if(e.type==='stray')stray();
     else if(e.type==='holdEnd'){const l=e.n.lane;held[l]=null;const s=holdSrc[l];holdSrc[l]=null;if(!e.ok&&s&&ctx){try{s.g.gain.setTargetAtTime(0,ctx.currentTime,.03)}catch(x){}}else if(e.ok)G.hit(l,1,0)}
     else if(e.type==='attack'){G.attack();if(fake===null)sfx('shot',.55);say(e.combo+' 연속!','atk',.9)}
     else if(e.type==='warn'){G.warn();if(fake===null)sfx('evil',.6);say('방해: '+HZ[e.h.type],'evil',1.5)}
@@ -80,6 +81,9 @@ function handle(ev){
     else if(e.type==='finish')finish(e.win);
   }
 }
+// 헛침: 빨간 글자와 화면 가장자리, 내 체력 막대가 한 번 번쩍. 마구 눌러도 초당 몇 번만 다시 그린다
+let strayAt=-9;
+function stray(){G.S.red=Math.max(G.S.red,.4);const t=clock();if(Math.abs(t-strayAt)<.16)return;strayAt=t;grade('헛침','m');$('mebar').parentNode.animate?.([{background:'#ff2a3a'},{background:'#0a0c1cb8'}],260)}
 function bump(e){e.classList.remove('b');void e.offsetWidth;e.classList.add('b')}
 function fail(){if(fake===null){sfx('down',.8);if(src){const r=src.playbackRate;r.setValueAtTime(1,ctx.currentTime);r.linearRampToValueAtTime(.05,ctx.currentTime+.9);const s=src;setTimeout(()=>{try{s.stop()}catch(e){}},950)}}finish(false,1.5)}
 function finish(win,wait=win?2.6:1.2){mode='end';const my=run;learn();if(win&&fake===null)sfx('win',.6);if(!win&&B.me>0)say(W.foe+' 승리','evil',1.4);
@@ -87,7 +91,7 @@ function finish(win,wait=win?2.6:1.2){mode='end';const my=run;learn();if(win&&fa
     $('endt').textContent=win?W.win:W.lose;$('stars').innerHTML='';for(let i=0;i<3;i++){const s=document.createElement('i');if(i<st)s.className='on';s.style.animationDelay=i*.18+'s';$('stars').append(s)}
     $('sc').textContent=B.score.toLocaleString();$('ac').textContent=a+'%';$('mc').textContent=B.best;$('ms').textContent=m;
     const k=bk(level),old=store.get(k,0),nw=B.score>old;if(nw)store.set(k,B.score);$('rec').textContent=nw&&old?'새 기록이에요':nw?'첫 기록이에요':'최고 '+old.toLocaleString();
-    $('hint').textContent=win?'':B.me<=0?(level==='sudden'?'딱 한 번이었어요. 다시 해 봐요.':'놓치면 체력이 줄어요. 쉬움으로 몸을 풀어 보세요.'):'라이벌 체력이 '+Math.ceil(B.foe)+' 남았어요.';show('end')},wait*1000)}
+    $('hint').textContent=win?'':B.by==='stray'?'노트가 없을 때 누르면 체력이 줄어요. 선에 닿을 때만 눌러 보세요.':B.me<=0?(level==='sudden'?'딱 한 번이었어요. 다시 해 봐요.':'놓치면 체력이 줄어요. 쉬움으로 몸을 풀어 보세요.'):'라이벌 체력이 '+Math.ceil(B.foe)+' 남았어요.';show('end')},wait*1000)}
 // 치는 버릇에 맞춰 폰마다 다른 소리 늦음을 스스로 맞춘다
 function learn(){const o=B.off.slice();if(o.length<24)return;o.sort((a,b)=>a-b);const m=o[o.length>>1];if(Math.abs(m)<.008)return;adj=Math.max(-.12,Math.min(.2,adj+m*.8));store.set('adj',adj)}
 let learnN=0;function learnLive(){if(!B||B.off.length<20||B.off.length-learnN<20)return;learnN=B.off.length;const o=B.off.slice(-20).sort((a,b)=>a-b),m=o[10];if(Math.abs(m)>.018){const d=Math.max(-.02,Math.min(.02,m*.5));adj=Math.max(-.12,Math.min(.2,adj+d));B.off=B.off.map(x=>x-d);store.set('adj',adj)}}
