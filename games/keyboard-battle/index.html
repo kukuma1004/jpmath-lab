@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <title>건반 배틀 · JP Math Lab</title>
-<meta name="description" content="날아오는 빛을 박자에 맞춰 쳐서 라이벌을 이기는 리듬게임. 곡이 터지면 건반이 드럼 세트와 사물로 바뀐다. 세 곡, 난이도 셋.">
+<meta name="description" content="날아오는 빛을 박자에 맞춰 쳐서 라이벌을 이기는 리듬게임. 곡이 터지면 건반이 드럼 세트와 사물, 기타와 바이올린, 오락실 단추로 바뀐다. 여덟 곡, 난이도 넷.">
 <meta name="theme-color" content="#020206">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309091a'/%3E%3Cpath d='M12 14h8v36h-8zM44 14h8v36h-8z' fill='%2319e3ff'/%3E%3Cpath d='M23 24h8v26h-8zM33 10h8v40h-8z' fill='%23ff3f8e'/%3E%3C/svg%3E">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gothic+A1:wght@500;700;800&display=swap">
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=4">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head>
 <body>
@@ -25,13 +25,14 @@
   <a class="jp-game-back" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>게임 목록</a>
   <h1>건반 배틀</h1>
   <div id="songs" role="group" aria-label="곡 고르기">
-    <button data-id="star">별빛 질주</button><button data-id="hwi">휘몰이</button><button data-id="san">산왕의 역습</button>
+    <button data-id="star">별빛 질주</button><button data-id="hwi">휘몰이</button><button data-id="san">산왕의 역습</button><button data-id="canon">캐논 폭주</button><button data-id="night">심야 전광석화</button><button data-id="turk">8비트 터키행진</button><button data-id="storm">폭풍 바이올린</button><button data-id="sun">태양의 카니발</button>
   </div>
   <p id="tag"></p>
   <div class="lv">
-    <button id="easy"><b>쉬움</b><span>큰 박만 쳐요</span><em id="b_easy"></em></button>
-    <button id="normal" class="main"><b>보통</b><span>몇 번은 봐줘요</span><em id="b_normal"></em></button>
-    <button id="sudden"><b>한 번에 끝</b><span>놓치면 바로 끝</span><em id="b_sudden"></em></button>
+    <button id="easy"><b>쉬움</b><span id="n_easy"></span><em id="b_easy"></em></button>
+    <button id="normal" class="main"><b>보통</b><span id="n_normal"></span><em id="b_normal"></em></button>
+    <button id="hard"><b>어려움</b><span id="n_hard"></span><em id="b_hard"></em></button>
+    <button id="sudden"><b>한 번에 끝</b><span id="n_sudden"></span><em id="b_sudden"></em></button>
   </div>
   <p id="note" class="n"></p>
 </section>
@@ -50,6 +51,6 @@
   <p id="hint" class="n"></p>
   <div class="row"><button id="re2" class="main">한 판 더</button><button id="q2">나가기</button></div>
 </section>
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=6"></script>
 </body>
 </html>

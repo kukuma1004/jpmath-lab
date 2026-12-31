@@ -1,6 +1,6 @@
-import {chart,Battle,LEVELS} from './battle.js?v=4';
-import {createGfx} from './gfx.js?v=3';
-import {WORLDS,barAt} from './songs.js';
+import {chart,Battle,LEVELS} from './battle.js?v=6';
+import {createGfx} from './gfx.js?v=5';
+import {WORLDS,barAt} from './songs.js?v=3';
 const $=i=>document.getElementById(i),mix=(a,b,u)=>a+(b-a)*u;
 const cv=$('cv');let G;try{G=createGfx(cv)}catch(e){$('title').classList.add('off');$('note').textContent='이 기기에서는 3D 화면을 열 수 없어요. 다른 브라우저나 기기로 열어 주세요.';throw e}
 let songs=[],song,W=WORLDS.star,beats=[],SF={},ctx=null,out=null,buf={},ready=null;
@@ -46,7 +46,7 @@ function press(l){
   if(fake===null){const H=buf[song.id+'-hits'],at=t0+n.t;if(n.twin!=null)playAt(H,at,hatTap().at,.09,.35);else{const s=playAt(H,at,n.at,n.dur);if(n.hold)holdSrc[l]=s}}
   if(n.hold)held[l]=n;
 }
-let _hat=null;const hatTap=()=>_hat||(_hat=Ch.notes.find(n=>n.kind&&n.lane===0)||{at:0});
+let _hat=null;const hatTap=()=>_hat||(_hat=song.hat?{at:song.hat[0]}:Ch.notes.find(n=>n.kind===1&&n.lane===0)||{at:0});
 function release(l){down[l]=0;if(!B||mode!=='play')return;if(held[l])B.release(l,clock())}
 const ptr=new Map();
 const stage=$('stage');
@@ -68,10 +68,10 @@ function hud(on){document.body.classList.toggle('playing',on)}
 function show(p){for(const k of['title','load','pause','end'])$(k).hidden=k!==p;$('pbtn').hidden=p!=='play';if(p==='title'||p==='end')hud(false)}
 function handle(ev){
   for(const e of ev){
-    if(e.type==='hit'){G.hit(e.n.lane,e.g,e.n.kind,e.n.kind&&e.n.lane===3);grade(e.g===2?'딱!':e.g?'좋아':'아슬',e.g===2?'p':e.g?'g':'o');bump($('combo'))}
+    if(e.type==='hit'){G.hit(e.n.lane,e.g,e.n.kind,e.n.kind===1&&e.n.lane===3);grade(e.g===2?'딱!':e.g?'좋아':'아슬',e.g===2?'p':e.g?'g':'o');bump($('combo'))}
     else if(e.type==='miss'){G.miss(e.n.lane);grade('놓침','m');if(held[e.n.lane]===e.n)held[e.n.lane]=null}
     else if(e.type==='stray')stray();
-    else if(e.type==='holdEnd'){const l=e.n.lane;held[l]=null;const s=holdSrc[l];holdSrc[l]=null;if(!e.ok&&s&&ctx){try{s.g.gain.setTargetAtTime(0,ctx.currentTime,.03)}catch(x){}}else if(e.ok)G.hit(l,1,0)}
+    else if(e.type==='holdEnd'){const l=e.n.lane;held[l]=null;const s=holdSrc[l];holdSrc[l]=null;if(!e.ok&&s&&ctx){try{s.g.gain.setTargetAtTime(0,ctx.currentTime,.03)}catch(x){}}else if(e.ok)G.hit(l,1,e.n.kind)}
     else if(e.type==='attack'){G.attack();if(fake===null)sfx('shot',.55);say(e.combo+' 연속!','atk',.9)}
     else if(e.type==='warn'){G.warn();if(fake===null)sfx('evil',.6);say('방해: '+HZ[e.h.type],'evil',1.5)}
     else if(e.type==='hazard')hazard=e.h.type;
@@ -117,7 +117,7 @@ async function pick(id,sound=true){
   document.documentElement.style.setProperty('--pk',W.lanes[1]);document.documentElement.style.setProperty('--gd',W.accent);
   for(const b of $('songs').children){const on=b.dataset.id===song.id;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on)}
   $('foeName').textContent=W.foe;$('tag').textContent='라이벌 '+W.foe+' · '+W.tag;best();
-  for(const k in buf)if(k!=='sfx'&&!k.startsWith(song.id))delete buf[k]; // 폰 메모리를 아낀다
+  for(const o of[buf,raw])for(const k in o)if(k!=='sfx'&&!k.startsWith(song.id+'-'))delete o[k]; // 폰 메모리를 아낀다
   G.setWorld(W);G.warm();G.reset();demo();
   if(!sound)return;audio();
   try{await Promise.all([song.id+'-back',song.id+'-hits','sfx'].map(decode))}catch(e){return}
@@ -147,12 +147,12 @@ function frame(now){requestAnimationFrame(frame);if(window.__hold)return;const d
 const DPR=()=>Math.min(store.get('ratio2',9)||9,1.7,devicePixelRatio||1);
 const size=()=>{const r=stage.getBoundingClientRect();if(r.width<2)return;G.resize(r.width,r.height,DPR(),parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sb'))||0);document.documentElement.style.setProperty('--hit',G.hitY+'px')};
 new ResizeObserver(size).observe(stage);
-const bk=l=>'best_'+(song.id==='star'?'':song.id+'_')+l;
-function best(){for(const k in LEVELS){const e=$('b_'+k),v=store.get(bk(k),0);e.textContent=v?'최고 '+v.toLocaleString():''}}
-$('easy').onclick=()=>begin('easy');$('normal').onclick=()=>begin('normal');$('sudden').onclick=()=>begin('sudden');
+const bk=l=>(l==='easy'||l==='normal'?'best2_':'best_')+(song.id==='star'?'':song.id+'_')+l;
+function best(){for(const k in LEVELS){const e=$('b_'+k),v=store.get(bk(k),0);e.textContent=v?'최고 '+v.toLocaleString():'';const c=chart(song,k,W.haz).play.length;$('n_'+k).textContent=k==='sudden'?c+'개, 놓치면 끝':'노트 '+c+'개'}}
+$('easy').onclick=()=>begin('easy');$('normal').onclick=()=>begin('normal');$('hard').onclick=()=>begin('hard');$('sudden').onclick=()=>begin('sudden');
 $('pbtn').onclick=pause;$('res').onclick=resume;$('re1').onclick=$('re2').onclick=()=>{run++;audio();ctx.resume().then(()=>launch())};$('q1').onclick=$('q2').onclick=quit;
 $('am').onclick=()=>{adj=Math.max(-.12,adj-.01);store.set('adj',adj);$('adjv').textContent=Math.round(adj*1000)};$('ap').onclick=()=>{adj=Math.min(.2,adj+.01);store.set('adj',adj);$('adjv').textContent=Math.round(adj*1000)};
-Promise.all([fetch('songs.json').then(r=>r.json()),fetch('audio/sfx.json').then(r=>r.json())]).then(([s,f])=>{songs=s;SF=f;for(const b of $('songs').children)b.onclick=()=>pick(b.dataset.id);size();pick(store.get('song','star'),false);show('title');requestAnimationFrame(frame);for(const n of[song.id+'-back','sfx',song.id+'-hits'])grab(n).catch(()=>{})}).catch(()=>{$('note').textContent='페이지를 못 불러왔어요. 새로고침해 주세요.'});
+Promise.all([fetch('songs.json?v=3').then(r=>r.json()),fetch('audio/sfx.json').then(r=>r.json())]).then(([s,f])=>{songs=s;SF=f;for(const b of $('songs').children)b.onclick=()=>pick(b.dataset.id);size();pick(store.get('song','star'),false);show('title');requestAnimationFrame(frame);for(const n of[song.id+'-back','sfx',song.id+'-hits'])grab(n).catch(()=>{})}).catch(()=>{$('note').textContent='페이지를 못 불러왔어요. 새로고침해 주세요.'});
 // 시험용: 시간을 손으로 넘기며 장면을 본다
 window.__k={G,pick:id=>pick(id,false),pickReal:id=>pick(id),get prev(){return prev&&{t:ctx.currentTime-prev.t0,end:prev.end}},cont(to){const P=Ch.play,dt=1/60;while(fake<to){fake+=dt;for(const n of P)if(!n.done&&n.t<=fake&&n.t>fake-.05&&Math.random()<.9){press(n.lane);release(n.lane)}step(dt)}G.render()},get B(){return B},get mode(){return mode},get adj(){return adj},clock,press,release,
   sim(lv,to,acc=1,from=0){fake=from;level=lv;run++;launch();let i=0;const P=Ch.play,dt=1/60;while(fake<to&&!(B.over&&mode==='end'&&fake>to-.01)){fake+=dt;for(;i<P.length&&P[i].t<=fake;i++)if(Math.random()<acc){const n=P[i];if(!n.done){press(n.lane);const l=n.lane;setRel.push([fake+(n.hold||.07)+.02,l])}}for(let k=setRel.length-1;k>=0;k--)if(setRel[k][0]<=fake){release(setRel[k][1]);setRel.splice(k,1)}step(dt)}G.render();return{t:fake,foe:B.foe,me:B.me,combo:B.combo,over:B.over,n:B.n}},

@@ -1,24 +1,26 @@
 // 대결 규칙. 화면과 소리를 모르는 순수한 계산이라 노드에서도 돌려 볼 수 있다
-import {barAt} from './songs.js';
+import {barAt} from './songs.js?v=3';
 export const PERFECT=.055,GOOD=.12,MISS=.14;
 export const LEVELS={
-  easy:{name:'쉬움',pow:.62,miss:3,stray:2.5,heal:1.4,sudden:false},
+  easy:{name:'쉬움',pow:.62,miss:3,stray:2.5,heal:1.25,sudden:false},
   normal:{name:'보통',pow:.76,miss:4.5,stray:2.5,heal:1.2,sudden:false},
+  hard:{name:'어려움',pow:.76,miss:3.6,stray:2.5,heal:1,sudden:false},
   sudden:{name:'한 번에 끝',pow:.76,miss:100,stray:5,heal:0,sudden:true}};
 export function chart(song,level,HAZ){
   const bar=b=>{const i=Math.floor(b);return song.bars[i]+(b-i)*((song.bars[i+1]??song.bars[i]+1.36)-song.bars[i])};
   const haz=HAZ.filter(h=>level!=='easy'||h.type!=='swap').map((h,i)=>({...h,id:i,t0:bar(h.a),t1:bar(h.b),missed:0,total:0,state:0}));
   let last=-9;const notes=[];
   song.taps.forEach(([t,lane,kind,len,at,dur])=>{
-    const n={id:notes.length,t,lane,kind,at,dur,hold:!kind&&len>=.5?len-.06:0,auto:false,done:0};
-    if(level==='easy'){ // 촘촘한 음은 저절로 울리게 두고 큰 박만 친다
-      const gap=t-last,on=Math.abs((((barAt(song,t)*4)%1+1)%1)-.5)>.45;
-      if(gap<(on?.3:.33)-1e-3)n.auto=true;else last=t;
-    }
+    const n={id:notes.length,t,lane,kind,at,dur,hold:kind!==1&&len>=.5?len-.06:0,auto:false,done:0};
+    // 난이도마다 치는 노트 수가 다르다. 빠진 음은 저절로 울린다
+    const b4=barAt(song,t)*4,gap=t-last,on=Math.abs(((b4%1+1)%1)-.5)>.45;
+    if(level==='easy'){if(gap<(on&&Math.round(b4)%2===0?.32:.5)-1e-3)n.auto=true;else last=t} // 큰 박만
+    if(level==='normal'){if(gap<.24&&!on&&Math.floor(b4+.02)%2===1)n.auto=true;else last=t} // 잇달아 나오는 음은 넷에 하나씩 쉬어 간다
     notes.push(n)});
+  if(level==='hard')more(song,notes);
   for(const h of haz){
     if(h.type==='double')for(const n of notes.slice()){
-      if(n.auto||n.kind||n.hold||n.t<h.t0||n.t>=h.t1)continue;
+      if(n.auto||n.kind||n.hold||n.pair||n.twin!=null||n.t<h.t0||n.t>=h.t1)continue;
       const p=((barAt(song,n.t)*2)%1+1)%1;if(Math.min(p,1-p)>.04)continue; // 마디의 반마다 짝 노트
       const m={...n,id:notes.length,lane:n.lane<2?n.lane+2:n.lane-2,twin:n.id,dbl:true};n.dbl=true;notes.push(m)}
     for(const n of notes)if(!n.auto&&n.t>=h.t0-1e-6&&n.t<h.t1-1e-6){h.total++;n.haz=h.id;if(h.type==='swap'){n.from=n.lane;n.lane=3-n.lane}}
@@ -26,6 +28,15 @@ export function chart(song,level,HAZ){
   notes.sort((a,b)=>a.t-b.t||a.lane-b.lane);
   const play=notes.filter(n=>!n.auto);
   return {notes,play,haz,solo:song.sections.find(s=>s[0]==='솔로'),end:song.bars[song.bars.length-1]};
+}
+// 어려움: 센 박에는 짝 노트를, 곡이 달리는 곳의 빈 박에는 하이햇 노트를 더한다
+function more(song,notes){
+  const base=notes.slice().sort((a,b)=>a.t-b.t),busy=(l,t)=>notes.some(n=>n.lane===l&&(Math.abs(n.t-t)<.2||(n.hold&&t>n.t&&t<n.t+n.hold+.12))),run=t=>song.sections.find(s=>t>=s[1]-1e-3&&t<s[2]);
+  const put=(t,l,n,o)=>notes.push({...n,id:notes.length,t,lane:l,hold:0,twin:n.id,...o});
+  for(const n of base){const s=run(n.t),b=barAt(song,n.t)*4,near=Math.abs(b-Math.round(b))<.04,k=((Math.round(b)%4)+4)%4;if(!s||s[0]==='쉼'||!near)continue;
+    if(k===0||(k===2&&s[0]!=='가락')){const l=n.lane<2?n.lane+2:n.lane-2;if(!busy(l,n.t)){n.pair=true;put(n.t,l,n,{pair:true})}}}
+  for(let i=0;i<base.length-1;i++){const n=base[i],m=base[i+1],s=run(n.t),g=m.t-n.t;if(!s||s[0]==='쉼'||n.hold||g<.32||g>.8)continue;
+    const c=barAt(song,(n.t+m.t)/2)*8,j=Math.round(c);if(Math.abs(c-j)>.06)continue;const l=n.lane===m.lane?(n.lane+2)%4:[0,1,2,3].find(q=>q!==n.lane&&q!==m.lane);if(!busy(l,(n.t+m.t)/2))put((n.t+m.t)/2,l,n,{})}
 }
 export class Battle{
   constructor(c,level){Object.assign(this,{c,L:LEVELS[level],me:100,foe:100,combo:0,best:0,score:0,n:[0,0,0],i:0,over:null,ev:[],t:0,held:[null,null,null,null],off:[],strays:0,by:null,free:-9,last:[null,null,null,null],au:c.notes.filter(n=>n.auto),ai:0});
